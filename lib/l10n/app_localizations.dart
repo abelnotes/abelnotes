@@ -2180,6 +2180,18 @@ abstract class AppLocalizations {
   /// **'Scrivere più veloce assottiglia il tratto'**
   String get setSpeedThicknessSub;
 
+  /// No description provided for @setStylusSmoothing.
+  ///
+  /// In it, this message translates to:
+  /// **'Tratto più fluido'**
+  String get setStylusSmoothing;
+
+  /// No description provided for @setStylusSmoothingSub.
+  ///
+  /// In it, this message translates to:
+  /// **'Riduce le piccole irregolarità mentre scrivi con lo stilo.'**
+  String get setStylusSmoothingSub;
+
   /// No description provided for @setStrokeContinuation.
   ///
   /// In it, this message translates to:

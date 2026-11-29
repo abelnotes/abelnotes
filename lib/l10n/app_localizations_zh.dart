@@ -1276,6 +1276,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setSpeedThicknessSub => '书写越快，笔画越细';
 
   @override
+  String get setStylusSmoothing => '笔迹平滑';
+
+  @override
+  String get setStylusSmoothingSub => '使用触控笔书写时减轻笔迹的细微抖动。';
+
+  @override
   String get setStrokeContinuation => '笔画续接';
 
   @override

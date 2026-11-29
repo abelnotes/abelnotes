@@ -1305,6 +1305,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get setSpeedThicknessSub => 'Escrever mais rápido afina o traço';
 
   @override
+  String get setStylusSmoothing => 'Suavização do traço';
+
+  @override
+  String get setStylusSmoothingSub =>
+      'Reduz pequenas oscilações ao escrever com a caneta.';
+
+  @override
   String get setStrokeContinuation => 'Continuação do traço';
 
   @override

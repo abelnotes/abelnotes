@@ -1308,6 +1308,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Escribir más rápido hace el trazo más fino';
 
   @override
+  String get setStylusSmoothing => 'Suavizado del trazo';
+
+  @override
+  String get setStylusSmoothingSub =>
+      'Reduce las pequeñas irregularidades al escribir con el lápiz.';
+
+  @override
   String get setStrokeContinuation => 'Continuación del trazo';
 
   @override

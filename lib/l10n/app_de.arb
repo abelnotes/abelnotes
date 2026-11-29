@@ -345,6 +345,8 @@
   "setPressureThicknessSub": "Strichstärke abhängig vom Stiftdruck",
   "setSpeedThickness": "Tempo → Stärke",
   "setSpeedThicknessSub": "Schnelles Schreiben macht den Strich dünner",
+  "setStylusSmoothing": "Stiftglättung",
+  "setStylusSmoothingSub": "Glättet kleine Unregelmäßigkeiten beim Schreiben mit dem Stift.",
   "setStrokeContinuation": "Strichfortsetzung",
   "setStrokeContinuationSub": "Gleicht kurze Aussetzer des Sensors aus (z. B. beim i-Punkt)",
   "setPencilDoubleTap": "Pencil-Doppeltippen",

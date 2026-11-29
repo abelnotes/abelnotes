@@ -345,6 +345,8 @@
   "setPressureThicknessSub": "Modulación del trazo según la presión del stylus",
   "setSpeedThickness": "Velocidad → grosor",
   "setSpeedThicknessSub": "Escribir más rápido hace el trazo más fino",
+  "setStylusSmoothing": "Suavizado del trazo",
+  "setStylusSmoothingSub": "Reduce las pequeñas irregularidades al escribir con el lápiz.",
   "setStrokeContinuation": "Continuación del trazo",
   "setStrokeContinuationSub": "Compensa breves interrupciones del sensor (p. ej., el punto de la i)",
   "setPencilDoubleTap": "Doble toque del Pencil",

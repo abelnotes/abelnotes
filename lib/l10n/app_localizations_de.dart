@@ -1309,6 +1309,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Schnelles Schreiben macht den Strich dünner';
 
   @override
+  String get setStylusSmoothing => 'Stiftglättung';
+
+  @override
+  String get setStylusSmoothingSub =>
+      'Glättet kleine Unregelmäßigkeiten beim Schreiben mit dem Stift.';
+
+  @override
   String get setStrokeContinuation => 'Strichfortsetzung';
 
   @override

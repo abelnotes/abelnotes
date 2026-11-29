@@ -650,6 +650,8 @@ class _InputSection extends ConsumerWidget {
         ref.watch(appSettingsProvider.select((s) => s.pressureWidth));
     final speed =
         ref.watch(appSettingsProvider.select((s) => s.speedWidth));
+    final smoothing =
+        ref.watch(appSettingsProvider.select((s) => s.stylusSmoothing));
     final continuation =
         ref.watch(appSettingsProvider.select((s) => s.strokeContinuation));
     final pencilDoubleTap =
@@ -688,6 +690,18 @@ class _InputSection extends ConsumerWidget {
                 onChanged: (v) => ref
                     .read(appSettingsProvider.notifier)
                     .setStylusOnlyDrawing(v))),
+        _Row(
+            title: l10n.setStylusSmoothing,
+            sub: l10n.setStylusSmoothingSub,
+            control: Semantics(
+              label: l10n.setStylusSmoothing,
+              toggled: smoothing,
+              child: HwSwitch(
+                  value: smoothing,
+                  onChanged: (v) => ref
+                      .read(appSettingsProvider.notifier)
+                      .setStylusSmoothing(v)),
+            )),
         _Row(
             title: l10n.setPressureThickness,
             sub: l10n.setPressureThicknessSub,

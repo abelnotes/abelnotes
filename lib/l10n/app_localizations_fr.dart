@@ -1308,6 +1308,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get setSpeedThicknessSub => 'Écrire plus vite affine le trait';
 
   @override
+  String get setStylusSmoothing => 'Lissage du tracé';
+
+  @override
+  String get setStylusSmoothingSub =>
+      'Atténue les petits tremblements lorsque vous écrivez au stylet.';
+
+  @override
   String get setStrokeContinuation => 'Continuité du trait';
 
   @override

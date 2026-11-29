@@ -1503,12 +1503,22 @@ class EditorPointerController {
     final rawPressureForPen = penPressure(event);
     if (isPenEvent(event)) _strokeDbg('START stroke p=${event.pointer}');
     ref.read(canvasProvider.notifier).startStroke(pagePos, pressure);
-    activeStroke.start(pagePos, rawPressureForPen,
-        pageUnitsPerPx: _pageUnitsPerScreenPx(state, canvasSize),
-        integerCoords: _onIntegerPixels(event.position),
-        eventTime: kIsWeb ? event.timeStamp : null);
+    _startFreehandStroke(event, state, canvasSize, pagePos, rawPressureForPen);
     _lastStrokeActivity = DateTime.now();
     _lastHoldCheckPos = pagePos;
+  }
+
+  void _startFreehandStroke(PointerEvent event, CanvasState state,
+      Size canvasSize, Offset pagePos, double pressure) {
+    final smoothStylus = ref.read(appSettingsProvider).stylusSmoothing &&
+        (isPenEvent(event) || _linuxPenAsMouse(event));
+    activeStroke.start(pagePos, pressure,
+        pageUnitsPerPx: _pageUnitsPerScreenPx(state, canvasSize),
+        stylusSmoothingScale: smoothStylus
+            ? _pageUnitsPerScreenPx(state, canvasSize, includeSubpixel: true)
+            : 0,
+        integerCoords: _onIntegerPixels(event.position),
+        eventTime: kIsWeb ? event.timeStamp : null);
   }
 
   /// Whether a web pointer position sits on whole logical pixels — Safari's
@@ -1524,12 +1534,11 @@ class EditorPointerController {
   /// to [ActiveStrokeNotifier] so its dejitter filter can reason in screen
   /// pixels while operating on page coordinates.
   ///
-  /// Returns 0 (filter disabled) when the native sub-pixel stream is
-  /// alive: those positions carry the digitizer's real precision, and
-  /// smoothing them would only soften genuine detail — the same reason
-  /// the Linux float-coordinate path is a passthrough.
-  double _pageUnitsPerScreenPx(CanvasState state, Size canvasSize) {
-    if (WindowsPenSubpixel.latestFresh() != null) return 0;
+  /// The quantization filter skips the native sub-pixel stream. The optional
+  /// stylus filter still needs the screen scale for those samples.
+  double _pageUnitsPerScreenPx(CanvasState state, Size canvasSize,
+      {bool includeSubpixel = false}) {
+    if (!includeSubpixel && WindowsPenSubpixel.latestFresh() != null) return 0;
     final scale = state.zoom * getRenderScale(state, canvasSize);
     return scale > 0 ? 1.0 / scale : 0;
   }
@@ -1752,10 +1761,8 @@ class EditorPointerController {
             activeStroke.clear();
             ref.read(canvasProvider.notifier).commitAndEndStroke(keptPts);
             ref.read(canvasProvider.notifier).startStroke(pagePos, pressure);
-            activeStroke.start(pagePos, rawPressureForPen,
-                pageUnitsPerPx: _pageUnitsPerScreenPx(state, canvasSize),
-                integerCoords: _onIntegerPixels(event.position),
-        eventTime: kIsWeb ? event.timeStamp : null);
+            _startFreehandStroke(
+                event, state, canvasSize, pagePos, rawPressureForPen);
             _lastStrokeActivity = DateTime.now();
             _lastHoldCheckPos = pagePos;
             return;

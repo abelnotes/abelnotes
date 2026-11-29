@@ -1304,6 +1304,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setSpeedThicknessSub => 'Writing faster makes the stroke thinner';
 
   @override
+  String get setStylusSmoothing => 'Stylus smoothing';
+
+  @override
+  String get setStylusSmoothingSub =>
+      'Reduces small wobbles as you write with a stylus.';
+
+  @override
   String get setStrokeContinuation => 'Stroke continuation';
 
   @override

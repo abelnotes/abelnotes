@@ -118,6 +118,35 @@ void main() {
       expect(h.state.currentTool, CanvasTool.pen);
     });
 
+    testEditor('stylus smoothing affects new pen strokes only', (h) async {
+      final settings = h.container.read(appSettingsProvider.notifier);
+      final center = h.canvasCenter;
+
+      Future<double> draw(PointerDeviceKind kind, double y, bool smooth) async {
+        settings.setStylusSmoothing(smooth);
+        final start = center + Offset(-150, y);
+        await h.drag([
+          start,
+          for (var i = 1; i < 20; i++)
+            start + Offset(i * 6.0, i.isEven ? -1 : 1),
+          start + const Offset(120, 0),
+        ], kind: kind);
+        final points = strokes(h).last.data.points;
+        final wobble = points.fold<double>(
+            0, (sum, point) => sum + (point.y - points.first.y).abs());
+        return wobble / points.length;
+      }
+
+      final penOff = await draw(PointerDeviceKind.stylus, -60, false);
+      final penOn = await draw(PointerDeviceKind.stylus, -20, true);
+      final touchOff = await draw(PointerDeviceKind.touch, 20, false);
+      final touchOn = await draw(PointerDeviceKind.touch, 60, true);
+
+      expect(h.strokeCount, 4);
+      expect(penOn, lessThan(penOff));
+      expect(touchOn, closeTo(touchOff, 1e-9));
+    });
+
     testEditor('the stylus commit is deferred a few ms, then lands once', (h) async {
       final pen = Ptr(h, PointerDeviceKind.stylus, 1);
       await pen.down(h.canvasCenter);

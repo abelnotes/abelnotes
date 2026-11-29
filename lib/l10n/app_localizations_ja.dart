@@ -1273,6 +1273,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setSpeedThicknessSub => '速く書くとストロークが細くなります';
 
   @override
+  String get setStylusSmoothing => 'ペンの線をなめらかにする';
+
+  @override
+  String get setStylusSmoothingSub => 'ペンで書くときの細かな線のブレを抑えます。';
+
+  @override
   String get setStrokeContinuation => '線の途切れを補正';
 
   @override

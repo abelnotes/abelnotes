@@ -46,6 +46,9 @@ class ActiveStrokeNotifier extends ChangeNotifier {
   /// into screen pixels.
   double _pageUnitsPerPx = 0;
 
+  /// Page units per logical pixel for the optional stylus filter. Zero is off.
+  double _stylusSmoothingScale = 0;
+
   /// Raw (unsmoothed) cursor position of the most recent [addPoint] call.
   /// With the lazy-brush model the emitted tip trails the cursor by the
   /// string radius; [snapshotForCommit] appends this position so the
@@ -90,6 +93,7 @@ class ActiveStrokeNotifier extends ChangeNotifier {
 
   void start(Offset pos, double pressure,
       {double pageUnitsPerPx = 0,
+      double stylusSmoothingScale = 0,
       bool integerCoords = false,
       Duration? eventTime}) {
     _points.clear();
@@ -99,6 +103,7 @@ class ActiveStrokeNotifier extends ChangeNotifier {
     _t0Event = eventTime;
     _lastEvent = eventTime;
     _pageUnitsPerPx = pageUnitsPerPx;
+    _stylusSmoothingScale = stylusSmoothingScale;
     _integerCoords = integerCoords;
     _lastRawPos = pos;
     _lazyBrush = false;
@@ -117,7 +122,11 @@ class ActiveStrokeNotifier extends ChangeNotifier {
 
   /// A sample of this stroke carried sub-pixel precision: the input isn't
   /// quantized, so the integer-coordinate dejitter must stay off.
-  void noteFractionalInput() => _integerCoords = false;
+  void noteFractionalInput() {
+    if (!_integerCoords) return;
+    _integerCoords = false;
+    _display = null;
+  }
 
   /// Single-pole dejitter for integer-pixel input: the weight on the new
   /// point ramps from 0.3 (steps ≲ the quantization scale, mostly noise) to
@@ -356,22 +365,8 @@ class ActiveStrokeNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Copy of the live points for committing, with Windows integer-pixel
-  /// quantization noise refitted out.
-  ///
-  /// Windows delivers mouse (always) and pen (when the sub-pixel bridge
-  /// has no data) positions on an integer pixel grid. The live EMA can
-  /// only partially damp the resulting ±0.5 px staircase without adding
-  /// lag, so the wave survives into the committed stroke ("rimane
-  /// brutto"). At commit time lag doesn't exist — run a few passes of
-  /// weighted position smoothing with the KEY safety property that every
-  /// point's total displacement from where it was actually sampled is
-  /// clamped to ≤ 0.75 screen px (the quantization noise amplitude). The
-  /// wave — whose amplitude is exactly that noise — is flattened, while
-  /// genuine geometry (sharp corners, wide sweeps) cannot be distorted
-  /// beyond the invisible noise floor BY CONSTRUCTION. No-op off Windows
-  /// (except integer-pixel web input, see [_integerCoords]), when the stroke used sub-pixel pen data (_pageUnitsPerPx == 0), or
-  /// for tiny strokes.
+  /// Copy of the live points for committing, with the same smoothing as the
+  /// preview and the completed tail for lazy-brush strokes.
   List<StrokePoint> snapshotForCommit() {
     final pts = List<StrokePoint>.from(_points);
     // Lazy-brush strokes trail the cursor by the string radius — finish
@@ -390,7 +385,7 @@ class ActiveStrokeNotifier extends ChangeNotifier {
         ));
       }
     }
-    return _smoothQuantized(pts);
+    return _smoothPoints(pts);
   }
 
   bool get _quantized => _integerCoords || (!kIsWeb && io.Platform.isWindows);
@@ -399,27 +394,59 @@ class ActiveStrokeNotifier extends ChangeNotifier {
   int _displayLen = -1;
 
   /// What the live preview draws: the same smoothing the commit applies, so
-  /// the ink doesn't look rough while drawing and change shape on lift. The
-  /// last two samples have no right-hand neighbours yet and stay as they are,
-  /// exactly as at commit time.
+  /// the ink doesn't change shape on lift. Each filter preserves the newest
+  /// sample, so the preview can follow the pen without waiting for a sample.
   List<StrokePoint> get displayPoints {
-    if (!_quantized || _points.length < 5) return _points;
+    final smoothStylus = _stylusSmoothingScale > 0;
+    if ((!_quantized && !smoothStylus) ||
+        _points.length < (smoothStylus ? 3 : 5)) {
+      return _points;
+    }
     final n = _points.length;
     final prev = _display;
     if (prev != null && _displayLen == n) return prev;
-    // Three 5-tap passes reach 6 samples out: only the tail moved since the
-    // last frame. Re-smooth that window with 8 samples of context.
+    // The quantization filter reaches 6 samples out and the stylus filter
+    // can add one. Re-smooth the changed tail with 8 samples of context.
     if (prev == null || _displayLen != n - 1 || n < 40) {
-      _display = _smoothQuantized(_points);
+      _display = _smoothPoints(_points);
     } else {
       final from = n - 16;
-      final win = _smoothQuantized(_points.sublist(from - 8));
+      final win = _smoothPoints(_points.sublist(from - 8));
       _display = [...prev.sublist(0, from), ...win.sublist(8)];
     }
     _displayLen = n;
     return _display!;
   }
 
+  List<StrokePoint> _smoothPoints(List<StrokePoint> points) {
+    final pts = _smoothQuantized(points);
+    if (_stylusSmoothingScale <= 0 || pts.length < 3) return pts;
+
+    final smoothed = List<StrokePoint>.of(pts);
+    final maxShift = 1.25 * _stylusSmoothingScale;
+    for (var i = 1; i < pts.length - 1; i++) {
+      final prev = pts[i - 1];
+      final point = pts[i];
+      final next = pts[i + 1];
+      final incoming = Offset(point.x - prev.x, point.y - prev.y);
+      final outgoing = Offset(next.x - point.x, next.y - point.y);
+      // Keep corners and reversals. Along a curve, move part of the way
+      // toward the neighbours' chord, perpendicular to it so uneven sample
+      // spacing does not shift points along the stroke.
+      if (incoming.dx * outgoing.dx + incoming.dy * outgoing.dy <= 0) continue;
+      final chord = incoming + outgoing;
+      final along = (incoming.dx * chord.dx + incoming.dy * chord.dy) /
+          chord.distanceSquared;
+      var shift = (chord * along - incoming) * 0.6;
+      final distance = shift.distance;
+      if (distance > maxShift) shift = shift * (maxShift / distance);
+      smoothed[i] = point.copyWith(x: point.x + shift.dx, y: point.y + shift.dy);
+    }
+    return smoothed;
+  }
+
+  /// Removes the integer-pixel staircase with a cumulative limit of 0.75
+  /// screen pixels per sample. Sub-pixel input bypasses this filter.
   List<StrokePoint> _smoothQuantized(List<StrokePoint> pts) {
     if (!_quantized || _pageUnitsPerPx <= 0 || pts.length < 5) {
       return pts;

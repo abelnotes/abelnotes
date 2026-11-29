@@ -345,6 +345,8 @@
   "setPressureThicknessSub": "ペンにかける力に応じて線の太さを変えます。",
   "setSpeedThickness": "描く速さで線の太さを変える",
   "setSpeedThicknessSub": "速く書くとストロークが細くなります",
+  "setStylusSmoothing": "ペンの線をなめらかにする",
+  "setStylusSmoothingSub": "ペンで書くときの細かな線のブレを抑えます。",
   "setStrokeContinuation": "線の途切れを補正",
   "setStrokeContinuationSub": "センサーが一瞬入力を見失ったときに線をつなぎます（例：小文字の i の点）。",
   "setPencilDoubleTap": "Apple Pencilのダブルタップ",

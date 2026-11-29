@@ -345,6 +345,8 @@
   "setPressureThicknessSub": "Modulation du trait selon la pression du stylet",
   "setSpeedThickness": "Vitesse → épaisseur",
   "setSpeedThicknessSub": "Écrire plus vite affine le trait",
+  "setStylusSmoothing": "Lissage du tracé",
+  "setStylusSmoothingSub": "Atténue les petits tremblements lorsque vous écrivez au stylet.",
   "setStrokeContinuation": "Continuité du trait",
   "setStrokeContinuationSub": "Compense de brèves interruptions du capteur (par ex. le point du i)",
   "setPencilDoubleTap": "Double-touche Pencil",

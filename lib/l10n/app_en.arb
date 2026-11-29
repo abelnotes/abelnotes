@@ -345,6 +345,8 @@
   "setPressureThicknessSub": "Stroke modulation based on stylus pressure",
   "setSpeedThickness": "Speed → thickness",
   "setSpeedThicknessSub": "Writing faster makes the stroke thinner",
+  "setStylusSmoothing": "Stylus smoothing",
+  "setStylusSmoothingSub": "Reduces small wobbles as you write with a stylus.",
   "setStrokeContinuation": "Stroke continuation",
   "setStrokeContinuationSub": "Compensates for brief sensor interruptions (e.g. the dot of an i)",
   "setPencilDoubleTap": "Pencil double-tap",

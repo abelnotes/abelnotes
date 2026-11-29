@@ -162,6 +162,9 @@ class AppSettings {
   /// Writing speed thins the pen stroke. Off, width follows pressure only.
   final bool speedWidth;
 
+  /// Reduces small sideways movements in newly drawn stylus strokes.
+  final bool stylusSmoothing;
+
   /// Stylus lifts shorter than a few ms continue the same stroke instead of
   /// starting a new one (sensor dropouts on iPad).
   final bool strokeContinuation;
@@ -226,6 +229,7 @@ class AppSettings {
     this.stylusOnlyDrawing,
     this.pressureWidth = true,
     this.speedWidth = true,
+    this.stylusSmoothing = false,
     this.strokeContinuation = true,
     this.pencilDoubleTap = true,
     this.fillRecognizedShapes = true,
@@ -274,6 +278,7 @@ class AppSettings {
     bool? stylusOnlyDrawing,
     bool? pressureWidth,
     bool? speedWidth,
+    bool? stylusSmoothing,
     bool? strokeContinuation,
     bool? pencilDoubleTap,
     bool? fillRecognizedShapes,
@@ -309,6 +314,7 @@ class AppSettings {
         stylusOnlyDrawing: stylusOnlyDrawing ?? this.stylusOnlyDrawing,
         pressureWidth: pressureWidth ?? this.pressureWidth,
         speedWidth: speedWidth ?? this.speedWidth,
+        stylusSmoothing: stylusSmoothing ?? this.stylusSmoothing,
         strokeContinuation: strokeContinuation ?? this.strokeContinuation,
         pencilDoubleTap: pencilDoubleTap ?? this.pencilDoubleTap,
         fillRecognizedShapes: fillRecognizedShapes ?? this.fillRecognizedShapes,
@@ -423,6 +429,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         stylusOnlyDrawing: map['stylus_only_drawing'] as bool?,
         pressureWidth: map['pressure_width'] as bool? ?? true,
         speedWidth: map['speed_width'] as bool? ?? true,
+        stylusSmoothing: map['stylus_smoothing'] as bool? ?? false,
         strokeContinuation: map['stroke_continuation'] as bool? ?? true,
         pencilDoubleTap: map['pencil_double_tap'] as bool? ?? true,
         fillRecognizedShapes: map['fill_shapes'] as bool? ?? true,
@@ -471,6 +478,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
           'stylus_only_drawing': state.stylusOnlyDrawing,
         'pressure_width': state.pressureWidth,
         'speed_width': state.speedWidth,
+        'stylus_smoothing': state.stylusSmoothing,
         'stroke_continuation': state.strokeContinuation,
         'pencil_double_tap': state.pencilDoubleTap,
         'fill_shapes': state.fillRecognizedShapes,
@@ -565,6 +573,11 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
 
   void setSpeedWidth(bool v) {
     state = state.copyWith(speedWidth: v);
+    _persist();
+  }
+
+  void setStylusSmoothing(bool v) {
+    state = state.copyWith(stylusSmoothing: v);
     _persist();
   }
 

@@ -345,6 +345,8 @@
   "setPressureThicknessSub": "Modulação do traço conforme a pressão da caneta",
   "setSpeedThickness": "Velocidade → espessura",
   "setSpeedThicknessSub": "Escrever mais rápido afina o traço",
+  "setStylusSmoothing": "Suavização do traço",
+  "setStylusSmoothingSub": "Reduz pequenas oscilações ao escrever com a caneta.",
   "setStrokeContinuation": "Continuação do traço",
   "setStrokeContinuationSub": "Compensa interrupções breves do sensor (ex.: o ponto do i)",
   "setPencilDoubleTap": "Toque duplo no Pencil",
