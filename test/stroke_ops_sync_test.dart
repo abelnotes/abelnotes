@@ -286,7 +286,8 @@ void main() {
       final vb1 = await save(b, page([...pb.layers.content, line('sb', 3)]), vb);
       expect(vb1, isNot(va1));
       final (v, merged) = await pull(SyncService(store));
-      expect(ids(merged), ['a', 'sa', 'sb']);
+      // Saves in the same millisecond order by device tag, which is random.
+      expect(ids(merged), unorderedEquals(['a', 'sa', 'sb']));
       expect(splitPageVersion(v).chunks, hasLength(2));
       expect(pagePuts(), 1, reason: 'only the first page write');
     });
