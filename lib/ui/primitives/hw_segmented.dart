@@ -37,9 +37,10 @@ class HwSegmented<T> extends StatelessWidget {
         ),
         child: s.icon != null
             ? Icon(s.icon, size: 18, color: fg)
-            : SizedBox(
-                height: 18,
+            : ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 18),
                 child: Center(
+                  heightFactor: 1,
                   widthFactor: 1,
                   child: Text(s.label,
                       style: TextStyle(fontSize: 13, color: fg)),
@@ -70,8 +71,8 @@ class HwSegmented<T> extends StatelessWidget {
         color: p.paper2,
         borderRadius: BorderRadius.circular(7),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        runSpacing: 2,
         children: [for (final s in segments) segment(s)],
       ),
     );
