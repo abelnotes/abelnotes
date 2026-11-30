@@ -60,7 +60,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: bash tool/build_web.sh /
-      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npm install --no-save --no-package-lock playwright@1.65.1
       - run: npx playwright install --with-deps chromium
       - name: Page and stroke render
         run: |
