@@ -1311,6 +1311,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Reduces small wobbles as you write with a stylus.';
 
   @override
+  String get setStylusSmoothingOff => 'Off';
+
+  @override
+  String get setStylusSmoothingLight => 'Light';
+
+  @override
+  String get setStylusSmoothingStandard => 'Standard';
+
+  @override
+  String get setStylusSmoothingStrong => 'Strong';
+
+  @override
   String get setStrokeContinuation => 'Stroke continuation';
 
   @override

@@ -11,6 +11,7 @@ import 'package:abelnotes/core/platform/io.dart' as io;
 import 'dart:math' show sqrt;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:abelnotes/core/providers/canvas_state.dart' show StylusSmoothing;
 import 'package:abelnotes/shared/models/ncnote_format.dart';
 
 /// High-performance stroke tracker — bypasses Riverpod so every new point
@@ -46,7 +47,9 @@ class ActiveStrokeNotifier extends ChangeNotifier {
   /// into screen pixels.
   double _pageUnitsPerPx = 0;
 
-  /// Page units per logical pixel for the optional stylus filter. Zero is off.
+  StylusSmoothing _stylusSmoothing = StylusSmoothing.off;
+
+  /// Page units per logical pixel for the optional stylus filter.
   double _stylusSmoothingScale = 0;
 
   /// Raw (unsmoothed) cursor position of the most recent [addPoint] call.
@@ -93,6 +96,7 @@ class ActiveStrokeNotifier extends ChangeNotifier {
 
   void start(Offset pos, double pressure,
       {double pageUnitsPerPx = 0,
+      StylusSmoothing stylusSmoothing = StylusSmoothing.off,
       double stylusSmoothingScale = 0,
       bool integerCoords = false,
       Duration? eventTime}) {
@@ -104,6 +108,8 @@ class ActiveStrokeNotifier extends ChangeNotifier {
     _lastEvent = eventTime;
     _pageUnitsPerPx = pageUnitsPerPx;
     _stylusSmoothingScale = stylusSmoothingScale;
+    _stylusSmoothing =
+        stylusSmoothingScale > 0 ? stylusSmoothing : StylusSmoothing.off;
     _integerCoords = integerCoords;
     _lastRawPos = pos;
     _lazyBrush = false;
@@ -397,7 +403,7 @@ class ActiveStrokeNotifier extends ChangeNotifier {
   /// the ink doesn't change shape on lift. Each filter preserves the newest
   /// sample, so the preview can follow the pen without waiting for a sample.
   List<StrokePoint> get displayPoints {
-    final smoothStylus = _stylusSmoothingScale > 0;
+    final smoothStylus = _stylusSmoothing != StylusSmoothing.off;
     if ((!_quantized && !smoothStylus) ||
         _points.length < (smoothStylus ? 3 : 5)) {
       return _points;
@@ -405,8 +411,8 @@ class ActiveStrokeNotifier extends ChangeNotifier {
     final n = _points.length;
     final prev = _display;
     if (prev != null && _displayLen == n) return prev;
-    // The quantization filter reaches 6 samples out and the stylus filter
-    // can add one. Re-smooth the changed tail with 8 samples of context.
+    // The quantization filter reaches 6 samples out and the strongest stylus
+    // setting adds 2. Re-smooth the changed tail with 8 samples of context.
     if (prev == null || _displayLen != n - 1 || n < 40) {
       _display = _smoothPoints(_points);
     } else {
@@ -420,27 +426,50 @@ class ActiveStrokeNotifier extends ChangeNotifier {
 
   List<StrokePoint> _smoothPoints(List<StrokePoint> points) {
     final pts = _smoothQuantized(points);
-    if (_stylusSmoothingScale <= 0 || pts.length < 3) return pts;
+    if (_stylusSmoothing == StylusSmoothing.off || pts.length < 3) return pts;
 
+    final light = _stylusSmoothing == StylusSmoothing.light;
+    final first = _smoothStylusPass(pts, pts,
+        weight: light ? 0.3 : 0.6,
+        maxShift: (light ? 0.65 : 1.25) * _stylusSmoothingScale);
+    if (_stylusSmoothing != StylusSmoothing.strong) return first;
+
+    // A second light pass reduces the remaining ripple without overshooting
+    // the chord by pulling harder on each sample in a single pass.
+    return _smoothStylusPass(first, pts,
+        weight: 0.4, maxShift: 2 * _stylusSmoothingScale);
+  }
+
+  List<StrokePoint> _smoothStylusPass(
+      List<StrokePoint> pts, List<StrokePoint> original,
+      {required double weight, required double maxShift}) {
     final smoothed = List<StrokePoint>.of(pts);
-    final maxShift = 1.25 * _stylusSmoothingScale;
     for (var i = 1; i < pts.length - 1; i++) {
       final prev = pts[i - 1];
       final point = pts[i];
       final next = pts[i + 1];
+      final anchor = original[i];
+      final before = original[i - 1];
+      final after = original[i + 1];
+      final turn = (anchor.x - before.x) * (after.x - anchor.x) +
+          (anchor.y - before.y) * (after.y - anchor.y);
+      if (turn <= 0) continue;
+
       final incoming = Offset(point.x - prev.x, point.y - prev.y);
       final outgoing = Offset(next.x - point.x, next.y - point.y);
       // Keep corners and reversals. Along a curve, move part of the way
       // toward the neighbours' chord, perpendicular to it so uneven sample
       // spacing does not shift points along the stroke.
-      if (incoming.dx * outgoing.dx + incoming.dy * outgoing.dy <= 0) continue;
       final chord = incoming + outgoing;
+      if (chord.distanceSquared == 0) continue;
       final along = (incoming.dx * chord.dx + incoming.dy * chord.dy) /
           chord.distanceSquared;
-      var shift = (chord * along - incoming) * 0.6;
+      // Measure total displacement from the original sample in both passes.
+      var shift = (chord * along - incoming) * weight +
+          Offset(point.x - anchor.x, point.y - anchor.y);
       final distance = shift.distance;
       if (distance > maxShift) shift = shift * (maxShift / distance);
-      smoothed[i] = point.copyWith(x: point.x + shift.dx, y: point.y + shift.dy);
+      smoothed[i] = point.copyWith(x: anchor.x + shift.dx, y: anchor.y + shift.dy);
     }
     return smoothed;
   }

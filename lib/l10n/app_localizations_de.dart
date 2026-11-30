@@ -1316,6 +1316,18 @@ class AppLocalizationsDe extends AppLocalizations {
       'Glättet kleine Unregelmäßigkeiten beim Schreiben mit dem Stift.';
 
   @override
+  String get setStylusSmoothingOff => 'Aus';
+
+  @override
+  String get setStylusSmoothingLight => 'Leicht';
+
+  @override
+  String get setStylusSmoothingStandard => 'Standard';
+
+  @override
+  String get setStylusSmoothingStrong => 'Stark';
+
+  @override
   String get setStrokeContinuation => 'Strichfortsetzung';
 
   @override

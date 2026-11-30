@@ -122,8 +122,9 @@ void main() {
       final settings = h.container.read(appSettingsProvider.notifier);
       final center = h.canvasCenter;
 
-      Future<double> draw(PointerDeviceKind kind, double y, bool smooth) async {
-        settings.setStylusSmoothing(smooth);
+      Future<double> draw(
+          PointerDeviceKind kind, double y, StylusSmoothing smoothing) async {
+        settings.setStylusSmoothing(smoothing);
         final start = center + Offset(-150, y);
         await h.drag([
           start,
@@ -137,14 +138,22 @@ void main() {
         return wobble / points.length;
       }
 
-      final penOff = await draw(PointerDeviceKind.stylus, -60, false);
-      final penOn = await draw(PointerDeviceKind.stylus, -20, true);
-      final touchOff = await draw(PointerDeviceKind.touch, 20, false);
-      final touchOn = await draw(PointerDeviceKind.touch, 60, true);
+      final penOff = await draw(PointerDeviceKind.stylus, -100, StylusSmoothing.off);
+      final penLight =
+          await draw(PointerDeviceKind.stylus, -60, StylusSmoothing.light);
+      final penStandard =
+          await draw(PointerDeviceKind.stylus, -20, StylusSmoothing.standard);
+      final penStrong =
+          await draw(PointerDeviceKind.stylus, 20, StylusSmoothing.strong);
+      final touchOff = await draw(PointerDeviceKind.touch, 60, StylusSmoothing.off);
+      final touchStrong =
+          await draw(PointerDeviceKind.touch, 100, StylusSmoothing.strong);
 
-      expect(h.strokeCount, 4);
-      expect(penOn, lessThan(penOff));
-      expect(touchOn, closeTo(touchOff, 1e-9));
+      expect(h.strokeCount, 6);
+      expect(penLight, lessThan(penOff));
+      expect(penStandard, lessThan(penLight));
+      expect(penStrong, lessThan(penStandard));
+      expect(touchStrong, closeTo(touchOff, 1e-9));
     });
 
     testEditor('the stylus commit is deferred a few ms, then lands once', (h) async {

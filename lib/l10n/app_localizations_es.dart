@@ -1315,6 +1315,18 @@ class AppLocalizationsEs extends AppLocalizations {
       'Reduce las pequeñas irregularidades al escribir con el lápiz.';
 
   @override
+  String get setStylusSmoothingOff => 'No';
+
+  @override
+  String get setStylusSmoothingLight => 'Suave';
+
+  @override
+  String get setStylusSmoothingStandard => 'Normal';
+
+  @override
+  String get setStylusSmoothingStrong => 'Fuerte';
+
+  @override
   String get setStrokeContinuation => 'Continuación del trazo';
 
   @override

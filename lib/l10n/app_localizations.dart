@@ -2192,6 +2192,30 @@ abstract class AppLocalizations {
   /// **'Riduce le piccole irregolarità mentre scrivi con lo stilo.'**
   String get setStylusSmoothingSub;
 
+  /// No description provided for @setStylusSmoothingOff.
+  ///
+  /// In it, this message translates to:
+  /// **'Off'**
+  String get setStylusSmoothingOff;
+
+  /// No description provided for @setStylusSmoothingLight.
+  ///
+  /// In it, this message translates to:
+  /// **'Leggero'**
+  String get setStylusSmoothingLight;
+
+  /// No description provided for @setStylusSmoothingStandard.
+  ///
+  /// In it, this message translates to:
+  /// **'Standard'**
+  String get setStylusSmoothingStandard;
+
+  /// No description provided for @setStylusSmoothingStrong.
+  ///
+  /// In it, this message translates to:
+  /// **'Forte'**
+  String get setStylusSmoothingStrong;
+
   /// No description provided for @setStrokeContinuation.
   ///
   /// In it, this message translates to:

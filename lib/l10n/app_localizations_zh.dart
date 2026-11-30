@@ -1282,6 +1282,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setStylusSmoothingSub => '使用触控笔书写时减轻笔迹的细微抖动。';
 
   @override
+  String get setStylusSmoothingOff => '关';
+
+  @override
+  String get setStylusSmoothingLight => '弱';
+
+  @override
+  String get setStylusSmoothingStandard => '标准';
+
+  @override
+  String get setStylusSmoothingStrong => '强';
+
+  @override
   String get setStrokeContinuation => '笔画续接';
 
   @override

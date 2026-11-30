@@ -1315,6 +1315,18 @@ class AppLocalizationsIt extends AppLocalizations {
       'Riduce le piccole irregolarità mentre scrivi con lo stilo.';
 
   @override
+  String get setStylusSmoothingOff => 'Off';
+
+  @override
+  String get setStylusSmoothingLight => 'Leggero';
+
+  @override
+  String get setStylusSmoothingStandard => 'Standard';
+
+  @override
+  String get setStylusSmoothingStrong => 'Forte';
+
+  @override
   String get setStrokeContinuation => 'Continuazione tratto';
 
   @override

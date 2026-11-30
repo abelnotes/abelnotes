@@ -1312,6 +1312,18 @@ class AppLocalizationsPt extends AppLocalizations {
       'Reduz pequenas oscilações ao escrever com a caneta.';
 
   @override
+  String get setStylusSmoothingOff => 'Desligada';
+
+  @override
+  String get setStylusSmoothingLight => 'Leve';
+
+  @override
+  String get setStylusSmoothingStandard => 'Padrão';
+
+  @override
+  String get setStylusSmoothingStrong => 'Forte';
+
+  @override
   String get setStrokeContinuation => 'Continuação do traço';
 
   @override

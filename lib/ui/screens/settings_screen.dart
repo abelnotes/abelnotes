@@ -693,14 +693,18 @@ class _InputSection extends ConsumerWidget {
         _Row(
             title: l10n.setStylusSmoothing,
             sub: l10n.setStylusSmoothingSub,
-            control: Semantics(
-              label: l10n.setStylusSmoothing,
-              toggled: smoothing,
-              child: HwSwitch(
-                  value: smoothing,
-                  onChanged: (v) => ref
-                      .read(appSettingsProvider.notifier)
-                      .setStylusSmoothing(v)),
+            control: HwSegmented<StylusSmoothing>(
+              segments: [
+                HwSegment(StylusSmoothing.off, l10n.setStylusSmoothingOff),
+                HwSegment(StylusSmoothing.light, l10n.setStylusSmoothingLight),
+                HwSegment(
+                    StylusSmoothing.standard, l10n.setStylusSmoothingStandard),
+                HwSegment(StylusSmoothing.strong, l10n.setStylusSmoothingStrong),
+              ],
+              selected: smoothing,
+              onChanged: (v) => ref
+                  .read(appSettingsProvider.notifier)
+                  .setStylusSmoothing(v),
             )),
         _Row(
             title: l10n.setPressureThickness,

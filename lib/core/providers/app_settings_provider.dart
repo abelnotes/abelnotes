@@ -162,8 +162,8 @@ class AppSettings {
   /// Writing speed thins the pen stroke. Off, width follows pressure only.
   final bool speedWidth;
 
-  /// Reduces small sideways movements in newly drawn stylus strokes.
-  final bool stylusSmoothing;
+  /// Strength of lateral smoothing for newly drawn stylus strokes.
+  final StylusSmoothing stylusSmoothing;
 
   /// Stylus lifts shorter than a few ms continue the same stroke instead of
   /// starting a new one (sensor dropouts on iPad).
@@ -229,7 +229,7 @@ class AppSettings {
     this.stylusOnlyDrawing,
     this.pressureWidth = true,
     this.speedWidth = true,
-    this.stylusSmoothing = false,
+    this.stylusSmoothing = StylusSmoothing.off,
     this.strokeContinuation = true,
     this.pencilDoubleTap = true,
     this.fillRecognizedShapes = true,
@@ -278,7 +278,7 @@ class AppSettings {
     bool? stylusOnlyDrawing,
     bool? pressureWidth,
     bool? speedWidth,
-    bool? stylusSmoothing,
+    StylusSmoothing? stylusSmoothing,
     bool? strokeContinuation,
     bool? pencilDoubleTap,
     bool? fillRecognizedShapes,
@@ -429,7 +429,11 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         stylusOnlyDrawing: map['stylus_only_drawing'] as bool?,
         pressureWidth: map['pressure_width'] as bool? ?? true,
         speedWidth: map['speed_width'] as bool? ?? true,
-        stylusSmoothing: map['stylus_smoothing'] as bool? ?? false,
+        stylusSmoothing:
+            StylusSmoothing.values.asNameMap()[map['stylus_smoothing_strength']] ??
+                (map['stylus_smoothing'] == true
+                    ? StylusSmoothing.standard
+                    : StylusSmoothing.off),
         strokeContinuation: map['stroke_continuation'] as bool? ?? true,
         pencilDoubleTap: map['pencil_double_tap'] as bool? ?? true,
         fillRecognizedShapes: map['fill_shapes'] as bool? ?? true,
@@ -478,7 +482,9 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
           'stylus_only_drawing': state.stylusOnlyDrawing,
         'pressure_width': state.pressureWidth,
         'speed_width': state.speedWidth,
-        'stylus_smoothing': state.stylusSmoothing,
+        'stylus_smoothing_strength': state.stylusSmoothing.name,
+        // Builds with the original switch still understand this setting.
+        'stylus_smoothing': state.stylusSmoothing != StylusSmoothing.off,
         'stroke_continuation': state.strokeContinuation,
         'pencil_double_tap': state.pencilDoubleTap,
         'fill_shapes': state.fillRecognizedShapes,
@@ -576,7 +582,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     _persist();
   }
 
-  void setStylusSmoothing(bool v) {
+  void setStylusSmoothing(StylusSmoothing v) {
     state = state.copyWith(stylusSmoothing: v);
     _persist();
   }

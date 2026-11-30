@@ -1315,6 +1315,18 @@ class AppLocalizationsFr extends AppLocalizations {
       'Atténue les petits tremblements lorsque vous écrivez au stylet.';
 
   @override
+  String get setStylusSmoothingOff => 'Désactivé';
+
+  @override
+  String get setStylusSmoothingLight => 'Léger';
+
+  @override
+  String get setStylusSmoothingStandard => 'Standard';
+
+  @override
+  String get setStylusSmoothingStrong => 'Fort';
+
+  @override
   String get setStrokeContinuation => 'Continuité du trait';
 
   @override

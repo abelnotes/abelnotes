@@ -41,6 +41,8 @@ enum CanvasTool {
 
 enum EraserSize { small, medium, large }
 
+enum StylusSmoothing { off, light, standard, strong }
+
 double eraserSizeToRadius(EraserSize size) {
   switch (size) {
     case EraserSize.small: return 4.0;

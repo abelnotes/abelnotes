@@ -1510,11 +1510,13 @@ class EditorPointerController {
 
   void _startFreehandStroke(PointerEvent event, CanvasState state,
       Size canvasSize, Offset pagePos, double pressure) {
-    final smoothStylus = ref.read(appSettingsProvider).stylusSmoothing &&
-        (isPenEvent(event) || _linuxPenAsMouse(event));
+    final smoothing = isPenEvent(event) || _linuxPenAsMouse(event)
+        ? ref.read(appSettingsProvider).stylusSmoothing
+        : StylusSmoothing.off;
     activeStroke.start(pagePos, pressure,
         pageUnitsPerPx: _pageUnitsPerScreenPx(state, canvasSize),
-        stylusSmoothingScale: smoothStylus
+        stylusSmoothing: smoothing,
+        stylusSmoothingScale: smoothing != StylusSmoothing.off
             ? _pageUnitsPerScreenPx(state, canvasSize, includeSubpixel: true)
             : 0,
         integerCoords: _onIntegerPixels(event.position),

@@ -1279,6 +1279,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setStylusSmoothingSub => 'ペンで書くときの細かな線のブレを抑えます。';
 
   @override
+  String get setStylusSmoothingOff => 'オフ';
+
+  @override
+  String get setStylusSmoothingLight => '弱';
+
+  @override
+  String get setStylusSmoothingStandard => '標準';
+
+  @override
+  String get setStylusSmoothingStrong => '強';
+
+  @override
   String get setStrokeContinuation => '線の途切れを補正';
 
   @override
