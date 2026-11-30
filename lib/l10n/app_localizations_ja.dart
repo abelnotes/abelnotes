@@ -1291,6 +1291,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setStylusSmoothingStrong => '強';
 
   @override
+  String get setStylusFollow => 'ゆるやかな追従';
+
+  @override
+  String get setStylusFollowSub => 'インクがペン先を少し遅れて追いかけます。';
+
+  @override
   String get setStrokeContinuation => '線の途切れを補正';
 
   @override

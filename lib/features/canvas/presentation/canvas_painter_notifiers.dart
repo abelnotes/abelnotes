@@ -52,14 +52,16 @@ class ActiveStrokeNotifier extends ChangeNotifier {
   /// Page units per logical pixel for the optional stylus filter.
   double _stylusSmoothingScale = 0;
 
+  /// Length of the virtual tether in page units. Zero disables it for pens.
+  double _stylusTrailRadius = 0;
+
   /// Raw (unsmoothed) cursor position of the most recent [addPoint] call.
   /// With the lazy-brush model the emitted tip trails the cursor by the
   /// string radius; [snapshotForCommit] appends this position so the
   /// committed stroke ends where the user actually released.
   Offset? _lastRawPos;
 
-  /// True while the current stroke is driven by the lazy-brush (pulled
-  /// string) model — mouse/touchpad on desktop with a known screen scale.
+  /// True while the current stroke uses the trailing ink tip.
   bool _lazyBrush = false;
 
   /// True while every screen position of the current stroke has landed on
@@ -93,11 +95,14 @@ class ActiveStrokeNotifier extends ChangeNotifier {
 
   List<StrokePoint> get points => _points;
   bool get isActive => _active;
+  Offset? get followedStylusPosition =>
+      _stylusTrailRadius > 0 ? _lastRawPos : null;
 
   void start(Offset pos, double pressure,
       {double pageUnitsPerPx = 0,
       StylusSmoothing stylusSmoothing = StylusSmoothing.off,
-      double stylusSmoothingScale = 0,
+      bool stylusFollow = false,
+      double stylusPageUnitsPerPx = 0,
       bool integerCoords = false,
       Duration? eventTime}) {
     _points.clear();
@@ -107,12 +112,13 @@ class ActiveStrokeNotifier extends ChangeNotifier {
     _t0Event = eventTime;
     _lastEvent = eventTime;
     _pageUnitsPerPx = pageUnitsPerPx;
-    _stylusSmoothingScale = stylusSmoothingScale;
+    _stylusSmoothingScale = stylusPageUnitsPerPx;
     _stylusSmoothing =
-        stylusSmoothingScale > 0 ? stylusSmoothing : StylusSmoothing.off;
+        stylusPageUnitsPerPx > 0 ? stylusSmoothing : StylusSmoothing.off;
+    _stylusTrailRadius = stylusFollow ? 3.5 * stylusPageUnitsPerPx : 0;
     _integerCoords = integerCoords;
     _lastRawPos = pos;
-    _lazyBrush = false;
+    _lazyBrush = _stylusTrailRadius > 0;
     _isDesktop = !kIsWeb &&
         (io.Platform.isWindows || io.Platform.isMacOS || io.Platform.isLinux);
     // Devices without pressure (mouse, touchpad, plain touch) report 0.
@@ -125,6 +131,9 @@ class ActiveStrokeNotifier extends ChangeNotifier {
         .add(StrokePoint(x: pos.dx, y: pos.dy, pressure: p0, timestamp: _t0Ms));
     notifyListeners();
   }
+
+  /// Lift coordinates can be newer than the last move even at the same time.
+  void noteLiftPosition(Offset pos) => _lastRawPos = pos;
 
   /// A sample of this stroke carried sub-pixel precision: the input isn't
   /// quantized, so the integer-coordinate dejitter must stay off.
@@ -192,7 +201,24 @@ class ActiveStrokeNotifier extends ChangeNotifier {
     // that genuinely need heavier smoothing.
     final useDesktopHeavy = _isDesktop && _synthPressure;
 
-    if (useDesktopHeavy) {
+    var trailRadius = _stylusTrailRadius;
+    if (trailRadius == 0 && useDesktopHeavy) {
+      trailRadius = 3 * _pageUnitsPerPx;
+    }
+    if (trailRadius > 0 && _points.isNotEmpty) {
+      // A virtual string pulls the ink tip toward the pointer once taut.
+      // Measuring its length in screen pixels keeps the feel stable at any zoom.
+      _lazyBrush = true;
+      final last = _points.last;
+      final dx = pos.dx - last.x;
+      final dy = pos.dy - last.y;
+      final distance = sqrt(dx * dx + dy * dy);
+      if (distance <= trailRadius) return;
+      final pulled = (distance - trailRadius) / distance;
+      sx = last.x + dx * pulled;
+      sy = last.y + dy * pulled;
+      sp = last.pressure + (pressure - last.pressure) * pulled;
+    } else if (useDesktopHeavy) {
       // ── Desktop / mouse / tablet-as-mouse smoothing (velocity-adaptive) ──
       //
       // A fixed history-weighted window (the old 5-point average, current ≈
@@ -216,32 +242,7 @@ class ActiveStrokeNotifier extends ChangeNotifier {
       // any deliberate movement ramps to alpha == 1.0 (TRUE passthrough, no
       // extent loss) by ~3 page-units of travel. Wide/fast strokes therefore
       // keep their full reach; only near-still hand tremor is ironed out.
-      if (_pageUnitsPerPx > 0 && _points.isNotEmpty) {
-        // ── Lazy brush (pulled string) — Krita/Photoshop-style ──
-        // The emitted tip is dragged behind the cursor by a virtual
-        // string of ~3 screen px. Mouse coordinates are integer pixels
-        // (no sub-pixel source exists for WM_MOUSEMOVE), and the ±0.5 px
-        // quantization staircase — which zoomed out spans 1-2 page units
-        // and used to render as a LIVE wavy line — never exceeds the
-        // string length, so the tip simply does not react to it. An EMA
-        // only damps that noise; the dead zone removes it. Cost: the
-        // stroke trails the cursor by the radius (the committed tail is
-        // completed from `_lastRawPos` in [snapshotForCommit]) and
-        // corners round by ≤ ~3 px — the same trade Photoshop's
-        // "smoothing" makes. The radius lives in SCREEN px, so fine
-        // detail at high zoom is untouched.
-        _lazyBrush = true;
-        final last = _points.last;
-        final ddx = pos.dx - last.x;
-        final ddy = pos.dy - last.y;
-        final dist = sqrt(ddx * ddx + ddy * ddy);
-        final r = 3.0 * _pageUnitsPerPx;
-        if (dist <= r) return; // inside the dead zone: the brush stays put
-        final k = (dist - r) / dist;
-        sx = last.x + ddx * k;
-        sy = last.y + ddy * k;
-        sp = last.pressure + (pressure - last.pressure) * k;
-      } else if (_points.isNotEmpty) {
+      if (_points.isNotEmpty) {
         // Screen scale unknown — fall back to the velocity-adaptive EMA.
         final last = _points.last;
         final ddx = pos.dx - last.x;

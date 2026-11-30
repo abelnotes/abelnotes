@@ -351,6 +351,8 @@
   "setStylusSmoothingLight": "Suave",
   "setStylusSmoothingStandard": "Normal",
   "setStylusSmoothingStrong": "Fuerte",
+  "setStylusFollow": "Seguimiento suave del lápiz",
+  "setStylusFollowSub": "La tinta sigue la punta del lápiz a corta distancia.",
   "setStrokeContinuation": "Continuación del trazo",
   "setStrokeContinuationSub": "Compensa breves interrupciones del sensor (p. ej., el punto de la i)",
   "setPencilDoubleTap": "Doble toque del Pencil",

@@ -1510,13 +1510,15 @@ class EditorPointerController {
 
   void _startFreehandStroke(PointerEvent event, CanvasState state,
       Size canvasSize, Offset pagePos, double pressure) {
-    final smoothing = isPenEvent(event) || _linuxPenAsMouse(event)
-        ? ref.read(appSettingsProvider).stylusSmoothing
-        : StylusSmoothing.off;
+    final isStylus = isPenEvent(event) || _linuxPenAsMouse(event);
+    final settings = ref.read(appSettingsProvider);
+    final smoothing = isStylus ? settings.stylusSmoothing : StylusSmoothing.off;
+    final follow = isStylus && settings.stylusFollow;
     activeStroke.start(pagePos, pressure,
         pageUnitsPerPx: _pageUnitsPerScreenPx(state, canvasSize),
         stylusSmoothing: smoothing,
-        stylusSmoothingScale: smoothing != StylusSmoothing.off
+        stylusFollow: follow,
+        stylusPageUnitsPerPx: follow || smoothing != StylusSmoothing.off
             ? _pageUnitsPerScreenPx(state, canvasSize, includeSubpixel: true)
             : 0,
         integerCoords: _onIntegerPixels(event.position),
@@ -1537,7 +1539,7 @@ class EditorPointerController {
   /// pixels while operating on page coordinates.
   ///
   /// The quantization filter skips the native sub-pixel stream. The optional
-  /// stylus filter still needs the screen scale for those samples.
+  /// stylus features still need the screen scale for those samples.
   double _pageUnitsPerScreenPx(CanvasState state, Size canvasSize,
       {bool includeSubpixel = false}) {
     if (!includeSubpixel && WindowsPenSubpixel.latestFresh() != null) return 0;
@@ -1753,12 +1755,13 @@ class EditorPointerController {
         final notifierPts = activeStroke.points;
         if (notifierPts.isNotEmpty) {
           final last = notifierPts.last;
-          final ddx = pagePos.dx - last.x;
-          final ddy = pagePos.dy - last.y;
+          final tip =
+              activeStroke.followedStylusPosition ?? Offset(last.x, last.y);
+          final delta = pagePos - tip;
           // 12 page-units ≈ 24 screen-px at default 2× zoom — well above
           // any realistic Apple Pencil sample dropout but short enough to
           // catch unintended re-strokes nearby.
-          if (ddx * ddx + ddy * ddy > 12 * 12) {
+          if (delta.distanceSquared > 12 * 12) {
             final keptPts = activeStroke.snapshotForCommit();
             activeStroke.clear();
             ref.read(canvasProvider.notifier).commitAndEndStroke(keptPts);
@@ -2046,19 +2049,25 @@ class EditorPointerController {
       // would be a regression.
       final isPen = event.kind == PointerDeviceKind.stylus ||
           event.kind == PointerDeviceKind.invertedStylus;
-      // Web: the browser samples the pen far more sparsely than iPadOS
+      // Finish a trailing tip at the lift position, even if its timestamp
+      // matches the last move. Otherwise, on web, feed the lift into the
+      // normal filter: the browser samples the pen more sparsely than iPadOS
       // does natively (Safari: one move per frame at best), and the lift
       // position is never fed in as a point. On a fast stroke that drops
       // its whole last segment, so a quick "I" shrinks to a stub or a
       // dot. End the stroke where the pen actually left the glass. (UP
       // carries no pressure in the browser — reuse the last sample's.)
-      if (isPen && kIsWeb) {
+      final followsStylus = activeStroke.followedStylusPosition != null;
+      if (followsStylus || (isPen && kIsWeb)) {
         final live = ref.read(canvasProvider);
         if (live != null) {
-          activeStroke.addPoint(
-              toPageCoords(event.localPosition, live, lastCanvasSize),
-              activeStroke.points.last.pressure,
-              eventTime: event.timeStamp);
+          final lift = toPageCoords(event.localPosition, live, lastCanvasSize);
+          if (followsStylus) {
+            activeStroke.noteLiftPosition(lift);
+          } else {
+            activeStroke.addPoint(lift, activeStroke.points.last.pressure,
+                eventTime: event.timeStamp);
+          }
         }
       }
       if (isPen && ref.read(appSettingsProvider).strokeContinuation) {

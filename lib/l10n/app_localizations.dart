@@ -2216,6 +2216,18 @@ abstract class AppLocalizations {
   /// **'Forte'**
   String get setStylusSmoothingStrong;
 
+  /// No description provided for @setStylusFollow.
+  ///
+  /// In it, this message translates to:
+  /// **'Tratto a inseguimento'**
+  String get setStylusFollow;
+
+  /// No description provided for @setStylusFollowSub.
+  ///
+  /// In it, this message translates to:
+  /// **'L’inchiostro segue la punta dello stilo a breve distanza.'**
+  String get setStylusFollowSub;
+
   /// No description provided for @setStrokeContinuation.
   ///
   /// In it, this message translates to:

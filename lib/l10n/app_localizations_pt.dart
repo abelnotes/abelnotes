@@ -1324,6 +1324,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get setStylusSmoothingStrong => 'Forte';
 
   @override
+  String get setStylusFollow => 'Acompanhamento suave da caneta';
+
+  @override
+  String get setStylusFollowSub =>
+      'A tinta segue a ponta da caneta a uma curta distância.';
+
+  @override
   String get setStrokeContinuation => 'Continuação do traço';
 
   @override

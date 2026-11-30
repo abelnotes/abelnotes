@@ -351,6 +351,8 @@
   "setStylusSmoothingLight": "Leicht",
   "setStylusSmoothingStandard": "Standard",
   "setStylusSmoothingStrong": "Stark",
+  "setStylusFollow": "Sanfte Stiftführung",
+  "setStylusFollowSub": "Die Tinte folgt der Stiftspitze mit etwas Abstand.",
   "setStrokeContinuation": "Strichfortsetzung",
   "setStrokeContinuationSub": "Gleicht kurze Aussetzer des Sensors aus (z. B. beim i-Punkt)",
   "setPencilDoubleTap": "Pencil-Doppeltippen",

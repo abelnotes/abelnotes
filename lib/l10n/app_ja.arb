@@ -351,6 +351,8 @@
   "setStylusSmoothingLight": "弱",
   "setStylusSmoothingStandard": "標準",
   "setStylusSmoothingStrong": "強",
+  "setStylusFollow": "ゆるやかな追従",
+  "setStylusFollowSub": "インクがペン先を少し遅れて追いかけます。",
   "setStrokeContinuation": "線の途切れを補正",
   "setStrokeContinuationSub": "センサーが一瞬入力を見失ったときに線をつなぎます（例：小文字の i の点）。",
   "setPencilDoubleTap": "Apple Pencilのダブルタップ",

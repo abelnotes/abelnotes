@@ -165,6 +165,9 @@ class AppSettings {
   /// Strength of lateral smoothing for newly drawn stylus strokes.
   final StylusSmoothing stylusSmoothing;
 
+  /// Lets the ink tip trail the stylus by a short distance while drawing.
+  final bool stylusFollow;
+
   /// Stylus lifts shorter than a few ms continue the same stroke instead of
   /// starting a new one (sensor dropouts on iPad).
   final bool strokeContinuation;
@@ -230,6 +233,7 @@ class AppSettings {
     this.pressureWidth = true,
     this.speedWidth = true,
     this.stylusSmoothing = StylusSmoothing.off,
+    this.stylusFollow = false,
     this.strokeContinuation = true,
     this.pencilDoubleTap = true,
     this.fillRecognizedShapes = true,
@@ -279,6 +283,7 @@ class AppSettings {
     bool? pressureWidth,
     bool? speedWidth,
     StylusSmoothing? stylusSmoothing,
+    bool? stylusFollow,
     bool? strokeContinuation,
     bool? pencilDoubleTap,
     bool? fillRecognizedShapes,
@@ -315,6 +320,7 @@ class AppSettings {
         pressureWidth: pressureWidth ?? this.pressureWidth,
         speedWidth: speedWidth ?? this.speedWidth,
         stylusSmoothing: stylusSmoothing ?? this.stylusSmoothing,
+        stylusFollow: stylusFollow ?? this.stylusFollow,
         strokeContinuation: strokeContinuation ?? this.strokeContinuation,
         pencilDoubleTap: pencilDoubleTap ?? this.pencilDoubleTap,
         fillRecognizedShapes: fillRecognizedShapes ?? this.fillRecognizedShapes,
@@ -434,6 +440,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
                 (map['stylus_smoothing'] == true
                     ? StylusSmoothing.standard
                     : StylusSmoothing.off),
+        stylusFollow: map['stylus_follow'] == true,
         strokeContinuation: map['stroke_continuation'] as bool? ?? true,
         pencilDoubleTap: map['pencil_double_tap'] as bool? ?? true,
         fillRecognizedShapes: map['fill_shapes'] as bool? ?? true,
@@ -485,6 +492,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         'stylus_smoothing_strength': state.stylusSmoothing.name,
         // Builds with the original switch still understand this setting.
         'stylus_smoothing': state.stylusSmoothing != StylusSmoothing.off,
+        'stylus_follow': state.stylusFollow,
         'stroke_continuation': state.strokeContinuation,
         'pencil_double_tap': state.pencilDoubleTap,
         'fill_shapes': state.fillRecognizedShapes,
@@ -584,6 +592,11 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
 
   void setStylusSmoothing(StylusSmoothing v) {
     state = state.copyWith(stylusSmoothing: v);
+    _persist();
+  }
+
+  void setStylusFollow(bool v) {
+    state = state.copyWith(stylusFollow: v);
     _persist();
   }
 

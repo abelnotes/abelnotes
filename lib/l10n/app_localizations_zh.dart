@@ -1294,6 +1294,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setStylusSmoothingStrong => '强';
 
   @override
+  String get setStylusFollow => '柔和跟随';
+
+  @override
+  String get setStylusFollowSub => '笔迹会跟在笔尖后方一小段距离。';
+
+  @override
   String get setStrokeContinuation => '笔画续接';
 
   @override

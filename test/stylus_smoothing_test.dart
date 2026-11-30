@@ -6,11 +6,49 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('the ink follows the pen by the same screen distance at each zoom', () {
+    final stroke = ActiveStrokeNotifier();
+    addTearDown(stroke.dispose);
+    for (final scale in [0.5, 2.0]) {
+      stroke.start(Offset.zero, 0.5,
+          stylusSmoothing: StylusSmoothing.standard,
+          stylusFollow: true,
+          stylusPageUnitsPerPx: scale);
+
+      stroke.addPoint(Offset(2 * scale, 0), 0.5);
+      expect(stroke.displayPoints, hasLength(1));
+      stroke.addPoint(Offset(15 * scale, 0), 0.7);
+      expect(stroke.displayPoints.last.x / scale, closeTo(11.5, 1e-9));
+      stroke.addPoint(Offset(15 * scale, 10 * scale), 0.7);
+      final ink = stroke.displayPoints.last;
+      final pen = stroke.followedStylusPosition!;
+      expect((pen - Offset(ink.x, ink.y)).distance / scale, closeTo(3.5, 1e-9));
+      expect(ink.x, lessThan(pen.dx));
+      expect(stroke.snapshotForCommit().last.x, pen.dx);
+      expect(stroke.snapshotForCommit().last.y, pen.dy);
+    }
+  });
+
+  test('taps and strokes shorter than the trailing distance survive lift', () {
+    final stroke = ActiveStrokeNotifier()
+      ..start(Offset.zero, 0.5, stylusFollow: true, stylusPageUnitsPerPx: 1);
+    addTearDown(stroke.dispose);
+
+    expect(stroke.snapshotForCommit(), hasLength(1));
+    stroke.addPoint(const Offset(1, 0), 0.5);
+    expect(stroke.displayPoints, hasLength(1));
+    stroke.noteLiftPosition(const Offset(2, 0));
+    final saved = stroke.snapshotForCommit();
+    expect(saved, hasLength(2));
+    expect(saved.last.x, 2);
+    expect(saved.last.pressure, 0.5);
+  });
+
   test('smooths lateral jitter while keeping the endpoints and sample data',
       () {
     final stroke = ActiveStrokeNotifier()
       ..start(Offset.zero, 0.5,
-          stylusSmoothing: StylusSmoothing.standard, stylusSmoothingScale: 1);
+          stylusSmoothing: StylusSmoothing.standard, stylusPageUnitsPerPx: 1);
     addTearDown(stroke.dispose);
 
     for (var i = 1; i <= 20; i++) {
@@ -32,7 +70,7 @@ void main() {
   test('keeps short taps and right-angle corners intact', () {
     final stroke = ActiveStrokeNotifier()
       ..start(Offset.zero, 0.5,
-          stylusSmoothing: StylusSmoothing.strong, stylusSmoothingScale: 1);
+          stylusSmoothing: StylusSmoothing.strong, stylusPageUnitsPerPx: 1);
     addTearDown(stroke.dispose);
 
     expect(stroke.snapshotForCommit(), stroke.points);
@@ -55,7 +93,7 @@ void main() {
     for (final entry in caps.entries) {
       for (final scale in [0.5, 2.0]) {
         stroke.start(Offset.zero, 0.5,
-            stylusSmoothing: entry.key, stylusSmoothingScale: scale);
+            stylusSmoothing: entry.key, stylusPageUnitsPerPx: scale);
         stroke.addPoint(const Offset(14, 8) * scale, 0.5);
         stroke.addPoint(const Offset(28, 0) * scale, 0.5);
 
@@ -74,7 +112,7 @@ void main() {
       ..start(Offset.zero, 0.5,
           pageUnitsPerPx: 1,
           stylusSmoothing: StylusSmoothing.strong,
-          stylusSmoothingScale: 1,
+          stylusPageUnitsPerPx: 1,
           integerCoords: true);
     addTearDown(stroke.dispose);
 
@@ -121,5 +159,24 @@ void main() {
       await settings.ready;
       expect(settings.state.stylusSmoothing, StylusSmoothing.off);
     }
+  });
+
+  test('stylus follow is off in older settings and persists independently',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'app_settings_v1': '{"stylus_smoothing_strength":"strong"}',
+    });
+    final settings = AppSettingsNotifier();
+    addTearDown(settings.dispose);
+    await settings.ready;
+    expect(settings.state.stylusFollow, isFalse);
+    settings.setStylusFollow(true);
+    await Future<void>.delayed(Duration.zero);
+
+    final restarted = AppSettingsNotifier();
+    addTearDown(restarted.dispose);
+    await restarted.ready;
+    expect(restarted.state.stylusFollow, isTrue);
+    expect(restarted.state.stylusSmoothing, StylusSmoothing.strong);
   });
 }

@@ -351,6 +351,8 @@
   "setStylusSmoothingLight": "Light",
   "setStylusSmoothingStandard": "Standard",
   "setStylusSmoothingStrong": "Strong",
+  "setStylusFollow": "Gentle pen follow",
+  "setStylusFollowSub": "Ink follows a short distance behind the pen tip.",
   "setStrokeContinuation": "Stroke continuation",
   "setStrokeContinuationSub": "Compensates for brief sensor interruptions (e.g. the dot of an i)",
   "setPencilDoubleTap": "Pencil double-tap",

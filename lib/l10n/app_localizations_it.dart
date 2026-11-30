@@ -1327,6 +1327,13 @@ class AppLocalizationsIt extends AppLocalizations {
   String get setStylusSmoothingStrong => 'Forte';
 
   @override
+  String get setStylusFollow => 'Tratto a inseguimento';
+
+  @override
+  String get setStylusFollowSub =>
+      'L’inchiostro segue la punta dello stilo a breve distanza.';
+
+  @override
   String get setStrokeContinuation => 'Continuazione tratto';
 
   @override

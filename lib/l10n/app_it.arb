@@ -1092,6 +1092,8 @@
   "setStylusSmoothingLight": "Leggero",
   "setStylusSmoothingStandard": "Standard",
   "setStylusSmoothingStrong": "Forte",
+  "setStylusFollow": "Tratto a inseguimento",
+  "setStylusFollowSub": "L’inchiostro segue la punta dello stilo a breve distanza.",
   "setStrokeContinuation": "Continuazione tratto",
   "@setStrokeContinuation": {},
   "setStrokeContinuationSub": "Compensa brevi interruzioni del sensore (es. punto della i)",

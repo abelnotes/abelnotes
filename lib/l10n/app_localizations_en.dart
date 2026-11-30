@@ -1323,6 +1323,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setStylusSmoothingStrong => 'Strong';
 
   @override
+  String get setStylusFollow => 'Gentle pen follow';
+
+  @override
+  String get setStylusFollowSub =>
+      'Ink follows a short distance behind the pen tip.';
+
+  @override
   String get setStrokeContinuation => 'Stroke continuation';
 
   @override

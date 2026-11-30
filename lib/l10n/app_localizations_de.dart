@@ -1328,6 +1328,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get setStylusSmoothingStrong => 'Stark';
 
   @override
+  String get setStylusFollow => 'Sanfte Stiftführung';
+
+  @override
+  String get setStylusFollowSub =>
+      'Die Tinte folgt der Stiftspitze mit etwas Abstand.';
+
+  @override
   String get setStrokeContinuation => 'Strichfortsetzung';
 
   @override

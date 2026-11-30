@@ -351,6 +351,8 @@
   "setStylusSmoothingLight": "弱",
   "setStylusSmoothingStandard": "标准",
   "setStylusSmoothingStrong": "强",
+  "setStylusFollow": "柔和跟随",
+  "setStylusFollowSub": "笔迹会跟在笔尖后方一小段距离。",
   "setStrokeContinuation": "笔画续接",
   "setStrokeContinuationSub": "弥补传感器的短暂中断（例如写 i 上面那一点）",
   "setPencilDoubleTap": "Pencil 轻点两下",

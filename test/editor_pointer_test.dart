@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
+import 'package:abelnotes/features/canvas/data/render_engine.dart';
 import 'package:abelnotes/shared/models/ncnote_format.dart';
 
 import 'support/editor_harness.dart';
@@ -62,7 +63,8 @@ class Ptr {
         ms);
   }
 
-  Future<void> up({int ms = 50}) async {
+  Future<void> up({int ms = 50, Offset? at}) async {
+    pos = at ?? pos;
     isDown = false;
     await _send(PointerUpEvent(pointer: id, kind: kind, position: pos), ms);
   }
@@ -154,6 +156,28 @@ void main() {
       expect(penStandard, lessThan(penLight));
       expect(penStrong, lessThan(penStandard));
       expect(touchStrong, closeTo(touchOff, 1e-9));
+    });
+
+    testEditor('the live ink trails a stylus, then reaches its lift position',
+        (h) async {
+      h.container.read(appSettingsProvider.notifier).setStylusFollow(true);
+      final pen = Ptr(h, PointerDeviceKind.stylus, 1);
+      final start = h.canvasCenter - const Offset(60, 0);
+      await pen.down(start);
+      await pen.move(start + const Offset(80, 0));
+
+      final painter = h.tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((paint) => paint.painter)
+          .whereType<CanvasRenderEngine>()
+          .firstWhere((engine) => engine.activeStrokeGetter != null);
+      final live = painter.activeStrokeGetter!()!;
+      final liveSpan = live.last.x - live.first.x;
+
+      await pen.up(at: start + const Offset(100, 0));
+      final saved = strokes(h).single.data.points;
+      final savedSpan = saved.last.x - saved.first.x;
+      expect(liveSpan / savedSpan, closeTo((80 - 3.5) / 100, 1e-6));
     });
 
     testEditor('the stylus commit is deferred a few ms, then lands once', (h) async {
