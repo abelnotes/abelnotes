@@ -1334,11 +1334,17 @@ class AppLocalizationsEs extends AppLocalizations {
       'La tinta sigue la punta del lápiz a corta distancia.';
 
   @override
-  String get setStrokeContinuation => 'Continuación del trazo';
+  String get setStrokeFinish => 'Espera al terminar el trazo';
 
   @override
-  String get setStrokeContinuationSub =>
-      'Compensa breves interrupciones del sensor (p. ej., el punto de la i)';
+  String get setStrokeFinishSub =>
+      'Tiempo de espera al levantar el lápiz. La espera ayuda a cubrir breves interrupciones de la entrada.';
+
+  @override
+  String get setStrokeFinishNow => 'Inmediata';
+
+  @override
+  String get setStrokeFinishShort => 'Corta';
 
   @override
   String get setPencilDoubleTap => 'Doble toque del Pencil';

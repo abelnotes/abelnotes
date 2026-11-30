@@ -76,7 +76,7 @@ class EditorPointerController {
         // Provider may already be disposed; swallow.
       }
       deferredCommitPoints = null;
-      deferredCommitAt = null;
+      deferredCommitUntil = null;
       deferredCommitLastScreenPos = null;
     }
   }
@@ -168,11 +168,8 @@ class EditorPointerController {
   String _lastStrokeEndReason = 'never';
 
   // ── Deferred stylus commit (iPad spurious Up→Down protection) ──
-  // On stylus PointerUp we hold the points for [_deferStylusMs] ms instead
-  // of committing immediately. If a fresh stylus PointerDown arrives in
-  // that window close in space (<= [_deferStylusPx] screen px) and time,
-  // we resume the same stroke — preventing the visible mid-letter break
-  // caused by Apple Pencil sample dropouts / iOS pointer rebatching.
+  // On stylus PointerUp the selected finish delay lets a nearby PointerDown
+  // resume the same stroke after a brief contact dropout.
   //
   // Tuning rationale:
   //   * Hardware spurious Up→Down has dist ≈ 0–3 logical px (the pen does
@@ -186,11 +183,10 @@ class EditorPointerController {
   //     line stretching from the old end-point to where they actually
   //     wrote. Tightened to 50 ms / 4 px — still well above any real
   //     hardware glitch but no longer captures intentional re-strokes.
-  static const int _deferStylusMs = 50;
   static const double _deferStylusPx = 4.0;
   Timer? deferredCommitTimer;
   List<StrokePoint>? deferredCommitPoints;
-  DateTime? deferredCommitAt;
+  DateTime? deferredCommitUntil;
   Offset? deferredCommitLastScreenPos;
 
   /// True for the very next pointer-move after a "continuation" decision —
@@ -378,7 +374,7 @@ class EditorPointerController {
     final pts = deferredCommitPoints;
     if (pts == null) return;
     deferredCommitPoints = null;
-    deferredCommitAt = null;
+    deferredCommitUntil = null;
     deferredCommitLastScreenPos = null;
     deferredCommitTimer?.cancel();
     deferredCommitTimer = null;
@@ -1104,20 +1100,21 @@ class EditorPointerController {
       // iPad / Apple Pencil produces visible mid-letter breaks because
       // the OS occasionally emits a spurious UP+DOWN pair (sample
       // dropout / pressure threshold / pointer rebatching).
-      final deferredPts = deferredCommitPoints;
-      if (deferredPts != null && deferredCommitAt != null && deferredCommitLastScreenPos != null) {
-        final defGapMs = now.difference(deferredCommitAt!).inMilliseconds;
-        final defDist = (event.position - deferredCommitLastScreenPos!).distance;
-        if (defGapMs < _deferStylusMs && defDist < _deferStylusPx) {
+      final until = deferredCommitUntil;
+      final liftPosition = deferredCommitLastScreenPos;
+      if (deferredCommitPoints != null && until != null && liftPosition != null) {
+        final defDist = (event.position - liftPosition).distance;
+        if (now.isBefore(until) && defDist < _deferStylusPx) {
           deferredCommitTimer?.cancel();
           deferredCommitTimer = null;
           deferredCommitPoints = null;
-          deferredCommitAt = null;
+          deferredCommitUntil = null;
           deferredCommitLastScreenPos = null;
           _justContinuedFromDefer = true;
           _strokeDbg(
             'CONTINUATION p=${event.pointer} '
-            'gap=${defGapMs}ms dist=${defDist.toStringAsFixed(1)}px '
+            'remaining=${until.difference(now).inMilliseconds}ms '
+            'dist=${defDist.toStringAsFixed(1)}px '
             'liveStrokePts=${activeStroke.points.length}',
           );
           stylusDown = true;
@@ -2032,8 +2029,8 @@ class EditorPointerController {
     if (activeStroke.isActive && activeStroke.points.isNotEmpty) {
       // ── Stroke break defense ──
       //
-      // For stylus (Apple Pencil on iPad), defer the commit by
-      // _deferStylusMs. iPad/Apple Pencil occasionally emits a spurious
+      // For stylus, defer the commit by the user's selected finish delay.
+      // iPad/Apple Pencil occasionally emits a spurious
       // PointerUp followed by a PointerDown while the user has not
       // actually lifted the pen. Without defer, each segment would be
       // committed as a separate stroke and the user sees a mid-letter
@@ -2070,20 +2067,20 @@ class EditorPointerController {
           }
         }
       }
-      if (isPen && ref.read(appSettingsProvider).strokeContinuation) {
+      final finishDelay = isPen
+          ? ref.read(appSettingsProvider).strokeFinish.delay
+          : Duration.zero;
+      if (finishDelay > Duration.zero) {
         // Snapshot points (notifier stays active so the rendered live
         // stroke remains on screen during the defer window). The
         // snapshot is the dequantized commit copy — the pen fallback
         // path benefits from the same refit as the mouse (no-op when
         // sub-pixel data was in use).
         deferredCommitPoints = activeStroke.snapshotForCommit();
-        deferredCommitAt = DateTime.now();
+        deferredCommitUntil = DateTime.now().add(finishDelay);
         deferredCommitLastScreenPos = event.position;
         deferredCommitTimer?.cancel();
-        deferredCommitTimer = Timer(
-          const Duration(milliseconds: _deferStylusMs),
-          flushDeferredCommit,
-        );
+        deferredCommitTimer = Timer(finishDelay, flushDeferredCommit);
       } else {
         final points = activeStroke.snapshotForCommit();
         // Plain-mouse "dot" suppression: a click that doesn't move (the

@@ -180,18 +180,29 @@ void main() {
       expect(liveSpan / savedSpan, closeTo((80 - 3.5) / 100, 1e-6));
     });
 
-    testEditor('the stylus commit is deferred a few ms, then lands once', (h) async {
-      final pen = Ptr(h, PointerDeviceKind.stylus, 1);
-      await pen.down(h.canvasCenter);
-      await pen.run(12);
-      await pen.up(ms: 10);
-      expect(h.strokeCount, 0, reason: 'held back for the iPad up/down glitch');
-      await h.tester.pump(const Duration(milliseconds: 100));
-      expect(h.strokeCount, 1);
-    });
+    for (final finish in StrokeFinish.values) {
+      testEditor('the ${finish.name} finish commits at its selected time',
+          (h) async {
+        h.container.read(appSettingsProvider.notifier)
+          ..setStylusFollow(true)
+          ..setStrokeFinish(finish);
+        final pen = Ptr(h, PointerDeviceKind.stylus, 1);
+        await pen.down(h.canvasCenter);
+        await pen.run(12);
+        await pen.up(ms: 0);
+        if (finish.delay > Duration.zero) {
+          const tick = Duration(milliseconds: 1);
+          await h.tester.pump(finish.delay - tick);
+          expect(h.strokeCount, 0);
+          await h.tester.pump(tick);
+        }
+        expect(h.strokeCount, 1);
+      });
+    }
 
-    testEditor('a stylus down right after an up, at the same spot, continues the stroke',
+    testEditor('a stylus down right after an up can resume during a short wait',
         (h) async {
+      h.container.read(appSettingsProvider.notifier).setStrokeFinish(StrokeFinish.short);
       final c = h.canvasCenter;
       final pen = Ptr(h, PointerDeviceKind.stylus, 1);
       await pen.down(c);
@@ -215,15 +226,6 @@ void main() {
       await pen.run(8);
       await pen.up();
       expect(h.strokeCount, 2);
-    });
-
-    testEditor('with stroke continuation off the stylus commits on lift', (h) async {
-      h.container.read(appSettingsProvider.notifier).setStrokeContinuation(false);
-      final pen = Ptr(h, PointerDeviceKind.stylus, 1);
-      await pen.down(h.canvasCenter);
-      await pen.run(12);
-      await pen.up(ms: 0);
-      expect(h.strokeCount, 1);
     });
 
     testEditor('the stylus erases a stroke it crosses with the stroke eraser', (h) async {

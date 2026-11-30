@@ -1300,10 +1300,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setStylusFollowSub => '笔迹会跟在笔尖后方一小段距离。';
 
   @override
-  String get setStrokeContinuation => '笔画续接';
+  String get setStrokeFinish => '收笔等待时间';
 
   @override
-  String get setStrokeContinuationSub => '弥补传感器的短暂中断（例如写 i 上面那一点）';
+  String get setStrokeFinishSub => '提笔后等待多久再结束笔画。短暂等待有助于续接一瞬间中断的输入。';
+
+  @override
+  String get setStrokeFinishNow => '立即';
+
+  @override
+  String get setStrokeFinishShort => '较短';
 
   @override
   String get setPencilDoubleTap => 'Pencil 轻点两下';

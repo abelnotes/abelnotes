@@ -1331,11 +1331,17 @@ class AppLocalizationsPt extends AppLocalizations {
       'A tinta segue a ponta da caneta a uma curta distância.';
 
   @override
-  String get setStrokeContinuation => 'Continuação do traço';
+  String get setStrokeFinish => 'Espera ao finalizar o traço';
 
   @override
-  String get setStrokeContinuationSub =>
-      'Compensa interrupções breves do sensor (ex.: o ponto do i)';
+  String get setStrokeFinishSub =>
+      'Tempo de espera depois de levantar a caneta. A espera ajuda a compensar breves interrupções do sinal.';
+
+  @override
+  String get setStrokeFinishNow => 'Imediata';
+
+  @override
+  String get setStrokeFinishShort => 'Curta';
 
   @override
   String get setPencilDoubleTap => 'Toque duplo no Pencil';

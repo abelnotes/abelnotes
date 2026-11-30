@@ -1334,11 +1334,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'L’encre suit la pointe du stylet à une courte distance.';
 
   @override
-  String get setStrokeContinuation => 'Continuité du trait';
+  String get setStrokeFinish => 'Délai de fin du trait';
 
   @override
-  String get setStrokeContinuationSub =>
-      'Compense de brèves interruptions du capteur (par ex. le point du i)';
+  String get setStrokeFinishSub =>
+      'Temps d’attente après avoir levé le stylet. L’attente compense les brèves coupures du signal.';
+
+  @override
+  String get setStrokeFinishNow => 'Immédiat';
+
+  @override
+  String get setStrokeFinishShort => 'Court';
 
   @override
   String get setPencilDoubleTap => 'Double-touche Pencil';

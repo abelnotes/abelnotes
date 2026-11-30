@@ -1335,11 +1335,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Tinte folgt der Stiftspitze mit etwas Abstand.';
 
   @override
-  String get setStrokeContinuation => 'Strichfortsetzung';
+  String get setStrokeFinish => 'Strichende';
 
   @override
-  String get setStrokeContinuationSub =>
-      'Gleicht kurze Aussetzer des Sensors aus (z. B. beim i-Punkt)';
+  String get setStrokeFinishSub =>
+      'Wartezeit nach dem Abheben des Stifts. Eine Wartezeit kann kurze Eingabeaussetzer überbrücken.';
+
+  @override
+  String get setStrokeFinishNow => 'Sofort';
+
+  @override
+  String get setStrokeFinishShort => 'Kurz';
 
   @override
   String get setPencilDoubleTap => 'Pencil-Doppeltippen';

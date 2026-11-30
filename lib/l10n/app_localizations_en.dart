@@ -1330,11 +1330,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Ink follows a short distance behind the pen tip.';
 
   @override
-  String get setStrokeContinuation => 'Stroke continuation';
+  String get setStrokeFinish => 'Stroke finish delay';
 
   @override
-  String get setStrokeContinuationSub =>
-      'Compensates for brief sensor interruptions (e.g. the dot of an i)';
+  String get setStrokeFinishSub =>
+      'How long to wait after lifting the pen. Waiting helps bridge brief input dropouts.';
+
+  @override
+  String get setStrokeFinishNow => 'Instant';
+
+  @override
+  String get setStrokeFinishShort => 'Short';
 
   @override
   String get setPencilDoubleTap => 'Pencil double-tap';

@@ -43,6 +43,15 @@ enum EraserSize { small, medium, large }
 
 enum StylusSmoothing { off, light, standard, strong }
 
+enum StrokeFinish {
+  immediate(Duration.zero),
+  short(Duration(milliseconds: 20)),
+  standard(Duration(milliseconds: 50));
+
+  final Duration delay;
+  const StrokeFinish(this.delay);
+}
+
 double eraserSizeToRadius(EraserSize size) {
   switch (size) {
     case EraserSize.small: return 4.0;

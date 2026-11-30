@@ -2228,17 +2228,29 @@ abstract class AppLocalizations {
   /// **'L’inchiostro segue la punta dello stilo a breve distanza.'**
   String get setStylusFollowSub;
 
-  /// No description provided for @setStrokeContinuation.
+  /// No description provided for @setStrokeFinish.
   ///
   /// In it, this message translates to:
-  /// **'Continuazione tratto'**
-  String get setStrokeContinuation;
+  /// **'Attesa a fine tratto'**
+  String get setStrokeFinish;
 
-  /// No description provided for @setStrokeContinuationSub.
+  /// No description provided for @setStrokeFinishSub.
   ///
   /// In it, this message translates to:
-  /// **'Compensa brevi interruzioni del sensore (es. punto della i)'**
-  String get setStrokeContinuationSub;
+  /// **'Tempo di attesa dopo aver sollevato lo stilo. Una breve attesa compensa le interruzioni dell’input.'**
+  String get setStrokeFinishSub;
+
+  /// No description provided for @setStrokeFinishNow.
+  ///
+  /// In it, this message translates to:
+  /// **'Subito'**
+  String get setStrokeFinishNow;
+
+  /// No description provided for @setStrokeFinishShort.
+  ///
+  /// In it, this message translates to:
+  /// **'Breve'**
+  String get setStrokeFinishShort;
 
   /// No description provided for @setPencilDoubleTap.
   ///

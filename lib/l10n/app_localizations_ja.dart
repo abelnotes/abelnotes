@@ -1297,11 +1297,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setStylusFollowSub => 'インクがペン先を少し遅れて追いかけます。';
 
   @override
-  String get setStrokeContinuation => '線の途切れを補正';
+  String get setStrokeFinish => '書き終わりの待ち時間';
 
   @override
-  String get setStrokeContinuationSub =>
-      'センサーが一瞬入力を見失ったときに線をつなぎます（例：小文字の i の点）。';
+  String get setStrokeFinishSub =>
+      'ペンを離してから線を確定するまでの時間です。待ち時間があると、ペン入力が一瞬途切れても線をつなげます。';
+
+  @override
+  String get setStrokeFinishNow => 'すぐ';
+
+  @override
+  String get setStrokeFinishShort => '短め';
 
   @override
   String get setPencilDoubleTap => 'Apple Pencilのダブルタップ';
