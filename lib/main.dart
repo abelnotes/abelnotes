@@ -179,6 +179,7 @@ class AbelNotesApp extends ConsumerWidget {
         Locale('pt'),
         Locale('ja'),
         Locale('zh'),
+        Locale('ru'),
       ],
       theme: buildHwThemeData(variant),
       home: HwThemeScope(

@@ -559,6 +559,8 @@ class _GeneralSection extends ConsumerWidget {
 
   String _localeLabel(AppLocalizations l10n, String code) {
     switch (code) {
+      case 'ru':
+        return l10n.setLanguageRussian;
       case 'it':
         return l10n.setLanguageItalian;
       case 'en':
@@ -596,6 +598,7 @@ class _GeneralSection extends ConsumerWidget {
       ('pt', l10n.setLanguagePortuguese),
       ('ja', l10n.setLanguageJapanese),
       ('zh', l10n.setLanguageChinese),
+      ('ru', l10n.setLanguageRussian),
     ];
     final picked = await showScrollableSheet<String>(
       context: context,

@@ -2804,6 +2804,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get setLanguageJapanese => '日本語';
 
   @override
+  String get setLanguageRussian => 'Русский';
+
+  @override
   String get setLanguageChinese => '中文';
 
   @override

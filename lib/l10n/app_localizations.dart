@@ -12,6 +12,7 @@ import 'app_localizations_fr.dart';
 import 'app_localizations_it.dart';
 import 'app_localizations_ja.dart';
 import 'app_localizations_pt.dart';
+import 'app_localizations_ru.dart';
 import 'app_localizations_zh.dart';
 
 // ignore_for_file: type=lint
@@ -107,6 +108,7 @@ abstract class AppLocalizations {
     Locale('it'),
     Locale('ja'),
     Locale('pt'),
+    Locale('ru'),
     Locale('zh')
   ];
 
@@ -4646,6 +4648,12 @@ abstract class AppLocalizations {
   /// **'日本語'**
   String get setLanguageJapanese;
 
+  /// No description provided for @setLanguageRussian.
+  ///
+  /// In it, this message translates to:
+  /// **'Русский'**
+  String get setLanguageRussian;
+
   /// No description provided for @setLanguageChinese.
   ///
   /// In it, this message translates to:
@@ -6741,6 +6749,7 @@ class _AppLocalizationsDelegate
         'it',
         'ja',
         'pt',
+        'ru',
         'zh'
       ].contains(locale.languageCode);
 
@@ -6765,6 +6774,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
       return AppLocalizationsJa();
     case 'pt':
       return AppLocalizationsPt();
+    case 'ru':
+      return AppLocalizationsRu();
     case 'zh':
       return AppLocalizationsZh();
   }
