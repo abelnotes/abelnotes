@@ -2,8 +2,11 @@
 // browser redirects for new OAuth clients there. These tests drive it with a
 // stand-in for the platform, since the real one only exists on a device.
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:abelnotes/core/services/google_oauth.dart';
 import 'package:abelnotes/core/services/native_google_auth.dart';
@@ -59,6 +62,67 @@ class _FakeGateway implements GoogleSignInGateway {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('saved web Drive session', () {
+    const storageKey = 'drive_web_token';
+
+    void saveToken({required DateTime expiresAt}) {
+      SharedPreferences.setMockInitialValues({
+        storageKey: jsonEncode({
+          't': 'saved-token',
+          'exp': expiresAt.millisecondsSinceEpoch,
+        }),
+      });
+    }
+
+    setUp(() {
+      saveToken(expiresAt: DateTime.now().add(const Duration(minutes: 30)));
+    });
+
+    test('reopens using the saved token with no working Google SDK', () async {
+      // A new gateway has no in-memory authorization. The Google SDK is
+      // unavailable in the test VM, like a blocked script in a reopened PWA.
+      final auth = NativeGoogleAuth(WebGoogleSignInGateway('web-client'));
+
+      expect(await auth.isSignedIn, isTrue);
+      expect(await auth.accessToken(), 'saved-token');
+      expect(auth.needsSignIn.value, isFalse);
+    });
+
+    test('an expired saved token still requires reconnection', () async {
+      saveToken(expiresAt: DateTime.now().subtract(const Duration(minutes: 1)));
+      final auth = NativeGoogleAuth(WebGoogleSignInGateway('web-client'));
+
+      expect(await auth.isSignedIn, isFalse);
+      await expectLater(
+          auth.accessToken(), throwsA(isA<GoogleReauthRequired>()));
+      expect(auth.needsSignIn.value, isTrue);
+      expect((await SharedPreferences.getInstance()).getString(storageKey),
+          isNull);
+    });
+
+    test('a rejected saved token is removed without the Google SDK', () async {
+      final auth = NativeGoogleAuth(WebGoogleSignInGateway('web-client'));
+
+      expect(await auth.accessToken(), 'saved-token');
+      await expectLater(auth.accessToken(forceRefresh: true),
+          throwsA(isA<GoogleReauthRequired>()));
+      expect((await SharedPreferences.getInstance()).getString(storageKey),
+          isNull);
+    });
+
+    test('sign-out removes the saved token without the Google SDK', () async {
+      final auth = NativeGoogleAuth(WebGoogleSignInGateway('web-client'));
+
+      await auth.signOut();
+
+      expect(await auth.isSignedIn, isFalse);
+      expect((await SharedPreferences.getInstance()).getString(storageKey),
+          isNull);
+    });
+  });
+
   test('hands out the token the platform already holds', () async {
     final gateway = _FakeGateway(silentToken: 'at-1');
 

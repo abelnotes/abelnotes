@@ -116,19 +116,23 @@ class WebGoogleSignInGateway implements GoogleSignInGateway {
 
   final String clientId;
   Future<void>? _init;
+  bool _sdkReady = false;
 
   WebGoogleSignInGateway(this.clientId) {
-    // Load Google's script now: the consent popup must open while the click
-    // still counts as a user gesture, not after a network round trip.
-    initialize();
+    // Preload the SDK so a click can open the consent popup immediately.
+    // Explicit sign-in awaits this same future and surfaces any failure.
+    if (clientId.isNotEmpty) initialize().ignore();
   }
 
   @override
-  Future<void> initialize() => _init ??= () {
-        // index.html holds the GIS script back; initialize() waits for it.
-        releaseGoogleSignInScript();
-        return GoogleSignIn.instance.initialize(clientId: clientId);
-      }();
+  Future<void> initialize() => _init ??= _initializeSdk();
+
+  Future<void> _initializeSdk() async {
+    // index.html holds the GIS script back; initialize() waits for it.
+    releaseGoogleSignInScript();
+    await GoogleSignIn.instance.initialize(clientId: clientId);
+    _sdkReady = true;
+  }
 
   @override
   Future<bool> restoreSession() async => false;
@@ -149,11 +153,13 @@ class WebGoogleSignInGateway implements GoogleSignInGateway {
 
   @override
   Future<String?> tokenIfAuthorized(List<String> scopes) async {
-    await initialize();
+    // A reopened PWA can use its saved grant while the SDK is still loading
+    // or its script is unavailable. A silent check must never wait for it.
+    final saved = await _storedToken();
+    if (saved != null || !_sdkReady) return saved;
     final authorization = await GoogleSignIn.instance.authorizationClient
         .authorizationForScopes(scopes);
-    if (authorization != null) return authorization.accessToken;
-    return _storedToken();
+    return authorization?.accessToken;
   }
 
   Future<String?> _storedToken() async {
@@ -172,8 +178,10 @@ class WebGoogleSignInGateway implements GoogleSignInGateway {
 
   @override
   Future<void> discardToken(String accessToken) async {
-    await GoogleSignIn.instance.authorizationClient
-        .clearAuthorizationToken(accessToken: accessToken);
+    if (_sdkReady) {
+      await GoogleSignIn.instance.authorizationClient
+          .clearAuthorizationToken(accessToken: accessToken);
+    }
     if (await _storedToken() == accessToken) {
       await (await SharedPreferences.getInstance()).remove(_prefsKey);
     }
@@ -181,9 +189,8 @@ class WebGoogleSignInGateway implements GoogleSignInGateway {
 
   @override
   Future<void> signOut() async {
-    await initialize();
-    await GoogleSignIn.instance.signOut();
     await (await SharedPreferences.getInstance()).remove(_prefsKey);
+    if (_sdkReady) await GoogleSignIn.instance.signOut();
   }
 }
 
