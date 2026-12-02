@@ -805,6 +805,7 @@
   "setLanguageFrench": "Français",
   "setLanguagePortuguese": "Português",
   "setLanguageJapanese": "日本語",
+  "setLanguageRussian": "Русский",
   "setLanguageChinese": "中文",
   "qlTrashDeletedNow": "たった今削除されました",
   "qlTrashDeletedMinutes": "{count, plural, one{{count}分前に削除されました} other{{count}分前に削除されました}}",

@@ -2251,6 +2251,8 @@
   "setLanguagePortuguese": "Português",
   "@setLanguagePortuguese": {},
   "setLanguageJapanese": "日本語",
+  "setLanguageRussian": "Русский",
+  "@setLanguageRussian": {},
   "setLanguageChinese": "中文",
   "@setLanguageChinese": {},
   "qlTrashDeletedNow": "Eliminato adesso",
