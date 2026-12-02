@@ -1305,11 +1305,43 @@ class AppLocalizationsPt extends AppLocalizations {
   String get setSpeedThicknessSub => 'Escrever mais rápido afina o traço';
 
   @override
-  String get setStrokeContinuation => 'Continuação do traço';
+  String get setStylusSmoothing => 'Suavização do traço';
 
   @override
-  String get setStrokeContinuationSub =>
-      'Compensa interrupções breves do sensor (ex.: o ponto do i)';
+  String get setStylusSmoothingSub =>
+      'Reduz pequenas oscilações ao escrever com a caneta.';
+
+  @override
+  String get setStylusSmoothingOff => 'Desligada';
+
+  @override
+  String get setStylusSmoothingLight => 'Leve';
+
+  @override
+  String get setStylusSmoothingStandard => 'Padrão';
+
+  @override
+  String get setStylusSmoothingStrong => 'Forte';
+
+  @override
+  String get setStylusFollow => 'Acompanhamento suave da caneta';
+
+  @override
+  String get setStylusFollowSub =>
+      'A tinta segue a ponta da caneta a uma curta distância.';
+
+  @override
+  String get setStrokeFinish => 'Espera ao finalizar o traço';
+
+  @override
+  String get setStrokeFinishSub =>
+      'Tempo de espera depois de levantar a caneta. A espera ajuda a compensar breves interrupções do sinal.';
+
+  @override
+  String get setStrokeFinishNow => 'Imediata';
+
+  @override
+  String get setStrokeFinishShort => 'Curta';
 
   @override
   String get setPencilDoubleTap => 'Toque duplo no Pencil';

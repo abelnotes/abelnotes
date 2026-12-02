@@ -1276,10 +1276,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setSpeedThicknessSub => '书写越快，笔画越细';
 
   @override
-  String get setStrokeContinuation => '笔画续接';
+  String get setStylusSmoothing => '笔迹平滑';
 
   @override
-  String get setStrokeContinuationSub => '弥补传感器的短暂中断（例如写 i 上面那一点）';
+  String get setStylusSmoothingSub => '使用触控笔书写时减轻笔迹的细微抖动。';
+
+  @override
+  String get setStylusSmoothingOff => '关';
+
+  @override
+  String get setStylusSmoothingLight => '弱';
+
+  @override
+  String get setStylusSmoothingStandard => '标准';
+
+  @override
+  String get setStylusSmoothingStrong => '强';
+
+  @override
+  String get setStylusFollow => '柔和跟随';
+
+  @override
+  String get setStylusFollowSub => '笔迹会跟在笔尖后方一小段距离。';
+
+  @override
+  String get setStrokeFinish => '收笔等待时间';
+
+  @override
+  String get setStrokeFinishSub => '提笔后等待多久再结束笔画。短暂等待有助于续接一瞬间中断的输入。';
+
+  @override
+  String get setStrokeFinishNow => '立即';
+
+  @override
+  String get setStrokeFinishShort => '较短';
 
   @override
   String get setPencilDoubleTap => 'Pencil 轻点两下';

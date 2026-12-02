@@ -2182,17 +2182,77 @@ abstract class AppLocalizations {
   /// **'Scrivere più veloce assottiglia il tratto'**
   String get setSpeedThicknessSub;
 
-  /// No description provided for @setStrokeContinuation.
+  /// No description provided for @setStylusSmoothing.
   ///
   /// In it, this message translates to:
-  /// **'Continuazione tratto'**
-  String get setStrokeContinuation;
+  /// **'Tratto più fluido'**
+  String get setStylusSmoothing;
 
-  /// No description provided for @setStrokeContinuationSub.
+  /// No description provided for @setStylusSmoothingSub.
   ///
   /// In it, this message translates to:
-  /// **'Compensa brevi interruzioni del sensore (es. punto della i)'**
-  String get setStrokeContinuationSub;
+  /// **'Riduce le piccole irregolarità mentre scrivi con lo stilo.'**
+  String get setStylusSmoothingSub;
+
+  /// No description provided for @setStylusSmoothingOff.
+  ///
+  /// In it, this message translates to:
+  /// **'Off'**
+  String get setStylusSmoothingOff;
+
+  /// No description provided for @setStylusSmoothingLight.
+  ///
+  /// In it, this message translates to:
+  /// **'Leggero'**
+  String get setStylusSmoothingLight;
+
+  /// No description provided for @setStylusSmoothingStandard.
+  ///
+  /// In it, this message translates to:
+  /// **'Standard'**
+  String get setStylusSmoothingStandard;
+
+  /// No description provided for @setStylusSmoothingStrong.
+  ///
+  /// In it, this message translates to:
+  /// **'Forte'**
+  String get setStylusSmoothingStrong;
+
+  /// No description provided for @setStylusFollow.
+  ///
+  /// In it, this message translates to:
+  /// **'Tratto a inseguimento'**
+  String get setStylusFollow;
+
+  /// No description provided for @setStylusFollowSub.
+  ///
+  /// In it, this message translates to:
+  /// **'L’inchiostro segue la punta dello stilo a breve distanza.'**
+  String get setStylusFollowSub;
+
+  /// No description provided for @setStrokeFinish.
+  ///
+  /// In it, this message translates to:
+  /// **'Attesa a fine tratto'**
+  String get setStrokeFinish;
+
+  /// No description provided for @setStrokeFinishSub.
+  ///
+  /// In it, this message translates to:
+  /// **'Tempo di attesa dopo aver sollevato lo stilo. Una breve attesa compensa le interruzioni dell’input.'**
+  String get setStrokeFinishSub;
+
+  /// No description provided for @setStrokeFinishNow.
+  ///
+  /// In it, this message translates to:
+  /// **'Subito'**
+  String get setStrokeFinishNow;
+
+  /// No description provided for @setStrokeFinishShort.
+  ///
+  /// In it, this message translates to:
+  /// **'Breve'**
+  String get setStrokeFinishShort;
 
   /// No description provided for @setPencilDoubleTap.
   ///

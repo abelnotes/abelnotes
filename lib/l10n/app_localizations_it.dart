@@ -1308,11 +1308,43 @@ class AppLocalizationsIt extends AppLocalizations {
       'Scrivere più veloce assottiglia il tratto';
 
   @override
-  String get setStrokeContinuation => 'Continuazione tratto';
+  String get setStylusSmoothing => 'Tratto più fluido';
 
   @override
-  String get setStrokeContinuationSub =>
-      'Compensa brevi interruzioni del sensore (es. punto della i)';
+  String get setStylusSmoothingSub =>
+      'Riduce le piccole irregolarità mentre scrivi con lo stilo.';
+
+  @override
+  String get setStylusSmoothingOff => 'Off';
+
+  @override
+  String get setStylusSmoothingLight => 'Leggero';
+
+  @override
+  String get setStylusSmoothingStandard => 'Standard';
+
+  @override
+  String get setStylusSmoothingStrong => 'Forte';
+
+  @override
+  String get setStylusFollow => 'Tratto a inseguimento';
+
+  @override
+  String get setStylusFollowSub =>
+      'L’inchiostro segue la punta dello stilo a breve distanza.';
+
+  @override
+  String get setStrokeFinish => 'Attesa a fine tratto';
+
+  @override
+  String get setStrokeFinishSub =>
+      'Tempo di attesa dopo aver sollevato lo stilo. Una breve attesa compensa le interruzioni dell’input.';
+
+  @override
+  String get setStrokeFinishNow => 'Subito';
+
+  @override
+  String get setStrokeFinishShort => 'Breve';
 
   @override
   String get setPencilDoubleTap => 'Doppio tocco Pencil';

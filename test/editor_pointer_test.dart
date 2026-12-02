@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
+import 'package:abelnotes/features/canvas/data/render_engine.dart';
 import 'package:abelnotes/shared/models/ncnote_format.dart';
 
 import 'support/editor_harness.dart';
@@ -62,7 +63,8 @@ class Ptr {
         ms);
   }
 
-  Future<void> up({int ms = 50}) async {
+  Future<void> up({int ms = 50, Offset? at}) async {
+    pos = at ?? pos;
     isDown = false;
     await _send(PointerUpEvent(pointer: id, kind: kind, position: pos), ms);
   }
@@ -118,18 +120,89 @@ void main() {
       expect(h.state.currentTool, CanvasTool.pen);
     });
 
-    testEditor('the stylus commit is deferred a few ms, then lands once', (h) async {
-      final pen = Ptr(h, PointerDeviceKind.stylus, 1);
-      await pen.down(h.canvasCenter);
-      await pen.run(12);
-      await pen.up(ms: 10);
-      expect(h.strokeCount, 0, reason: 'held back for the iPad up/down glitch');
-      await h.tester.pump(const Duration(milliseconds: 100));
-      expect(h.strokeCount, 1);
+    testEditor('stylus smoothing affects new pen strokes only', (h) async {
+      final settings = h.container.read(appSettingsProvider.notifier);
+      final center = h.canvasCenter;
+
+      Future<double> draw(
+          PointerDeviceKind kind, double y, StylusSmoothing smoothing) async {
+        settings.setStylusSmoothing(smoothing);
+        final start = center + Offset(-150, y);
+        await h.drag([
+          start,
+          for (var i = 1; i < 20; i++)
+            start + Offset(i * 6.0, i.isEven ? -1 : 1),
+          start + const Offset(120, 0),
+        ], kind: kind);
+        final points = strokes(h).last.data.points;
+        final wobble = points.fold<double>(
+            0, (sum, point) => sum + (point.y - points.first.y).abs());
+        return wobble / points.length;
+      }
+
+      final penOff = await draw(PointerDeviceKind.stylus, -100, StylusSmoothing.off);
+      final penLight =
+          await draw(PointerDeviceKind.stylus, -60, StylusSmoothing.light);
+      final penStandard =
+          await draw(PointerDeviceKind.stylus, -20, StylusSmoothing.standard);
+      final penStrong =
+          await draw(PointerDeviceKind.stylus, 20, StylusSmoothing.strong);
+      final touchOff = await draw(PointerDeviceKind.touch, 60, StylusSmoothing.off);
+      final touchStrong =
+          await draw(PointerDeviceKind.touch, 100, StylusSmoothing.strong);
+
+      expect(h.strokeCount, 6);
+      expect(penLight, lessThan(penOff));
+      expect(penStandard, lessThan(penLight));
+      expect(penStrong, lessThan(penStandard));
+      expect(touchStrong, closeTo(touchOff, 1e-9));
     });
 
-    testEditor('a stylus down right after an up, at the same spot, continues the stroke',
+    testEditor('the live ink trails a stylus, then reaches its lift position',
         (h) async {
+      h.container.read(appSettingsProvider.notifier).setStylusFollow(true);
+      final pen = Ptr(h, PointerDeviceKind.stylus, 1);
+      final start = h.canvasCenter - const Offset(60, 0);
+      await pen.down(start);
+      await pen.move(start + const Offset(80, 0));
+
+      final painter = h.tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((paint) => paint.painter)
+          .whereType<CanvasRenderEngine>()
+          .firstWhere((engine) => engine.activeStrokeGetter != null);
+      final live = painter.activeStrokeGetter!()!;
+      final liveSpan = live.last.x - live.first.x;
+
+      await pen.up(at: start + const Offset(100, 0));
+      final saved = strokes(h).single.data.points;
+      final savedSpan = saved.last.x - saved.first.x;
+      expect(liveSpan / savedSpan, closeTo((80 - 3.5) / 100, 1e-6));
+    });
+
+    for (final finish in StrokeFinish.values) {
+      testEditor('the ${finish.name} finish commits at its selected time',
+          (h) async {
+        h.container.read(appSettingsProvider.notifier)
+          ..setStylusFollow(true)
+          ..setStrokeFinish(finish);
+        final pen = Ptr(h, PointerDeviceKind.stylus, 1);
+        await pen.down(h.canvasCenter);
+        await pen.run(12);
+        await pen.up(ms: 0);
+        if (finish.delay > Duration.zero) {
+          const tick = Duration(milliseconds: 1);
+          await h.tester.pump(finish.delay - tick);
+          expect(h.strokeCount, 0);
+          await h.tester.pump(tick);
+        }
+        expect(h.strokeCount, 1);
+      });
+    }
+
+    testEditor('a stylus down right after an up can resume during a short wait',
+        (h) async {
+      h.container.read(appSettingsProvider.notifier).setStrokeFinish(StrokeFinish.short);
       final c = h.canvasCenter;
       final pen = Ptr(h, PointerDeviceKind.stylus, 1);
       await pen.down(c);
@@ -153,15 +226,6 @@ void main() {
       await pen.run(8);
       await pen.up();
       expect(h.strokeCount, 2);
-    });
-
-    testEditor('with stroke continuation off the stylus commits on lift', (h) async {
-      h.container.read(appSettingsProvider.notifier).setStrokeContinuation(false);
-      final pen = Ptr(h, PointerDeviceKind.stylus, 1);
-      await pen.down(h.canvasCenter);
-      await pen.run(12);
-      await pen.up(ms: 0);
-      expect(h.strokeCount, 1);
     });
 
     testEditor('the stylus erases a stroke it crosses with the stroke eraser', (h) async {

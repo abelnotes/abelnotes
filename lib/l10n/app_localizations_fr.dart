@@ -1308,11 +1308,43 @@ class AppLocalizationsFr extends AppLocalizations {
   String get setSpeedThicknessSub => 'Écrire plus vite affine le trait';
 
   @override
-  String get setStrokeContinuation => 'Continuité du trait';
+  String get setStylusSmoothing => 'Lissage du tracé';
 
   @override
-  String get setStrokeContinuationSub =>
-      'Compense de brèves interruptions du capteur (par ex. le point du i)';
+  String get setStylusSmoothingSub =>
+      'Atténue les petits tremblements lorsque vous écrivez au stylet.';
+
+  @override
+  String get setStylusSmoothingOff => 'Désactivé';
+
+  @override
+  String get setStylusSmoothingLight => 'Léger';
+
+  @override
+  String get setStylusSmoothingStandard => 'Standard';
+
+  @override
+  String get setStylusSmoothingStrong => 'Fort';
+
+  @override
+  String get setStylusFollow => 'Suivi souple du stylet';
+
+  @override
+  String get setStylusFollowSub =>
+      'L’encre suit la pointe du stylet à une courte distance.';
+
+  @override
+  String get setStrokeFinish => 'Délai de fin du trait';
+
+  @override
+  String get setStrokeFinishSub =>
+      'Temps d’attente après avoir levé le stylet. L’attente compense les brèves coupures du signal.';
+
+  @override
+  String get setStrokeFinishNow => 'Immédiat';
+
+  @override
+  String get setStrokeFinishShort => 'Court';
 
   @override
   String get setPencilDoubleTap => 'Double-touche Pencil';

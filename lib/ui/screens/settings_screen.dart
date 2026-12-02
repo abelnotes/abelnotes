@@ -653,8 +653,12 @@ class _InputSection extends ConsumerWidget {
         ref.watch(appSettingsProvider.select((s) => s.pressureWidth));
     final speed =
         ref.watch(appSettingsProvider.select((s) => s.speedWidth));
-    final continuation =
-        ref.watch(appSettingsProvider.select((s) => s.strokeContinuation));
+    final smoothing =
+        ref.watch(appSettingsProvider.select((s) => s.stylusSmoothing));
+    final follow =
+        ref.watch(appSettingsProvider.select((s) => s.stylusFollow));
+    final finish =
+        ref.watch(appSettingsProvider.select((s) => s.strokeFinish));
     final pencilDoubleTap =
         ref.watch(appSettingsProvider.select((s) => s.pencilDoubleTap));
     final fillShapes =
@@ -692,6 +696,48 @@ class _InputSection extends ConsumerWidget {
                     .read(appSettingsProvider.notifier)
                     .setStylusOnlyDrawing(v))),
         _Row(
+            title: l10n.setStylusSmoothing,
+            sub: l10n.setStylusSmoothingSub,
+            control: HwSegmented<StylusSmoothing>(
+              segments: [
+                HwSegment(StylusSmoothing.off, l10n.setStylusSmoothingOff),
+                HwSegment(StylusSmoothing.light, l10n.setStylusSmoothingLight),
+                HwSegment(
+                    StylusSmoothing.standard, l10n.setStylusSmoothingStandard),
+                HwSegment(StylusSmoothing.strong, l10n.setStylusSmoothingStrong),
+              ],
+              selected: smoothing,
+              onChanged: (v) => ref
+                  .read(appSettingsProvider.notifier)
+                  .setStylusSmoothing(v),
+            )),
+        _Row(
+            title: l10n.setStylusFollow,
+            sub: l10n.setStylusFollowSub,
+            control: Semantics(
+              label: l10n.setStylusFollow,
+              toggled: follow,
+              child: HwSwitch(
+                  value: follow,
+                  onChanged: (v) => ref
+                      .read(appSettingsProvider.notifier)
+                      .setStylusFollow(v)),
+            )),
+        _Row(
+            title: l10n.setStrokeFinish,
+            sub: l10n.setStrokeFinishSub,
+            control: HwSegmented<StrokeFinish>(
+              segments: [
+                HwSegment(StrokeFinish.immediate, l10n.setStrokeFinishNow),
+                HwSegment(StrokeFinish.short, l10n.setStrokeFinishShort),
+                HwSegment(StrokeFinish.standard, l10n.setStylusSmoothingStandard),
+              ],
+              selected: finish,
+              onChanged: (v) => ref
+                  .read(appSettingsProvider.notifier)
+                  .setStrokeFinish(v),
+            )),
+        _Row(
             title: l10n.setPressureThickness,
             sub: l10n.setPressureThicknessSub,
             control: HwSwitch(
@@ -707,14 +753,6 @@ class _InputSection extends ConsumerWidget {
                 onChanged: (v) => ref
                     .read(appSettingsProvider.notifier)
                     .setSpeedWidth(v))),
-        _Row(
-            title: l10n.setStrokeContinuation,
-            sub: l10n.setStrokeContinuationSub,
-            control: HwSwitch(
-                value: continuation,
-                onChanged: (v) => ref
-                    .read(appSettingsProvider.notifier)
-                    .setStrokeContinuation(v))),
         // Only the iOS app can hear the Pencil's double-tap; Safari never
         // passes it to a web page.
         if (!kIsWeb && Platform.isIOS)

@@ -1308,11 +1308,43 @@ class AppLocalizationsEs extends AppLocalizations {
       'Escribir más rápido hace el trazo más fino';
 
   @override
-  String get setStrokeContinuation => 'Continuación del trazo';
+  String get setStylusSmoothing => 'Suavizado del trazo';
 
   @override
-  String get setStrokeContinuationSub =>
-      'Compensa breves interrupciones del sensor (p. ej., el punto de la i)';
+  String get setStylusSmoothingSub =>
+      'Reduce las pequeñas irregularidades al escribir con el lápiz.';
+
+  @override
+  String get setStylusSmoothingOff => 'No';
+
+  @override
+  String get setStylusSmoothingLight => 'Suave';
+
+  @override
+  String get setStylusSmoothingStandard => 'Normal';
+
+  @override
+  String get setStylusSmoothingStrong => 'Fuerte';
+
+  @override
+  String get setStylusFollow => 'Seguimiento suave del lápiz';
+
+  @override
+  String get setStylusFollowSub =>
+      'La tinta sigue la punta del lápiz a corta distancia.';
+
+  @override
+  String get setStrokeFinish => 'Espera al terminar el trazo';
+
+  @override
+  String get setStrokeFinishSub =>
+      'Tiempo de espera al levantar el lápiz. La espera ayuda a cubrir breves interrupciones de la entrada.';
+
+  @override
+  String get setStrokeFinishNow => 'Inmediata';
+
+  @override
+  String get setStrokeFinishShort => 'Corta';
 
   @override
   String get setPencilDoubleTap => 'Doble toque del Pencil';

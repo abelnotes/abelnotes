@@ -1309,11 +1309,43 @@ class AppLocalizationsDe extends AppLocalizations {
       'Schnelles Schreiben macht den Strich dünner';
 
   @override
-  String get setStrokeContinuation => 'Strichfortsetzung';
+  String get setStylusSmoothing => 'Stiftglättung';
 
   @override
-  String get setStrokeContinuationSub =>
-      'Gleicht kurze Aussetzer des Sensors aus (z. B. beim i-Punkt)';
+  String get setStylusSmoothingSub =>
+      'Glättet kleine Unregelmäßigkeiten beim Schreiben mit dem Stift.';
+
+  @override
+  String get setStylusSmoothingOff => 'Aus';
+
+  @override
+  String get setStylusSmoothingLight => 'Leicht';
+
+  @override
+  String get setStylusSmoothingStandard => 'Standard';
+
+  @override
+  String get setStylusSmoothingStrong => 'Stark';
+
+  @override
+  String get setStylusFollow => 'Sanfte Stiftführung';
+
+  @override
+  String get setStylusFollowSub =>
+      'Die Tinte folgt der Stiftspitze mit etwas Abstand.';
+
+  @override
+  String get setStrokeFinish => 'Strichende';
+
+  @override
+  String get setStrokeFinishSub =>
+      'Wartezeit nach dem Abheben des Stifts. Eine Wartezeit kann kurze Eingabeaussetzer überbrücken.';
+
+  @override
+  String get setStrokeFinishNow => 'Sofort';
+
+  @override
+  String get setStrokeFinishShort => 'Kurz';
 
   @override
   String get setPencilDoubleTap => 'Pencil-Doppeltippen';

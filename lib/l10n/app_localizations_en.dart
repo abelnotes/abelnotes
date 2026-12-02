@@ -1304,11 +1304,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setSpeedThicknessSub => 'Writing faster makes the stroke thinner';
 
   @override
-  String get setStrokeContinuation => 'Stroke continuation';
+  String get setStylusSmoothing => 'Stylus smoothing';
 
   @override
-  String get setStrokeContinuationSub =>
-      'Compensates for brief sensor interruptions (e.g. the dot of an i)';
+  String get setStylusSmoothingSub =>
+      'Reduces small wobbles as you write with a stylus.';
+
+  @override
+  String get setStylusSmoothingOff => 'Off';
+
+  @override
+  String get setStylusSmoothingLight => 'Light';
+
+  @override
+  String get setStylusSmoothingStandard => 'Standard';
+
+  @override
+  String get setStylusSmoothingStrong => 'Strong';
+
+  @override
+  String get setStylusFollow => 'Gentle pen follow';
+
+  @override
+  String get setStylusFollowSub =>
+      'Ink follows a short distance behind the pen tip.';
+
+  @override
+  String get setStrokeFinish => 'Stroke finish delay';
+
+  @override
+  String get setStrokeFinishSub =>
+      'How long to wait after lifting the pen. Waiting helps bridge brief input dropouts.';
+
+  @override
+  String get setStrokeFinishNow => 'Instant';
+
+  @override
+  String get setStrokeFinishShort => 'Short';
 
   @override
   String get setPencilDoubleTap => 'Pencil double-tap';
