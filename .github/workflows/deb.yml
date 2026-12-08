@@ -42,6 +42,7 @@ jobs:
       - run: >-
           ./tool/build_deb.sh --rebuild --
           --dart-define=GIT_COMMIT=${{ github.sha }}
+          --dart-define=ABEL_SPONSOR_LINK=true
           --dart-define=GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
           --dart-define=GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
       # PDFium and the Rust plugins fail silently at build time and loudly at

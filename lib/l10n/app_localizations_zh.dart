@@ -1598,7 +1598,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setAboutTagline => '一款本地优先的手写应用。';
 
   @override
-  String get setAboutOffline => '可离线使用；WebDAV 同步是可选的。';
+  String get setAboutOffline => '可离线使用；与 Nextcloud、Google 云端硬盘或 WebDAV 同步是可选的。';
 
   @override
   String setAboutVersion(String version, String commit) {
@@ -4240,4 +4240,50 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backupNudgeTitle => '保护好你的笔记：连接 Drive 或 Nextcloud';
+
+  @override
+  String get supportTitle => '支持 AbelNotes';
+
+  @override
+  String get supportNudge => '喜欢 AbelNotes 吗？';
+
+  @override
+  String get supportNotNow => '以后再说';
+
+  @override
+  String get supportNudgeHint => '每月 3 美元起，或一次性支持';
+
+  @override
+  String get supportUsesTitle => '你的支持用于';
+
+  @override
+  String get supportUseApple => 'Apple 年度开发者费用，用于在 iPad 上发布 AbelNotes';
+
+  @override
+  String get supportUseServers => '网站、网页应用及其服务器';
+
+  @override
+  String get supportUseTime => '开发新功能和修复问题的时间';
+
+  @override
+  String get supportNudgeOpen => '在 GitHub 上支持';
+
+  @override
+  String get supportFactOpen => '开源';
+
+  @override
+  String get supportFactYours => '你的数据属于你';
+
+  @override
+  String get supportFactNoAds => '无广告';
+
+  @override
+  String get supportNudgeBody =>
+      '免费，并将一直免费。这是一个利用业余时间开发的独立项目：一点支持就能让它继续下去，并帮助它登上 iPad。';
+
+  @override
+  String get supportAboutBody => '免费，并将一直免费。这是一个利用业余时间开发的独立项目：一点支持就能让它继续下去。';
+
+  @override
+  String get supportThanks => '感谢你支持 AbelNotes！';
 }

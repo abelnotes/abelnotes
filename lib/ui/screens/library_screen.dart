@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/ui/screens/backup_nudge.dart';
+import 'package:abelnotes/ui/screens/support_nudge.dart';
 import 'package:abelnotes/ui/screens/default_notebook_title.dart';
 import 'package:abelnotes/features/reference/reference_pane.dart';
 import 'package:abelnotes/config/app_config.dart';
@@ -365,6 +366,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 _SyncBanner(notifier: notebookNotifier),
                 const BackupNudge(),
+                const SupportNudge(),
                 const DeletedElsewhereNotice(),
                 _StorageFullNotice(notifier: notebookNotifier),
                 _ServerUnreachableNotice(notifier: notebookNotifier),

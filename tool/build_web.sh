@@ -17,7 +17,9 @@ cd "$(dirname "$0")/.."
 
 BASE_HREF="${1:-/}"
 # SOURCE_MAPS=1 adds main.dart.js.map, to read stack traces from a device log.
+# Not a store build: it may link to GitHub Sponsors (support_nudge.dart).
 flutter build web --release --no-web-resources-cdn --base-href "$BASE_HREF" \
+  --dart-define=ABEL_SPONSOR_LINK=true \
   ${SOURCE_MAPS:+--source-maps} "${@:2}"
 
 OUT=build/web

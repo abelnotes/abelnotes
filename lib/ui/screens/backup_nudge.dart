@@ -29,6 +29,18 @@ bool shouldShowBackupNudge({
   return nowMs - dismissedAtMs >= kBackupNudgeRepeat.inMilliseconds;
 }
 
+/// Whether [BackupNudge] is on screen now (other nudges wait their turn).
+bool isBackupNudgeShown(WidgetRef ref, int nowMs) {
+  final connected = ref.watch(credentialsProvider) != null ||
+      ref.watch(remoteStoreProvider) != null;
+  final s = ref.watch(appSettingsProvider);
+  return shouldShowBackupNudge(
+      connected: connected,
+      contentSessions: s.contentSessions,
+      dismissedAtMs: s.backupNudgeDismissedAt,
+      nowMs: nowMs);
+}
+
 /// The library's one reminder to connect Drive or Nextcloud.
 class BackupNudge extends ConsumerWidget {
   const BackupNudge({super.key});

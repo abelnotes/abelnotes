@@ -199,6 +199,10 @@ class AppSettings {
   final int contentSessions;
   final int? backupNudgeDismissedAt;
 
+  /// When the support nudge was last put away (ms), -1 once the user opened
+  /// the sponsor page: it never comes back after that.
+  final int? supportNudgeDismissedAt;
+
   /// The one-time "tap the pen to write with your finger" hint was shown.
   final bool handHintSeen;
 
@@ -264,6 +268,7 @@ class AppSettings {
     this.handHintSeen = false,
     this.contentSessions = 0,
     this.backupNudgeDismissedAt,
+    this.supportNudgeDismissedAt,
     this.penLowerButton = PenButtonAction.lasso,
     this.penUpperButton = PenButtonAction.eraser,
     this.gesturePen,
@@ -317,6 +322,7 @@ class AppSettings {
     bool? handHintSeen,
     int? contentSessions,
     int? backupNudgeDismissedAt,
+    int? supportNudgeDismissedAt,
     PenButtonAction? penLowerButton,
     PenButtonAction? penUpperButton,
     GesturePen? gesturePen,
@@ -358,6 +364,8 @@ class AppSettings {
         contentSessions: contentSessions ?? this.contentSessions,
         backupNudgeDismissedAt:
             backupNudgeDismissedAt ?? this.backupNudgeDismissedAt,
+        supportNudgeDismissedAt:
+            supportNudgeDismissedAt ?? this.supportNudgeDismissedAt,
         penLowerButton: penLowerButton ?? this.penLowerButton,
         penUpperButton: penUpperButton ?? this.penUpperButton,
         gesturePen: gesturePen ?? this.gesturePen,
@@ -478,6 +486,8 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         contentSessions: (map['content_sessions'] as num?)?.toInt() ?? 0,
         backupNudgeDismissedAt:
             (map['backup_nudge_dismissed_at'] as num?)?.toInt(),
+        supportNudgeDismissedAt:
+            (map['support_nudge_dismissed_at'] as num?)?.toInt(),
         penLowerButton:
             _penButton(map['pen_button_lower'], PenButtonAction.lasso),
         penUpperButton:
@@ -532,6 +542,8 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         if (state.contentSessions > 0) 'content_sessions': state.contentSessions,
         if (state.backupNudgeDismissedAt != null)
           'backup_nudge_dismissed_at': state.backupNudgeDismissedAt,
+        if (state.supportNudgeDismissedAt != null)
+          'support_nudge_dismissed_at': state.supportNudgeDismissedAt,
         'pen_button_lower': state.penLowerButton.name,
         'pen_button_upper': state.penUpperButton.name,
         if (state.gesturePen != null) 'gesture_pen': state.gesturePen!.toJson(),
@@ -665,6 +677,17 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
   /// An editor session added content to a notebook (counted once per session).
   void noteContentSession() {
     state = state.copyWith(contentSessions: state.contentSessions + 1);
+    _persist();
+  }
+
+  /// [forever] after the sponsor page was opened; otherwise "not now".
+  /// A second "Not now" or opening the sponsor page ends the asking.
+  void dismissSupportNudge({bool forever = false}) {
+    final again = state.supportNudgeDismissedAt != null;
+    state = state.copyWith(
+        supportNudgeDismissedAt: forever || again
+            ? -1
+            : DateTime.now().millisecondsSinceEpoch);
     _persist();
   }
 

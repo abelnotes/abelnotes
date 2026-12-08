@@ -1648,7 +1648,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get setAboutOffline =>
-      'Funktioniert offline; die WebDAV-Synchronisierung ist optional.';
+      'Funktioniert offline; die Synchronisierung mit Nextcloud, Google Drive oder WebDAV ist optional.';
 
   @override
   String setAboutVersion(String version, String commit) {
@@ -4445,4 +4445,52 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get backupNudgeTitle =>
       'Sichere deine Notizen: verbinde Drive oder Nextcloud';
+
+  @override
+  String get supportTitle => 'AbelNotes unterstützen';
+
+  @override
+  String get supportNudge => 'Gefällt dir AbelNotes?';
+
+  @override
+  String get supportNotNow => 'Nicht jetzt';
+
+  @override
+  String get supportNudgeHint => 'Ab 3 \$ im Monat oder einmalig';
+
+  @override
+  String get supportUsesTitle => 'Was dein Beitrag abdeckt';
+
+  @override
+  String get supportUseApple =>
+      'Die jährliche Apple-Entwicklergebühr, um AbelNotes aufs iPad zu bringen';
+
+  @override
+  String get supportUseServers => 'Die Website, die Web-App und ihre Server';
+
+  @override
+  String get supportUseTime => 'Zeit für neue Funktionen und Fehlerbehebungen';
+
+  @override
+  String get supportNudgeOpen => 'Auf GitHub unterstützen';
+
+  @override
+  String get supportFactOpen => 'Open Source';
+
+  @override
+  String get supportFactYours => 'Deine Daten bleiben deine';
+
+  @override
+  String get supportFactNoAds => 'Keine Werbung';
+
+  @override
+  String get supportNudgeBody =>
+      'Kostenlos, und das bleibt so. Ein unabhängiges Projekt, in der Freizeit entwickelt: ein kleiner Beitrag hält es am Laufen und hilft, es aufs iPad zu bringen.';
+
+  @override
+  String get supportAboutBody =>
+      'Kostenlos, und das bleibt so. Ein unabhängiges Projekt, in der Freizeit entwickelt: ein kleiner Beitrag hält es am Laufen.';
+
+  @override
+  String get supportThanks => 'Danke, dass du AbelNotes unterstützt!';
 }

@@ -2737,7 +2737,7 @@ abstract class AppLocalizations {
   /// No description provided for @setAboutOffline.
   ///
   /// In it, this message translates to:
-  /// **'Funziona offline; la sincronia con WebDAV è facoltativa.'**
+  /// **'Funziona offline; la sincronia con Nextcloud, Google Drive o WebDAV è facoltativa.'**
   String get setAboutOffline;
 
   /// No description provided for @setAboutVersion.
@@ -6987,6 +6987,96 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Metti al sicuro i tuoi appunti: collega Drive o Nextcloud'**
   String get backupNudgeTitle;
+
+  /// No description provided for @supportTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Sostieni AbelNotes'**
+  String get supportTitle;
+
+  /// No description provided for @supportNudge.
+  ///
+  /// In it, this message translates to:
+  /// **'Ti piace AbelNotes?'**
+  String get supportNudge;
+
+  /// No description provided for @supportNotNow.
+  ///
+  /// In it, this message translates to:
+  /// **'Non ora'**
+  String get supportNotNow;
+
+  /// No description provided for @supportNudgeHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Da 3 \$ al mese, o una volta sola'**
+  String get supportNudgeHint;
+
+  /// No description provided for @supportUsesTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Cosa copre il tuo contributo'**
+  String get supportUsesTitle;
+
+  /// No description provided for @supportUseApple.
+  ///
+  /// In it, this message translates to:
+  /// **'L\'iscrizione annuale ad Apple, per pubblicare AbelNotes su iPad'**
+  String get supportUseApple;
+
+  /// No description provided for @supportUseServers.
+  ///
+  /// In it, this message translates to:
+  /// **'Il sito, la web app e i suoi server'**
+  String get supportUseServers;
+
+  /// No description provided for @supportUseTime.
+  ///
+  /// In it, this message translates to:
+  /// **'Il tempo per nuove funzioni e correzioni'**
+  String get supportUseTime;
+
+  /// No description provided for @supportNudgeOpen.
+  ///
+  /// In it, this message translates to:
+  /// **'Sostieni su GitHub'**
+  String get supportNudgeOpen;
+
+  /// No description provided for @supportFactOpen.
+  ///
+  /// In it, this message translates to:
+  /// **'Open source'**
+  String get supportFactOpen;
+
+  /// No description provided for @supportFactYours.
+  ///
+  /// In it, this message translates to:
+  /// **'I tuoi dati restano tuoi'**
+  String get supportFactYours;
+
+  /// No description provided for @supportFactNoAds.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna pubblicità'**
+  String get supportFactNoAds;
+
+  /// No description provided for @supportNudgeBody.
+  ///
+  /// In it, this message translates to:
+  /// **'È gratis e lo resterà. Un progetto indipendente, sviluppato nel tempo libero: un piccolo contributo aiuta a continuare e a portarlo su iPad.'**
+  String get supportNudgeBody;
+
+  /// No description provided for @supportAboutBody.
+  ///
+  /// In it, this message translates to:
+  /// **'È gratis e lo resterà. Un progetto indipendente, sviluppato nel tempo libero: un piccolo contributo aiuta a continuare.'**
+  String get supportAboutBody;
+
+  /// No description provided for @supportThanks.
+  ///
+  /// In it, this message translates to:
+  /// **'Grazie per il tuo sostegno ad AbelNotes!'**
+  String get supportThanks;
 }
 
 class _AppLocalizationsDelegate

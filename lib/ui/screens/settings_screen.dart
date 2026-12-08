@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:abelnotes/ui/screens/support_nudge.dart';
 import 'package:abelnotes/core/providers/app_mode_provider.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/auth_provider.dart';
@@ -41,7 +42,8 @@ import 'package:path/path.dart' as p;
 import 'package:abelnotes/core/platform/app_dirs.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:abelnotes/ui/services/browser_download_stub.dart'
-    if (dart.library.js_interop) 'package:abelnotes/ui/services/browser_download_web.dart' as browser;
+    if (dart.library.js_interop) 'package:abelnotes/ui/services/browser_download_web.dart'
+    as browser;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Redesigned settings screen — left rail of sections + content panel.
@@ -291,8 +293,8 @@ class _Rail extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = HwThemeScope.of(context);
     final l10n = AppLocalizations.of(context);
-    final items = _sectionItems(l10n,
-                  hasModules: hasModules, hasAdvanced: hasAdvanced);
+    final items =
+        _sectionItems(l10n, hasModules: hasModules, hasAdvanced: hasAdvanced);
     return Container(
       width: 248,
       decoration: BoxDecoration(
@@ -489,8 +491,12 @@ class _GeneralSection extends ConsumerWidget {
                 children: [
                   for (final t in [
                     ('light', l10n.setThemeLight, 'sun', HwThemeVariant.light),
-                    ('paper', l10n.setThemePaper, 'pages',
-                        HwThemeVariant.paper),
+                    (
+                      'paper',
+                      l10n.setThemePaper,
+                      'pages',
+                      HwThemeVariant.paper
+                    ),
                     ('dark', l10n.setThemeDark, 'moon', HwThemeVariant.dark),
                   ]) ...[
                     Expanded(
@@ -509,14 +515,10 @@ class _GeneralSection extends ConsumerWidget {
                               horizontal: 12, vertical: 20),
                           margin: const EdgeInsets.only(right: 12),
                           decoration: BoxDecoration(
-                            color: variant == t.$4
-                                ? p.accentSoft
-                                : p.paper0,
+                            color: variant == t.$4 ? p.accentSoft : p.paper0,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: variant == t.$4
-                                  ? p.accent
-                                  : p.paper3,
+                              color: variant == t.$4 ? p.accent : p.paper3,
                               width: variant == t.$4 ? 2 : 1,
                             ),
                           ),
@@ -616,9 +618,7 @@ class _GeneralSection extends ConsumerWidget {
             const SizedBox(height: 8),
             Text(l10n.setLanguage,
                 style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: p.ink0)),
+                    fontSize: 14, fontWeight: FontWeight.w600, color: p.ink0)),
             const SizedBox(height: 8),
             for (final o in options)
               ListTile(
@@ -626,7 +626,8 @@ class _GeneralSection extends ConsumerWidget {
                     style: TextStyle(
                       color: p.ink0,
                       fontSize: 14,
-                      fontFamilyFallback: o.$1 == 'ja' ? japaneseFontFallback : null,
+                      fontFamilyFallback:
+                          o.$1 == 'ja' ? japaneseFontFallback : null,
                     )),
                 trailing: o.$1 == current
                     ? HwIcon('check', size: 16, color: p.accent)
@@ -647,24 +648,22 @@ class _InputSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final override = ref.watch(
-        appSettingsProvider.select((s) => s.stylusOnlyDrawing));
+    final override =
+        ref.watch(appSettingsProvider.select((s) => s.stylusOnlyDrawing));
     // Off by default everywhere: a finger draws the armed tool, and the
     // editor's pan tool is the "don't draw" state. This switch is the
     // palm-rejection opt-in for people who write with a stylus.
     final stylusOnly = override ?? false;
     final pressure =
         ref.watch(appSettingsProvider.select((s) => s.pressureWidth));
-    final speed =
-        ref.watch(appSettingsProvider.select((s) => s.speedWidth));
+    final speed = ref.watch(appSettingsProvider.select((s) => s.speedWidth));
     final continuation =
         ref.watch(appSettingsProvider.select((s) => s.strokeContinuation));
     final pencilDoubleTap =
         ref.watch(appSettingsProvider.select((s) => s.pencilDoubleTap));
     final fillShapes =
         ref.watch(appSettingsProvider.select((s) => s.fillRecognizedShapes));
-    final tapUndo =
-        ref.watch(appSettingsProvider.select((s) => s.tapUndo));
+    final tapUndo = ref.watch(appSettingsProvider.select((s) => s.tapUndo));
     final penLower =
         ref.watch(appSettingsProvider.select((s) => s.penLowerButton));
     final penUpper =
@@ -708,9 +707,8 @@ class _InputSection extends ConsumerWidget {
             sub: l10n.setSpeedThicknessSub,
             control: HwSwitch(
                 value: speed,
-                onChanged: (v) => ref
-                    .read(appSettingsProvider.notifier)
-                    .setSpeedWidth(v))),
+                onChanged: (v) =>
+                    ref.read(appSettingsProvider.notifier).setSpeedWidth(v))),
         _Row(
             title: l10n.setStrokeContinuation,
             sub: l10n.setStrokeContinuationSub,
@@ -743,9 +741,8 @@ class _InputSection extends ConsumerWidget {
             sub: l10n.setTapUndoSub,
             control: HwSwitch(
                 value: tapUndo,
-                onChanged: (v) => ref
-                    .read(appSettingsProvider.notifier)
-                    .setTapUndo(v))),
+                onChanged: (v) =>
+                    ref.read(appSettingsProvider.notifier).setTapUndo(v))),
         if (penHasButtons) ...[
           _Row(
               title: l10n.setPenButton,
@@ -965,9 +962,12 @@ class _BackendAvatar extends StatelessWidget {
             child: Center(
               child: logo != null
                   ? Image.asset(logo!,
-                      width: 22, height: 22, fit: BoxFit.contain,
+                      width: 22,
+                      height: 22,
+                      fit: BoxFit.contain,
                       filterQuality: FilterQuality.medium)
-                  : HwIcon(glyph, size: 20, color: ok ? HwTheme.syncOk : p.ink2),
+                  : HwIcon(glyph,
+                      size: 20, color: ok ? HwTheme.syncOk : p.ink2),
             ),
           ),
           if (logo != null)
@@ -1006,9 +1006,7 @@ class _SyncSection extends ConsumerWidget {
       children: [
         _SectionHeader(l10n.setSectionSync),
         Text(
-          connected
-              ? l10n.setSyncConnectedDesc
-              : l10n.setSyncLocalOnlyDesc,
+          connected ? l10n.setSyncConnectedDesc : l10n.setSyncLocalOnlyDesc,
           style: TextStyle(fontSize: 14, color: p.ink2, height: 1.5),
         ),
         if (connected)
@@ -1149,7 +1147,9 @@ class _SyncSection extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
-      await ref.read(credentialsProvider.notifier).pinCertificate(newFingerprint);
+      await ref
+          .read(credentialsProvider.notifier)
+          .pinCertificate(newFingerprint);
     }
   }
 
@@ -1274,7 +1274,6 @@ class _ShortcutsSection extends StatelessWidget {
     );
   }
 }
-
 
 /// Connect / disconnect the user's Google Drive.
 ///
@@ -1455,7 +1454,8 @@ class _StorageSection extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final entries = ref.read(notebookListProvider).valueOrNull ?? const [];
     if (entries.isEmpty) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.setExportLibraryEmpty)));
+      messenger
+          .showSnackBar(SnackBar(content: Text(l10n.setExportLibraryEmpty)));
       return;
     }
     final fileName =
@@ -1535,13 +1535,14 @@ class _StorageSection extends ConsumerWidget {
       if (path != null) await closeZipFileSink(sink);
       if (written == null) {
         if (path != null) await _deleteQuietly(path);
-        messenger.showSnackBar(SnackBar(content: Text(l10n.setExportLibraryCancelled)));
+        messenger.showSnackBar(
+            SnackBar(content: Text(l10n.setExportLibraryCancelled)));
         return;
       }
       closeDialog();
       if (kIsWeb) {
-        browser.downloadFile(
-            fileName, (sink as OutputStream).getBytes() as Uint8List, 'application/zip');
+        browser.downloadFile(fileName,
+            (sink as OutputStream).getBytes() as Uint8List, 'application/zip');
       } else if (Platform.isAndroid) {
         // Android's save dialog writes the bytes itself.
         final saved = await FilePicker.platform.saveFile(
@@ -1555,7 +1556,8 @@ class _StorageSection extends ConsumerWidget {
       } else if (Platform.isIOS || Platform.isMacOS) {
         await SharePlus.instance.share(ShareParams(files: [XFile(path!)]));
       }
-      messenger.showSnackBar(SnackBar(content: Text(l10n.setExportLibraryDone(written))));
+      messenger.showSnackBar(
+          SnackBar(content: Text(l10n.setExportLibraryDone(written))));
     } catch (e) {
       closeDialog();
       if (path != null) {
@@ -1564,7 +1566,8 @@ class _StorageSection extends ConsumerWidget {
         } catch (_) {}
         await _deleteQuietly(path);
       }
-      messenger.showSnackBar(SnackBar(content: Text(l10n.setExportLibraryFailed(e.toString()))));
+      messenger.showSnackBar(
+          SnackBar(content: Text(l10n.setExportLibraryFailed(e.toString()))));
     }
   }
 
@@ -1574,8 +1577,10 @@ class _StorageSection extends ConsumerWidget {
     } catch (_) {}
   }
 
-  String _sanitiseForFilename(String title) =>
-      title.replaceAll(RegExp(r'[^\w\s-]'), '').trim().replaceAll(RegExp(r'\s+'), '_');
+  String _sanitiseForFilename(String title) => title
+      .replaceAll(RegExp(r'[^\w\s-]'), '')
+      .trim()
+      .replaceAll(RegExp(r'\s+'), '_');
 }
 
 /// Manual heal/recovery actions for the rare case where a notebook gets
@@ -1642,9 +1647,12 @@ class _AdvancedSection extends ConsumerWidget {
                   control: HwButton(
                     label: l10n.setReload,
                     style: HwButtonStyle.solid,
-                    onPressed: () =>
-                        _forceReload(context, ref, entry.metadata.id,
-                            entry.metadata.title, entry.remotePath),
+                    onPressed: () => _forceReload(
+                        context,
+                        ref,
+                        entry.metadata.id,
+                        entry.metadata.title,
+                        entry.remotePath),
                   ),
                 ),
             ],
@@ -1695,8 +1703,8 @@ class _AdvancedSection extends ConsumerWidget {
       final fileService = ref.read(fileServiceProvider);
       if (syncService == null) {
         messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(
-            SnackBar(content: Text(l10n.setNotConnectedWebdav)));
+        messenger
+            .showSnackBar(SnackBar(content: Text(l10n.setNotConnectedWebdav)));
         return;
       }
 
@@ -1725,8 +1733,8 @@ class _AdvancedSection extends ConsumerWidget {
 
       // Wipe the per-notebook sync caches so the next open re-runs the
       // delta diff from a clean slate (no stale ETags blocking refresh).
-      await SyncBaselines.forget(fileService.notebookStoreDir(notebookId),
-          notebookId, null);
+      await SyncBaselines.forget(
+          fileService.notebookStoreDir(notebookId), notebookId, null);
       final prefs = await SharedPreferences.getInstance();
       // Also drain the persistent delete queue so a stale backlog from the
       // wedged session doesn't immediately re-poison the freshly reloaded
@@ -1745,8 +1753,7 @@ class _AdvancedSection extends ConsumerWidget {
       if (!context.mounted) return;
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(SnackBar(
-          content: Text(
-              l10n.setReloadDone(title, result.metadata.pageCount))));
+          content: Text(l10n.setReloadDone(title, result.metadata.pageCount))));
     } catch (e) {
       if (!context.mounted) return;
       messenger.hideCurrentSnackBar();
@@ -1793,14 +1800,33 @@ class _AboutSection extends StatelessWidget {
         Text(l10n.setAboutOffline,
             style: TextStyle(fontSize: 14, color: p.ink1, height: 1.7)),
         const SizedBox(height: 12),
-        Text(
-            l10n.setAboutVersion(
-                AppConfig.fullVersion, AppConfig.gitCommit),
+        Text(l10n.setAboutVersion(AppConfig.fullVersion, AppConfig.gitCommit),
             style: TextStyle(
-                fontSize: 12,
-                color: p.ink2,
-                fontFamily: HwTheme.fontMono)),
+                fontSize: 12, color: p.ink2, fontFamily: HwTheme.fontMono)),
         const SizedBox(height: 32),
+        if (kSponsorLink) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Consumer(builder: (context, ref, _) {
+                final opened = ref.watch(appSettingsProvider
+                        .select((s) => s.supportNudgeDismissedAt)) ==
+                    -1;
+                return SupportCard(
+                  title: l10n.supportTitle,
+                  body: l10n.supportAboutBody,
+                  showUses: true,
+                  thanks: opened,
+                  onOpen: () => ref
+                      .read(appSettingsProvider.notifier)
+                      .dismissSupportNudge(forever: true),
+                );
+              }),
+            ),
+          ),
+          const SizedBox(height: 32),
+        ],
         _Row(
             title: l10n.setReportProblem,
             sub: l10n.setReportProblemSub,
@@ -1832,8 +1858,8 @@ class _AboutSection extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final log = CrashLogger.readNow();
-    await Clipboard.setData(ClipboardData(
-        text: log.isEmpty ? l10n.setReportProblemEmpty : log));
+    await Clipboard.setData(
+        ClipboardData(text: log.isEmpty ? l10n.setReportProblemEmpty : log));
     messenger.showSnackBar(SnackBar(
         content: Text(
             log.isEmpty ? l10n.setReportProblemEmpty : l10n.setCopyLogDone)));
