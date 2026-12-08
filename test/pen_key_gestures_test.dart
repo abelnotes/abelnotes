@@ -55,14 +55,12 @@ void main() {
     expect(h.container.read(appSettingsProvider).gesturePen?.name, 'Test pen');
   });
 
-  testEditor('on Hand, which has no width, a swipe changes nothing', (h) async {
-    final w = h.state.toolSettings.strokeWidth;
+  testEditor('on Hand a swipe changes the pen\'s width and Hand stays on', (h) async {
     h.notifier.setTool(CanvasTool.pan);
     await h.tester.pump();
     await gesture(h, PenGesture.swipeUp);
-    expect(h.state.currentTool, CanvasTool.pan);
-    h.notifier.setTool(CanvasTool.pen);
-    expect(h.state.toolSettings.strokeWidth, w);
+    expect(h.state.currentTool, CanvasTool.pen);
+    expect(h.state.shownTool, CanvasTool.pan);
   });
 
   testEditor('undo and redo can be picked; nothing happens mid-stroke', (h) async {

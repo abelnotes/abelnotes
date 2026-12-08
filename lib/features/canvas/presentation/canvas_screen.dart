@@ -738,6 +738,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         _toggleToolPanelAt(at);
         break;
       case 'thicker' || 'thinner':
+        // On Hand the width is the pen's, not Hand's.
+        if (onHand) _ptr.setPenTool(_ptr.penTool(state), state);
         final width = notif.stepToolWidth(up: action == 'thicker');
         if (width == null) return;
         _flash(
