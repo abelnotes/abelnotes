@@ -460,7 +460,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         suffixIcon: onToggleObscure == null
             ? null
             : IconButton(
-                icon: HwIcon(obscure ? 'cloud-off' : 'check',
+                icon: HwIcon(obscure ? 'eye-off' : 'eye',
                     size: 18, color: p.ink3),
                 onPressed: onToggleObscure,
               ),

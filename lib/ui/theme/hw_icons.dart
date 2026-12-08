@@ -233,6 +233,15 @@ class _HwIconPainter extends CustomPainter {
         p('M8 6V4h4v2');
         p('M5 6l1 11h8l1-11');
         break;
+      case 'eye':
+        p('M2.5 10C4.5 6.5 7 5 10 5s5.5 1.5 7.5 5c-2 3.5-4.5 5-7.5 5s-5.5-1.5-7.5-5z');
+        circle(10, 10, 2.3);
+        break;
+      case 'eye-off':
+        p('M2.5 10C4.5 6.5 7 5 10 5s5.5 1.5 7.5 5c-2 3.5-4.5 5-7.5 5s-5.5-1.5-7.5-5z');
+        circle(10, 10, 2.3);
+        p('M3.5 3.5l13 13');
+        break;
       case 'cloud':
         p('M6 14h9a3 3 0 0 0 .5-6 4.5 4.5 0 0 0-8.7-1A3.5 3.5 0 0 0 6 14z');
         break;
