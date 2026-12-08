@@ -26,7 +26,8 @@ sha256sums=('b30440262d840fb9f0808d202e86fc857c3b200855d2d90b1742d2d7e4f2b96e'
             '0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0')
 
 package() {
-    bsdtar -xf "${srcdir}/data.tar.zst" -C "${pkgdir}/"
+    # dpkg-deb picks zst or xz depending on the machine that built the .deb.
+    bsdtar -xf "${srcdir}"/data.tar.* -C "${pkgdir}/"
     # the .deb ships directories as 775; normalise to avoid pacman warnings
     find "${pkgdir}" -type d -exec chmod 755 {} +
     install -Dm644 "${srcdir}/LICENSE-${pkgver}" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
