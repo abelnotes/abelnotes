@@ -133,11 +133,13 @@ abstract class RemoteStore {
   /// Writes [data] so [remotePath] holds either its previous content or all
   /// of [data], never part of it: some servers replace a file with whatever
   /// arrived when an upload is cut off midway. With [ifMatchVersion] it only
-  /// lands over that version, otherwise 412 and nothing changes.
+  /// lands over that version, with [ifAbsent] only where no file is yet;
+  /// otherwise 412 and nothing changes.
   Future<String?> uploadFileAtomic(
     String remotePath,
     Uint8List data, {
     String? ifMatchVersion,
+    bool ifAbsent = false,
     int? timeoutSeconds,
   });
 

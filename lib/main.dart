@@ -29,6 +29,7 @@ import 'package:abelnotes/features/sync/sync_notices.dart';
 import 'package:abelnotes/ui/screens/library_screen.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 import 'package:abelnotes/ui/widgets/above_navigator_overlay.dart';
+import 'package:abelnotes/core/sync/device_id.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// [args] carries the file the OS asked us to open: on desktop a `.abelnote`
@@ -44,6 +45,7 @@ void main(List<String> args) async {
     // Right-click opens the app's own menus; the browser's would cover them.
     if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
     await CrashLogger.init();
+    await DeviceId.load();
     try {
       final prefs = await SharedPreferences.getInstance();
       if (prefs.getBool(CrashLogger.detailedLogPref) ?? false) {

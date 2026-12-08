@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/shared/models/ncnote_format.dart';
@@ -34,9 +35,9 @@ PageData _page(String id, int strokes) => PageData(
 class _IfMatchBlindStore extends FakeRemoteStore {
   @override
   Future<String?> uploadFileAtomic(String remotePath, Uint8List data,
-      {String? ifMatchVersion, int? timeoutSeconds}) async {
+      {String? ifMatchVersion, bool ifAbsent = false, int? timeoutSeconds}) async {
     if (ifMatchVersion == null) {
-      return super.uploadFileAtomic(remotePath, data);
+      return super.uploadFileAtomic(remotePath, data, ifAbsent: ifAbsent);
     }
     calls.add('upload-atomic-if $remotePath');
     throw RemoteStoreException('precondition failed', 412);
@@ -278,5 +279,58 @@ void main() {
       pageBaseVersions: {'a.json': r.pageEtags['a.json']!},
     );
     expect(store.calls.any((c) => c.startsWith('upload-atomic-if')), isFalse);
+  });
+
+  test('a create-only push never replaces a page or page list it did not see',
+      () async {
+    final store = FakeRemoteStore();
+    await firstPush(store, SyncService(store));
+    final before = Map.of(store.files);
+
+    final fresh = SyncService(store);
+    await expectLater(
+      fresh.syncDelta(
+        notebookId: 'nb',
+        metadata: meta,
+        document: doc,
+        dirtyPages: {'a.json': _page('a', 5)},
+        createOnly: true,
+      ),
+      throwsA(isA<RemotePagesChangedException>()
+          .having((e) => e.fileNames, 'fileNames', ['a.json'])),
+    );
+    expect(store.files[pagePath(store, 'a.json')],
+        before[pagePath(store, 'a.json')]);
+
+    // A new page goes up, but the page list it did not see stays.
+    const more = DocumentStructure(notebookId: 'nb', pages: [
+      PageEntry(pageId: 'c', pageNumber: 1, fileName: 'c.json'),
+    ]);
+    await expectLater(
+      fresh.syncDelta(
+        notebookId: 'nb',
+        metadata: meta,
+        document: more,
+        dirtyPages: {'c.json': _page('c', 1)},
+        createOnly: true,
+      ),
+      throwsA(isA<RemotePagesChangedException>().having(
+          (e) => e.fileNames, 'fileNames', [AppConfig.documentFile])),
+    );
+    final docPath = store.files.keys.singleWhere((k) => k.endsWith('/document.json'));
+    expect(store.files[docPath], before[docPath]);
+  });
+
+  test('a create-only push of a new notebook goes up', () async {
+    final store = FakeRemoteStore();
+    final r = await SyncService(store).syncDelta(
+      notebookId: 'nb',
+      metadata: meta,
+      document: doc,
+      dirtyPages: {'a.json': _page('a', 1), 'b.json': _page('b', 1)},
+      createOnly: true,
+    );
+    expect(r.pageEtags.keys, unorderedEquals(['a.json', 'b.json']));
+    expect(r.docVersion, isNotNull);
   });
 }

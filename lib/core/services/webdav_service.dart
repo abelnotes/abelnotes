@@ -915,7 +915,7 @@ class WebDavService implements RemoteStore {
 
   @override
   Future<String?> uploadFileAtomic(String remotePath, Uint8List data,
-      {String? ifMatchVersion, int? timeoutSeconds}) async {
+      {String? ifMatchVersion, bool ifAbsent = false, int? timeoutSeconds}) async {
     final tmp = '$remotePath$atomicUploadMarker'
         '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
     try {
@@ -935,7 +935,8 @@ class WebDavService implements RemoteStore {
       request.headers.addAll({
         ..._authHeaders,
         'Destination': _fullUrl(remotePath),
-        'Overwrite': 'T',
+        // F: create-only, the server answers 412 when the target exists.
+        'Overwrite': ifAbsent ? 'F' : 'T',
         if (ifMatchVersion != null && _preconditionHeader)
           'If': '<${Uri.parse(_fullUrl(remotePath)).path}> '
               '(["${ifMatchVersion.replaceAll('"', '')}"])',

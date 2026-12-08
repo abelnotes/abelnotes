@@ -261,6 +261,11 @@ void main() {
       await a.open(e);
       a.draw('after', y: 110);
       await a.canvas.save();
+      // The server moved under the baseline: the push merges first.
+      for (var i = 0; i < 200; i++) {
+        if (idsOf(await serverPage(id)).contains('after')) break;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
       await a.waitFor(() => !a.state!.isDirty);
     });
     const want = ['a0', 'a1', 'after', 'lost?']; // idsOf sorts

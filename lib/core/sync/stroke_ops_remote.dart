@@ -227,12 +227,20 @@ class StrokeOpsRemote {
         rethrow;
       }
     }
-    final id = ChunkId(device, nextClock());
-    await _remote.uploadFileAtomic(
-        '$dir${StrokeOps.folder}${chunkFileName(fileName, id)}',
-        encodeChunk(chunk),
-        timeoutSeconds: timeoutSeconds);
-    return id;
+    // Create-only: a persistent device tag and a clock set back could name
+    // a chunk that exists; immutable chunks must never be overwritten.
+    final bytes = encodeChunk(chunk);
+    for (var attempt = 0;; attempt++) {
+      final id = ChunkId(device, nextClock());
+      try {
+        await _remote.uploadFileAtomic(
+            '$dir${StrokeOps.folder}${chunkFileName(fileName, id)}', bytes,
+            ifAbsent: true, timeoutSeconds: timeoutSeconds);
+        return id;
+      } on RemoteStoreException catch (e) {
+        if (e.statusCode != 412 || attempt >= 4) rethrow;
+      }
+    }
   }
 
   /// Total size of the chunks of [version] that the last listing knows.

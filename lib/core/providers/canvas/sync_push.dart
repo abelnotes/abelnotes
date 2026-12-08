@@ -607,6 +607,8 @@ class SyncPush {
       return false;
     }
 
+    // Without the baseline the upload has no If-Match (see sync/README.md).
+    await _sync.baselineLoad;
     await _ensureServerUnchanged(
         syncService, updatedMeta.id, dirtyPages.keys.toList());
 
@@ -649,6 +651,10 @@ class SyncPush {
               }
             : null,
         compactPages: StrokeOps.writing ? compactPages : const {},
+        // No version known at all: a server copy may exist, never overwrite it.
+        createOnly: _sync.lastPageEtags.isEmpty &&
+            _sync.remoteMetaEtag == null &&
+            _sync.remoteDocVersion == null,
       );
     } on RemotePagesChangedException catch (e) {
       // Ours went up for the others; keep their versions so the pull does

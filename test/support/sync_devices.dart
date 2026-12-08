@@ -116,9 +116,11 @@ class DeviceStore implements RemoteStore {
           timeoutSeconds: timeoutSeconds));
   @override
   Future<String?> uploadFileAtomic(String p, Uint8List d,
-          {String? ifMatchVersion, int? timeoutSeconds}) =>
+          {String? ifMatchVersion, bool ifAbsent = false, int? timeoutSeconds}) =>
       _put(p, d, () => inner.uploadFileAtomic(p, d,
-          ifMatchVersion: ifMatchVersion, timeoutSeconds: timeoutSeconds));
+          ifMatchVersion: ifMatchVersion,
+          ifAbsent: ifAbsent,
+          timeoutSeconds: timeoutSeconds));
   @override
   Future<void> createDirectory(String p) => _call(() => inner.createDirectory(p));
   @override

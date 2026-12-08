@@ -77,8 +77,15 @@ _delta/<notebook>/ops/page_003~k3f9a2x1~lz8q0c.abop   chunk: <page stem>~<device
 
 - `ops/` is its own folder: old releases list `pages/` and take every
   `.json` there for a page, so a chunk must never sit in it or end in `.json`.
-- device: 8 random base-36 characters, new for each `SyncService`. Only
-  needs to be unique; ordering comes from the clock.
+- device: 8 base-36 characters, drawn once per install and kept in
+  prefs (`DeviceId`, `sync_device_id`; on the web the same prefs). It will
+  also name the install in live collaboration. Chunks written before it
+  carry a random tag per `SyncService`; nothing reads the tag but the
+  ordering, so both kinds mix. With a stable tag a clock set back could
+  name an existing chunk, so chunks go up create-only (`Overwrite: F`) and
+  a 412 takes the next clock. A restored backup copying prefs to a second
+  device shares the tag: chunks stay safe (create-only), but the future
+  session id must not trust it alone.
 - clock: hybrid Lamport, `max(last + 1, now in ms, highest clock seen in a
   listing + 1)`, base 36 in the name. Order of chunks is (clock, device).
 - A chunk is written once with an atomic upload and never changed: a name
@@ -308,4 +315,20 @@ store folder too, `notebooks/<id>/.sync_baseline.json`:
   renames again: a crash in between leaves no file, i.e. a full pull.
 - The editor's first pull waits for the baseline to load
   (`SyncSession.baselineLoad`); before, a fast server could win that race
-  and diff against an empty map.
+  and diff against an empty map. The push waits for it too: a save right
+  after open otherwise found no page version, skipped the "server moved"
+  check and went up without If-Match, replacing what another device had
+  pushed while this one was closed. Waiting holds nothing back: the edit
+  stays dirty and goes up after the merge, as any other moved-server push.
+- A device that knows no version at all of a notebook (no page version,
+  no meta ETag, no document version: it never synced it, or lost its
+  baseline) pushes create-only: pages through an atomic upload whose MOVE
+  carries `Overwrite: F`, `document.json` with `If-None-Match: *` (Drive
+  checks just before the write). A 412 means the server already holds
+  that file: `RemotePagesChangedException`, pull, merge, push again with
+  If-Match. That first pull merges each local page with an empty base
+  (union, a same-id clash is a conflict prompt) instead of replacing it,
+  since the local copy is not the server's past. The cost is that a
+  stroke erased on the server can come back from an old local copy;
+  nothing drawn on either side is lost. Test:
+  `test/sync_fresh_device_push_test.dart`.

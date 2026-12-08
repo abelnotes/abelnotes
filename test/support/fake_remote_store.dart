@@ -136,10 +136,13 @@ class FakeRemoteStore implements RemoteStore {
 
   @override
   Future<String?> uploadFileAtomic(String remotePath, Uint8List data,
-      {String? ifMatchVersion, int? timeoutSeconds}) async {
+      {String? ifMatchVersion, bool ifAbsent = false, int? timeoutSeconds}) async {
     calls
         .add('${ifMatchVersion == null ? 'upload-atomic' : 'upload-atomic-if'} '
             '$remotePath');
+    if (ifAbsent && files.containsKey(remotePath)) {
+      throw RemoteStoreException('precondition failed: $remotePath', 412);
+    }
     if (ifMatchVersion != null) {
       beforeConditionalCheck?.call(remotePath);
       if (!files.containsKey(remotePath) ||

@@ -32,11 +32,13 @@ class _SlowStore extends FakeRemoteStore {
 
   @override
   Future<String?> uploadFileAtomic(String remotePath, Uint8List data,
-          {String? ifMatchVersion, int? timeoutSeconds}) =>
+          {String? ifMatchVersion, bool ifAbsent = false, int? timeoutSeconds}) =>
       _slow(
           remotePath,
           () => super.uploadFileAtomic(remotePath, data,
-              ifMatchVersion: ifMatchVersion, timeoutSeconds: timeoutSeconds));
+              ifMatchVersion: ifMatchVersion,
+              ifAbsent: ifAbsent,
+              timeoutSeconds: timeoutSeconds));
 }
 
 PageData _page(String id) => PageData(

@@ -915,6 +915,18 @@ class SyncPull {
     Set<String> deletedRemotelyByEtag,
     List<String> preKnownCorrupt,
   ) async {
+    // Never synced from here: the local pages are not the server's past, so
+    // they merge with an empty base (union) instead of being replaced.
+    if (_sync.lastPageEtags.isEmpty && _sync.remoteMetaEtag == null) {
+      _sync.lastSyncedPages = {
+        ..._sync.lastSyncedPages,
+        for (final fn in pagesToPull)
+          if (s.pages[fn] case final p?)
+            fn: p.copyWith(
+                layers: RenderingLayers(
+                    background: p.layers.background, content: const [])),
+      };
+    }
     final run = _PullRun(s, syncService, remotePageEtags, pagesToPull,
         deletedRemotelyByEtag, preKnownCorrupt);
     // Download metadata + changed pages in parallel (one round-trip)

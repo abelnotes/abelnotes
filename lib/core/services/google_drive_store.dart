@@ -303,11 +303,13 @@ class GoogleDriveStore implements RemoteStore {
   /// A Drive upload is all or nothing already.
   @override
   Future<String?> uploadFileAtomic(String remotePath, Uint8List data,
-          {String? ifMatchVersion, int? timeoutSeconds}) =>
-      ifMatchVersion == null
+          {String? ifMatchVersion, bool ifAbsent = false, int? timeoutSeconds}) =>
+      ifMatchVersion == null && !ifAbsent
           ? uploadFile(remotePath, data, timeoutSeconds: timeoutSeconds)
           : uploadFileConditional(remotePath, data,
-              ifMatchVersion: ifMatchVersion, timeoutSeconds: timeoutSeconds);
+              ifMatchVersion: ifMatchVersion,
+              ifAbsent: ifAbsent,
+              timeoutSeconds: timeoutSeconds);
 
   @override
   void forgetCached(String remotePath) => _forget(remotePath);

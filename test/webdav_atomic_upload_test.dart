@@ -57,6 +57,10 @@ void main() {
               break;
             }
           }
+          if (req.headers.value('overwrite') == 'F' && store.containsKey(dest)) {
+            req.response.statusCode = 412;
+            break;
+          }
           final src = store.remove(path)!;
           store[dest] = src;
           req.response.statusCode = 204;
@@ -131,6 +135,21 @@ void main() {
     );
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(at('/p.json'), 'good');
+    expect(tmpLeft(), isFalse);
+  });
+
+  test('a create-only upload lands only where no file is', () async {
+    final d = dav();
+    await d.uploadFileAtomic('/new.json', bytes('first'), ifAbsent: true);
+    expect(at('/new.json'), 'first');
+
+    await expectLater(
+      d.uploadFileAtomic('/new.json', bytes('blind'), ifAbsent: true),
+      throwsA(isA<RemoteStoreException>()
+          .having((e) => e.statusCode, 'statusCode', 412)),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(at('/new.json'), 'first');
     expect(tmpLeft(), isFalse);
   });
 

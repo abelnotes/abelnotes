@@ -12,6 +12,7 @@ import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:abelnotes/core/sync/stroke_ops.dart';
+import 'package:abelnotes/core/sync/device_id.dart';
 import 'package:abelnotes/core/sync/stroke_ops_remote.dart';
 import 'package:abelnotes/shared/models/ncnote_format.dart';
 
@@ -99,7 +100,8 @@ class SyncService {
 
   /// Stroke delta chunks of this server (see StrokeOps); unused while off.
   @visibleForTesting
-  late final StrokeOpsRemote strokeOps = StrokeOpsRemote(_remote);
+  late final StrokeOpsRemote strokeOps =
+      StrokeOpsRemote(_remote, device: DeviceId.loaded);
 
   // ── Integrity Protection ──
 
@@ -515,6 +517,18 @@ class SyncService {
   /// does not honour If-Match, so page uploads go back to plain PUTs.
   bool _conditionalPagePuts = true;
 
+  /// document.json of a notebook never synced from here: only if absent.
+  Future<String?> _createDocument(
+      String path, Uint8List bytes, int timeoutSeconds) async {
+    try {
+      return await _remote.uploadFileConditional(path, bytes,
+          ifAbsent: true, timeoutSeconds: timeoutSeconds);
+    } on RemoteStoreException catch (e) {
+      if (e.statusCode == 412) throw const _PageMovedOnServer();
+      rethrow;
+    }
+  }
+
   /// PUT that only lands over [base], the server version this edit started
   /// from. Throws [_PageMovedOnServer] when another device wrote since.
   Future<String?> _putPageIfUnchanged(
@@ -686,6 +700,7 @@ class SyncService {
     String? documentBaseVersion,
     Map<String, PageData>? pageBaselines,
     Set<String> compactPages = const {},
+    bool createOnly = false,
   }) async {
     try {
       return await _syncDeltaInner(
@@ -702,6 +717,7 @@ class SyncService {
         documentBaseVersion: documentBaseVersion,
         pageBaselines: pageBaselines,
         compactPages: compactPages,
+        createOnly: createOnly,
       );
     } catch (e) {
       // A 409/404 mid-upload usually means the delta folder vanished under
@@ -739,6 +755,7 @@ class SyncService {
     String? documentBaseVersion,
     Map<String, PageData>? pageBaselines,
     Set<String> compactPages = const {},
+    bool createOnly = false,
   }) async {
     await _ensureDeltaDir(notebookId);
     final dir = _deltaDir(notebookId);
@@ -835,7 +852,20 @@ class SyncService {
         if (base != null) base = splitPageVersion(base).snapshot;
       }
       final Future<String?> upload;
-      if (base == null) {
+      if (base == null && createOnly && _conditionalPagePuts) {
+        // Never synced from here: only where no page is yet, else merge first.
+        final fn = e.key, b = bytes;
+        upload = gate
+            .run<String?>(() => _remote.uploadFileAtomic(path, b,
+                ifAbsent: true, timeoutSeconds: dt))
+            .catchError((Object err, StackTrace st) {
+          if (err is! RemoteStoreException || err.statusCode != 412) {
+            Error.throwWithStackTrace(err, st);
+          }
+          movedPages.add(fn);
+          return null;
+        });
+      } else if (base == null) {
         // Atomic even without a precondition: the page overwritten here
         // may be the only good copy anywhere.
         final b = bytes;
@@ -1019,13 +1049,15 @@ class SyncService {
     // a blind write dropped pages another device had just added.
     final String? docVersion;
     final docBase = _conditionalPagePuts ? documentBaseVersion : null;
-    if (docBase == null) {
+    if (docBase == null && !(createOnly && _conditionalPagePuts)) {
       docVersion = await _remote.uploadFile('${dir}document.json', docBytes,
           timeoutSeconds: dt, criticalVerify: true);
     } else {
       try {
-        docVersion = await _putPageIfUnchanged(
-            '${dir}document.json', docBytes, docBase, dt);
+        docVersion = docBase == null
+            ? await _createDocument('${dir}document.json', docBytes, dt)
+            : await _putPageIfUnchanged(
+                '${dir}document.json', docBytes, docBase, dt);
       } on _PageMovedOnServer {
         final uploaded = <String, String>{};
         for (final entry in pageUploads.entries) {
