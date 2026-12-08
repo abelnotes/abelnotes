@@ -47,7 +47,7 @@ class CanvasPointerSurface extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final doubleTapZoom = ref.watch(canvasProvider.select((s) {
-      final tool = (s ?? fallback).currentTool;
+      final tool = (s ?? fallback).shownTool;
       return tool == CanvasTool.pan || tool == CanvasTool.image;
     }));
 
@@ -212,22 +212,11 @@ class CanvasPointerSurface extends ConsumerWidget {
         },
         onScaleStart: ptr.onScaleStart,
         onScaleUpdate: ptr.onScaleUpdate,
-        // Double-tap toggles zoom-to-fit <-> default 2.0x zoom.
-        // Only fires for non-drawing tools so a user can't
-        // accidentally zoom while sketching fast.
+        // Double-tap toggles the page-width view and a closer zoom, and
+        // brings back a page panned out of sight. Only for non-drawing
+        // tools, so fast sketching never zooms by accident.
         onDoubleTap: doubleTapZoom
-            ? () {
-                // Toggle: if already near fit-zoom, go back to 2.0
-                // default; otherwise fit the full page.
-                final notifier = ref.read(canvasProvider.notifier);
-                // Zoom changes don't rebuild this screen: read it now.
-                final zoom = ref.read(canvasProvider)?.zoom ?? fallback.zoom;
-                if (zoom < 1.4) {
-                  notifier.resetZoom();
-                } else {
-                  notifier.zoomToFit();
-                }
-              }
+            ? () => ref.read(canvasProvider.notifier).toggleDefaultZoom()
             : null,
         child: child,
       ),
@@ -252,7 +241,7 @@ class CanvasCursorRegion extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // The pen keeps the drawing crosshair; the mouse overrides it on hover.
-    final tool = ref.watch(canvasProvider.select((s) => s?.currentTool));
+    final tool = ref.watch(canvasProvider.select((s) => s?.shownTool));
     final cursor = switch (tool) {
       CanvasTool.pan => SystemMouseCursors.grab,
       CanvasTool.image => SystemMouseCursors.click,

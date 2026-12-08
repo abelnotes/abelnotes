@@ -301,7 +301,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           p,
                           controller: _userController,
                           label: l10n.logUsernameLabel,
-                          icon: 'home',
+                          icon: 'user',
                           validator: (v) => v == null || v.trim().isEmpty
                               ? l10n.logUsernameRequired
                               : null,

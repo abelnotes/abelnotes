@@ -516,6 +516,10 @@ class CanvasState {
   /// number. `null` means no prior page (fresh notebook open).
   final int? previousPageIndex;
   final CanvasTool currentTool;
+
+  /// The tool the user armed while the stylus temporarily writes with
+  /// [currentTool] (Hand tool + stylus); null otherwise. The UI shows this.
+  final CanvasTool? armedTool;
   final ToolSettings toolSettings;
   final List<StrokePoint> activeStroke;
   final double zoom;
@@ -590,6 +594,7 @@ class CanvasState {
     this.currentPageIndex = 0,
     this.previousPageIndex,
     this.currentTool = CanvasTool.pen,
+    this.armedTool,
     this.toolSettings = const ToolSettings(),
     this.activeStroke = const [],
     this.zoom = 2.0,
@@ -648,6 +653,9 @@ class CanvasState {
   /// True for a free-sketch notebook: one big "infinite" canvas instead of
   /// A4 pages. Drives the editor to hide page/chapter chrome, skip the page
   /// border/shadow, and use a fixed 1:1 render scale with free pan/zoom.
+  /// The tool to show as selected: what the user armed.
+  CanvasTool get shownTool => armedTool ?? currentTool;
+
   bool get isScratch => metadata.paperType == AppConfig.infinitePaperType;
 
   PaperType get currentPaperType {
@@ -664,6 +672,8 @@ class CanvasState {
     int? previousPageIndex,
     bool clearPreviousPage = false,
     CanvasTool? currentTool,
+    CanvasTool? armedTool,
+    bool clearArmedTool = false,
     ToolSettings? toolSettings,
     List<StrokePoint>? activeStroke,
     double? zoom,
@@ -711,6 +721,7 @@ class CanvasState {
             ? null
             : (previousPageIndex ?? this.previousPageIndex),
         currentTool: currentTool ?? this.currentTool,
+        armedTool: clearArmedTool ? null : (armedTool ?? this.armedTool),
         toolSettings: toolSettings ?? this.toolSettings,
         activeStroke: activeStroke ?? this.activeStroke,
         zoom: zoom ?? this.zoom,

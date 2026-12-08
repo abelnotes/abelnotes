@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
+import 'package:abelnotes/features/canvas/data/render_engine.dart';
+import 'package:abelnotes/features/canvas/data/thumbnail_simplify.dart';
 import 'package:abelnotes/features/search/notebook_find_bar.dart';
 import 'package:abelnotes/ui/editor/hw_editor_chrome.dart';
 
@@ -40,6 +42,9 @@ class EditorPageStrip extends ConsumerWidget {
             s.activeChapterId,
             s.currentPageIndex,
             s.previousPageIndex,
+            // Thumbnails follow the ink: a commit replaces the page map.
+            s.pages,
+            s.imageCache,
           )));
     final state = ref.read(canvasProvider);
     // Infinite scratch canvas: no page strip chrome at all.
@@ -57,13 +62,18 @@ class EditorPageStrip extends ConsumerWidget {
         markedPages: find.isOpen
             ? {for (final i in find.pagesWithMatches) i + 1}
             : const {},
-        chapterLabel: chapterLabel(state),
-        chapterShortLabel: chapterShortLabel(state),
+        // One chapter is no choice to offer; more are added in the Pages grid.
+        chapterLabel:
+            state.metadata.chapters.length > 1 ? chapterLabel(state) : null,
+        chapterShortLabel: state.metadata.chapters.length > 1
+            ? chapterShortLabel(state)
+            : null,
         onChapterTap: onChapterTap,
         // Only pages of the active chapter (or all when no filter is active).
         pageNumbers: [
           for (final i in state.filteredPageIndices) i + 1,
         ],
+        pagePreview: (n) => _preview(context, state, n - 1),
         currentPage: state.currentPageIndex + 1,
         previousPage: (() {
           final prev = state.previousPageIndex;
@@ -79,4 +89,97 @@ class EditorPageStrip extends ConsumerWidget {
       ),
     );
   }
+
+  /// The page at document index [i] drawn small, as it is now.
+  Widget _preview(BuildContext context, CanvasState state, int i) {
+    if (i < 0 || i >= state.document.pages.length) return const SizedBox.shrink();
+    final page = state.pages[state.document.pages[i].fileName];
+    if (page == null || page.width <= 0 || page.height <= 0) {
+      return const SizedBox.shrink();
+    }
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return Center(
+      child: AspectRatio(
+        aspectRatio: page.width / page.height,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(color: Colors.white),
+          child: LayoutBuilder(builder: (_, c) {
+            final fit = c.maxWidth / page.width * dpr;
+            return Stack(fit: StackFit.expand, children: [
+              CustomPaint(
+                painter: CanvasRenderEngine(
+                  pageData: simplifyForPreview(page, fit),
+                  zoom: 1.0,
+                  panOffset: Offset.zero,
+                  imageCache: state.imageCache,
+                  previewStrokes: true,
+                ),
+                size: Size.infinite,
+              ),
+              // The engine drops patterns this small: redraw them coarser.
+              CustomPaint(
+                painter: _PaperPatternPainter(
+                  type: page.layers.background.type,
+                  color: Color(page.layers.background.lineColor),
+                  spacing: page.layers.background.lineSpacing > 0
+                      ? page.layers.background.lineSpacing
+                      : 30.0,
+                  pageWidth: page.width,
+                ),
+              ),
+            ]);
+          }),
+        ),
+      ),
+    );
+  }
+}
+
+/// Faint stand-in for a page's ruling in a thumbnail: lines, grid or dots at
+/// a spacing that stays visible at that size.
+class _PaperPatternPainter extends CustomPainter {
+  _PaperPatternPainter({
+    required this.type,
+    required this.color,
+    required this.spacing,
+    required this.pageWidth,
+  });
+
+  final String type;
+  final Color color;
+  final double spacing;
+  final double pageWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final step = (spacing * size.width / pageWidth).clamp(4.5, 12.0);
+    final paint = Paint()
+      ..color = color.withValues(alpha: 0.55)
+      ..strokeWidth = 0.7;
+    switch (type) {
+      case 'lined':
+      case 'lined_wide':
+      case 'lined_narrow':
+        for (var y = step; y < size.height; y += step) {
+          canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+        }
+      case 'grid':
+        for (var y = step; y < size.height; y += step) {
+          canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+        }
+        for (var x = step; x < size.width; x += step) {
+          canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+        }
+      case 'dotted':
+        for (var y = step; y < size.height; y += step) {
+          for (var x = step; x < size.width; x += step) {
+            canvas.drawCircle(Offset(x, y), 0.6, paint);
+          }
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PaperPatternPainter old) =>
+      old.type != type || old.color != color || old.spacing != spacing;
 }

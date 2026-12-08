@@ -1130,12 +1130,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get libFooterWebdav => 'WebDAV';
-
-  @override
-  String get libFooterLocalFirst => 'Приоритет локального хранения';
-
-  @override
   String get libSyncingWithServer => 'Синхронизация с сервером…';
 
   @override
@@ -1733,14 +1727,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setContributeOpen => 'Открыть страницу';
 
   @override
-  String get onbTagline =>
-      'Рукописные заметки и рисунки от руки с синхронизацией с вашим собственным сервером. Выберите способ начала работы — его можно изменить позже.';
-
-  @override
-  String get onbTryNowSubtitle =>
-      'Начните писать. Блокноты останутся на этом устройстве: без учётной записи и сервера.';
-
-  @override
   String get onbManagedServerTitle => 'Сервер проекта AbelNotes';
 
   @override
@@ -1891,24 +1877,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Блокноты сохранены на устройстве, но их нельзя загрузить, пока на сервере не освободится место.';
 
   @override
-  String get libLocalOnlyTitle => 'Только на этом устройстве';
-
-  @override
-  String get libLocalOnlyBody =>
-      'Ваши блокноты остаются на устройстве. Подключите свой сервер или Google Диск, чтобы получить к ним доступ отовсюду. Это можно сделать в любое время.';
-
-  @override
-  String get libLocalOnlyBodyWeb =>
-      'Ваши блокноты хранятся в этом браузере. Экспортируйте те, которые хотите сохранить, или подключите Google Диск, чтобы получить к ним доступ с других устройств. Safari может очистить данные сайтов, которыми вы не пользовались несколько дней, если не добавить приложение на экран «Домой».';
-
-  @override
   String get libKeepOnDevice => 'Хранить только на этом устройстве';
 
   @override
   String get libResumeSync => 'Возобновить синхронизацию блокнота';
-
-  @override
-  String get libLocalOnlyBadge => 'Только на этом устройстве';
 
   @override
   String get libKeepOnDeviceTitle =>
@@ -1967,16 +1939,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'В удалённом хранилище, не на устройстве';
 
   @override
-  String get onbSyncQuestion => 'Синхронизация заметок';
-
-  @override
   String get onbDriveShort => 'Google Диск';
-
-  @override
-  String get onbNextcloudShort => 'Nextcloud / WebDAV';
-
-  @override
-  String get onbStartWithoutSync => 'Начать без синхронизации';
 
   @override
   String get onbDriveUnavailable => 'Недоступно в этой сборке';
@@ -2079,14 +2042,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get chromeMouseSelectsTooltip =>
       'Мышь выделяет элементы. Нажмите, чтобы переключиться на рисование';
-
-  @override
-  String get chromeTouchDrawsTooltip =>
-      'Рисование пальцем. Нажмите, чтобы переключиться на перемещение холста';
-
-  @override
-  String get chromeTouchPansTooltip =>
-      'Перемещение холста пальцем. Нажмите, чтобы переключиться на рисование';
 
   @override
   String get chromeUndo => 'Отменить';
@@ -4468,4 +4423,151 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get findClose => 'Закрыть (Esc)';
+
+  @override
+  String get scanNotes => 'Сканировать заметки';
+
+  @override
+  String get scanNotesSub => 'Камера или снимок, бумага или доска';
+
+  @override
+  String get scanSearching => 'Ищем лист';
+
+  @override
+  String get scanHoldStill => 'Не двигайте камеру';
+
+  @override
+  String get scanTooDark => 'Слишком темно: включите свет';
+
+  @override
+  String get scanGlare => 'Блик: слегка наклоните телефон';
+
+  @override
+  String get scanReady => 'Лист найден';
+
+  @override
+  String get scanReadyTap => 'Лист найден: нажмите, чтобы снять';
+
+  @override
+  String get scanBoardFills => 'Доска заполняет кадр: нажмите, чтобы снять';
+
+  @override
+  String get scanPaper => 'Бумага';
+
+  @override
+  String get scanBoard => 'Доска';
+
+  @override
+  String get scanAuto => 'Автосъёмка';
+
+  @override
+  String get scanAutoShort => 'Авто';
+
+  @override
+  String get scanAutoOn => 'вкл.';
+
+  @override
+  String get scanAutoOff => 'выкл.';
+
+  @override
+  String get scanTorch => 'Свет';
+
+  @override
+  String get scanPickPicture => 'Выбрать снимок';
+
+  @override
+  String get scanCapture => 'Снять';
+
+  @override
+  String get scanClose => 'Закрыть';
+
+  @override
+  String get scanCameraDenied =>
+      'Доступ к камере запрещён. Его можно разрешить в настройках или выбрать снимок.';
+
+  @override
+  String get scanCameraMissing => 'Камера недоступна. Можно выбрать снимок.';
+
+  @override
+  String get scanEdges => 'Края';
+
+  @override
+  String get scanResult => 'Результат';
+
+  @override
+  String get scanDragCorners => 'Перетащите углы на края листа';
+
+  @override
+  String get scanNoSheet => 'Лист не найден: перетащите углы на его края';
+
+  @override
+  String get scanWholePicture => 'Весь снимок';
+
+  @override
+  String get scanFindSheet => 'Найти лист';
+
+  @override
+  String get scanRotate => 'Повернуть';
+
+  @override
+  String get scanLookScan => 'Скан';
+
+  @override
+  String get scanLookOriginal => 'Оригинал';
+
+  @override
+  String get scanInsert => 'Вставить снимок';
+
+  @override
+  String get scanAsInk => 'Преобразовать в штрихи';
+
+  @override
+  String get scanRetake => 'Переснять';
+
+  @override
+  String get scanNext => 'Далее';
+
+  @override
+  String get scanWorking => 'Выравниваем лист…';
+
+  @override
+  String get scanReadFailed => 'Не удалось прочитать снимок';
+
+  @override
+  String get qcHandHint =>
+      'В режиме «Рука» пальцы двигают страницу. Нажмите на перо, чтобы писать пальцем.';
+
+  @override
+  String get qcHandHintAction => 'Перо';
+
+  @override
+  String libDefaultNotebookTitle(int n) {
+    return 'Блокнот $n';
+  }
+
+  @override
+  String get chromeFingerMovesTooltip => 'Палец двигает страницу';
+
+  @override
+  String get chromeFingerWritesTooltip => 'Палец пишет';
+
+  @override
+  String get onbSubtitle =>
+      'Пишите от руки. Находите всё. Ваши заметки остаются вашими.';
+
+  @override
+  String get onbStartWriting => 'Начать писать';
+
+  @override
+  String get onbHaveCloud => 'Заметки уже в облаке?';
+
+  @override
+  String get onbNextcloudPill => 'Nextcloud';
+
+  @override
+  String get libStarterNotebookTitle => 'Мой блокнот';
+
+  @override
+  String get backupNudgeTitle =>
+      'Сохраните заметки: подключите Google Диск или Nextcloud';
 }

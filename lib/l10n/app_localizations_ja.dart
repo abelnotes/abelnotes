@@ -1070,12 +1070,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get libFooterWebdav => 'WebDAV';
-
-  @override
-  String get libFooterLocalFirst => 'ローカルファーストのアプリ';
-
-  @override
   String get libSyncingWithServer => 'サーバーと同期中…';
 
   @override
@@ -1641,13 +1635,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setContributeOpen => 'ページを開く';
 
   @override
-  String get onbTagline =>
-      '手書きノートやスケッチを、自分のサーバーに同期できます。使い始める方法を選んでください。あとから変更できます。';
-
-  @override
-  String get onbTryNowSubtitle => 'ノートブックはこの端末に保存されます。アカウントやサーバーの準備は不要です。';
-
-  @override
   String get onbManagedServerTitle => 'AbelNotesの管理サーバー';
 
   @override
@@ -1781,24 +1768,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'ノートブックはこの端末に保存されていますが、サーバーの空き容量を確保するまでアップロードできません。';
 
   @override
-  String get libLocalOnlyTitle => 'この端末のみ';
-
-  @override
-  String get libLocalOnlyBody =>
-      'ノートブックはこの端末だけに保存されます。サーバーやGoogle Driveに接続すると、ほかの端末でも使えます。接続はあとから設定できます。';
-
-  @override
-  String get libLocalOnlyBodyWeb =>
-      'ノートブックはこのブラウザー内に保存されます。残しておきたいノートブックはエクスポートするか、Google Driveに接続してほかの端末でも使えるようにしてください。Safariでは、アプリをホーム画面に追加していない場合、数日間使っていないサイトのデータが削除されることがあります。';
-
-  @override
   String get libKeepOnDevice => 'この端末のみに保存しておく';
 
   @override
   String get libResumeSync => 'このノートブックを再度同期する';
-
-  @override
-  String get libLocalOnlyBadge => 'この端末のみ';
 
   @override
   String get libKeepOnDeviceTitle => 'このノートブックをこの端末だけに保存しますか？';
@@ -1854,16 +1827,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get syncNotOnDeviceTooltip => '同期先に保存済み・この端末には未ダウンロード';
 
   @override
-  String get onbSyncQuestion => 'ノートの同期';
-
-  @override
   String get onbDriveShort => 'Google Drive';
-
-  @override
-  String get onbNextcloudShort => 'Nextcloud / WebDAV';
-
-  @override
-  String get onbStartWithoutSync => '同期せずに始める';
 
   @override
   String get onbDriveUnavailable => 'このビルドでは使用できません';
@@ -1962,12 +1926,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chromeMouseSelectsTooltip => 'マウスで選択します。クリックすると描画に切り替わります。';
-
-  @override
-  String get chromeTouchDrawsTooltip => '指で描画します。タップすると画面移動に切り替わります。';
-
-  @override
-  String get chromeTouchPansTooltip => '指で画面を移動します。タップすると描画に切り替わります。';
 
   @override
   String get chromeUndo => '元に戻す';
@@ -4177,4 +4135,147 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get findClose => '閉じる（Esc）';
+
+  @override
+  String get scanNotes => 'ノートをスキャン';
+
+  @override
+  String get scanNotesSub => 'カメラまたは画像、紙または黒板';
+
+  @override
+  String get scanSearching => '用紙を探しています';
+
+  @override
+  String get scanHoldStill => '動かさないでください';
+
+  @override
+  String get scanTooDark => '暗すぎます：ライトをつけてください';
+
+  @override
+  String get scanGlare => '反射しています：スマートフォンを少し傾けてください';
+
+  @override
+  String get scanReady => '用紙が見つかりました';
+
+  @override
+  String get scanReadyTap => '用紙が見つかりました：タップして撮影';
+
+  @override
+  String get scanBoardFills => '黒板が画面いっぱいです：タップして撮影';
+
+  @override
+  String get scanPaper => '紙';
+
+  @override
+  String get scanBoard => '黒板';
+
+  @override
+  String get scanAuto => '自動撮影';
+
+  @override
+  String get scanAutoShort => '自動';
+
+  @override
+  String get scanAutoOn => 'オン';
+
+  @override
+  String get scanAutoOff => 'オフ';
+
+  @override
+  String get scanTorch => 'ライト';
+
+  @override
+  String get scanPickPicture => '画像を選ぶ';
+
+  @override
+  String get scanCapture => '撮影';
+
+  @override
+  String get scanClose => '閉じる';
+
+  @override
+  String get scanCameraDenied => 'カメラへのアクセスが拒否されました。設定で許可するか、画像を選んでください。';
+
+  @override
+  String get scanCameraMissing => '使用できるカメラがありません。画像を選べます。';
+
+  @override
+  String get scanEdges => '端';
+
+  @override
+  String get scanResult => '結果';
+
+  @override
+  String get scanDragCorners => '四隅を用紙の端までドラッグしてください';
+
+  @override
+  String get scanNoSheet => '用紙が見つかりません：四隅を端までドラッグしてください';
+
+  @override
+  String get scanWholePicture => '画像全体';
+
+  @override
+  String get scanFindSheet => '用紙を探す';
+
+  @override
+  String get scanRotate => '回転';
+
+  @override
+  String get scanLookScan => 'スキャン';
+
+  @override
+  String get scanLookOriginal => 'オリジナル';
+
+  @override
+  String get scanInsert => '画像を挿入';
+
+  @override
+  String get scanAsInk => 'インクに変換';
+
+  @override
+  String get scanRetake => '撮り直す';
+
+  @override
+  String get scanNext => '次へ';
+
+  @override
+  String get scanWorking => '用紙を補正しています…';
+
+  @override
+  String get scanReadFailed => '画像を読み込めませんでした';
+
+  @override
+  String get qcHandHint => '手のひらモードでは、指でページを動かします。ペンをタップすると、指で書けます。';
+
+  @override
+  String get qcHandHintAction => 'ペンを使う';
+
+  @override
+  String libDefaultNotebookTitle(int n) {
+    return 'ノートブック $n';
+  }
+
+  @override
+  String get chromeFingerMovesTooltip => '指でページを動かす';
+
+  @override
+  String get chromeFingerWritesTooltip => '指で書く';
+
+  @override
+  String get onbSubtitle => '手で書く。すぐ見つかる。ノートはずっとあなたのもの。';
+
+  @override
+  String get onbStartWriting => '書き始める';
+
+  @override
+  String get onbHaveCloud => 'クラウドにすでにノートがありますか？';
+
+  @override
+  String get onbNextcloudPill => 'Nextcloud';
+
+  @override
+  String get libStarterNotebookTitle => 'マイノート';
+
+  @override
+  String get backupNudgeTitle => 'ノートを守りましょう：Drive か Nextcloud に接続';
 }

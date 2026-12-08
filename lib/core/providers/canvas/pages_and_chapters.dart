@@ -82,8 +82,10 @@ class PagesAndChapters {
         clearLasso: true,
         lassoPath: [],
         clearSelectedElement: true,
-        zoom: 2.0,
-        panOffset: _core.centeredPanOffset(2.0, pageAt(s.document, s.pages, index)),
+        zoom: _core.defaultZoom(pageAt(s.document, s.pages, index)),
+        panOffset: _core.centeredPanOffset(
+            _core.defaultZoom(pageAt(s.document, s.pages, index)),
+            pageAt(s.document, s.pages, index)),
       );
     } else {
       _core.state = s.copyWith(
@@ -176,8 +178,8 @@ class PagesAndChapters {
       document: updatedDoc,
       pages: updatedPages,
       currentPageIndex: insertIndex,
-      zoom: 2.0,
-      panOffset: _core.centeredPanOffset(2.0, newPage),
+      zoom: _core.defaultZoom(newPage),
+      panOffset: _core.centeredPanOffset(_core.defaultZoom(newPage), newPage),
       isDirty: true,
     );
   }
@@ -239,8 +241,8 @@ class PagesAndChapters {
       document: updatedDoc,
       pages: updatedPages,
       currentPageIndex: insertIdx,
-      zoom: 2.0,
-      panOffset: _core.centeredPanOffset(2.0, newPage),
+      zoom: _core.defaultZoom(newPage),
+      panOffset: _core.centeredPanOffset(_core.defaultZoom(newPage), newPage),
       isDirty: true,
     );
   }
@@ -398,8 +400,8 @@ class PagesAndChapters {
       pages: updatedPages,
       currentPageIndex: insertIndex,
       activeChapterId: chapterId,
-      zoom: 2.0,
-      panOffset: _core.centeredPanOffset(2.0, newPage),
+      zoom: _core.defaultZoom(newPage),
+      panOffset: _core.centeredPanOffset(_core.defaultZoom(newPage), newPage),
       isDirty: true,
     );
   }

@@ -35,7 +35,7 @@ class HwEditorTopBar extends StatelessWidget {
   /// Find in notebook; on compact widths it lives in More instead.
   final VoidCallback? onFindTap;
   /// Mouse mode: true = mouse draws like a pen; false = mouse selects.
-  /// Desktop/web only — mutually exclusive with [onToggleTouchDraws] below.
+  /// Desktop/web only — mutually exclusive with [onSetTouchDraws] below.
   final bool mouseDraws;
   final VoidCallback? onToggleMouseMode;
   /// Touch mode on phone/tablet: true = finger draws like a pen; false =
@@ -43,7 +43,7 @@ class HwEditorTopBar extends StatelessWidget {
   /// exclusive with [onToggleMouseMode] — only one of the two toggles is
   /// ever wired up by the caller, matching the current platform.
   final bool touchDraws;
-  final VoidCallback? onToggleTouchDraws;
+  final ValueChanged<bool>? onSetTouchDraws;
   /// Show the page-count indicator + "all pages" button. False for the
   /// infinite scratch canvas, which has no A4 pages to navigate.
   final bool showPages;
@@ -72,7 +72,7 @@ class HwEditorTopBar extends StatelessWidget {
     this.mouseDraws = false,
     this.onToggleMouseMode,
     this.touchDraws = false,
-    this.onToggleTouchDraws,
+    this.onSetTouchDraws,
     this.center,
   });
 
@@ -89,6 +89,9 @@ class HwEditorTopBar extends StatelessWidget {
         MediaQuery.of(context).size.shortestSide >= 600;
     return LayoutBuilder(builder: (ctx, c) {
       final isCompact = c.maxWidth < 720;
+      // Very narrow phone: the title comes first, so the cover chip, the
+      // dividers and Redo (two-finger / three-finger taps still work) go.
+      final tiny = c.maxWidth < 360 && center == null;
       // Docked tools take the room: back becomes an icon.
       final iconBack = isCompact || center != null;
       final leftPad = (isCompact ? 6.0 : 12.0) + (isIPad ? 28.0 : 0.0);
@@ -118,10 +121,13 @@ class HwEditorTopBar extends StatelessWidget {
                 tooltip: l10n.chromeBackToLibraryTooltip,
                 color: p.accent,
               ),
-            const SizedBox(width: 4),
-            const HwDivider(),
+            if (!tiny) ...[
+              const SizedBox(width: 4),
+              const HwDivider(),
+            ],
             const SizedBox(width: 8),
             // Cover chip + title
+            if (!tiny)
             Container(
               width: 14,
               height: 18,
@@ -135,7 +141,7 @@ class HwEditorTopBar extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            if (!tiny) const SizedBox(width: 8),
             if (center != null)
               // Capped, not flexible: leftover flex space would sit unused
               // at the end of the row instead of going to the tools.
@@ -149,7 +155,10 @@ class HwEditorTopBar extends StatelessWidget {
                 ),
               )
             else
+              // Takes the free room before the Spacer does: the title only
+              // truncates when the tools really leave it no space.
               Flexible(
+                flex: 1000,
                 child: Text(
                   notebookTitle,
                   maxLines: 1,
@@ -193,17 +202,15 @@ class HwEditorTopBar extends StatelessWidget {
                     : l10n.chromeMouseSelectsTooltip,
                 onPressed: onToggleMouseMode,
               ),
-            // Touch mode toggle (phone/tablet): draw with a finger vs pan.
-            // 'hand' mirrors the pan tool's own icon (finger navigates);
-            // 'pen' mirrors the draw tools' icon (finger draws).
-            if (onToggleTouchDraws != null)
-              HwButton.icon(
-                icon: HwIcon(touchDraws ? 'pen' : 'hand', size: 16,
-                    color: touchDraws ? p.accentDeep : null),
-                tooltip: touchDraws
-                    ? l10n.chromeTouchDrawsTooltip
-                    : l10n.chromeTouchPansTooltip,
-                onPressed: onToggleTouchDraws,
+            // Touch mode (phone/tablet): what a finger does, as two segments
+            // with the current one highlighted: moves the page or writes.
+            if (onSetTouchDraws != null)
+              _FingerModeToggle(
+                touchDraws: touchDraws,
+                compact: c.maxWidth < 480,
+                onSelect: onSetTouchDraws!,
+                movesTooltip: l10n.chromeFingerMovesTooltip,
+                writesTooltip: l10n.chromeFingerWritesTooltip,
               ),
             // Always-visible essentials
             HwButton.icon(
@@ -211,14 +218,17 @@ class HwEditorTopBar extends StatelessWidget {
               tooltip: l10n.chromeUndo,
               onPressed: canUndo ? onUndo : null,
             ),
-            HwButton.icon(
-              icon: const HwIcon('redo', size: 16),
-              tooltip: l10n.chromeRedo,
-              onPressed: canRedo ? onRedo : null,
-            ),
-            const SizedBox(width: 4),
-            const HwDivider(),
-            const SizedBox(width: 4),
+            if (!tiny)
+              HwButton.icon(
+                icon: const HwIcon('redo', size: 16),
+                tooltip: l10n.chromeRedo,
+                onPressed: canRedo ? onRedo : null,
+              ),
+            if (!tiny) ...[
+              const SizedBox(width: 4),
+              const HwDivider(),
+              const SizedBox(width: 4),
+            ],
             // Page indicator: show with label on wide, icon-only on compact.
             // Hidden for the infinite scratch canvas (single page, no nav).
             if (showPages)
@@ -1243,9 +1253,8 @@ class _StrokePreviewPainter extends CustomPainter {
 ///
 /// Shows the pages whose 1-based numbers are in [pageNumbers] (typically
 /// just the active chapter's pages). Auto-scrolls to keep the current page
-/// roughly centered. Each thumbnail renders a mini sketch (4 ruled lines)
-/// so it reads as a "page" instead of an empty box. Real rendered
-/// thumbnails (via ThumbnailService) can be plugged in later.
+/// roughly centered. Each thumbnail shows [pagePreview] (the page as it is
+/// now), or a mini sketch of 4 ruled lines when none is given.
 class HwBottomPageStrip extends StatefulWidget {
   final String? chapterLabel;
 
@@ -1285,6 +1294,9 @@ class HwBottomPageStrip extends StatefulWidget {
   /// 1-based pages holding find matches: they show a marker swipe.
   final Set<int> markedPages;
 
+  /// The picture of a page (1-based number) for its thumbnail.
+  final Widget Function(int pageNumber)? pagePreview;
+
   const HwBottomPageStrip({
     super.key,
     this.chapterLabel,
@@ -1298,6 +1310,7 @@ class HwBottomPageStrip extends StatefulWidget {
     required this.onAllPagesTap,
     this.onCollapse,
     this.markedPages = const {},
+    this.pagePreview,
   });
 
   @override
@@ -1428,6 +1441,7 @@ class _HwBottomPageStripState extends State<HwBottomPageStrip> {
                         selected: selected,
                         previous: isPrevious,
                         marked: widget.markedPages.contains(n),
+                        preview: widget.pagePreview?.call(n),
                         globalPageNumber: n,
                         onTap: () => widget.onPageTap(n),
                         onSecondary: widget.onPageSecondary == null
@@ -1577,6 +1591,9 @@ class _PageThumb extends StatelessWidget {
   final bool previous;
   /// Holds a find match.
   final bool marked;
+
+  /// The page's picture; the mini ruled sketch when null.
+  final Widget? preview;
   final VoidCallback onTap;
   /// Right-click / long-press → contextual menu. Receives the global
   /// pointer position so the caller can anchor the menu correctly.
@@ -1587,6 +1604,7 @@ class _PageThumb extends StatelessWidget {
     required this.onTap,
     this.previous = false,
     this.marked = false,
+    this.preview,
     this.globalPageNumber,
     this.onSecondary,
   });
@@ -1644,15 +1662,31 @@ class _PageThumb extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(5, 5, 5, 2),
-                      child: CustomPaint(
-                        painter: _MiniPagePainter(
-                          lineColor: p.ink3.withValues(alpha: 0.5),
-                          marker: marked
-                              ? p.accent.withValues(alpha: 0.55)
-                              : null,
-                        ),
-                      ),
+                      padding: preview != null
+                          ? const EdgeInsets.fromLTRB(2, 2, 2, 1)
+                          : const EdgeInsets.fromLTRB(5, 5, 5, 2),
+                      child: preview == null
+                          ? CustomPaint(
+                              painter: _MiniPagePainter(
+                                lineColor: p.ink3.withValues(alpha: 0.5),
+                                marker: marked
+                                    ? p.accent.withValues(alpha: 0.55)
+                                    : null,
+                              ),
+                            )
+                          : Stack(fit: StackFit.expand, children: [
+                              preview!,
+                              if (marked)
+                                Align(
+                                  alignment: Alignment.topLeft,
+                                  child: Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                          color: p.accent,
+                                          shape: BoxShape.circle)),
+                                ),
+                            ]),
                     ),
                   ),
                   Container(
@@ -2138,3 +2172,89 @@ class _ValueSlider extends StatelessWidget {
   }
 }
 
+
+
+/// Two-segment switch for what a finger does on a touch screen: moves the
+/// page (hand) or writes (pen). The current segment is filled; tapping the
+/// other reports whether the finger should now write.
+class _FingerModeToggle extends StatelessWidget {
+  const _FingerModeToggle({
+    required this.touchDraws,
+    required this.compact,
+    required this.onSelect,
+    required this.movesTooltip,
+    required this.writesTooltip,
+  });
+
+  final bool touchDraws;
+
+  /// Narrow bar: only the current state, as one button that flips it.
+  final bool compact;
+  final ValueChanged<bool> onSelect;
+  final String movesTooltip;
+  final String writesTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = HwThemeScope.of(context);
+    Widget segment(String icon, bool writes, String tip) {
+      final active = touchDraws == writes;
+      return Tooltip(
+          message: tip,
+          waitDuration: const Duration(milliseconds: 400),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: active ? null : () => onSelect(writes),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: active ? p.accentSoft : Colors.transparent,
+                borderRadius: BorderRadius.circular(HwTheme.rSm),
+              ),
+              child: Center(
+                child: HwIcon(icon,
+                    size: 16, color: active ? p.accentDeep : p.ink2),
+              ),
+            ),
+          ),
+        );
+    }
+
+    if (compact) {
+      return Tooltip(
+        message: touchDraws ? writesTooltip : movesTooltip,
+        waitDuration: const Duration(milliseconds: 400),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onSelect(!touchDraws),
+          child: Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: p.accentSoft,
+              borderRadius: BorderRadius.circular(HwTheme.rSm + 1),
+            ),
+            child: Center(
+              child: HwIcon(touchDraws ? 'pen' : 'hand',
+                  size: 16, color: p.accentDeep),
+            ),
+          ),
+        ),
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: p.paper2,
+        borderRadius: BorderRadius.circular(HwTheme.rSm + 2),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        segment('hand', false, movesTooltip),
+        segment('pen', true, writesTooltip),
+      ]),
+    );
+  }
+}

@@ -48,4 +48,7 @@ abstract interface class CanvasCore {
 
   /// Pan that centres [page] (default: the current one) at [zoom].
   Offset centeredPanOffset(double zoom, [PageData? page]);
+
+  /// Zoom a page opens at: its width fills the viewport.
+  double defaultZoom([PageData? page]);
 }

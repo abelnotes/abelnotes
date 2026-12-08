@@ -1071,12 +1071,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get libFooterWebdav => 'WebDAV';
-
-  @override
-  String get libFooterLocalFirst => '本地优先的应用';
-
-  @override
   String get libSyncingWithServer => '正在与服务器同步…';
 
   @override
@@ -1643,12 +1637,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setContributeOpen => '打开页面';
 
   @override
-  String get onbTagline => '手写笔记和自由绘图，同步到你自己的服务器。选择怎么开始，之后随时可以改。';
-
-  @override
-  String get onbTryNowSubtitle => '现在就开始写。笔记本只留在这台设备上，不用账号，也不用服务器。';
-
-  @override
   String get onbManagedServerTitle => 'AbelNotes 托管服务器';
 
   @override
@@ -1778,24 +1766,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libStorageFullBodyServer => '笔记本在这台设备上是安全的，但在服务器腾出空间之前无法上传。';
 
   @override
-  String get libLocalOnlyTitle => '仅这台设备';
-
-  @override
-  String get libLocalOnlyBody =>
-      '你的笔记本只留在这台设备上。连接你的服务器或 Google Drive，就能在任何地方使用。随时都可以连。';
-
-  @override
-  String get libLocalOnlyBodyWeb =>
-      '你的笔记本保存在此浏览器中。导出你想保留的笔记本，或连接 Google Drive 以便随处使用。除非你将应用添加到主屏幕，否则 Safari 可能会清除几天未使用的网站数据。';
-
-  @override
   String get libKeepOnDevice => '只保留在这台设备上';
 
   @override
   String get libResumeSync => '重新同步这个笔记本';
-
-  @override
-  String get libLocalOnlyBadge => '仅这台设备';
 
   @override
   String get libKeepOnDeviceTitle => '把这个笔记本只保留在这台设备上吗？';
@@ -1849,16 +1823,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get syncNotOnDeviceTooltip => '在远端，不在这台设备上';
 
   @override
-  String get onbSyncQuestion => '同步你的笔记';
-
-  @override
   String get onbDriveShort => 'Google Drive';
-
-  @override
-  String get onbNextcloudShort => 'Nextcloud / WebDAV';
-
-  @override
-  String get onbStartWithoutSync => '先不同步，直接开始';
 
   @override
   String get onbDriveUnavailable => '此构建中不可用';
@@ -1955,12 +1920,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chromeMouseSelectsTooltip => '鼠标：选择。点一下改为用鼠标绘图';
-
-  @override
-  String get chromeTouchDrawsTooltip => '手指：绘图。点一下改为用于平移';
-
-  @override
-  String get chromeTouchPansTooltip => '手指：平移。点一下改为用手指绘图';
 
   @override
   String get chromeUndo => '撤销';
@@ -4138,4 +4097,147 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get findClose => '关闭 (Esc)';
+
+  @override
+  String get scanNotes => '扫描笔记';
+
+  @override
+  String get scanNotesSub => '相机或图片，纸张或黑板';
+
+  @override
+  String get scanSearching => '正在寻找纸张';
+
+  @override
+  String get scanHoldStill => '保持稳定';
+
+  @override
+  String get scanTooDark => '太暗了：请打开灯光';
+
+  @override
+  String get scanGlare => '有反光：请稍微倾斜手机';
+
+  @override
+  String get scanReady => '已找到纸张';
+
+  @override
+  String get scanReadyTap => '已找到纸张：点按拍摄';
+
+  @override
+  String get scanBoardFills => '黑板占满画面：点按拍摄';
+
+  @override
+  String get scanPaper => '纸张';
+
+  @override
+  String get scanBoard => '黑板';
+
+  @override
+  String get scanAuto => '自动拍摄';
+
+  @override
+  String get scanAutoShort => '自动';
+
+  @override
+  String get scanAutoOn => '开';
+
+  @override
+  String get scanAutoOff => '关';
+
+  @override
+  String get scanTorch => '灯光';
+
+  @override
+  String get scanPickPicture => '选择图片';
+
+  @override
+  String get scanCapture => '拍摄';
+
+  @override
+  String get scanClose => '关闭';
+
+  @override
+  String get scanCameraDenied => '相机访问被拒绝。你可以在设置中允许，或选择一张图片。';
+
+  @override
+  String get scanCameraMissing => '没有可用的相机。你可以选择一张图片。';
+
+  @override
+  String get scanEdges => '边缘';
+
+  @override
+  String get scanResult => '结果';
+
+  @override
+  String get scanDragCorners => '将四个角拖到纸张边缘';
+
+  @override
+  String get scanNoSheet => '未找到纸张：将四个角拖到其边缘';
+
+  @override
+  String get scanWholePicture => '整张图片';
+
+  @override
+  String get scanFindSheet => '查找纸张';
+
+  @override
+  String get scanRotate => '旋转';
+
+  @override
+  String get scanLookScan => '扫描';
+
+  @override
+  String get scanLookOriginal => '原图';
+
+  @override
+  String get scanInsert => '插入图片';
+
+  @override
+  String get scanAsInk => '转换为笔迹';
+
+  @override
+  String get scanRetake => '重拍';
+
+  @override
+  String get scanNext => '下一步';
+
+  @override
+  String get scanWorking => '正在拉直纸张…';
+
+  @override
+  String get scanReadFailed => '无法读取图片';
+
+  @override
+  String get qcHandHint => '抓手模式下，手指用来移动页面。点按钢笔即可用手指书写。';
+
+  @override
+  String get qcHandHintAction => '用钢笔';
+
+  @override
+  String libDefaultNotebookTitle(int n) {
+    return '笔记本 $n';
+  }
+
+  @override
+  String get chromeFingerMovesTooltip => '手指移动页面';
+
+  @override
+  String get chromeFingerWritesTooltip => '手指书写';
+
+  @override
+  String get onbSubtitle => '手写记录，随时找回，笔记始终属于你。';
+
+  @override
+  String get onbStartWriting => '开始书写';
+
+  @override
+  String get onbHaveCloud => '云端已有笔记？';
+
+  @override
+  String get onbNextcloudPill => 'Nextcloud';
+
+  @override
+  String get libStarterNotebookTitle => '我的笔记本';
+
+  @override
+  String get backupNudgeTitle => '保护好你的笔记：连接 Drive 或 Nextcloud';
 }

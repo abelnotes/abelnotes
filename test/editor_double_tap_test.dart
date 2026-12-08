@@ -32,22 +32,35 @@ Future<void> panToolAt(EditorHarness h, double zoom) async {
 }
 
 void main() {
-  testEditor('double tap after zooming in fits the page instead of resetting', (h) async {
+  testEditor('double tap after zooming in goes back to the page-width view', (h) async {
+    final home = h.notifier.defaultZoom();
     await panToolAt(h, 1.0);
     // The screen's build still holds zoom 1.0 after this.
     h.notifier.zoomBy(2.5);
     await h.tester.pump(const Duration(milliseconds: 100));
     await doubleTap(h);
-    expect(h.state.zoom, lessThan(1.4), reason: 'zoomed in: the toggle fits the page');
+    expect(h.state.zoom, closeTo(home, 1e-6), reason: 'zoomed in: back to the default view');
   });
 
-  testEditor('double tap toggles between the default zoom and fit, twice in a row', (h) async {
-    await panToolAt(h, 1.0);
+  testEditor('double tap toggles between the page-width view and a closer zoom', (h) async {
+    final home = h.notifier.defaultZoom();
+    await panToolAt(h, home);
     await doubleTap(h);
-    expect(h.state.zoom, 2.0);
+    expect(h.state.zoom, closeTo((home * 2).clamp(0.3, 5.0), 1e-6));
     await doubleTap(h);
-    expect(h.state.zoom, lessThan(1.4));
+    expect(h.state.zoom, closeTo(home, 1e-6));
     await doubleTap(h);
-    expect(h.state.zoom, 2.0);
+    expect(h.state.zoom, closeTo((home * 2).clamp(0.3, 5.0), 1e-6));
+  });
+
+  testEditor('a page panned sideways is back in view after a double tap', (h) async {
+    final home = h.notifier.defaultZoom();
+    await panToolAt(h, home);
+    h.notifier.setPanOffset(h.state.panOffset + const Offset(700, 0));
+    await h.tester.pump(const Duration(milliseconds: 100));
+    await doubleTap(h);
+    // The first tap already pulls the page back; the pair then zooms in on it.
+    expect(h.state.panOffset.dx,
+        closeTo(h.notifier.centeredPanOffset(h.state.zoom).dx, 1.0));
   });
 }

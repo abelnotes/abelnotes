@@ -8,6 +8,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:abelnotes/ui/screens/backup_nudge.dart';
+import 'package:abelnotes/ui/screens/default_notebook_title.dart';
 import 'package:abelnotes/features/reference/reference_pane.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/providers/app_mode_provider.dart';
@@ -28,7 +30,6 @@ import 'package:abelnotes/core/services/sync_thrift.dart';
 import 'package:abelnotes/core/platform/io.dart';
 import 'package:abelnotes/core/services/app_windows.dart';
 
-import 'package:abelnotes/features/auth/login_screen.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/import_service.dart';
 import 'package:abelnotes/features/import/data/notion_importer.dart';
@@ -106,6 +107,12 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     ref.listenManual<SharedImport?>(shareReceiverProvider, (_, next) {
       if (next != null && next.files.isNotEmpty) _importSharedFiles(next);
     }, fireImmediately: true);
+    if (ref.read(startWritingRequestProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(startWritingRequestProvider.notifier).state = false;
+        _createStarterNotebook();
+      });
+    }
     Future.microtask(() async {
       ref.read(notebookListProvider.notifier).loadDeletedElsewhere();
       ref.read(notebookListProvider.notifier).refresh();
@@ -357,7 +364,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
             SliverToBoxAdapter(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 _SyncBanner(notifier: notebookNotifier),
-                const _LocalOnlyNotice(),
+                const BackupNudge(),
                 const DeletedElsewhereNotice(),
                 _StorageFullNotice(notifier: notebookNotifier),
                 _ServerUnreachableNotice(notifier: notebookNotifier),
@@ -387,7 +394,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
               movingFromId: tray != null && tray.isMove ? tray.sourceNotebookId : null,
               movingCount: tray?.count ?? 0,
               // Only on a library with nothing in it yet, not an empty folder.
-              importInvite: entries.isEmpty &&
+              importInvite: entries.length <= 1 &&
                       _query.trim().isEmpty &&
                       !ref.watch(importInviteDismissedProvider)
                   ? ImportInvite(
@@ -1297,12 +1304,34 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
 
   Future<void> _createNotebook() async {
     final folderId = _selectedFolderId;
-    final chapterTitle = AppLocalizations.of(context).quDefaultChapter;
+    final l10n = AppLocalizations.of(context);
+    final chapterTitle = l10n.quDefaultChapter;
+    final defaultTitle = nextNumberedTitle(
+        l10n.libDefaultNotebookTitle,
+        (ref.read(notebookListProvider).valueOrNull ?? const [])
+            .map((e) => e.metadata.title));
     final res = await showDialog<_NewNotebookResult>(
       context: context,
-      builder: (_) => const _NewNotebookDialog(),
+      builder: (_) => _NewNotebookDialog(defaultTitle: defaultTitle),
     );
     if (res == null) return;
+    await _createFrom(res, folderId, chapterTitle);
+  }
+
+  /// The first notebook after "Start writing": lined A4, default cover, named
+  /// for the user, opened at once.
+  Future<void> _createStarterNotebook() async {
+    final l10n = AppLocalizations.of(context);
+    await _createFrom(
+      _NewNotebookResult(l10n.libStarterNotebookTitle, HwTheme.cover1,
+          CoverStyle.auto, 'lined', pageSizePresetSize(PageSizePreset.a4)),
+      _selectedFolderId,
+      l10n.quDefaultChapter,
+    );
+  }
+
+  Future<void> _createFrom(
+      _NewNotebookResult res, String? folderId, String chapterTitle) async {
     try {
       final argb = (res.coverColor.a * 255).round() << 24 |
           (res.coverColor.r * 255).round() << 16 |
@@ -2240,7 +2269,7 @@ class _Sidebar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = HwThemeScope.of(context);
     final l10n = AppLocalizations.of(context);
-    final (syncIcon, syncLabel) = _syncFooterInfo(ref, l10n);
+    final syncInfo = _syncFooterInfo(ref, l10n);
     int countIn(String id) =>
         entries.where((e) => folderOf[e.metadata.id] == id).length;
     return Container(
@@ -2307,20 +2336,21 @@ class _Sidebar extends ConsumerWidget {
                   onTap: onSettings),
             ]),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 12, 14),
-            child: Row(children: [
-              HwIcon(syncIcon, size: 15, color: p.ink2),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(syncLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: HwType.footnote.copyWith(color: p.ink2)),
-              ),
-              const SyncRefreshButton(),
-            ]),
-          ),
+          if (syncInfo != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 12, 14),
+              child: Row(children: [
+                HwIcon(syncInfo.$1, size: 15, color: p.ink2),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(syncInfo.$2,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: HwType.footnote.copyWith(color: p.ink2)),
+                ),
+                const SyncRefreshButton(),
+              ]),
+            ),
         ],
       ),
     );
@@ -2458,13 +2488,13 @@ class _LargeTitle extends StatelessWidget {
   }
 }
 
-(String, String) _syncFooterInfo(WidgetRef ref, AppLocalizations l10n) {
+/// Icon and name of the connected sync target, or null while local-only.
+(String, String)? _syncFooterInfo(WidgetRef ref, AppLocalizations l10n) {
   final backend = ref.watch(appSettingsProvider.select((s) => s.syncBackend));
-  return ref.watch(remoteStoreProvider) == null
-      ? ('cloud-off', l10n.libLocalOnlyBadge)
-      : backend == SyncBackend.drive
-          ? ('cloud-check', l10n.setSyncDriveTitle)
-          : ('cloud-check', l10n.libFooterWebdav);
+  if (ref.watch(remoteStoreProvider) == null) return null;
+  return backend == SyncBackend.drive
+      ? ('cloud-check', l10n.setSyncDriveTitle)
+      : ('cloud-check', l10n.onbNextcloudPill);
 }
 
 // ─── Top bar ─────────────────────────────────────────────────────
@@ -2917,18 +2947,6 @@ class _Body extends StatelessWidget {
                   style: TextStyle(fontSize: 14, color: p.ink2)),
             ),
           ),
-        if (importInvite != null)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 20),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
-                    child: importInvite),
-              ),
-            ),
-          ),
         if (notebooksHidden)
           const SliverToBoxAdapter(child: SizedBox.shrink())
         else if (gridView)
@@ -2946,6 +2964,18 @@ class _Body extends StatelessWidget {
                 favorite: favoriteIds.contains(entries[i].metadata.id),
                 onTap: () => onOpen(entries[i]),
                 onLongPress: () => onLongPress(entries[i]),
+              ),
+            ),
+          ),
+        if (importInvite != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(hPad, 28, hPad, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: importInvite),
               ),
             ),
           ),
@@ -3830,15 +3860,16 @@ class _ListRow extends StatelessWidget {
   }
 }
 
+/// Sync state under the list, only while a server or Drive is connected.
 class _FooterBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = HwThemeScope.of(context);
     final l10n = AppLocalizations.of(context);
-    final (footerIcon, footerLabel) = _syncFooterInfo(ref, l10n);
+    final info = _syncFooterInfo(ref, l10n);
+    if (info == null) return const SizedBox.shrink();
+    final (footerIcon, footerLabel) = info;
     return LayoutBuilder(builder: (ctx, c) {
-      // Both captions at full size overflow a phone's width — more so at a
-      // large system font scale — so they share the row and ellipsize.
       final compact = c.maxWidth < 600;
       return Container(
         padding: EdgeInsets.symmetric(
@@ -3848,127 +3879,20 @@ class _FooterBar extends ConsumerWidget {
           border: Border(top: BorderSide(color: p.paper3)),
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          mainAxisSize: MainAxisSize.min,
           children: [
+            HwIcon(footerIcon, size: 14, color: p.ink2),
+            const SizedBox(width: 6),
             Flexible(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  HwIcon(footerIcon, size: 14, color: p.ink2),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(footerLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13, color: p.ink2)),
-                  ),
-                  const SizedBox(width: 4),
-                  const SyncRefreshButton(),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Flexible(
-              child: Text(AppLocalizations.of(context).libFooterLocalFirst,
+              child: Text(footerLabel,
                   maxLines: 1,
-                  textAlign: TextAlign.right,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 13, color: p.ink2)),
             ),
+            const SizedBox(width: 4),
+            const SyncRefreshButton(),
           ],
         ),
-      );
-    });
-  }
-}
-
-/// Slim progress banner shown while a background sync with the server is
-/// running. Returns [SizedBox.shrink] when idle so it costs no layout space.
-/// Local-only reminder: no server, no Drive, nothing leaving the device.
-///
-/// Deliberately quiet and dismissible — the choice was already offered at
-/// onboarding and saying "no" there has to keep working. This only makes the
-/// state visible, and puts the same Connect action as Settings one tap away.
-class _LocalOnlyNotice extends ConsumerWidget {
-  const _LocalOnlyNotice();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Credentials outlive the active backend, so check both: a saved server
-    // with sync pointed elsewhere is not "local only".
-    if (ref.watch(credentialsProvider) != null) return const SizedBox.shrink();
-    if (ref.watch(remoteStoreProvider) != null) return const SizedBox.shrink();
-    if (ref.watch(localOnlyNoticeDismissedProvider)) {
-      return const SizedBox.shrink();
-    }
-
-    final p = HwThemeScope.of(context);
-    final l10n = AppLocalizations.of(context);
-    return LayoutBuilder(builder: (ctx, c) {
-      final compact = c.maxWidth < 600;
-      final text = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l10n.libLocalOnlyTitle,
-              style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600, color: p.ink0)),
-          const SizedBox(height: 2),
-          Text(kIsWeb ? l10n.libLocalOnlyBodyWeb : l10n.libLocalOnlyBody,
-              style: TextStyle(fontSize: 12, color: p.ink2, height: 1.4)),
-        ],
-      );
-      final connect = HwButton(
-          label: l10n.setConnect,
-          style: HwButtonStyle.primary,
-          onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const LoginScreen())));
-      final dismiss = TextButton(
-          onPressed: () =>
-              ref.read(localOnlyNoticeDismissedProvider.notifier).dismiss(),
-          child: Text(l10n.rcbDismiss,
-              style: TextStyle(fontSize: 12, color: p.ink2)));
-      return Container(
-        width: double.infinity,
-        color: p.paper2,
-        padding:
-            EdgeInsets.symmetric(horizontal: compact ? 16 : 32, vertical: 10),
-        child: compact
-            // Narrow: one slim row, title only; the footer already says
-            // "This device only" and the body would fill a quarter screen.
-            ? Row(children: [
-                HwIcon('cloud-off', size: 14, color: p.ink3),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(l10n.libLocalOnlyTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: p.ink0)),
-                ),
-                TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                            builder: (_) => const LoginScreen())),
-                    style: TextButton.styleFrom(foregroundColor: p.accent),
-                    child: Text(l10n.setConnect)),
-                IconButton(
-                    tooltip: l10n.rcbDismiss,
-                    visualDensity: VisualDensity.compact,
-                    icon: HwIcon('x', size: 14, color: p.ink2),
-                    onPressed: () => ref
-                        .read(localOnlyNoticeDismissedProvider.notifier)
-                        .dismiss()),
-              ])
-            : Row(children: [
-                HwIcon('cloud-off', size: 14, color: p.ink3),
-                const SizedBox(width: 8),
-                Expanded(child: text),
-                connect,
-                const SizedBox(width: 4),
-                dismiss,
-              ]),
       );
     });
   }
@@ -4395,7 +4319,10 @@ class _NewNotebookResult {
 }
 
 class _NewNotebookDialog extends StatefulWidget {
-  const _NewNotebookDialog();
+  const _NewNotebookDialog({required this.defaultTitle});
+
+  /// Used when the title is left empty.
+  final String defaultTitle;
   @override
   State<_NewNotebookDialog> createState() => _NewNotebookDialogState();
 }
@@ -4406,7 +4333,6 @@ class _NewNotebookDialogState extends State<_NewNotebookDialog> {
   CoverStyle _style = CoverStyle.auto;
   String _paper = 'lined';
   Size _pageSize = pageSizePresetSize(PageSizePreset.a4);
-  bool _showError = false;
   bool _patternsOpen = false;
 
   @override
@@ -4416,11 +4342,8 @@ class _NewNotebookDialogState extends State<_NewNotebookDialog> {
   }
 
   void _submit() {
-    final t = _titleCtrl.text.trim();
-    if (t.isEmpty) {
-      setState(() => _showError = true);
-      return;
-    }
+    final typed = _titleCtrl.text.trim();
+    final t = typed.isEmpty ? widget.defaultTitle : typed;
     Navigator.of(context)
         .pop(_NewNotebookResult(t, _color, _style, _paper, _pageSize));
   }
@@ -4454,7 +4377,9 @@ class _NewNotebookDialogState extends State<_NewNotebookDialog> {
                 children: [
                   NotebookCover(
                     color: _color,
-                    title: _titleCtrl.text.trim(),
+                    title: _titleCtrl.text.trim().isEmpty
+                        ? widget.defaultTitle
+                        : _titleCtrl.text.trim(),
                     texture: texture,
                     style: _style,
                     width: 96,
@@ -4468,12 +4393,11 @@ class _NewNotebookDialogState extends State<_NewNotebookDialog> {
                         TextField(
                           controller: _titleCtrl,
                           autofocus: true,
-                          onChanged: (_) => setState(() => _showError = false),
+                          onChanged: (_) => setState(() {}),
                           onEditingComplete: _submit,
                           decoration: InputDecoration(
                             labelText: l10n.libNotebookTitleLabel,
-                            errorText:
-                                _showError ? l10n.qlNameRequired : null,
+                            hintText: widget.defaultTitle,
                             border: const OutlineInputBorder(),
                           ),
                         ),

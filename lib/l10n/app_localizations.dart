@@ -1840,18 +1840,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} pagina} other{{count} pagine}}'**
   String libPagesCount(int count);
 
-  /// No description provided for @libFooterWebdav.
-  ///
-  /// In it, this message translates to:
-  /// **'WebDAV'**
-  String get libFooterWebdav;
-
-  /// No description provided for @libFooterLocalFirst.
-  ///
-  /// In it, this message translates to:
-  /// **'App locale-first'**
-  String get libFooterLocalFirst;
-
   /// No description provided for @libSyncingWithServer.
   ///
   /// In it, this message translates to:
@@ -2818,18 +2806,6 @@ abstract class AppLocalizations {
   /// **'Apri pagina'**
   String get setContributeOpen;
 
-  /// No description provided for @onbTagline.
-  ///
-  /// In it, this message translates to:
-  /// **'Appunti e disegno a mano libera, sincronizzati sul TUO server. Scegli come iniziare: puoi cambiare in seguito.'**
-  String get onbTagline;
-
-  /// No description provided for @onbTryNowSubtitle.
-  ///
-  /// In it, this message translates to:
-  /// **'Inizia a scrivere ora. I taccuini restano su questo dispositivo: nessun account, nessun server.'**
-  String get onbTryNowSubtitle;
-
   /// No description provided for @onbManagedServerTitle.
   ///
   /// In it, this message translates to:
@@ -3016,24 +2992,6 @@ abstract class AppLocalizations {
   /// **'I quaderni restano al sicuro su questo dispositivo, ma non possono essere caricati finché non viene liberato spazio sul server.'**
   String get libStorageFullBodyServer;
 
-  /// No description provided for @libLocalOnlyTitle.
-  ///
-  /// In it, this message translates to:
-  /// **'Solo su questo dispositivo'**
-  String get libLocalOnlyTitle;
-
-  /// No description provided for @libLocalOnlyBody.
-  ///
-  /// In it, this message translates to:
-  /// **'I tuoi taccuini restano su questo dispositivo. Collega il tuo server o Google Drive per averli su tutti i dispositivi. Puoi farlo quando vuoi.'**
-  String get libLocalOnlyBody;
-
-  /// No description provided for @libLocalOnlyBodyWeb.
-  ///
-  /// In it, this message translates to:
-  /// **'I tuoi quaderni restano in questo browser. Esporta quelli che vuoi tenere, o collega Google Drive per averli ovunque. Safari può cancellare i dati dei siti non usati da qualche giorno, a meno che tu non aggiunga l\'app alla schermata Home.'**
-  String get libLocalOnlyBodyWeb;
-
   /// No description provided for @libKeepOnDevice.
   ///
   /// In it, this message translates to:
@@ -3045,12 +3003,6 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Torna a sincronizzare questo quaderno'**
   String get libResumeSync;
-
-  /// No description provided for @libLocalOnlyBadge.
-  ///
-  /// In it, this message translates to:
-  /// **'Solo qui'**
-  String get libLocalOnlyBadge;
 
   /// No description provided for @libKeepOnDeviceTitle.
   ///
@@ -3148,29 +3100,11 @@ abstract class AppLocalizations {
   /// **'Sul remoto, non su questo dispositivo'**
   String get syncNotOnDeviceTooltip;
 
-  /// No description provided for @onbSyncQuestion.
-  ///
-  /// In it, this message translates to:
-  /// **'Sincronizza i tuoi appunti'**
-  String get onbSyncQuestion;
-
   /// No description provided for @onbDriveShort.
   ///
   /// In it, this message translates to:
   /// **'Google Drive'**
   String get onbDriveShort;
-
-  /// No description provided for @onbNextcloudShort.
-  ///
-  /// In it, this message translates to:
-  /// **'Nextcloud / WebDAV'**
-  String get onbNextcloudShort;
-
-  /// No description provided for @onbStartWithoutSync.
-  ///
-  /// In it, this message translates to:
-  /// **'Inizia senza sincronizzare'**
-  String get onbStartWithoutSync;
 
   /// No description provided for @onbDriveUnavailable.
   ///
@@ -3351,18 +3285,6 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Il mouse seleziona. Tocca per disegnare col mouse'**
   String get chromeMouseSelectsTooltip;
-
-  /// No description provided for @chromeTouchDrawsTooltip.
-  ///
-  /// In it, this message translates to:
-  /// **'Il dito disegna. Tocca per usarlo per navigare'**
-  String get chromeTouchDrawsTooltip;
-
-  /// No description provided for @chromeTouchPansTooltip.
-  ///
-  /// In it, this message translates to:
-  /// **'Il dito naviga. Tocca per disegnare col dito'**
-  String get chromeTouchPansTooltip;
 
   /// No description provided for @chromeUndo.
   ///
@@ -6783,6 +6705,288 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Chiudi (Esc)'**
   String get findClose;
+
+  /// No description provided for @scanNotes.
+  ///
+  /// In it, this message translates to:
+  /// **'Scansiona appunti'**
+  String get scanNotes;
+
+  /// No description provided for @scanNotesSub.
+  ///
+  /// In it, this message translates to:
+  /// **'Fotocamera o immagine, carta o lavagna'**
+  String get scanNotesSub;
+
+  /// No description provided for @scanSearching.
+  ///
+  /// In it, this message translates to:
+  /// **'Cerco il foglio'**
+  String get scanSearching;
+
+  /// No description provided for @scanHoldStill.
+  ///
+  /// In it, this message translates to:
+  /// **'Tieni fermo'**
+  String get scanHoldStill;
+
+  /// No description provided for @scanTooDark.
+  ///
+  /// In it, this message translates to:
+  /// **'Troppo buio: accendi la luce'**
+  String get scanTooDark;
+
+  /// No description provided for @scanGlare.
+  ///
+  /// In it, this message translates to:
+  /// **'Riflesso: inclina un po\' il telefono'**
+  String get scanGlare;
+
+  /// No description provided for @scanReady.
+  ///
+  /// In it, this message translates to:
+  /// **'Foglio trovato'**
+  String get scanReady;
+
+  /// No description provided for @scanReadyTap.
+  ///
+  /// In it, this message translates to:
+  /// **'Foglio trovato: tocca per scattare'**
+  String get scanReadyTap;
+
+  /// No description provided for @scanBoardFills.
+  ///
+  /// In it, this message translates to:
+  /// **'La lavagna riempie la vista: tocca per scattare'**
+  String get scanBoardFills;
+
+  /// No description provided for @scanPaper.
+  ///
+  /// In it, this message translates to:
+  /// **'Carta'**
+  String get scanPaper;
+
+  /// No description provided for @scanBoard.
+  ///
+  /// In it, this message translates to:
+  /// **'Lavagna'**
+  String get scanBoard;
+
+  /// No description provided for @scanAuto.
+  ///
+  /// In it, this message translates to:
+  /// **'Scatto automatico'**
+  String get scanAuto;
+
+  /// Word under the auto-capture toggle in the scanner; keep it to one short word
+  ///
+  /// In it, this message translates to:
+  /// **'Auto'**
+  String get scanAutoShort;
+
+  /// Auto capture is on
+  ///
+  /// In it, this message translates to:
+  /// **'sì'**
+  String get scanAutoOn;
+
+  /// Auto capture is off
+  ///
+  /// In it, this message translates to:
+  /// **'no'**
+  String get scanAutoOff;
+
+  /// No description provided for @scanTorch.
+  ///
+  /// In it, this message translates to:
+  /// **'Luce'**
+  String get scanTorch;
+
+  /// No description provided for @scanPickPicture.
+  ///
+  /// In it, this message translates to:
+  /// **'Scegli un\'immagine'**
+  String get scanPickPicture;
+
+  /// No description provided for @scanCapture.
+  ///
+  /// In it, this message translates to:
+  /// **'Scatta'**
+  String get scanCapture;
+
+  /// No description provided for @scanClose.
+  ///
+  /// In it, this message translates to:
+  /// **'Chiudi'**
+  String get scanClose;
+
+  /// No description provided for @scanCameraDenied.
+  ///
+  /// In it, this message translates to:
+  /// **'Accesso alla fotocamera negato. Puoi consentirlo nelle impostazioni o scegliere un\'immagine.'**
+  String get scanCameraDenied;
+
+  /// No description provided for @scanCameraMissing.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessuna fotocamera disponibile. Puoi scegliere un\'immagine.'**
+  String get scanCameraMissing;
+
+  /// No description provided for @scanEdges.
+  ///
+  /// In it, this message translates to:
+  /// **'Bordi'**
+  String get scanEdges;
+
+  /// No description provided for @scanResult.
+  ///
+  /// In it, this message translates to:
+  /// **'Risultato'**
+  String get scanResult;
+
+  /// No description provided for @scanDragCorners.
+  ///
+  /// In it, this message translates to:
+  /// **'Trascina gli angoli sui bordi del foglio'**
+  String get scanDragCorners;
+
+  /// No description provided for @scanNoSheet.
+  ///
+  /// In it, this message translates to:
+  /// **'Nessun foglio trovato: trascina gli angoli sui suoi bordi'**
+  String get scanNoSheet;
+
+  /// No description provided for @scanWholePicture.
+  ///
+  /// In it, this message translates to:
+  /// **'Immagine intera'**
+  String get scanWholePicture;
+
+  /// No description provided for @scanFindSheet.
+  ///
+  /// In it, this message translates to:
+  /// **'Trova il foglio'**
+  String get scanFindSheet;
+
+  /// No description provided for @scanRotate.
+  ///
+  /// In it, this message translates to:
+  /// **'Ruota'**
+  String get scanRotate;
+
+  /// No description provided for @scanLookScan.
+  ///
+  /// In it, this message translates to:
+  /// **'Scansione'**
+  String get scanLookScan;
+
+  /// No description provided for @scanLookOriginal.
+  ///
+  /// In it, this message translates to:
+  /// **'Originale'**
+  String get scanLookOriginal;
+
+  /// No description provided for @scanInsert.
+  ///
+  /// In it, this message translates to:
+  /// **'Inserisci immagine'**
+  String get scanInsert;
+
+  /// No description provided for @scanAsInk.
+  ///
+  /// In it, this message translates to:
+  /// **'Converti in tratti'**
+  String get scanAsInk;
+
+  /// No description provided for @scanRetake.
+  ///
+  /// In it, this message translates to:
+  /// **'Rifai'**
+  String get scanRetake;
+
+  /// No description provided for @scanNext.
+  ///
+  /// In it, this message translates to:
+  /// **'Avanti'**
+  String get scanNext;
+
+  /// No description provided for @scanWorking.
+  ///
+  /// In it, this message translates to:
+  /// **'Raddrizzo il foglio…'**
+  String get scanWorking;
+
+  /// No description provided for @scanReadFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Impossibile leggere l\'immagine'**
+  String get scanReadFailed;
+
+  /// No description provided for @qcHandHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Con la Mano le dita spostano la pagina. Tocca la penna per scrivere col dito.'**
+  String get qcHandHint;
+
+  /// No description provided for @qcHandHintAction.
+  ///
+  /// In it, this message translates to:
+  /// **'Usa la penna'**
+  String get qcHandHintAction;
+
+  /// No description provided for @libDefaultNotebookTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Taccuino {n}'**
+  String libDefaultNotebookTitle(int n);
+
+  /// No description provided for @chromeFingerMovesTooltip.
+  ///
+  /// In it, this message translates to:
+  /// **'Il dito sposta la pagina'**
+  String get chromeFingerMovesTooltip;
+
+  /// No description provided for @chromeFingerWritesTooltip.
+  ///
+  /// In it, this message translates to:
+  /// **'Il dito scrive'**
+  String get chromeFingerWritesTooltip;
+
+  /// No description provided for @onbSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrivi a mano. Ritrova tutto. I tuoi appunti restano tuoi.'**
+  String get onbSubtitle;
+
+  /// No description provided for @onbStartWriting.
+  ///
+  /// In it, this message translates to:
+  /// **'Inizia a scrivere'**
+  String get onbStartWriting;
+
+  /// No description provided for @onbHaveCloud.
+  ///
+  /// In it, this message translates to:
+  /// **'Hai già appunti nel cloud?'**
+  String get onbHaveCloud;
+
+  /// No description provided for @onbNextcloudPill.
+  ///
+  /// In it, this message translates to:
+  /// **'Nextcloud'**
+  String get onbNextcloudPill;
+
+  /// No description provided for @libStarterNotebookTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Il mio taccuino'**
+  String get libStarterNotebookTitle;
+
+  /// No description provided for @backupNudgeTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Metti al sicuro i tuoi appunti: collega Drive o Nextcloud'**
+  String get backupNudgeTitle;
 }
 
 class _AppLocalizationsDelegate

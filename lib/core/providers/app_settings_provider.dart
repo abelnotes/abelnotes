@@ -194,6 +194,14 @@ class AppSettings {
   /// Tapping the canvas with two fingers undoes, with three redoes.
   final bool tapUndo;
 
+  /// Editor sessions that added something to a notebook, and when the backup
+  /// nudge was last dismissed (ms since epoch); they drive that nudge.
+  final int contentSessions;
+  final int? backupNudgeDismissedAt;
+
+  /// The one-time "tap the pen to write with your finger" hint was shown.
+  final bool handHintSeen;
+
   /// The pen's side button (the S Pen's only one), and the second one.
   final PenButtonAction penLowerButton;
   final PenButtonAction penUpperButton;
@@ -253,6 +261,9 @@ class AppSettings {
     this.pencilDoubleTap = true,
     this.fillRecognizedShapes = true,
     this.tapUndo = true,
+    this.handHintSeen = false,
+    this.contentSessions = 0,
+    this.backupNudgeDismissedAt,
     this.penLowerButton = PenButtonAction.lasso,
     this.penUpperButton = PenButtonAction.eraser,
     this.gesturePen,
@@ -303,6 +314,9 @@ class AppSettings {
     bool? pencilDoubleTap,
     bool? fillRecognizedShapes,
     bool? tapUndo,
+    bool? handHintSeen,
+    int? contentSessions,
+    int? backupNudgeDismissedAt,
     PenButtonAction? penLowerButton,
     PenButtonAction? penUpperButton,
     GesturePen? gesturePen,
@@ -340,6 +354,10 @@ class AppSettings {
         pencilDoubleTap: pencilDoubleTap ?? this.pencilDoubleTap,
         fillRecognizedShapes: fillRecognizedShapes ?? this.fillRecognizedShapes,
         tapUndo: tapUndo ?? this.tapUndo,
+        handHintSeen: handHintSeen ?? this.handHintSeen,
+        contentSessions: contentSessions ?? this.contentSessions,
+        backupNudgeDismissedAt:
+            backupNudgeDismissedAt ?? this.backupNudgeDismissedAt,
         penLowerButton: penLowerButton ?? this.penLowerButton,
         penUpperButton: penUpperButton ?? this.penUpperButton,
         gesturePen: gesturePen ?? this.gesturePen,
@@ -456,6 +474,10 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         pencilDoubleTap: map['pencil_double_tap'] as bool? ?? true,
         fillRecognizedShapes: map['fill_shapes'] as bool? ?? true,
         tapUndo: map['tap_undo'] as bool? ?? true,
+        handHintSeen: map['hand_hint_seen'] as bool? ?? false,
+        contentSessions: (map['content_sessions'] as num?)?.toInt() ?? 0,
+        backupNudgeDismissedAt:
+            (map['backup_nudge_dismissed_at'] as num?)?.toInt(),
         penLowerButton:
             _penButton(map['pen_button_lower'], PenButtonAction.lasso),
         penUpperButton:
@@ -506,6 +528,10 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         'pencil_double_tap': state.pencilDoubleTap,
         'fill_shapes': state.fillRecognizedShapes,
         'tap_undo': state.tapUndo,
+        if (state.handHintSeen) 'hand_hint_seen': true,
+        if (state.contentSessions > 0) 'content_sessions': state.contentSessions,
+        if (state.backupNudgeDismissedAt != null)
+          'backup_nudge_dismissed_at': state.backupNudgeDismissedAt,
         'pen_button_lower': state.penLowerButton.name,
         'pen_button_upper': state.penUpperButton.name,
         if (state.gesturePen != null) 'gesture_pen': state.gesturePen!.toJson(),
@@ -633,6 +659,24 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
 
   void setFillRecognizedShapes(bool v) {
     state = state.copyWith(fillRecognizedShapes: v);
+    _persist();
+  }
+
+  /// An editor session added content to a notebook (counted once per session).
+  void noteContentSession() {
+    state = state.copyWith(contentSessions: state.contentSessions + 1);
+    _persist();
+  }
+
+  void dismissBackupNudge() {
+    state = state.copyWith(
+        backupNudgeDismissedAt: DateTime.now().millisecondsSinceEpoch);
+    _persist();
+  }
+
+  void setHandHintSeen() {
+    if (state.handHintSeen) return;
+    state = state.copyWith(handHintSeen: true);
     _persist();
   }
 

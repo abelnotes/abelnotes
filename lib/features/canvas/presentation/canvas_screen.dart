@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:abelnotes/shared/utils/text_controller_scope.dart';
 import 'package:abelnotes/features/reference/reference_pane.dart';
 import 'package:abelnotes/core/platform/device_class.dart';
+import 'package:abelnotes/core/platform/touch_platform.dart';
 import 'package:abelnotes/core/platform/io.dart' as io;
 import 'package:abelnotes/features/canvas/presentation/notebook_preview.dart';
 import 'package:abelnotes/core/platform/storage_health.dart'
@@ -18,6 +19,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:abelnotes/core/providers/canvas/tool_prefs.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/shared/utils/chapter_title.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
@@ -255,6 +257,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     commitLassoTransform: _commitLassoTransform,
     tryOpenLinkAt: _tryOpenLinkAt,
     maybeHintMouseDraw: _maybeHintMouseDraw,
+    hintHandDrag: _hintHandDrag,
   );
 
   // Cached Listenable.merge for the CustomPaint.repaintNotifier — avoids
@@ -401,6 +404,27 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       ));
   }
 
+  /// First finger drag in the Hand tool: say once how to write with a finger.
+  void _hintHandDrag() {
+    final settings = ref.read(appSettingsProvider);
+    if (settings.handHintSeen || _ptr.stylusUsedOnHand || !mounted) return;
+    if (ref.read(canvasProvider)?.currentTool != CanvasTool.pan) return;
+    ref.read(appSettingsProvider.notifier).setHandHintSeen();
+    final l10n = AppLocalizations.of(context);
+    final messenger = _hintMessenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(l10n.qcHandHint),
+        persist: false,
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(
+          label: l10n.qcHandHintAction,
+          onPressed: () => _pickTool(CanvasTool.pen),
+        ),
+      ));
+  }
+
   /// A dock button was tapped by [kind]. The dock is part of the canvas as
   /// far as "which device is in the user's hand" goes: without this, hovering
   /// the mouse and then tapping the dock with the pen kept `mouseDraws`
@@ -425,6 +449,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   /// being a separate hidden toggle the toolbar selection can contradict.
   void _pickTool(CanvasTool tool) {
     ref.read(canvasProvider.notifier).setTool(tool);
+    _ptr.notePickedTool(tool);
+    ref.read(appSettingsProvider.notifier).setHandHintSeen();
     // Remembered across notebooks and restarts, so the editor reopens with
     // the tool the user last held instead of resetting under them.
     ref.read(appSettingsProvider.notifier).setLastTool(tool.name);
@@ -540,12 +566,21 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     // notebook and its pages are there.
     _pendingFindSub = ref.listenManual<Object?>(
         pendingFindProvider, (_, __) => _takePendingFind());
+    // The first edit of a session counts toward the library's backup nudge.
+    _contentSub = ref.listenManual<int>(
+        canvasProvider.select((s) => s?.undoStack.length ?? 0), (prev, next) {
+      if (_sessionCounted || next <= (prev ?? 0)) return;
+      _sessionCounted = true;
+      ref.read(appSettingsProvider.notifier).noteContentSession();
+    });
     _pendingFindNotebookSub = ref.listenManual<String?>(
         canvasProvider.select((s) => s?.metadata.id),
         (_, __) => _takePendingFind());
     WidgetsBinding.instance.addPostFrameCallback((_) => _takePendingFind());
   }
 
+  ProviderSubscription<int>? _contentSub;
+  bool _sessionCounted = false;
   ProviderSubscription<Object?>? _pendingFindSub;
   ProviderSubscription<Object?>? _pendingFindNotebookSub;
 
@@ -613,6 +648,10 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   CanvasTool? _previousTool;
   CanvasTool? _lastNonEraserTool;
 
+  /// The same on Hand, where the pen's tools alternate with panning.
+  CanvasTool? _lastPenTool;
+  CanvasTool? _previousPenTool;
+
   static bool _isEraser(CanvasTool t) =>
       t == CanvasTool.eraserStandard || t == CanvasTool.eraserStroke;
 
@@ -621,6 +660,11 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       canvasProvider.select((s) => s?.currentTool),
       (prev, next) {
         if (prev == null || next == null || prev == next) return;
+        for (final t in [prev, next]) {
+          if (t == CanvasTool.pan || t == _lastPenTool) continue;
+          _previousPenTool = _lastPenTool;
+          _lastPenTool = t;
+        }
         _previousTool = prev;
         if (!_isEraser(prev)) _lastNonEraserTool = prev;
       },
@@ -671,17 +715,20 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     final state = ref.read(canvasProvider);
     if (state == null) return;
     final notif = ref.read(canvasProvider.notifier);
-    final current = state.currentTool;
+    final onHand = _ptr.penOnHand(state);
     switch (action) {
       case 'switchEraser':
-        notif.setTool(_isEraser(current)
-            ? _lastNonEraserTool ?? CanvasTool.pen
-            : notif.lastEraserMode);
+        _setPenTool(
+            _isEraser(_ptr.penTool(state))
+                ? (onHand ? _ptr.lastWritingTool : _lastNonEraserTool) ??
+                    CanvasTool.pen
+                : notif.lastEraserMode,
+            state);
         break;
       case 'switchPrevious':
-        final prev = _previousTool;
+        final prev = onHand ? _previousPenTool : _previousTool;
         if (prev == null) return;
-        notif.setTool(prev);
+        _setPenTool(prev, state);
         break;
       // iPadOS has three palettes; the app has one, the tool panel.
       case 'showColorPalette':
@@ -705,6 +752,22 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         return;
     }
     HapticFeedback.selectionClick();
+  }
+
+  /// On Hand the dock keeps showing Hand, so the pen's new tool is named.
+  void _setPenTool(CanvasTool tool, CanvasState state) {
+    _ptr.setPenTool(tool, state);
+    if (!_ptr.penOnHand(state)) return;
+    final l10n = AppLocalizations.of(context);
+    if (_isEraser(tool)) {
+      _flash('eraser', l10n.csToolEraser);
+    } else if (tool == CanvasTool.highlighter) {
+      _flash('highlighter', l10n.chromeLabelHighlighter);
+    } else if (tool == CanvasTool.lasso) {
+      _flash('lasso', l10n.csToolLasso);
+    } else if (ToolPrefs.hasSettings(tool)) {
+      _flash('pen', l10n.csToolPen);
+    }
   }
 
   /// Opens the tool panel next to [global] (the Pencil's tip), or beside
@@ -953,6 +1016,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     _trayNavSub?.close();
     _pendingFindSub?.close();
     _pendingFindNotebookSub?.close();
+    _contentSub?.close();
     _fingerTaps.dispose();
     _ocr.dispose();
     _focusNode.dispose();
@@ -964,7 +1028,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     _findText.dispose();
     _findFocus.dispose();
     _pdfTextSelController?.dispose();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    // Bring the status and navigation bars back (edgeToEdge alone left them hidden).
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
+        overlays: SystemUiOverlay.values);
     // Deliberately NOT calling DesktopWindow.setFullScreen(false) here: by
     // the time dispose() runs the native GTK window may already be
     // mid-teardown (e.g. closing the app while presenting). The PopScope
@@ -1574,6 +1640,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       // Swipe commit: reset zoom/pan so the prev page opens centered.
       HapticFeedback.selectionClick();
       ref.read(canvasProvider.notifier).prevPage(resetViewport: true);
+    } else {
+      ref.read(canvasProvider.notifier).settlePan();
     }
 
     _clearPageHints();
@@ -1677,10 +1745,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     _locale = locale;
   }
 
-  bool get _isMobilePlatform => kIsWeb
-      ? isWebTouchDevice
-      : (defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.android);
+  bool get _isMobilePlatform => isTouchPlatform;
 
   // ── Pinch-to-zoom ──
 
@@ -2016,6 +2081,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
                             _pickAndInsertImage(_visibleCenterPagePos(_live)),
                         onMoreTap: () => _showMoreSheet(_live),
                         onFindTap: _openFind,
+                        onPickTool: _pickTool,
                       ),
                     if (notifier.isPreview)
                       NotebookPreviewBar(onChoice: _leavePreview),

@@ -1100,12 +1100,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get libFooterWebdav => 'WebDAV';
-
-  @override
-  String get libFooterLocalFirst => 'Local-First-App';
-
-  @override
   String get libSyncingWithServer => 'Synchronisierung mit dem Server…';
 
   @override
@@ -1695,14 +1689,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get setContributeOpen => 'Seite öffnen';
 
   @override
-  String get onbTagline =>
-      'Handschriftliche Notizen und freies Zeichnen, synchronisiert auf DEINEM Server. Wähle, wie du starten willst. Du kannst es später jederzeit ändern.';
-
-  @override
-  String get onbTryNowSubtitle =>
-      'Fang sofort an zu schreiben. Die Notizbücher bleiben auf diesem Gerät: kein Konto, kein Server.';
-
-  @override
   String get onbManagedServerTitle => 'Verwalteter AbelNotes-Server';
 
   @override
@@ -1844,24 +1830,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Notizbücher bleiben auf diesem Gerät sicher, können aber erst hochgeladen werden, wenn auf dem Server Platz frei wird.';
 
   @override
-  String get libLocalOnlyTitle => 'Nur auf diesem Gerät';
-
-  @override
-  String get libLocalOnlyBody =>
-      'Deine Notizbücher bleiben auf diesem Gerät. Verbinde deinen Server oder Google Drive, um sie überall zu haben. Du kannst das jederzeit tun.';
-
-  @override
-  String get libLocalOnlyBodyWeb =>
-      'Deine Notizbücher bleiben in diesem Browser. Exportiere die, die du behalten willst, oder verbinde Google Drive, um sie überall zu haben. Safari kann die Daten von Websites löschen, die du einige Tage nicht genutzt hast, außer du fügst die App zum Home-Bildschirm hinzu.';
-
-  @override
   String get libKeepOnDevice => 'Nur auf diesem Gerät behalten';
 
   @override
   String get libResumeSync => 'Dieses Notizbuch wieder synchronisieren';
-
-  @override
-  String get libLocalOnlyBadge => 'Nur hier';
 
   @override
   String get libKeepOnDeviceTitle =>
@@ -1922,16 +1894,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Auf dem Remote-Speicher, nicht auf diesem Gerät';
 
   @override
-  String get onbSyncQuestion => 'Notizen synchronisieren';
-
-  @override
   String get onbDriveShort => 'Google Drive';
-
-  @override
-  String get onbNextcloudShort => 'Nextcloud / WebDAV';
-
-  @override
-  String get onbStartWithoutSync => 'Ohne Synchronisierung starten';
 
   @override
   String get onbDriveUnavailable => 'In diesem Build nicht verfügbar';
@@ -2033,14 +1996,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get chromeMouseSelectsTooltip =>
       'Maus wählt aus. Tippen, um mit der Maus zu zeichnen';
-
-  @override
-  String get chromeTouchDrawsTooltip =>
-      'Finger zeichnet. Tippen, um damit zu navigieren';
-
-  @override
-  String get chromeTouchPansTooltip =>
-      'Finger navigiert. Tippen, um mit dem Finger zu zeichnen';
 
   @override
   String get chromeUndo => 'Rückgängig';
@@ -4341,4 +4296,153 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get findClose => 'Schließen (Esc)';
+
+  @override
+  String get scanNotes => 'Notizen scannen';
+
+  @override
+  String get scanNotesSub => 'Kamera oder Bild, Papier oder Tafel';
+
+  @override
+  String get scanSearching => 'Suche das Blatt';
+
+  @override
+  String get scanHoldStill => 'Ruhig halten';
+
+  @override
+  String get scanTooDark => 'Zu dunkel: Licht einschalten';
+
+  @override
+  String get scanGlare => 'Spiegelung: Telefon etwas neigen';
+
+  @override
+  String get scanReady => 'Blatt gefunden';
+
+  @override
+  String get scanReadyTap => 'Blatt gefunden: zum Aufnehmen tippen';
+
+  @override
+  String get scanBoardFills => 'Die Tafel füllt das Bild: zum Aufnehmen tippen';
+
+  @override
+  String get scanPaper => 'Papier';
+
+  @override
+  String get scanBoard => 'Tafel';
+
+  @override
+  String get scanAuto => 'Automatisch aufnehmen';
+
+  @override
+  String get scanAutoShort => 'Auto';
+
+  @override
+  String get scanAutoOn => 'an';
+
+  @override
+  String get scanAutoOff => 'aus';
+
+  @override
+  String get scanTorch => 'Licht';
+
+  @override
+  String get scanPickPicture => 'Bild auswählen';
+
+  @override
+  String get scanCapture => 'Aufnehmen';
+
+  @override
+  String get scanClose => 'Schließen';
+
+  @override
+  String get scanCameraDenied =>
+      'Kamerazugriff verweigert. Du kannst ihn in den Einstellungen erlauben oder ein Bild auswählen.';
+
+  @override
+  String get scanCameraMissing =>
+      'Keine Kamera verfügbar. Du kannst ein Bild auswählen.';
+
+  @override
+  String get scanEdges => 'Ränder';
+
+  @override
+  String get scanResult => 'Ergebnis';
+
+  @override
+  String get scanDragCorners => 'Ziehe die Ecken auf die Ränder des Blatts';
+
+  @override
+  String get scanNoSheet =>
+      'Kein Blatt gefunden: Ziehe die Ecken auf seine Ränder';
+
+  @override
+  String get scanWholePicture => 'Ganzes Bild';
+
+  @override
+  String get scanFindSheet => 'Blatt finden';
+
+  @override
+  String get scanRotate => 'Drehen';
+
+  @override
+  String get scanLookScan => 'Scan';
+
+  @override
+  String get scanLookOriginal => 'Original';
+
+  @override
+  String get scanInsert => 'Bild einfügen';
+
+  @override
+  String get scanAsInk => 'In Striche umwandeln';
+
+  @override
+  String get scanRetake => 'Neu aufnehmen';
+
+  @override
+  String get scanNext => 'Weiter';
+
+  @override
+  String get scanWorking => 'Blatt wird begradigt…';
+
+  @override
+  String get scanReadFailed => 'Das Bild konnte nicht gelesen werden';
+
+  @override
+  String get qcHandHint =>
+      'Im Hand-Modus bewegen Finger die Seite. Tippe auf den Stift, um mit dem Finger zu schreiben.';
+
+  @override
+  String get qcHandHintAction => 'Stift nehmen';
+
+  @override
+  String libDefaultNotebookTitle(int n) {
+    return 'Notizbuch $n';
+  }
+
+  @override
+  String get chromeFingerMovesTooltip => 'Der Finger bewegt die Seite';
+
+  @override
+  String get chromeFingerWritesTooltip => 'Der Finger schreibt';
+
+  @override
+  String get onbSubtitle =>
+      'Schreibe von Hand. Finde alles wieder. Deine Notizen bleiben deine.';
+
+  @override
+  String get onbStartWriting => 'Losschreiben';
+
+  @override
+  String get onbHaveCloud => 'Schon Notizen in der Cloud?';
+
+  @override
+  String get onbNextcloudPill => 'Nextcloud';
+
+  @override
+  String get libStarterNotebookTitle => 'Mein Notizbuch';
+
+  @override
+  String get backupNudgeTitle =>
+      'Sichere deine Notizen: verbinde Drive oder Nextcloud';
 }

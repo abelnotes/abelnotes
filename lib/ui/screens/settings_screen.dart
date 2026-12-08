@@ -46,7 +46,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Redesigned settings screen — left rail of sections + content panel.
 class SettingsScreenV2 extends ConsumerStatefulWidget {
-  const SettingsScreenV2({super.key});
+  const SettingsScreenV2({super.key, this.initialSection});
+
+  /// Section to open on (e.g. 'sync'); null shows the general one.
+  final String? initialSection;
 
   @override
   ConsumerState<SettingsScreenV2> createState() => _SettingsScreenV2State();
@@ -57,8 +60,8 @@ class SettingsScreenV2 extends ConsumerStatefulWidget {
 const double _kPhoneBreakpoint = 700;
 
 class _SettingsScreenV2State extends ConsumerState<SettingsScreenV2> {
-  String _section = 'general';
-  bool _phoneMenuOpen = true;
+  late String _section = widget.initialSection ?? 'general';
+  late bool _phoneMenuOpen = widget.initialSection == null;
 
   Widget _buildSection() => switch (_section) {
         'general' => _GeneralSection(),
@@ -1191,9 +1194,6 @@ class _SyncSection extends ConsumerWidget {
     // to onboarding (the user still has their local notebooks).
     await ref.read(credentialsProvider.notifier).logout();
     await ref.read(localModeProvider.notifier).enable();
-    // Back to local-only by choice: let the library's reminder appear again,
-    // even if it was dismissed during an earlier local-only stretch.
-    await ref.read(localOnlyNoticeDismissedProvider.notifier).reset();
   }
 }
 

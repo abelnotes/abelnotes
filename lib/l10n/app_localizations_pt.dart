@@ -1096,12 +1096,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get libFooterWebdav => 'WebDAV';
-
-  @override
-  String get libFooterLocalFirst => 'App local-first';
-
-  @override
   String get libSyncingWithServer => 'Sincronizando com o servidor…';
 
   @override
@@ -1690,14 +1684,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get setContributeOpen => 'Abrir página';
 
   @override
-  String get onbTagline =>
-      'Notas à mão e desenho livre, sincronizados com o SEU servidor. Escolha como começar: pode mudar depois.';
-
-  @override
-  String get onbTryNowSubtitle =>
-      'Comece a escrever já. Os cadernos ficam neste dispositivo: sem conta, sem servidor.';
-
-  @override
   String get onbManagedServerTitle => 'Servidor gerenciado AbelNotes';
 
   @override
@@ -1839,24 +1825,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Os cadernos ficam a salvo neste dispositivo, mas não podem ser enviados até que se libere espaço no servidor.';
 
   @override
-  String get libLocalOnlyTitle => 'Somente neste dispositivo';
-
-  @override
-  String get libLocalOnlyBody =>
-      'Seus cadernos ficam neste dispositivo. Conecte o seu servidor ou o Google Drive para tê-los em todos os lugares. Pode fazer isso quando quiser.';
-
-  @override
-  String get libLocalOnlyBodyWeb =>
-      'Seus cadernos ficam neste navegador. Exporte os que quiser manter ou conecte o Google Drive para tê-los em todos os lugares. O Safari pode apagar os dados de sites não usados há alguns dias, a menos que você adicione o app à tela de início.';
-
-  @override
   String get libKeepOnDevice => 'Manter somente neste dispositivo';
 
   @override
   String get libResumeSync => 'Voltar a sincronizar este caderno';
-
-  @override
-  String get libLocalOnlyBadge => 'Somente neste dispositivo';
 
   @override
   String get libKeepOnDeviceTitle =>
@@ -1915,16 +1887,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'No destino remoto, não neste dispositivo';
 
   @override
-  String get onbSyncQuestion => 'Sincronize suas notas';
-
-  @override
   String get onbDriveShort => 'Google Drive';
-
-  @override
-  String get onbNextcloudShort => 'Nextcloud / WebDAV';
-
-  @override
-  String get onbStartWithoutSync => 'Começar sem sincronizar';
 
   @override
   String get onbDriveUnavailable => 'Não disponível nesta build';
@@ -2026,14 +1989,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get chromeMouseSelectsTooltip =>
       'O mouse seleciona. Toque para desenhar com o mouse';
-
-  @override
-  String get chromeTouchDrawsTooltip =>
-      'O dedo desenha. Toque para usá-lo para arrastar a tela';
-
-  @override
-  String get chromeTouchPansTooltip =>
-      'O dedo arrasta a tela. Toque para desenhar com o dedo';
 
   @override
   String get chromeUndo => 'Desfazer';
@@ -4325,4 +4280,153 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get findClose => 'Fechar (Esc)';
+
+  @override
+  String get scanNotes => 'Escanear anotações';
+
+  @override
+  String get scanNotesSub => 'Câmera ou imagem, papel ou quadro-negro';
+
+  @override
+  String get scanSearching => 'Procurando a folha';
+
+  @override
+  String get scanHoldStill => 'Fique parado';
+
+  @override
+  String get scanTooDark => 'Escuro demais: acenda a luz';
+
+  @override
+  String get scanGlare => 'Reflexo: incline um pouco o telefone';
+
+  @override
+  String get scanReady => 'Folha encontrada';
+
+  @override
+  String get scanReadyTap => 'Folha encontrada: toque para capturar';
+
+  @override
+  String get scanBoardFills => 'O quadro preenche a tela: toque para capturar';
+
+  @override
+  String get scanPaper => 'Papel';
+
+  @override
+  String get scanBoard => 'Quadro';
+
+  @override
+  String get scanAuto => 'Captura automática';
+
+  @override
+  String get scanAutoShort => 'Auto';
+
+  @override
+  String get scanAutoOn => 'sim';
+
+  @override
+  String get scanAutoOff => 'não';
+
+  @override
+  String get scanTorch => 'Luz';
+
+  @override
+  String get scanPickPicture => 'Escolher uma imagem';
+
+  @override
+  String get scanCapture => 'Capturar';
+
+  @override
+  String get scanClose => 'Fechar';
+
+  @override
+  String get scanCameraDenied =>
+      'O acesso à câmera foi negado. Você pode permiti-lo nas configurações ou escolher uma imagem.';
+
+  @override
+  String get scanCameraMissing =>
+      'Nenhuma câmera disponível. Você pode escolher uma imagem.';
+
+  @override
+  String get scanEdges => 'Bordas';
+
+  @override
+  String get scanResult => 'Resultado';
+
+  @override
+  String get scanDragCorners => 'Arraste os cantos até as bordas da folha';
+
+  @override
+  String get scanNoSheet =>
+      'Nenhuma folha encontrada: arraste os cantos até as bordas';
+
+  @override
+  String get scanWholePicture => 'Imagem inteira';
+
+  @override
+  String get scanFindSheet => 'Encontrar a folha';
+
+  @override
+  String get scanRotate => 'Girar';
+
+  @override
+  String get scanLookScan => 'Digitalização';
+
+  @override
+  String get scanLookOriginal => 'Original';
+
+  @override
+  String get scanInsert => 'Inserir imagem';
+
+  @override
+  String get scanAsInk => 'Converter em traços';
+
+  @override
+  String get scanRetake => 'Refazer';
+
+  @override
+  String get scanNext => 'Avançar';
+
+  @override
+  String get scanWorking => 'Endireitando a folha…';
+
+  @override
+  String get scanReadFailed => 'Não foi possível ler a imagem';
+
+  @override
+  String get qcHandHint =>
+      'No modo Mão, os dedos movem a página. Toque na caneta para escrever com o dedo.';
+
+  @override
+  String get qcHandHintAction => 'Usar caneta';
+
+  @override
+  String libDefaultNotebookTitle(int n) {
+    return 'Caderno $n';
+  }
+
+  @override
+  String get chromeFingerMovesTooltip => 'O dedo move a página';
+
+  @override
+  String get chromeFingerWritesTooltip => 'O dedo escreve';
+
+  @override
+  String get onbSubtitle =>
+      'Escreva à mão. Encontre tudo. As suas notas continuam a ser suas.';
+
+  @override
+  String get onbStartWriting => 'Começar a escrever';
+
+  @override
+  String get onbHaveCloud => 'Já tem notas na nuvem?';
+
+  @override
+  String get onbNextcloudPill => 'Nextcloud';
+
+  @override
+  String get libStarterNotebookTitle => 'O meu caderno';
+
+  @override
+  String get backupNudgeTitle =>
+      'Ponha as suas notas em segurança: ligue o Drive ou o Nextcloud';
 }

@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:abelnotes/core/providers/app_mode_provider.dart';
 import 'package:abelnotes/features/onboarding/onboarding_screen.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/screens/settings_screen.dart';
@@ -48,10 +49,11 @@ void main() {
     expect(find.text(l10n.onbDriveShort), findsOneWidget);
     expect(find.text(l10n.onbManagedServerTitle), findsNothing,
         reason: 'the placeholder card is gone, not merely hidden');
-    // The other two ways in are still there, and local-only is a button of
-    // its own rather than a line of small print.
-    expect(find.text(l10n.onbNextcloudShort), findsOneWidget);
-    expect(find.text(l10n.onbStartWithoutSync), findsOneWidget);
+    // Nextcloud is the other cloud pill; starting to write is the big button.
+    expect(find.text(l10n.onbNextcloudPill), findsOneWidget);
+    expect(find.text(l10n.onbStartWriting), findsOneWidget);
+    expect(find.textContaining('WebDAV'), findsNothing,
+        reason: 'WebDAV is named only on the Nextcloud setup screen');
   });
 
   testWidgets('each sync choice carries its own mark', (tester) async {
@@ -85,7 +87,22 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text(l10n.onbDriveShort), findsOneWidget);
-    expect(find.text(l10n.onbNextcloudShort), findsOneWidget);
+    expect(find.text(l10n.onbNextcloudPill), findsOneWidget);
+  });
+
+  testWidgets('Start writing asks the library for a first notebook', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final l10n = await _pumpOnboarding(tester);
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(OnboardingScreen)));
+    expect(container.read(startWritingRequestProvider), isFalse);
+    await tester.tap(find.text(l10n.onbStartWriting));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(container.read(startWritingRequestProvider), isTrue);
+    expect(container.read(localModeProvider), isTrue);
   });
 
   testWidgets('a build with no Google credentials says so instead of failing',

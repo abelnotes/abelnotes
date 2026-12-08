@@ -2,7 +2,7 @@
 //
 //   node tool/web_smoke.mjs http://127.0.0.1:7390/ [out.png]
 //
-// Fresh Chromium profile at 1280x720: "Start without syncing", new notebook,
+// Fresh Chromium profile at 1280x720: "Start writing" opens a first notebook,
 // page centre must be paper white, then a finger stroke (touch draws by
 // default) must leave ink. Exit 0 when all pass. Needs `playwright` (or
 // PLAYWRIGHT_CORE pointing at playwright-core).
@@ -52,15 +52,9 @@ const isInk = ([r, g, b]) => r + g + b < 200;
 
 try {
   await page.goto(url, { waitUntil: 'load' });
-  // Onboarding: the "Start without syncing" button sits under the two cards.
+  // Onboarding: "Start writing" opens a first notebook straight away.
   await page.waitForTimeout(8000);
-  await page.mouse.click(640, 528);
-  await page.waitForTimeout(2500);
-  // Library: the dashed "New" card, then Create in the dialog.
-  await page.mouse.click(380, 530);
-  await page.waitForTimeout(1500);
-  await page.keyboard.type('Smoke');
-  await page.mouse.click(829, 592);
+  await page.mouse.click(640, 372);
   const drawn = await waitFor('the page is not drawn (centre not white)',
     async () => isWhite(await pixel(640, 300)));
   if (drawn) {

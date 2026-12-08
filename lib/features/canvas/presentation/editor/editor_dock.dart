@@ -64,7 +64,7 @@ class EditorDock extends ConsumerWidget {
     final s = ref.watch(canvasProvider.select((s) => s == null
         ? null
         : (
-            tool: s.currentTool,
+            tool: s.shownTool,
             color: s.toolSettings.color,
             width: s.toolSettings.strokeWidth,
           )));

@@ -518,6 +518,15 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
         if (state != null && _viewportSize == size) _refitPanToViewport(old!, size);
       });
     }
+    if (wasNull && state != null && _fitPending) {
+      _fitPending = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (state == null || state!.isScratch) return;
+        final z = defaultZoom();
+        state = state!.copyWith(zoom: z, panOffset: centeredPanOffset(z));
+      });
+      return;
+    }
     if (wasNull && state != null) {
       // Scratch: an infinite canvas has no fit-scaling, so centre the big
       // page's middle on the viewport. Ordinary pages: only re-centre when
@@ -551,6 +560,15 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     double base(Size vp) => s.isScratch
         ? 1.0
         : min(vp.width / page.width, vp.height / page.height);
+    // Still showing the page width fitted: keep it fitted (rotation).
+    if (!s.isScratch) {
+      final size = Size(page.width, page.height);
+      if ((s.zoom - fitWidthZoom(from, size)).abs() < 0.02) {
+        final z = fitWidthZoom(to, size);
+        state = s.copyWith(zoom: z, panOffset: centeredPanIn(to, z, size));
+        return;
+      }
+    }
     final ratio = base(to) / base(from);
     final delta = s.panOffset - centered(from);
     state = s.copyWith(panOffset: centered(to) + delta * ratio);
@@ -622,7 +640,9 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     _preview = false;
     await _toolPrefs.loaded;
     final isScratch = metadata.paperType == AppConfig.infinitePaperType;
-    final zoom = isScratch ? 1.0 : 2.0;
+    final snapPage = PagesAndChapters.pageAt(document, pages, pageIndex);
+    final zoom = isScratch ? 1.0 : _zoomFor(snapPage);
+    _fitPending = !isScratch && _viewportSize == null;
     _loadingSnapshotId = metadata.id;
     pagesLoading.value = true;
     _disposed = false;
@@ -747,23 +767,23 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     final startPageIndex = start.pageIndex;
 
     // Scratch (infinite canvas) opens at 1:1 with the big page centred;
-    // ordinary A4 notebooks open at the default 2.0 zoom, horizontally
-    // centred.
+    // ordinary notebooks open with the page width filling the screen.
     final isScratch = metadata.paperType == AppConfig.infinitePaperType;
-    final initialZoom = isScratch ? 1.0 : 2.0;
+    final startPage = PagesAndChapters.pageAt(document, pages, startPageIndex);
 
     // Pick an initial panOffset that centers the page if the viewport
     // size is already known. Previously we relied on setViewportSize to
     // do this — but that only fires on FIRST layout; re-opening a
     // notebook with a known viewport left panOffset at (0,0) which
     // made the page render off-center (user saw it "shifted left").
-    Offset initialPan(DocumentStructure doc, Map<String, PageData> pages) =>
+    Offset initialPan(
+            double zoom, DocumentStructure doc, Map<String, PageData> pages) =>
         _viewportSize == null
             ? Offset.zero
             : isScratch
-                ? _scratchCenterPan(initialZoom)
+                ? _scratchCenterPan(zoom)
                 : centeredPanOffset(
-                    initialZoom, PagesAndChapters.pageAt(doc, pages, startPageIndex));
+                    zoom, PagesAndChapters.pageAt(doc, pages, startPageIndex));
 
     // ── Self-healing: repair duplicate fileNames before first render ──
     // Two sessions running simultaneously can independently generate the
@@ -787,11 +807,21 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
             state?.metadata.id == metadata.id
         ? state!.imageCache
         : const <String, ui.Image>{};
+    // Replacing the opening-page snapshot keeps its view and tool: the editor
+    // already fitted the page and armed the startup tool on it, and the
+    // viewport may have been measured while the awaits above ran.
+    final snap = _loadingSnapshotId == metadata.id &&
+            state?.metadata.id == metadata.id
+        ? state
+        : null;
+    final initialZoom =
+        snap?.zoom ?? (isScratch ? 1.0 : _zoomFor(startPage));
+    if (snap == null) _fitPending = !isScratch && _viewportSize == null;
     state = CanvasState(
       imageCache: carriedImages,
       // Starting on the const defaults, a switch away from the pen recorded
       // black 1.5 as the pen's memory and wiped the user's last pen.
-      toolSettings: _toolPrefs.startupPen(),
+      toolSettings: snap?.toolSettings ?? _toolPrefs.startupPen(),
       metadata: metadata,
       document: repaired.document,
       pages: Map.of(repaired.pages),
@@ -802,8 +832,10 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
       activeChapterId: restoredChapterId,
       currentPageIndex: startPageIndex,
       zoom: initialZoom,
-      panOffset: initialPan(repaired.document, repaired.pages),
-      currentTool: _preview ? CanvasTool.pan : CanvasTool.pen,
+      panOffset: snap?.panOffset ??
+          initialPan(initialZoom, repaired.document, repaired.pages),
+      currentTool:
+          snap?.currentTool ?? (_preview ? CanvasTool.pan : CanvasTool.pen),
     );
 
     // Catch up with the other devices in the background. Deliberately not
@@ -1622,6 +1654,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
 
     state = s.copyWith(
       currentTool: tool,
+      clearArmedTool: true,
       toolSettings: updatedSettings,
       clearLasso: tool != CanvasTool.lasso,
       lassoPath: tool != CanvasTool.lasso ? const [] : s.lassoPath,
@@ -1634,6 +1667,12 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
       isAdjustingRecognized: false,
     );
     _toolPrefs.persist();
+  }
+
+  /// The stylus writes with [ink] while [armed] (Hand) stays the tool shown.
+  void setStylusInkTool(CanvasTool ink, CanvasTool armed) {
+    setTool(ink);
+    if (state != null) state = state!.copyWith(armedTool: armed);
   }
 
   void setToolSettings(ToolSettings settings) {
@@ -3237,35 +3276,92 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
       fitToContent();
       return;
     }
-    state = state!.copyWith(zoom: 2.0, panOffset: centeredPanOffset(2.0));
+    final z = defaultZoom();
+    _bumpInteract();
+    state = state!.copyWith(zoom: z, panOffset: centeredPanOffset(z));
   }
 
-  /// Fit the current page vertically into the viewport. Computes the zoom
-  /// that makes the full page height visible at once + horizontally centers
-  /// the page. Bound to the double-tap gesture on the canvas.
-  void zoomToFit() {
+  /// Double-tap: from the default view (page width, centred) zoom in; from
+  /// anywhere else go back to it, which also brings a lost page back.
+  void toggleDefaultZoom() {
     final s = state;
-    final vp = _viewportSize;
-    if (s == null || vp == null) return;
-    if (s.isScratch) {
-      fitToContent();
+    if (s == null) return;
+    final z = defaultZoom();
+    final home = centeredPanOffset(s.zoom);
+    final atDefault = (s.zoom - z).abs() < z * 0.05 &&
+        (s.panOffset.dx - home.dx).abs() < 8;
+    if (s.isScratch || !atDefault) {
+      resetZoom();
       return;
     }
-    final page = s.currentPage;
-    if (page == null) return;
-    // zoom is relative to the viewport-fit scale of the page (zoom 1 = page
-    // fills the viewport), so the margin-fit zoom is expressed against it.
-    const margin = 24.0;
-    final fit = min(vp.width / page.width, vp.height / page.height);
-    final target = min((vp.width - margin * 2) / page.width,
-        (vp.height - margin * 2) / page.height);
-    final newZoom = (target / fit).clamp(0.3, 5.0).toDouble();
+    final zoomed = (z * 2).clamp(0.3, 5.0).toDouble();
     _bumpInteract();
-    state = s.copyWith(
-      zoom: newZoom,
-      panOffset: Offset(vp.width, vp.height) * ((1 - newZoom) / 2),
+    state = s.copyWith(zoom: zoomed, panOffset: centeredPanOffset(zoomed));
+  }
+
+  /// Pulls a page that was dragged or zoomed almost out of view back into it.
+  /// Moving past an edge is free while a quarter of the page stays visible.
+  void settlePan() {
+    final s = state;
+    final vp = _viewportSize;
+    final page = s?.currentPage;
+    if (s == null || vp == null || page == null || s.isScratch) return;
+    final pan = settledPan(vp, Size(page.width, page.height), s.zoom, s.panOffset);
+    if (pan != s.panOffset) {
+      _bumpInteract();
+      state = s.copyWith(panOffset: pan);
+    }
+  }
+
+  /// [pan] moved so that the page stays on screen (see [settlePan]).
+  @visibleForTesting
+  static Offset settledPan(Size vp, Size page, double zoom, Offset pan,
+      {double margin = 16}) {
+    final fit = min(vp.width / page.width, vp.height / page.height);
+    double axis(double view, double fitted, double p) {
+      final size = fitted * zoom;
+      final origin = (view - fitted) / 2 * zoom; // page edge at pan 0
+      final edge = origin + p;
+      final shown = min(edge + size, view) - max(edge, 0.0);
+      if (shown >= min(size, view) / 4) return p;
+      // A page that fills the width (within its margins) just centres.
+      final bounded = size <= view + 0.5
+          ? (view - size <= margin * 2 + 1
+              ? (view - size) / 2
+              : edge.clamp(0.0, view - size))
+          : edge.clamp(view - size - margin, margin);
+      return bounded - origin;
+    }
+
+    return Offset(
+      axis(vp.width, page.width * fit, pan.dx),
+      axis(vp.height, page.height * fit, pan.dy),
     );
   }
+
+  /// Zoom that makes [page]'s width fill the viewport, with a small margin.
+  /// Zoom 1 is the whole page in view, so this is above 1 only when the
+  /// viewport is wider than the page's shape.
+  static double fitWidthZoom(Size vp, Size page, {double margin = 16}) {
+    if (page.width <= 0 || page.height <= 0 || vp.isEmpty) return 2.0;
+    final fit = min(vp.width / page.width, vp.height / page.height);
+    final target = (vp.width - margin * 2) / page.width;
+    return (target / fit).clamp(0.3, 5.0).toDouble();
+  }
+
+  double _zoomFor(PageData? page) {
+    final vp = _viewportSize;
+    if (vp == null || page == null) return 2.0;
+    return fitWidthZoom(vp, Size(page.width, page.height));
+  }
+
+  @override
+  double defaultZoom([PageData? page]) =>
+      state?.isScratch == true ? 2.0 : _zoomFor(page ?? state?.currentPage);
+
+  /// True until the first layout, for a notebook opened before the viewport
+  /// size was known: it then gets its width-fit zoom.
+  bool _fitPending = false;
 
   /// Writes the open notebook to its loose store and returns true once the
   /// store holds it; false if the write failed. The upload runs on its own

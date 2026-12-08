@@ -19,6 +19,7 @@ class EditorTopBar extends ConsumerWidget {
     required this.onImportFileTap,
     required this.onMoreTap,
     required this.onFindTap,
+    required this.onPickTool,
   });
 
   /// The tool dock when it lives in the bar, else null.
@@ -29,6 +30,9 @@ class EditorTopBar extends ConsumerWidget {
   final VoidCallback onImportFileTap;
   final VoidCallback onMoreTap;
   final VoidCallback onFindTap;
+
+  /// Arms a tool the way a dock tap does.
+  final ValueChanged<CanvasTool> onPickTool;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,7 +53,10 @@ class EditorTopBar extends ConsumerWidget {
           )));
     final mouseDraws =
         ref.watch(appSettingsProvider.select((s) => s.mouseDraws));
-    final touchDraws =
+    // A finger writes only with a writing tool armed; on Hand it pans.
+    final handArmed = ref.watch(
+        canvasProvider.select((s) => s?.shownTool == CanvasTool.pan));
+    final touchDraws = !handArmed &&
         !(ref.watch(appSettingsProvider.select((s) => s.stylusOnlyDrawing)) ??
             false);
     if (s == null) return const SizedBox.shrink();
@@ -102,10 +109,13 @@ class EditorTopBar extends ConsumerWidget {
                   .setMouseDraws(!mouseDraws),
           touchDraws: touchDraws,
           center: center,
-          onToggleTouchDraws: isMobilePlatform
-              ? () => ref
-                  .read(appSettingsProvider.notifier)
-                  .setStylusOnlyDrawing(touchDraws)
+          onSetTouchDraws: isMobilePlatform
+              ? (writes) {
+                  ref
+                      .read(appSettingsProvider.notifier)
+                      .setStylusOnlyDrawing(!writes);
+                  if (writes && handArmed) onPickTool(CanvasTool.pen);
+                }
               : null,
         );
       },

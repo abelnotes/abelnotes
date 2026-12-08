@@ -81,6 +81,10 @@ class Ptr {
   }
 }
 
+/// The zoom these thresholds were written at (the editor now opens page-fit).
+void zoomTo2x(EditorHarness h) =>
+    h.notifier.setZoomAndPan(2.0, h.notifier.centeredPanOffset(2.0));
+
 Rect boundsOf(StrokeElement e) {
   final pts = e.data.points;
   var r = Rect.fromLTWH(pts.first.x, pts.first.y, 0, 0);
@@ -103,6 +107,7 @@ Future<void> seedStroke(EditorHarness h, Offset at) async {
 void main() {
   group('stylus', () {
     testEditor('a stylus stroke follows the pen and keeps its pressure', (h) async {
+      zoomTo2x(h);
       final c = h.canvasCenter;
       final pen = Ptr(h, PointerDeviceKind.stylus, 1);
       await pen.down(c);
@@ -465,6 +470,7 @@ void main() {
     });
 
     testEditor('a palm cancelled by the OS does not tear down the stylus stroke', (h) async {
+      zoomTo2x(h);
       final c = h.canvasCenter;
       final pen = Ptr(h, PointerDeviceKind.stylus, 1);
       final palm = Ptr(h, PointerDeviceKind.touch, 2);
@@ -543,6 +549,51 @@ void main() {
       await f.up();
       expect(h.strokeCount, 1);
       expect(h.state.panOffset.dy, greaterThan(before.dy));
+    });
+
+    testEditor('in the Hand tool the stylus writes and a finger still pans', (h) async {
+      final c = h.canvasCenter;
+      h.notifier.setTool(CanvasTool.pan);
+      await h.tester.pump();
+      final pen = Ptr(h, PointerDeviceKind.stylus, 1);
+      await pen.down(c);
+      await pen.run(12);
+      await pen.up();
+      await h.tester.pump(const Duration(milliseconds: 100));
+      expect(h.strokeCount, 1, reason: 'the stylus draws even on Hand');
+      expect(h.state.shownTool, CanvasTool.pan, reason: 'Hand stays the armed tool');
+      final before = h.state.panOffset;
+      final f = Ptr(h, PointerDeviceKind.touch, 2);
+      await f.down(c);
+      await f.move(c + const Offset(0, 20));
+      await f.move(c + const Offset(0, 60));
+      await f.up();
+      expect(h.strokeCount, 1, reason: 'the finger did not draw');
+      expect(h.state.currentTool, CanvasTool.pan);
+      expect(h.state.shownTool, CanvasTool.pan);
+      expect(h.state.panOffset.dy, greaterThan(before.dy));
+    });
+
+    testEditor('the first finger drag in the Hand tool shows the pen hint once', (h) async {
+      final c = h.canvasCenter;
+      h.notifier.setTool(CanvasTool.pan);
+      await h.tester.pump();
+      Future<void> drag() async {
+        final f = Ptr(h, PointerDeviceKind.touch, 1);
+        await f.down(c);
+        await f.move(c + const Offset(0, 30));
+        await f.move(c + const Offset(0, 80));
+        await f.up();
+      }
+
+      await drag();
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(h.container.read(appSettingsProvider).handHintSeen, isTrue);
+      ScaffoldMessenger.of(h.tester.element(find.byType(Scaffold).first))
+          .hideCurrentSnackBar();
+      await h.tester.pump(const Duration(seconds: 1));
+      await drag();
+      expect(find.byType(SnackBar), findsNothing, reason: 'shown only once');
     });
 
     testEditor('with stylus-only drawing a finger pans instead of drawing', (h) async {
@@ -689,6 +740,7 @@ void main() {
 
   group('cancel', () {
     testEditor('a stylus cancel mid-stroke keeps the partial stroke', (h) async {
+      zoomTo2x(h);
       final pen = Ptr(h, PointerDeviceKind.stylus, 1);
       await pen.down(h.canvasCenter);
       await pen.run(8);

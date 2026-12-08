@@ -118,7 +118,7 @@ void main() {
               onImportFileTap: () {},
               onMoreTap: () {},
               touchDraws: true,
-              onToggleTouchDraws: () {},
+              onSetTouchDraws: (_) {},
             ),
           );
 

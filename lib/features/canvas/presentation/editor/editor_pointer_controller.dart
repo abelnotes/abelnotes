@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/core/platform/device_class.dart';
 import 'package:abelnotes/core/platform/io.dart' as io;
+import 'package:abelnotes/core/platform/touch_platform.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
@@ -43,6 +44,7 @@ class EditorPointerController {
     required this.commitLassoTransform,
     required this.tryOpenLinkAt,
     required this.maybeHintMouseDraw,
+    required this.hintHandDrag,
   });
 
   final WidgetRef ref;
@@ -63,6 +65,9 @@ class EditorPointerController {
   final void Function() commitLassoTransform;
   final bool Function(CanvasState state, Offset pagePos) tryOpenLinkAt;
   final void Function(List<Offset> marquee) maybeHintMouseDraw;
+
+  /// A finger dragged the page in the Hand tool (once per drag).
+  final VoidCallback hintHandDrag;
 
   /// Flushes the deferred stylus commit as the editor closes, so a partial
   /// stroke is not lost. Clearing the notifiers happens in [dispose].
@@ -414,12 +419,7 @@ class EditorPointerController {
     _lastMouseClickTime = isDouble ? DateTime.fromMillisecondsSinceEpoch(0) : now;
     _lastMouseClickPos = e.localPosition;
     if (!isDouble) return;
-    final notifier = ref.read(canvasProvider.notifier);
-    if (live.zoom < 1.4) {
-      notifier.resetZoom();
-    } else {
-      notifier.zoomToFit();
-    }
+    ref.read(canvasProvider.notifier).toggleDefaultZoom();
   }
 
   /// Pressure for the active pen sample, with the Linux fallback applied.
@@ -903,8 +903,87 @@ class EditorPointerController {
     }
   }
 
+  // Hand tool on a phone/tablet: the stylus writes with the last pen while a
+  // finger keeps navigating. The pen stays armed until a finger lands again.
+  CanvasTool _lastWritingTool = CanvasTool.pen;
+  CanvasTool? _handArmedPen;
+
+  /// The pen's tool on Hand when a pen gesture picked it (say, the eraser).
+  CanvasTool? _handPenTool;
+  Offset? _handDownPos;
+  bool _pinched = false;
+
+  /// The stylus has written on the Hand tool: the finger hint is moot.
+  bool stylusUsedOnHand = false;
+
+  static bool _isWritingTool(CanvasTool t) =>
+      t == CanvasTool.pen ||
+      t == CanvasTool.ballpoint ||
+      t == CanvasTool.brush ||
+      t == CanvasTool.calligraphy ||
+      t == CanvasTool.highlighter;
+
+  /// An explicit tool pick (dock or shortcut): it ends the Hand-mode pen.
+  void notePickedTool(CanvasTool tool) {
+    _handArmedPen = null;
+    _handPenTool = null;
+    if (_isWritingTool(tool)) _lastWritingTool = tool;
+  }
+
+  /// On Hand the pen has a tool of its own while a finger pans.
+  bool penOnHand(CanvasState state) =>
+      isTouchPlatform && state.shownTool == CanvasTool.pan;
+
+  CanvasTool get lastWritingTool => _lastWritingTool;
+
+  /// What the pen does when it next lands.
+  CanvasTool penTool(CanvasState state) =>
+      penOnHand(state) ? _handPenTool ?? _lastWritingTool : state.currentTool;
+
+  /// A pen gesture's tool change: on Hand only the pen changes tool.
+  void setPenTool(CanvasTool tool, CanvasState state) {
+    final notifier = ref.read(canvasProvider.notifier);
+    if (!penOnHand(state) || tool == CanvasTool.pan) {
+      notifier.setTool(tool);
+      return;
+    }
+    _handPenTool = tool;
+    _handArmedPen = tool;
+    notifier.setStylusInkTool(tool, CanvasTool.pan);
+  }
+
+  /// Applies the Hand-tool rule above and returns the state to act on.
+  CanvasState _handToolAdjust(PointerEvent event, CanvasState state) {
+    if (!isTouchPlatform) return state;
+    final notifier = ref.read(canvasProvider.notifier);
+    if (event.kind == PointerDeviceKind.touch &&
+        _handArmedPen != null &&
+        !stylusDown) {
+      // A finger after the pen: back to Hand, so it pans again.
+      final armed = _handArmedPen;
+      _handArmedPen = null;
+      if (state.currentTool != armed) return state;
+      notifier.setTool(CanvasTool.pan);
+      return ref.read(canvasProvider) ?? state;
+    }
+    if (event.kind == PointerDeviceKind.stylus &&
+        state.currentTool == CanvasTool.pan &&
+        penButtonTool(event) == null &&
+        state.pendingSymbol == null &&
+        !state.pendingPaste &&
+        !notifier.isPreview) {
+      final tool = _handPenTool ?? _lastWritingTool;
+      notifier.setStylusInkTool(tool, CanvasTool.pan);
+      _handArmedPen = tool;
+      stylusUsedOnHand = true;
+      return ref.read(canvasProvider) ?? state;
+    }
+    return state;
+  }
+
   void onPointerDown(PointerEvent event, CanvasState state, Size canvasSize) {
     clearPenHover();
+    state = _handToolAdjust(event, state);
     // Gaomon driverless: barrel-held + tip-contact arrives as a
     // synth mouse event in parallel with the suppressed pen stream.
     // For the lower barrel it's WM_MBUTTONDOWN (kind=mouse,
@@ -1345,6 +1424,7 @@ class EditorPointerController {
 
     if (tool == CanvasTool.pan) {
       _lastFocalPoint = event.position;
+      _handDownPos = event.position;
       return;
     }
 
@@ -1669,6 +1749,13 @@ class EditorPointerController {
 
     if (tool == CanvasTool.pan) {
       if (_reanchorPanAfterPinch(event.position)) return;
+      if (_handDownPos != null &&
+          event.kind == PointerDeviceKind.touch &&
+          isTouchPlatform &&
+          (event.position - _handDownPos!).distance > 24) {
+        _handDownPos = null;
+        hintHandDrag();
+      }
       final delta = event.position - _lastFocalPoint;
       _lastFocalPoint = event.position;
       final latest = ref.read(canvasProvider);
@@ -1888,6 +1975,12 @@ class EditorPointerController {
     if (kIsWeb && isPenEvent(event)) _lastStylusAt = DateTime.now();
     final wasMultiTouch = _activePointers >= 2;
     _activePointers = max(0, _activePointers - 1);
+    if (wasMultiTouch) _pinched = true;
+    // A pinch just ended: keep the page in view.
+    if (_pinched && _activePointers == 0) {
+      _pinched = false;
+      ref.read(canvasProvider.notifier).settlePan();
+    }
 
     // ── PDF text selection: finish the gesture (tap promotes to whole line) ──
     if (_pdfTextDragActive) {

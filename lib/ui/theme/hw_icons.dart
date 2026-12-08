@@ -449,6 +449,10 @@ class _HwIconPainter extends CustomPainter {
         circle(11, 9, 0.4, filled: true);
         circle(14, 9, 0.4, filled: true);
         break;
+      case 'user':
+        circle(10, 7, 3);
+        p('M4 17c0-3.3 2.7-5 6-5s6 1.7 6 5');
+        break;
       case 'home':
         p('M3 10l7-6 7 6v6a1 1 0 0 1-1 1h-3v-5H7v5H4a1 1 0 0 1-1-1z');
         break;
