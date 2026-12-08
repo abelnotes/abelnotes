@@ -66,7 +66,25 @@ class EraserThrottle {
     _pendingFileName = null;
   }
 
+  /// A fast drag moves farther than the eraser between two samples: the
+  /// points in between are erased too, at most [_maxFill] of them.
   void eraseAt(Offset position) {
+    final s = _core.state;
+    if (s == null) return;
+    final r = s.toolSettings.eraserRadius;
+    final last = _lastAtPos;
+    if (last.dx > -1e8 && r > 0) {
+      final n = ((position - last).distance / r).floor().clamp(0, _maxFill);
+      for (var i = 1; i <= n; i++) {
+        _eraseOne(Offset.lerp(last, position, i / (n + 1))!);
+      }
+    }
+    _eraseOne(position);
+  }
+
+  static const int _maxFill = 64;
+
+  void _eraseOne(Offset position) {
     if (_core.state == null) return;
     final s = _core.state!;
     // Same radius as the circle on screen, for the whole gesture.
