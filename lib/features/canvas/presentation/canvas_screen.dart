@@ -48,6 +48,7 @@ import 'package:super_clipboard/super_clipboard.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/core/services/apple_pencil_channel.dart';
 import 'package:abelnotes/core/services/oplus_pencil_channel.dart';
+import 'package:abelnotes/core/services/pen_key_channel.dart';
 import 'package:abelnotes/core/services/pen_input_channel.dart'
     if (dart.library.js_interop) 'package:abelnotes/core/services/pen_input_channel_web.dart';
 import 'package:abelnotes/core/services/pen_monitor_service.dart';
@@ -508,6 +509,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       onBarrelPen: _ptr.onBarrelPen,
     );
     OplusPencilChannel.register(_onOplusDoubleTap);
+    PenKeyChannel.register(_onPenGesture);
     // iPad app only: the Apple Pencil's double-tap and squeeze.
     _watchToolChanges();
     ApplePencilChannel.register(
@@ -578,27 +580,32 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
 
   /// What the last finger tap did, shown briefly at the top of the canvas so
   /// an undo nobody meant (a palm) doesn't go unnoticed.
-  final ValueNotifier<({bool redo, bool visible})> _tapFlash =
-      ValueNotifier((redo: false, visible: false));
+  final ValueNotifier<EditorFlash> _tapFlash =
+      ValueNotifier((icon: 'undo', label: '', visible: false));
   Timer? _tapFlashTimer;
 
   void _onFingerTap(int fingers) {
     if (!mounted || !ref.read(appSettingsProvider).tapUndo) return;
     final notif = ref.read(canvasProvider.notifier);
     if (notif.pagesLoading.value || notif.isPreview) return;
-    if (fingers == 2) {
-      if (!notif.canUndo) return;
-      notif.undo();
-    } else {
-      if (!notif.canRedo) return;
-      notif.redo();
-    }
-    _tapFlash.value = (redo: fingers != 2, visible: true);
+    if (_undoWithFlash(redo: fingers != 2)) HapticFeedback.selectionClick();
+  }
+
+  bool _undoWithFlash({required bool redo}) {
+    final notif = ref.read(canvasProvider.notifier);
+    if (!(redo ? notif.canRedo : notif.canUndo)) return false;
+    redo ? notif.redo() : notif.undo();
+    final l10n = AppLocalizations.of(context);
+    _flash(redo ? 'redo' : 'undo', redo ? l10n.csTapRedone : l10n.csTapUndone);
+    return true;
+  }
+
+  void _flash(String icon, String label) {
+    _tapFlash.value = (icon: icon, label: label, visible: true);
     _tapFlashTimer?.cancel();
     _tapFlashTimer = Timer(const Duration(milliseconds: 900), () {
-      _tapFlash.value = (redo: _tapFlash.value.redo, visible: false);
+      _tapFlash.value = (icon: icon, label: label, visible: false);
     });
-    HapticFeedback.selectionClick();
   }
 
   /// The tool before the latest tool change, and the latest one that wasn't
@@ -628,14 +635,32 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     if (action != null) _runPencilAction(action, null);
   }
 
+  /// Gesture of a known Android pen (Settings → Stylus & input).
+  void _onPenGesture(GesturePen pen, PenGesture gesture) {
+    if (!mounted) return;
+    ref.read(appSettingsProvider.notifier).noteGesturePen(pen);
+    if (_ptr.stylusDown || _ptr.activeStroke.isActive) return;
+    final action = switch (ref.read(appSettingsProvider).penGestures[gesture]) {
+      PenGestureAction.eraser => 'switchEraser',
+      PenGestureAction.previousTool => 'switchPrevious',
+      PenGestureAction.toolPanel => 'showColorPalette',
+      PenGestureAction.thicker => 'thicker',
+      PenGestureAction.thinner => 'thinner',
+      PenGestureAction.undo => 'undo',
+      PenGestureAction.redo => 'redo',
+      PenGestureAction.none || null => null,
+    };
+    if (action != null) _runPencilAction(action, null);
+  }
+
   /// Apple Pencil double-tap; Settings → Pencil double-tap can turn it off.
   void _onPencilDoubleTap(String action, Offset? at) {
     if (!ref.read(appSettingsProvider).pencilDoubleTap) return;
     _runPencilAction(action, at);
   }
 
-  /// An Apple Pencil double-tap or squeeze, doing what the user chose for it
-  /// in the system's Apple Pencil settings (see [ApplePencilChannel]). [at]
+  /// Any pen gesture. An Apple Pencil's does what the user chose for it in
+  /// the system's Apple Pencil settings (see [ApplePencilChannel]). [at]
   /// is where the Pencil hovers, in global coordinates, when known.
   void _runPencilAction(String action, Offset? at) {
     if (!mounted) return;
@@ -664,6 +689,17 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       case 'showContextualPalette':
         if (_presentationMode) return;
         _toggleToolPanelAt(at);
+        break;
+      case 'thicker' || 'thinner':
+        final width = notif.stepToolWidth(up: action == 'thicker');
+        if (width == null) return;
+        _flash(
+            'thickness',
+            AppLocalizations.of(context).chromeThicknessPx(
+                width.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')));
+        break;
+      case 'undo' || 'redo':
+        if (!_undoWithFlash(redo: action == 'redo')) return;
         break;
       default:
         return;
@@ -883,6 +919,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     );
     PenInputChannel.unregister();
     OplusPencilChannel.unregister(_onOplusDoubleTap);
+    PenKeyChannel.unregister(_onPenGesture);
     ApplePencilChannel.unregister(_onPencilDoubleTap);
     LinuxPenPressure.unregister();
     // Flush a pending deferred stylus commit so a partial stroke isn't lost on close.

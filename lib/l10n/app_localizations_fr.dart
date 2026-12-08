@@ -1353,6 +1353,30 @@ class AppLocalizationsFr extends AppLocalizations {
   String get setPenButtonNone => 'Aucune';
 
   @override
+  String get setPenDoubleTap => 'Double appui sur le stylet';
+
+  @override
+  String get setPenSwipeUp => 'Glisser vers le haut sur le stylet';
+
+  @override
+  String get setPenSwipeDown => 'Glisser vers le bas sur le stylet';
+
+  @override
+  String get setPenGestureEraser => 'Stylo / gomme';
+
+  @override
+  String get setPenGesturePrevious => 'Outil précédent';
+
+  @override
+  String get setPenGesturePanel => 'Panneau de l\'outil';
+
+  @override
+  String get setPenGestureThicker => 'Trait plus épais';
+
+  @override
+  String get setPenGestureThinner => 'Trait plus fin';
+
+  @override
   String get setSyncConnectedDesc =>
       'Connecté à un serveur WebDAV. Les carnets se synchronisent sur tous vos appareils.';
 

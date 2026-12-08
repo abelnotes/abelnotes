@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:abelnotes/core/services/pen_key_channel.dart';
 import 'package:abelnotes/core/platform/io.dart';
 import 'package:abelnotes/core/platform/zip_file_sink.dart';
 import 'package:abelnotes/ui/services/library_export.dart';
@@ -752,6 +753,102 @@ class _InputSection extends ConsumerWidget {
               sub: l10n.setPenButton2Sub,
               control: penButtonPicker(penUpper, upper: true)),
         ],
+        const _PenGestureRows(),
+      ],
+    );
+  }
+}
+
+/// One row per gesture of the pen in use; nothing without a known pen.
+class _PenGestureRows extends ConsumerStatefulWidget {
+  const _PenGestureRows();
+
+  @override
+  ConsumerState<_PenGestureRows> createState() => _PenGestureRowsState();
+}
+
+class _PenGestureRowsState extends ConsumerState<_PenGestureRows> {
+  @override
+  void initState() {
+    super.initState();
+    PenKeyChannel.connectedPen().then((pen) {
+      if (mounted && pen != null) {
+        ref.read(appSettingsProvider.notifier).noteGesturePen(pen);
+      }
+    });
+  }
+
+  String _gesture(AppLocalizations l10n, PenGesture g) => switch (g) {
+        PenGesture.doubleTap => l10n.setPenDoubleTap,
+        PenGesture.swipeUp => l10n.setPenSwipeUp,
+        PenGesture.swipeDown => l10n.setPenSwipeDown,
+      };
+
+  String _action(AppLocalizations l10n, PenGestureAction a) => switch (a) {
+        PenGestureAction.eraser => l10n.setPenGestureEraser,
+        PenGestureAction.previousTool => l10n.setPenGesturePrevious,
+        PenGestureAction.toolPanel => l10n.setPenGesturePanel,
+        PenGestureAction.thicker => l10n.setPenGestureThicker,
+        PenGestureAction.thinner => l10n.setPenGestureThinner,
+        PenGestureAction.undo => l10n.chromeUndo,
+        PenGestureAction.redo => l10n.chromeRedo,
+        PenGestureAction.none => l10n.setPenButtonNone,
+      };
+
+  Future<void> _pick(PenGesture gesture, PenGestureAction current) async {
+    final p = HwThemeScope.of(context);
+    final l10n = AppLocalizations.of(context);
+    final picked = await showScrollableSheet<PenGestureAction>(
+      context: context,
+      backgroundColor: p.paper0,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            Text(_gesture(l10n, gesture),
+                style: TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w600, color: p.ink0)),
+            const SizedBox(height: 8),
+            for (final a in PenGestureAction.values)
+              ListTile(
+                title: Text(_action(l10n, a),
+                    style: TextStyle(color: p.ink0, fontSize: 14)),
+                trailing: a == current
+                    ? HwIcon('check', size: 16, color: p.accent)
+                    : null,
+                onTap: () => Navigator.of(ctx).pop(a),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    ref.read(appSettingsProvider.notifier).setPenGesture(gesture, picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final pen = ref.watch(appSettingsProvider.select((s) => s.gesturePen));
+    final actions = ref.watch(appSettingsProvider.select((s) => s.penGestures));
+    if (pen == null) return const SizedBox.shrink();
+    return Column(
+      children: [
+        for (final g in PenGesture.values)
+          if (pen.gestures.contains(g))
+            _Row(
+              title: _gesture(l10n, g),
+              sub: g == PenGesture.doubleTap ? pen.name : null,
+              control: HwButton(
+                label: _action(l10n, actions[g] ?? PenGestureAction.none),
+                trailing: const HwIcon('chevron-down', size: 12),
+                style: HwButtonStyle.solid,
+                onPressed: () => _pick(g, actions[g] ?? PenGestureAction.none),
+              ),
+            ),
       ],
     );
   }

@@ -1353,6 +1353,30 @@ class AppLocalizationsIt extends AppLocalizations {
   String get setPenButtonNone => 'Nessuna';
 
   @override
+  String get setPenDoubleTap => 'Doppio tocco sulla penna';
+
+  @override
+  String get setPenSwipeUp => 'Scorrimento in su sulla penna';
+
+  @override
+  String get setPenSwipeDown => 'Scorrimento in giù sulla penna';
+
+  @override
+  String get setPenGestureEraser => 'Penna / gomma';
+
+  @override
+  String get setPenGesturePrevious => 'Strumento precedente';
+
+  @override
+  String get setPenGesturePanel => 'Pannello dello strumento';
+
+  @override
+  String get setPenGestureThicker => 'Tratto più spesso';
+
+  @override
+  String get setPenGestureThinner => 'Tratto più sottile';
+
+  @override
   String get setSyncConnectedDesc =>
       'Connesso a un server WebDAV. I taccuini si sincronizzano su tutti i tuoi dispositivi.';
 

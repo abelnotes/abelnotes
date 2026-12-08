@@ -1350,6 +1350,30 @@ class AppLocalizationsPt extends AppLocalizations {
   String get setPenButtonNone => 'Nenhuma';
 
   @override
+  String get setPenDoubleTap => 'Toque duplo na caneta';
+
+  @override
+  String get setPenSwipeUp => 'Deslizar para cima na caneta';
+
+  @override
+  String get setPenSwipeDown => 'Deslizar para baixo na caneta';
+
+  @override
+  String get setPenGestureEraser => 'Caneta / borracha';
+
+  @override
+  String get setPenGesturePrevious => 'Ferramenta anterior';
+
+  @override
+  String get setPenGesturePanel => 'Painel da ferramenta';
+
+  @override
+  String get setPenGestureThicker => 'Traço mais grosso';
+
+  @override
+  String get setPenGestureThinner => 'Traço mais fino';
+
+  @override
   String get setSyncConnectedDesc =>
       'Conectado a um servidor WebDAV. Os cadernos sincronizam em todos os seus dispositivos.';
 

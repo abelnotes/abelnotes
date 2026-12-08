@@ -1354,6 +1354,30 @@ class AppLocalizationsDe extends AppLocalizations {
   String get setPenButtonNone => 'Keine';
 
   @override
+  String get setPenDoubleTap => 'Doppeltippen auf den Stift';
+
+  @override
+  String get setPenSwipeUp => 'Auf dem Stift nach oben wischen';
+
+  @override
+  String get setPenSwipeDown => 'Auf dem Stift nach unten wischen';
+
+  @override
+  String get setPenGestureEraser => 'Stift / Radierer';
+
+  @override
+  String get setPenGesturePrevious => 'Vorheriges Werkzeug';
+
+  @override
+  String get setPenGesturePanel => 'Werkzeug-Panel';
+
+  @override
+  String get setPenGestureThicker => 'Dickerer Strich';
+
+  @override
+  String get setPenGestureThinner => 'Dünnerer Strich';
+
+  @override
   String get setSyncConnectedDesc =>
       'Mit einem WebDAV-Server verbunden. Notizbücher werden auf allen deinen Geräten synchronisiert.';
 

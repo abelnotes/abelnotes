@@ -1315,6 +1315,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setPenButtonNone => '无';
 
   @override
+  String get setPenDoubleTap => '轻点两下笔身';
+
+  @override
+  String get setPenSwipeUp => '在笔身上向上滑动';
+
+  @override
+  String get setPenSwipeDown => '在笔身上向下滑动';
+
+  @override
+  String get setPenGestureEraser => '笔 / 橡皮擦';
+
+  @override
+  String get setPenGesturePrevious => '上一个工具';
+
+  @override
+  String get setPenGesturePanel => '工具面板';
+
+  @override
+  String get setPenGestureThicker => '加粗笔画';
+
+  @override
+  String get setPenGestureThinner => '变细笔画';
+
+  @override
   String get setSyncConnectedDesc => '已连接到 WebDAV 服务器。笔记本会在你的所有设备之间同步。';
 
   @override

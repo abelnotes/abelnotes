@@ -1389,6 +1389,30 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setPenButtonNone => 'Нет действия';
 
   @override
+  String get setPenDoubleTap => 'Двойное касание стилуса';
+
+  @override
+  String get setPenSwipeUp => 'Свайп вверх по стилусу';
+
+  @override
+  String get setPenSwipeDown => 'Свайп вниз по стилусу';
+
+  @override
+  String get setPenGestureEraser => 'Перо / ластик';
+
+  @override
+  String get setPenGesturePrevious => 'Предыдущий инструмент';
+
+  @override
+  String get setPenGesturePanel => 'Панель инструмента';
+
+  @override
+  String get setPenGestureThicker => 'Линия толще';
+
+  @override
+  String get setPenGestureThinner => 'Линия тоньше';
+
+  @override
   String get setSyncConnectedDesc =>
       'Подключён сервер WebDAV. Блокноты синхронизируются между устройствами.';
 

@@ -3,19 +3,25 @@ package app.abelnotes.notes
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.PowerManager
+import android.view.KeyEvent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 open class MainActivity : FlutterActivity() {
     private var pencilBridge: OplusPencilBridge? = null
+    private var penKeys: PenKeyBridge? = null
     private var windows: AppWindowsChannel? = null
 
     override fun onResume() { super.onResume(); pencilBridge?.onResume() }
     override fun onPause() { pencilBridge?.onPause(); super.onPause() }
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        penKeys?.onKeyEvent(event) == true || super.dispatchKeyEvent(event)
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         pencilBridge?.dispose()
         pencilBridge = null
+        penKeys?.dispose()
+        penKeys = null
         windows?.dispose()
         windows = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -24,6 +30,7 @@ open class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         pencilBridge = OplusPencilBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        penKeys = PenKeyBridge(flutterEngine.dartExecutor.binaryMessenger)
         windows = AppWindowsChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         // Lets the canvas slow its idle polling on metered data or battery saver.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "abelnotes/sync_thrift")

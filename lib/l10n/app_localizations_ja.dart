@@ -1313,6 +1313,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setPenButtonNone => 'なし';
 
   @override
+  String get setPenDoubleTap => 'ペンのダブルタップ';
+
+  @override
+  String get setPenSwipeUp => 'ペンを上にスワイプ';
+
+  @override
+  String get setPenSwipeDown => 'ペンを下にスワイプ';
+
+  @override
+  String get setPenGestureEraser => 'ペン / 消しゴム';
+
+  @override
+  String get setPenGesturePrevious => '前のツール';
+
+  @override
+  String get setPenGesturePanel => 'ツールパネル';
+
+  @override
+  String get setPenGestureThicker => '線を太く';
+
+  @override
+  String get setPenGestureThinner => '線を細く';
+
+  @override
   String get setSyncConnectedDesc => 'WebDAVサーバーに接続しています。ノートブックを各端末で同期できます。';
 
   @override

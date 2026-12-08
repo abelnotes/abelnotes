@@ -2260,6 +2260,54 @@ abstract class AppLocalizations {
   /// **'Nessuna'**
   String get setPenButtonNone;
 
+  /// No description provided for @setPenDoubleTap.
+  ///
+  /// In it, this message translates to:
+  /// **'Doppio tocco sulla penna'**
+  String get setPenDoubleTap;
+
+  /// No description provided for @setPenSwipeUp.
+  ///
+  /// In it, this message translates to:
+  /// **'Scorrimento in su sulla penna'**
+  String get setPenSwipeUp;
+
+  /// No description provided for @setPenSwipeDown.
+  ///
+  /// In it, this message translates to:
+  /// **'Scorrimento in giù sulla penna'**
+  String get setPenSwipeDown;
+
+  /// No description provided for @setPenGestureEraser.
+  ///
+  /// In it, this message translates to:
+  /// **'Penna / gomma'**
+  String get setPenGestureEraser;
+
+  /// No description provided for @setPenGesturePrevious.
+  ///
+  /// In it, this message translates to:
+  /// **'Strumento precedente'**
+  String get setPenGesturePrevious;
+
+  /// No description provided for @setPenGesturePanel.
+  ///
+  /// In it, this message translates to:
+  /// **'Pannello dello strumento'**
+  String get setPenGesturePanel;
+
+  /// No description provided for @setPenGestureThicker.
+  ///
+  /// In it, this message translates to:
+  /// **'Tratto più spesso'**
+  String get setPenGestureThicker;
+
+  /// No description provided for @setPenGestureThinner.
+  ///
+  /// In it, this message translates to:
+  /// **'Tratto più sottile'**
+  String get setPenGestureThinner;
+
   /// No description provided for @setSyncConnectedDesc.
   ///
   /// In it, this message translates to:

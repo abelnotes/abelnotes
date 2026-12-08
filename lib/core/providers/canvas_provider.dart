@@ -1642,6 +1642,33 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     _toolPrefs.rememberCurrent();
   }
 
+  static const _widthSteps = [
+    0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, //
+  ];
+  static const _eraserSteps = [1.0, 2.0, 4.0, 6.0, 8.0, 12.0, 16.0, 20.0, 30.0, 40.0];
+
+  /// One step thicker or thinner for the current pen or eraser, within its
+  /// slider's range. Returns the width now set, null for a tool without one.
+  double? stepToolWidth({required bool up}) {
+    final s = state;
+    if (s == null || !ToolPrefs.hasSettings(s.currentTool)) return null;
+    final ts = s.toolSettings;
+    final eraser = s.currentTool == CanvasTool.eraserStandard ||
+        s.currentTool == CanvasTool.eraserStroke;
+    final now = eraser ? ts.eraserRadius * 2 : ts.strokeWidth;
+    final steps = eraser ? _eraserSteps : _widthSteps;
+    final next = up
+        ? steps.firstWhere((w) => w > now + 0.01, orElse: () => now)
+        : steps.lastWhere((w) => w < now - 0.01, orElse: () => now);
+    if (next == now) return now;
+    if (eraser) {
+      setEraserDiameterPt(next);
+    } else {
+      setToolSettings(ts.copyWith(strokeWidth: next));
+    }
+    return next;
+  }
+
   /// Apply a saved pen preset: injects the preset's (color, strokeWidth,
   /// opacity) into the currently active tool. Used by the 3-slot preset
   /// rail in the tool popup so the user can flip between favorite

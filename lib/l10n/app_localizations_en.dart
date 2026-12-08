@@ -1348,6 +1348,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setPenButtonNone => 'None';
 
   @override
+  String get setPenDoubleTap => 'Pen double tap';
+
+  @override
+  String get setPenSwipeUp => 'Pen swipe up';
+
+  @override
+  String get setPenSwipeDown => 'Pen swipe down';
+
+  @override
+  String get setPenGestureEraser => 'Pen / eraser';
+
+  @override
+  String get setPenGesturePrevious => 'Previous tool';
+
+  @override
+  String get setPenGesturePanel => 'Tool panel';
+
+  @override
+  String get setPenGestureThicker => 'Thicker stroke';
+
+  @override
+  String get setPenGestureThinner => 'Thinner stroke';
+
+  @override
   String get setSyncConnectedDesc =>
       'Connected to a WebDAV server. Notebooks sync across all your devices.';
 

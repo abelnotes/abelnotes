@@ -1353,6 +1353,30 @@ class AppLocalizationsEs extends AppLocalizations {
   String get setPenButtonNone => 'Ninguna';
 
   @override
+  String get setPenDoubleTap => 'Doble toque en el lápiz';
+
+  @override
+  String get setPenSwipeUp => 'Deslizar hacia arriba en el lápiz';
+
+  @override
+  String get setPenSwipeDown => 'Deslizar hacia abajo en el lápiz';
+
+  @override
+  String get setPenGestureEraser => 'Pluma / borrador';
+
+  @override
+  String get setPenGesturePrevious => 'Herramienta anterior';
+
+  @override
+  String get setPenGesturePanel => 'Panel de la herramienta';
+
+  @override
+  String get setPenGestureThicker => 'Trazo más grueso';
+
+  @override
+  String get setPenGestureThinner => 'Trazo más fino';
+
+  @override
   String get setSyncConnectedDesc =>
       'Conectado a un servidor WebDAV. Los cuadernos se sincronizan en todos tus dispositivos.';
 

@@ -13,6 +13,7 @@ import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/ui/theme/hw_icons.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 
 /// Which page-swipe preview is on screen (at most one).
@@ -125,12 +126,15 @@ class ShapeRecognizedBanner extends ConsumerWidget {
   }
 }
 
-/// What a finger tap just undid or redid; sits below a placement hint when
-/// one is showing.
+/// [icon] is an [HwIcon] name.
+typedef EditorFlash = ({String icon, String label, bool visible});
+
+/// What a finger tap or a pen gesture just did; sits below a placement hint
+/// when one is showing.
 class TapFlashPill extends ConsumerWidget {
   const TapFlashPill({super.key, required this.flash});
 
-  final ValueListenable<({bool redo, bool visible})> flash;
+  final ValueListenable<EditorFlash> flash;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -147,7 +151,6 @@ class TapFlashPill extends ConsumerWidget {
           child: ValueListenableBuilder(
             valueListenable: flash,
             builder: (context, flash, _) {
-              final l10n = AppLocalizations.of(context);
               return AnimatedOpacity(
                 opacity: flash.visible ? 1 : 0,
                 duration: Duration(milliseconds: flash.visible ? 120 : 260),
@@ -162,11 +165,10 @@ class TapFlashPill extends ConsumerWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(flash.redo ? Icons.redo : Icons.undo,
-                          color: p.paper0, size: 16),
+                      HwIcon(flash.icon, color: p.paper0, size: 16),
                       const SizedBox(width: 6),
                       Text(
-                        flash.redo ? l10n.csTapRedone : l10n.csTapUndone,
+                        flash.label,
                         style: TextStyle(
                             color: p.paper0,
                             fontSize: 12,
