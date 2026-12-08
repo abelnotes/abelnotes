@@ -6,10 +6,9 @@
 //     json      bytes     {"kind": "...", "config": {...}, "vocab": [...], "tensors": [...]}
 //     payload   bytes     every tensor, concatenated, each 8-byte aligned
 //
-// Weights are stored as float16 and widened here. Dart has no float16 type, so
-// the conversion is done by hand — about twenty lines, in exchange for halving
-// the file that ships with the app. Rounding the trained weights through
-// float16 left ExpRate and CER unchanged on the validation split.
+// Weights are stored as float16, or as int8 with one float32 scale per output
+// channel ("q8": scales[shape[axis]] then the int8 values, ml/quantize.py), and
+// widened to float32 here; accuracy cost measured in ml/README.md.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -139,6 +138,15 @@ class ModelFile {
         case 'f16':
           tensors[name] = Tensor(name, shape, null, null,
               () => _widenFloat16(bytes, offset, byteCount >> 1));
+        case 'q8':
+          final axis = e['axis'] as int;
+          if (axis < 0 ||
+              axis >= shape.length ||
+              byteCount != shape[axis] * 4 + shape.fold(1, (a, b) => a * b)) {
+            throw ModelFileException('bad q8 layout for tensor $name');
+          }
+          tensors[name] =
+              Tensor(name, shape, null, null, () => _widenQ8(bytes, offset, shape, axis));
         case 'f32':
           tensors[name] = Tensor(name, shape, _readFloat32(bytes, offset, byteCount >> 2), null);
         case 'i32':
@@ -240,6 +248,24 @@ class ModelFile {
     final out = Int32List(count);
     for (var i = 0; i < count; i++) {
       out[i] = src.getInt32(i * 4, Endian.little);
+    }
+    return out;
+  }
+
+  /// Widens q8 storage: `shape[axis]` float32 scales, then one int8 per value.
+  static Float32List _widenQ8(Uint8List bytes, int byteOffset, List<int> shape, int axis) {
+    final channels = shape[axis];
+    final inner = shape.skip(axis + 1).fold(1, (a, b) => a * b);
+    final count = shape.fold(1, (a, b) => a * b);
+    final scales = _readFloat32(bytes, byteOffset, channels);
+    final q =
+        Int8List.sublistView(bytes, byteOffset + channels * 4, byteOffset + channels * 4 + count);
+    final out = Float32List(count);
+    for (var k = 0, c = 0; k < count; k += inner, c = c + 1 == channels ? 0 : c + 1) {
+      final s = scales[c];
+      for (var j = k; j < k + inner; j++) {
+        out[j] = q[j] * s;
+      }
     }
     return out;
   }

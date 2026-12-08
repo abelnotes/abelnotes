@@ -17,3 +17,31 @@ For `flutter test` on the host, build it once:
 
     cmake -S packages/circuit_engine/src -B packages/circuit_engine/src/build
     cmake --build packages/circuit_engine/src/build
+
+## Weight storage
+
+The shipped models store their large weight tensors as int8 with one float32
+scale per output channel (symmetric, scale = channel peak / 127), written by
+`ml/quantize.py` from an f32 or f16 export. Biases, norms and tensors under
+1024 values keep their exported dtype, and a tensor can be kept float16 by
+name where int8 costs accuracy. Both readers widen everything to float32 once
+at load (`abnn_load` here, `ModelFile` in Dart for the `.ablm` detector and
+formula models), so the forward passes, their speed and the WebAssembly build
+are unchanged and old f32/f16 files still load. Formats:
+
+- `.abnn` init dtypes 2 (q8: u8 axis, f32 scale[dims[axis]], i8 values) and
+  3 (f16), next to 0 (f32) and 1 (i64).
+- `.ablm` tensor dtype `q8` with an `axis` field; payload = the scales, then
+  the int8 values.
+
+Why int8 weights and not int8 inference: the size problem is the download,
+not speed, and dequantizing at load keeps one float32 code path on every
+platform. Measured on held-out benches (2026-11), int8 against the previous
+f32/f16 files: handwriting text words found (greedy + lexicon, as indexed)
+equal on the author's hand, -1.2 points on other hands (6 words lost, 1
+gained of 409; keeping the most sensitive half of the tensors f16 still gave
+-0.5, so the rest is rounding noise); formulas ExpRate -0.2 (one expression of
+412) and -0.1 on a 7.6k reference set. Files: handwriting 12.1 -> 3.2 MB,
+formulas 15.5 -> 7.9 MB. The circuit detector stays f16 (5.2 MB): int8 kept
+mAP50 within +-0.01, but pushed a drawn resistor over the inductor floor
+(0.300 -> 0.323), the confusion its pipeline test guards against.

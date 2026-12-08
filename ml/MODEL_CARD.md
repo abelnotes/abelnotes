@@ -5,11 +5,11 @@ recognition, Beta).
 
 | | |
 |---|---|
-| sha256 | `4e247ea7fa410fdccbfa349df53de5895c94da2b65ae6268c699871bee8b24b3` |
-| Size | 15,549,904 bytes |
+| sha256 | `5d6895c8d37604383bc801be2e6c0842c5cb06acc5e45a3351baa458941a9cb2` |
+| Size | 7,909,632 bytes |
 | Architecture | Transformer encoder-decoder, 4 + 4 layers, d_model 256, 8 heads, 7.77M parameters, 228 LaTeX tokens |
 | Input | pen strokes as point features (`ml/src/features.py`), no image |
-| Weights | float16 storage, float32 inference, written by `ml/src/export_dart.py` |
+| Weights | int8 storage (one scale per output channel), float32 inference; `ml/src/export_dart.py` then `ml/quantize.py` |
 | Licence | CC BY-SA 4.0 |
 
 ## Origin

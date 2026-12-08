@@ -5,7 +5,7 @@ photo's "Recognize circuit".
 
 | | |
 |---|---|
-| sha256 | `5632636d752074868c04ec148a1ab3e3e3d51b47b4502f77fe003eaf6356c827` |
+| sha256 | `c8b7b40843559e48c8875d30a9094d3ab03348f27048cfa840c436430c2ea4f4` |
 | Size | 5,197,916 bytes |
 | Architecture | YOLO11n, fused, 22 classes, input 1024 px page width, grayscale |
 | Weights | float16, exported as a flat op list by `export_detector.py` |

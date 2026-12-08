@@ -5,7 +5,9 @@
 //   i32 input, i32 output
 // v2 (models with several inputs, e.g. the region router): after n_nodes,
 //   u32 n_inputs, i32 input[n_inputs], i32 output
-//   inits:  i32 id, u8 dtype (0 f32, 1 i64), u8 ndim, i64 dims[ndim], data
+//   inits:  i32 id, u8 dtype (0 f32, 1 i64, 2 q8, 3 f16), u8 ndim, i64 dims[ndim], data
+//           q8 data: u8 axis, f32 scale[dims[axis]], i8 q[n] (w = q * scale of its channel)
+//           f16 data: u16 h[n]; both are widened to f32 once here (ml/quantize.py)
 //   nodes:  u8 op, u8 n_in, i32 in[n_in] (-1 = absent), u8 n_out, i32 out[n_out],
 //           u8 n_attr, attrs: u8 key, u8 type (0 int, 1 ints, 2 float),
 //           int: i64 | ints: u8 n, i64[n] | float: f32
@@ -302,6 +304,49 @@ static int64_t ri64(rd* r) { int64_t v = 0; rd_n(r, &v, 8); return v; }
 static uint8_t ru8(rd* r) { uint8_t v = 0; rd_n(r, &v, 1); return v; }
 static float rf32(rd* r) { float v = 0; rd_n(r, &v, 4); return v; }
 
+static float h2f(uint16_t h) {
+  uint32_t s = (uint32_t)(h & 0x8000) << 16, e = (h >> 10) & 31, m = h & 0x3ff, b;
+  if (!e) {
+    float f = ldexpf((float)m, -24);
+    return s ? -f : f;
+  }
+  b = s | (e == 31 ? 0x7f800000 | (m << 13) : ((e + 112) << 23) | (m << 13));
+  float f;
+  memcpy(&f, &b, 4);
+  return f;
+}
+
+// q8 / f16 storage into the f32 tensor t.
+static int rd_narrow(rd* r, tens* t, int dt) {
+  const int64_t n = numel(t);
+  float* o = (float*)t->p;
+  if (dt == 3) {
+    if (r->at + (size_t)n * 2 > r->n) return r->bad = 1, 0;
+    for (int64_t i = 0; i < n; i++) {
+      uint16_t h;
+      memcpy(&h, r->p + r->at + i * 2, 2);
+      o[i] = h2f(h);
+    }
+    r->at += (size_t)n * 2;
+    return 1;
+  }
+  const int axis = ru8(r);
+  if (axis >= t->nd) return 0;
+  const int64_t ch = t->d[axis];
+  int64_t inner = 1;
+  for (int i = axis + 1; i < t->nd; i++) inner *= t->d[i];
+  if (r->at + (size_t)ch * 4 + (size_t)n > r->n) return r->bad = 1, 0;
+  const uint8_t* sc = r->p + r->at;
+  const int8_t* q = (const int8_t*)(sc + ch * 4);
+  for (int64_t k = 0; k < n; k += inner) {
+    float s;
+    memcpy(&s, sc + ((k / inner) % ch) * 4, 4);
+    for (int64_t j = 0; j < inner; j++) o[k + j] = (float)q[k + j] * s;
+  }
+  r->at += (size_t)ch * 4 + (size_t)n;
+  return 1;
+}
+
 AB_EXPORT void abnn_free(model* m);
 
 AB_EXPORT model* abnn_load(const uint8_t* buf, size_t len) {
@@ -335,12 +380,13 @@ AB_EXPORT model* abnn_load(const uint8_t* buf, size_t len) {
   for (int k = 0; k < n_inits; k++) {
     int id = ri32(&r);
     int dt = ru8(&r), nd = ru8(&r);
-    if (id < 0 || id >= m->n_values || nd > MAXD || dt > 1) goto fail;
+    if (id < 0 || id >= m->n_values || nd > MAXD || dt > 3) goto fail;
     int64_t d[MAXD];
     for (int i = 0; i < nd; i++) d[i] = ri64(&r);
     tens* t = &m->inits[id];
-    if (!alloc_t(t, dt, nd, d)) goto fail;
-    if (!rd_n(&r, t->p, (size_t)numel(t) * (dt ? 8 : 4))) goto fail;
+    if (!alloc_t(t, dt == 1, nd, d)) goto fail;
+    if (dt >= 2 ? !rd_narrow(&r, t, dt) : !rd_n(&r, t->p, (size_t)numel(t) * (dt ? 8 : 4)))
+      goto fail;
   }
   for (int k = 0; k < m->n_nodes; k++) {
     node* n = &m->nodes[k];

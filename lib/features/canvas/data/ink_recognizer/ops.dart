@@ -10,7 +10,7 @@
 // their memory forwards, which is what makes the SIMD path below worth having:
 // the four-lane accumulate runs about 5x the scalar loop.
 //
-// Everything computes in float32; weights are stored as float16 (ModelFile).
+// Everything computes in float32; weights are stored narrower (int8 or f16, ModelFile).
 
 import 'dart:math' as math;
 import 'dart:typed_data';

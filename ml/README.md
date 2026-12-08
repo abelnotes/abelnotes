@@ -132,4 +132,6 @@ ABELNOTES_ML_DART=~/abelnotes-ml/out/formula/dart flutter test test/ink_recogniz
 
 Run both storage types. An f32 export checks the port with a tight
 tolerance; the f16 one is what ships, and its exact token match is what backs
-the claim that half-precision storage changes no token.
+the claim that half-precision storage changes no token. The app ships the f16
+export narrowed again to int8 by `ml/quantize.py` (one scale per output
+channel, widened at load; cost in `packages/circuit_engine/README.md`).
