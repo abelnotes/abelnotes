@@ -396,6 +396,14 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// eraser would reset back to eraser-stroke.
   CanvasTool get lastEraserMode => _toolPrefs.lastEraserMode;
 
+  /// Radius [tool] erases with once switched to, e.g. by the pen's button.
+  double eraserRadiusFor(CanvasTool tool) {
+    final s = state;
+    if (s == null) return eraserSizeToRadius(EraserSize.medium);
+    if (s.currentTool == tool) return s.toolSettings.eraserRadius;
+    return _toolPrefs.settingsFor(tool, s.toolSettings).eraserRadius;
+  }
+
   CanvasNotifier(this._ref) : super(null) {
     // Restore per-tool preferences from SharedPreferences ASAP so the
     // very first tool the user touches already shows the previous

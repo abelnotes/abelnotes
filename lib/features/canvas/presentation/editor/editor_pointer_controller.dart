@@ -143,6 +143,7 @@ class EditorPointerController {
 
   // Hint comes from a held barrel, not the dock tool.
   bool penHoverBarrel = false;
+  CanvasTool? penHoverButtonTool;
 
   // GTK and browsers send a side-button press while hovering as a down.
   static final bool _downMayPrecedeContact = kIsWeb || io.Platform.isLinux;
@@ -872,6 +873,7 @@ class EditorPointerController {
     }
     _penHoverPointer = event.pointer;
     penHoverBarrel = buttonTool != null;
+    penHoverButtonTool = buttonTool;
     penHoverHint = hint;
     penHoverPos.value = _stylusLocalPosition(event);
   }
@@ -881,6 +883,7 @@ class EditorPointerController {
     webPenHoverTimer = null;
     _penHoverPointer = null;
     penHoverBarrel = false;
+    penHoverButtonTool = null;
     penHoverPos.value = null;
   }
 

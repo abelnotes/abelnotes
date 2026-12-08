@@ -62,7 +62,12 @@ class PenCursorLayer extends ConsumerWidget {
                     lasso
                         ? _lassoBadge(context, hoverPos)
                         : _eraserCursor(context, live, hoverPos,
-                            erasing: false),
+                            erasing: false,
+                            radius: ptr.penHoverButtonTool == null
+                                ? null
+                                : ref
+                                    .read(canvasProvider.notifier)
+                                    .eraserRadiusFor(ptr.penHoverButtonTool!)),
                   ],
                 );
               },
@@ -75,11 +80,11 @@ class PenCursorLayer extends ConsumerWidget {
 
   // Hover: thin outline. Tip down: accent fill, so contact is visible.
   Widget _eraserCursor(BuildContext context, CanvasState state, Offset pos,
-      {required bool erasing}) {
+      {required bool erasing, double? radius}) {
     final p = HwThemeScope.of(context);
     // Radius is in page units: screen size needs the same renderScale x zoom
     // factor toScreenCoords applies to the position.
-    final r = state.toolSettings.eraserRadius *
+    final r = (radius ?? state.toolSettings.eraserRadius) *
         ptr.getRenderScale(state, canvasSize) *
         state.zoom;
     return Positioned(

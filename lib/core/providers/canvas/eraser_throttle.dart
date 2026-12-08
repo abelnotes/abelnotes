@@ -33,9 +33,6 @@ class EraserThrottle {
   /// [_radiusFraction] x radius is skipped (sub-mm samples at 120 Hz).
   Offset _lastAtPos = const Offset(-1e9, -1e9);
 
-  /// Start of the current gesture: the radius grows the longer it is held.
-  DateTime? _gestureStart;
-
   /// One undo entry per gesture, pushed on its first flush.
   bool _undoPushed = false;
 
@@ -44,24 +41,21 @@ class EraserThrottle {
 
   bool get hasPending => _pendingPage != null;
 
-  /// Starts a gesture: fresh undo entry, no distance throttle, growth clock at zero.
+  /// Starts a gesture: fresh undo entry, no distance throttle.
   void beginGesture() {
     _undoPushed = false;
     _lastAtPos = const Offset(-1e9, -1e9);
-    _gestureStart = DateTime.now();
   }
 
-  /// Pointer-up: lands any throttled erasure and resets the growth clock.
+  /// Pointer-up: lands any throttled erasure.
   void endGesture() {
     if (_pendingPage != null) flush();
-    _gestureStart = null;
   }
 
   /// Cancels the gesture without committing what is pending.
   void cancelGesture() {
     discard();
     _undoPushed = false;
-    _gestureStart = null;
   }
 
   /// Drops the pending page and its timer.
@@ -75,22 +69,8 @@ class EraserThrottle {
   void eraseAt(Offset position) {
     if (_core.state == null) return;
     final s = _core.state!;
-    // Base radius from the user's eraser-size pref, scaled up after a
-    // sustained gesture. Curve: starts at 1.0, ramps to ~2.5 over 5 s
-    // of continuous drawing, then caps. The user keeps moving →
-    // effective radius keeps growing, so "wipe everything in this
-    // region" works without flipping size from the popup.
-    final base = s.toolSettings.eraserRadius;
-    final startedAt = _gestureStart;
-    double growth = 1.0;
-    if (startedAt != null) {
-      final secs = DateTime.now().difference(startedAt).inMilliseconds / 1000;
-      // Linear up to 5 s, capped at 2.5×. Gesture under ~0.8 s leaves
-      // growth ≈ 1.05 — imperceptible, doesn't surprise the user on
-      // quick taps.
-      growth = (1.0 + secs * 0.30).clamp(1.0, 2.5);
-    }
-    final eraseRadius = base * growth;
+    // Same radius as the circle on screen, for the whole gesture.
+    final eraseRadius = s.toolSettings.eraserRadius;
     // Sub-radius movement check: any element a closer-spaced previous
     // sample might erase is also reachable from this near-identical
     // position, so skip the O(elements × points) scan entirely.
