@@ -1050,6 +1050,7 @@
   "refLoadFailed": "Dieses Notizbuch konnte nicht geöffnet werden. Wenn es nicht auf diesem Gerät ist, musst du online sein.",
   "refZoomIn": "Vergrößern",
   "refZoomOut": "Verkleinern",
+  "refSwapSides": "Seiten tauschen",
   "winMirrorBanner": "Nur lesen: Dieses Notizbuch ist auch im anderen Fenster geöffnet. Es aktualisiert sich von selbst.",
   "winOpenElsewhere": "Dieses Notizbuch ist in einem anderen Fenster geöffnet. Schließe es dort und versuche es erneut.",
   "winOpenNewWindow": "In neuem Fenster öffnen",

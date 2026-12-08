@@ -3828,6 +3828,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refZoomOut => 'Zoom out';
 
   @override
+  String get refSwapSides => 'Swap sides';
+
+  @override
   String get winMirrorBanner =>
       'Read-only: this notebook is also open in the other window. It updates by itself.';
 

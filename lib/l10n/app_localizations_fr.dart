@@ -3862,6 +3862,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get refZoomOut => 'Réduire';
 
   @override
+  String get refSwapSides => 'Inverser les côtés';
+
+  @override
   String get winMirrorBanner =>
       'Lecture seule : ce carnet est aussi ouvert dans l\'autre fenêtre. Il se met à jour tout seul.';
 

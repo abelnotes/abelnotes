@@ -6022,6 +6022,12 @@ abstract class AppLocalizations {
   /// **'Riduci'**
   String get refZoomOut;
 
+  /// Open beside: moves the side notebook to the other side of the editor (left/right, or top/bottom when stacked)
+  ///
+  /// In it, this message translates to:
+  /// **'Scambia i lati'**
+  String get refSwapSides;
+
   /// No description provided for @winMirrorBanner.
   ///
   /// In it, this message translates to:

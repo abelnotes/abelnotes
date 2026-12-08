@@ -3849,6 +3849,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get refZoomOut => 'Reducir';
 
   @override
+  String get refSwapSides => 'Intercambiar lados';
+
+  @override
   String get winMirrorBanner =>
       'Solo lectura: este cuaderno también está abierto en la otra ventana. Se actualiza solo.';
 

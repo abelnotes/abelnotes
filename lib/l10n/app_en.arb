@@ -1050,6 +1050,7 @@
   "refLoadFailed": "Couldn't open this notebook. If it isn't on this device, you need to be online.",
   "refZoomIn": "Zoom in",
   "refZoomOut": "Zoom out",
+  "refSwapSides": "Swap sides",
   "winMirrorBanner": "Read-only: this notebook is also open in the other window. It updates by itself.",
   "winOpenElsewhere": "This notebook is open in another window. Close it there and try again.",
   "winOpenNewWindow": "Open in a new window",

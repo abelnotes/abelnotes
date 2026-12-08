@@ -3717,6 +3717,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get refZoomOut => 'ズームアウト';
 
   @override
+  String get refSwapSides => '位置を入れ替え';
+
+  @override
   String get winMirrorBanner => '読み取り専用：このノートブックは別のウィンドウでも開いています。自動で更新されます。';
 
   @override

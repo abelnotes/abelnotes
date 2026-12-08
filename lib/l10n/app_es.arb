@@ -1050,6 +1050,7 @@
   "refLoadFailed": "No se pudo abrir este cuaderno. Si no está en este dispositivo, necesitas conexión.",
   "refZoomIn": "Ampliar",
   "refZoomOut": "Reducir",
+  "refSwapSides": "Intercambiar lados",
   "winMirrorBanner": "Solo lectura: este cuaderno también está abierto en la otra ventana. Se actualiza solo.",
   "winOpenElsewhere": "Este cuaderno está abierto en otra ventana. Ciérralo allí e inténtalo de nuevo.",
   "winOpenNewWindow": "Abrir en una ventana nueva",

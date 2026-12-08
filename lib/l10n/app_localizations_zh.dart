@@ -3687,6 +3687,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get refZoomOut => '缩小';
 
   @override
+  String get refSwapSides => '交换位置';
+
+  @override
   String get winMirrorBanner => '只读：此笔记本也在另一个窗口中打开，会自动更新。';
 
   @override

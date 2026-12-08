@@ -3975,6 +3975,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get refZoomOut => 'Уменьшить масштаб';
 
   @override
+  String get refSwapSides => 'Поменять стороны';
+
+  @override
   String get winMirrorBanner =>
       'Только для чтения: блокнот также открыт в другом окне. Содержимое обновляется автоматически.';
 

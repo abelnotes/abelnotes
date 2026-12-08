@@ -3853,6 +3853,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get refZoomOut => 'Riduci';
 
   @override
+  String get refSwapSides => 'Scambia i lati';
+
+  @override
   String get winMirrorBanner =>
       'Sola lettura: questo taccuino è aperto anche nell\'altra finestra. Si aggiorna da solo.';
 

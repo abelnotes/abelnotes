@@ -3129,6 +3129,8 @@
   "@refZoomIn": {},
   "refZoomOut": "Riduci",
   "@refZoomOut": {},
+  "refSwapSides": "Scambia i lati",
+  "@refSwapSides": {"description": "Open beside: moves the side notebook to the other side of the editor (left/right, or top/bottom when stacked)"},
   "winMirrorBanner": "Sola lettura: questo taccuino è aperto anche nell'altra finestra. Si aggiorna da solo.",
   "@winMirrorBanner": {},
   "winOpenElsewhere": "Questo taccuino è aperto in un'altra finestra. Chiudilo lì e riprova.",

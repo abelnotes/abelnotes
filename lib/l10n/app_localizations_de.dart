@@ -3861,6 +3861,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get refZoomOut => 'Verkleinern';
 
   @override
+  String get refSwapSides => 'Seiten tauschen';
+
+  @override
   String get winMirrorBanner =>
       'Nur lesen: Dieses Notizbuch ist auch im anderen Fenster geöffnet. Es aktualisiert sich von selbst.';
 

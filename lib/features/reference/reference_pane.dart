@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
@@ -24,6 +25,26 @@ final referenceNotebookProvider =
 
 /// Share of the editor area the side notebook takes, kept while the app runs.
 final _referenceFractionProvider = StateProvider<double>((ref) => 0.4);
+
+/// Side notebook on the left (or on top when stacked), saved across runs.
+final referencePaneFirstProvider =
+    StateNotifierProvider<ReferencePaneFirst, bool>((ref) => ReferencePaneFirst());
+
+class ReferencePaneFirst extends StateNotifier<bool> {
+  static const _key = 'reference_pane_first';
+
+  ReferencePaneFirst() : super(false) {
+    SharedPreferences.getInstance().then((prefs) {
+      if (mounted) state = prefs.getBool(_key) ?? state;
+    });
+  }
+
+  Future<void> swap() async {
+    state = !state;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_key, state);
+  }
+}
 
 class _NotAvailable implements Exception {
   @override
@@ -60,8 +81,7 @@ Future<LooseStoreContents> readNotebookReadOnly(
 }
 
 /// The editor, plus the side notebook when one is open: beside it on wide
-/// screens, below it on narrow ones. The editor always starts at the
-/// top-left corner, so its pointer and overlay coordinates don't change.
+/// screens, below it on narrow ones, or before it when swapped.
 class EditorWithReference extends ConsumerStatefulWidget {
   const EditorWithReference({super.key});
 
@@ -84,6 +104,7 @@ class _EditorWithReferenceState extends ConsumerState<EditorWithReference> {
     if (refId == null) return editor;
     final p = HwThemeScope.of(context);
     final fraction = ref.watch(_referenceFractionProvider);
+    final first = ref.watch(referencePaneFirstProvider);
     return LayoutBuilder(builder: (context, c) {
       final mq = MediaQuery.of(context);
       final wide = c.maxWidth >= 720 && c.maxWidth >= c.maxHeight * 0.9;
@@ -94,21 +115,26 @@ class _EditorWithReferenceState extends ConsumerState<EditorWithReference> {
           .toDouble();
       final editorSize = total - paneSize - _divider;
       final editorBox = MediaQuery(
-        data: mq.copyWith(
-          size: wide
-              ? Size(editorSize, mq.size.height)
-              : Size(mq.size.width, editorSize),
-        ),
+        data: mq
+            .removePadding(
+              removeLeft: first && wide,
+              removeTop: first && !wide,
+            )
+            .copyWith(
+              size: wide
+                  ? Size(editorSize, mq.size.height)
+                  : Size(mq.size.width, editorSize),
+            ),
         child: editor,
       );
       final handle = GestureDetector(
         behavior: HitTestBehavior.opaque,
         onHorizontalDragUpdate: wide
-            ? (d) => _resize(-d.delta.dx / total, total)
+            ? (d) => _resize((first ? 1 : -1) * d.delta.dx / total, total)
             : null,
         onVerticalDragUpdate: wide
             ? null
-            : (d) => _resize(-d.delta.dy / total, total),
+            : (d) => _resize((first ? 1 : -1) * d.delta.dy / total, total),
         child: MouseRegion(
           cursor: wide
               ? SystemMouseCursors.resizeColumn
@@ -128,28 +154,32 @@ class _EditorWithReferenceState extends ConsumerState<EditorWithReference> {
         ),
       );
       final pane = SafeArea(
-        left: !wide,
+        left: !wide || first,
+        right: !wide || !first,
         top: !wide,
-        child: ReferencePane(notebookId: refId),
+        child: ReferencePane(notebookId: refId, wide: wide),
+      );
+      final editorPart = SizedBox(
+        width: wide ? editorSize : null,
+        height: wide ? null : editorSize,
+        child: editorBox,
+      );
+      final handlePart = SizedBox(
+        width: wide ? _divider : null,
+        height: wide ? null : _divider,
+        child: handle,
       );
       return Material(
         color: p.paper1,
         child: Flex(
           direction: wide ? Axis.horizontal : Axis.vertical,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: wide ? editorSize : null,
-              height: wide ? null : editorSize,
-              child: editorBox,
-            ),
-            SizedBox(
-              width: wide ? _divider : null,
-              height: wide ? null : _divider,
-              child: handle,
-            ),
-            Expanded(child: pane),
-          ],
+          // The editor stays the first child either way: its GlobalKey
+          // keeps it alive when the sides swap.
+          textDirection: first ? TextDirection.rtl : TextDirection.ltr,
+          verticalDirection:
+              first ? VerticalDirection.up : VerticalDirection.down,
+          children: [editorPart, handlePart, Expanded(child: pane)],
         ),
       );
     });
@@ -164,7 +194,8 @@ class _EditorWithReferenceState extends ConsumerState<EditorWithReference> {
 /// Pages of a notebook, read-only, fitted to the pane width.
 class ReferencePane extends ConsumerStatefulWidget {
   final String notebookId;
-  const ReferencePane({super.key, required this.notebookId});
+  final bool wide;
+  const ReferencePane({super.key, required this.notebookId, this.wide = true});
 
   @override
   ConsumerState<ReferencePane> createState() => _ReferencePaneState();
@@ -332,6 +363,14 @@ class _ReferencePaneState extends ConsumerState<ReferencePane> {
               icon: 'plus',
               tooltip: l10n.refZoomIn,
               onTap: _zoom < 4 ? () => _setZoom(_zoom * 1.25) : null,
+            ),
+            RotatedBox(
+              quarterTurns: widget.wide ? 0 : 1,
+              child: _HeaderButton(
+                icon: 'flip',
+                tooltip: l10n.refSwapSides,
+                onTap: () => ref.read(referencePaneFirstProvider.notifier).swap(),
+              ),
             ),
             _HeaderButton(
               icon: 'x',

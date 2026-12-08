@@ -1050,6 +1050,7 @@
   "refLoadFailed": "Impossible d'ouvrir ce carnet. S'il n'est pas sur cet appareil, une connexion est nécessaire.",
   "refZoomIn": "Agrandir",
   "refZoomOut": "Réduire",
+  "refSwapSides": "Inverser les côtés",
   "winMirrorBanner": "Lecture seule : ce carnet est aussi ouvert dans l'autre fenêtre. Il se met à jour tout seul.",
   "winOpenElsewhere": "Ce carnet est ouvert dans une autre fenêtre. Fermez-le là-bas et réessayez.",
   "winOpenNewWindow": "Ouvrir dans une nouvelle fenêtre",

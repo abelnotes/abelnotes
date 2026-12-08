@@ -17,11 +17,14 @@ never syncs and never enters the library.
 
 - `EditorWithReference` wraps every editor route. With no side notebook it
   is the editor alone. With one, it splits the screen: side by side when the
-  area is wide, stacked when it is tall. The editor always keeps the top-left
-  corner, so pointer and overlay coordinates are unchanged, and it gets a
-  `MediaQuery` sized to its part, which is all its layout reads. A
-  `GlobalKey` keeps the editor's state when the split appears or goes:
-  rebuilding it would close the notebook.
+  area is wide, stacked when it is tall. The header's swap button puts the
+  side notebook first (left, or on top), so a right hand writing does not
+  cover it; the choice is saved (`reference_pane_first`). The editor stays
+  the Flex's first child and only the direction flips, so its `GlobalKey`
+  keeps its state when the split appears, goes or swaps: rebuilding it would
+  close the notebook. It gets a `MediaQuery` sized to its part, which is all
+  its layout reads; its input uses local positions, so moving it right or
+  down needs nothing else.
 - `ReferencePane` loads the notebook once (folder on disk, legacy package, or
   the server for a notebook not on this device, kept in memory only) and
   paints its pages with the editor's `CanvasRenderEngine`, fitted to the pane
