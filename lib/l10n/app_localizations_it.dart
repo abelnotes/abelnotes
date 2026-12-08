@@ -1356,6 +1356,34 @@ class AppLocalizationsIt extends AppLocalizations {
   String get setPenSwipeDown => 'Scorrimento in giù sulla penna';
 
   @override
+  String get setHonorSwipeMode => 'Cambio pagina HONOR';
+
+  @override
+  String get setHonorSwipeEnabled => 'Il cambio pagina di sistema è attivo.';
+
+  @override
+  String get setHonorSwipeDisabled =>
+      'Il cambio pagina di sistema è disattivato. Attivalo nelle impostazioni HONOR per usare i gesti della penna.';
+
+  @override
+  String get setHonorSwipeDisabledTitle =>
+      'I gesti di scorrimento della penna sono disattivati';
+
+  @override
+  String get setHonorSwipeOpenAction => 'Apri le impostazioni HONOR';
+
+  @override
+  String get setHonorSwipeUnknown =>
+      'Impostazione di sistema non disponibile. Controlla il cambio pagina nelle impostazioni HONOR.';
+
+  @override
+  String get setHonorSwipeOpen => 'Impostazioni HONOR';
+
+  @override
+  String get setHonorSwipeOpenFailed =>
+      'Impossibile aprire le impostazioni HONOR. Apri manualmente le impostazioni della penna.';
+
+  @override
   String get setPenGestureEraser => 'Penna / gomma';
 
   @override

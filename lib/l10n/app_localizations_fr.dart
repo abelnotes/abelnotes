@@ -1356,6 +1356,35 @@ class AppLocalizationsFr extends AppLocalizations {
   String get setPenSwipeDown => 'Glisser vers le bas sur le stylet';
 
   @override
+  String get setHonorSwipeMode => 'Changement de page HONOR';
+
+  @override
+  String get setHonorSwipeEnabled =>
+      'Le changement de page système est activé.';
+
+  @override
+  String get setHonorSwipeDisabled =>
+      'Le changement de page est désactivé. Activez-le dans les paramètres HONOR pour utiliser les gestes du stylet.';
+
+  @override
+  String get setHonorSwipeDisabledTitle =>
+      'Les gestes de balayage du stylet sont désactivés';
+
+  @override
+  String get setHonorSwipeOpenAction => 'Ouvrir les paramètres HONOR';
+
+  @override
+  String get setHonorSwipeUnknown =>
+      'Paramètre système indisponible. Vérifiez le changement de page dans les paramètres HONOR.';
+
+  @override
+  String get setHonorSwipeOpen => 'Paramètres HONOR';
+
+  @override
+  String get setHonorSwipeOpenFailed =>
+      'Impossible d’ouvrir les paramètres HONOR. Ouvrez manuellement les paramètres du stylet.';
+
+  @override
   String get setPenGestureEraser => 'Stylo / gomme';
 
   @override

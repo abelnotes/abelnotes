@@ -1357,6 +1357,35 @@ class AppLocalizationsDe extends AppLocalizations {
   String get setPenSwipeDown => 'Auf dem Stift nach unten wischen';
 
   @override
+  String get setHonorSwipeMode => 'HONOR-Seitenwechsel';
+
+  @override
+  String get setHonorSwipeEnabled =>
+      'Der systemweite Seitenwechsel ist aktiviert.';
+
+  @override
+  String get setHonorSwipeDisabled =>
+      'Der systemweite Seitenwechsel ist deaktiviert. Aktiviere ihn in den HONOR-Einstellungen für Wischgesten am Stift.';
+
+  @override
+  String get setHonorSwipeDisabledTitle =>
+      'Wischgesten am Stift sind deaktiviert';
+
+  @override
+  String get setHonorSwipeOpenAction => 'HONOR-Einstellungen öffnen';
+
+  @override
+  String get setHonorSwipeUnknown =>
+      'Systemeinstellung nicht verfügbar. Prüfe den Seitenwechsel in den HONOR-Einstellungen.';
+
+  @override
+  String get setHonorSwipeOpen => 'HONOR-Einstellungen';
+
+  @override
+  String get setHonorSwipeOpenFailed =>
+      'HONOR-Einstellungen konnten nicht geöffnet werden. Öffne die Stifteinstellungen manuell.';
+
+  @override
   String get setPenGestureEraser => 'Stift / Radierer';
 
   @override

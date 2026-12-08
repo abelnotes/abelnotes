@@ -11,6 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 open class MainActivity : FlutterActivity() {
     private var pencilBridge: OplusPencilBridge? = null
     private var penKeys: PenKeyBridge? = null
+    private var honorSwipeSettings: HonorSwipeSettings? = null
     private var windows: AppWindowsChannel? = null
 
     override fun onResume() { super.onResume(); pencilBridge?.onResume() }
@@ -22,6 +23,8 @@ open class MainActivity : FlutterActivity() {
         pencilBridge = null
         penKeys?.dispose()
         penKeys = null
+        honorSwipeSettings?.dispose()
+        honorSwipeSettings = null
         windows?.dispose()
         windows = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -31,6 +34,7 @@ open class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         pencilBridge = OplusPencilBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         penKeys = PenKeyBridge(flutterEngine.dartExecutor.binaryMessenger)
+        honorSwipeSettings = HonorSwipeSettings(this, flutterEngine.dartExecutor.binaryMessenger)
         windows = AppWindowsChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         // Lets the canvas slow its idle polling on metered data or battery saver.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "abelnotes/sync_thrift")

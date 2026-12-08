@@ -1351,6 +1351,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setPenSwipeDown => 'Pen swipe down';
 
   @override
+  String get setHonorSwipeMode => 'HONOR page turning';
+
+  @override
+  String get setHonorSwipeEnabled => 'System page turning is enabled.';
+
+  @override
+  String get setHonorSwipeDisabled =>
+      'System page turning is disabled. Enable it in HONOR settings to use pen swipes.';
+
+  @override
+  String get setHonorSwipeDisabledTitle => 'Pen swipes are disabled';
+
+  @override
+  String get setHonorSwipeOpenAction => 'Open HONOR settings';
+
+  @override
+  String get setHonorSwipeUnknown =>
+      'System setting unavailable. Check that page turning is enabled in HONOR settings.';
+
+  @override
+  String get setHonorSwipeOpen => 'HONOR settings';
+
+  @override
+  String get setHonorSwipeOpenFailed =>
+      'Could not open HONOR settings. Open the stylus settings manually.';
+
+  @override
   String get setPenGestureEraser => 'Pen / eraser';
 
   @override

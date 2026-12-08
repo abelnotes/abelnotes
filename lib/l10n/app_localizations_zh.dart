@@ -1318,6 +1318,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setPenSwipeDown => '在笔身上向下滑动';
 
   @override
+  String get setHonorSwipeMode => 'HONOR 翻页';
+
+  @override
+  String get setHonorSwipeEnabled => '系统翻页功能已开启。';
+
+  @override
+  String get setHonorSwipeDisabled => '系统翻页功能已关闭。请在 HONOR 设置中开启，以使用笔身滑动手势。';
+
+  @override
+  String get setHonorSwipeDisabledTitle => '笔身滑动手势已关闭';
+
+  @override
+  String get setHonorSwipeOpenAction => '打开 HONOR 设置';
+
+  @override
+  String get setHonorSwipeUnknown => '无法读取系统设置。请在 HONOR 设置中检查翻页功能。';
+
+  @override
+  String get setHonorSwipeOpen => 'HONOR 设置';
+
+  @override
+  String get setHonorSwipeOpenFailed => '无法打开 HONOR 设置，请手动打开手写笔设置。';
+
+  @override
   String get setPenGestureEraser => '笔 / 橡皮擦';
 
   @override

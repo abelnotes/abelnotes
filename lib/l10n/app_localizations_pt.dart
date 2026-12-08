@@ -1353,6 +1353,35 @@ class AppLocalizationsPt extends AppLocalizations {
   String get setPenSwipeDown => 'Deslizar para baixo na caneta';
 
   @override
+  String get setHonorSwipeMode => 'Mudança de página HONOR';
+
+  @override
+  String get setHonorSwipeEnabled =>
+      'A mudança de página do sistema está ativada.';
+
+  @override
+  String get setHonorSwipeDisabled =>
+      'A mudança de página está desativada. Ative-a nas definições HONOR para usar os gestos da caneta.';
+
+  @override
+  String get setHonorSwipeDisabledTitle =>
+      'Os gestos de deslizar na caneta estão desativados';
+
+  @override
+  String get setHonorSwipeOpenAction => 'Abrir definições HONOR';
+
+  @override
+  String get setHonorSwipeUnknown =>
+      'Definição do sistema indisponível. Verifique a mudança de página nas definições HONOR.';
+
+  @override
+  String get setHonorSwipeOpen => 'Definições HONOR';
+
+  @override
+  String get setHonorSwipeOpenFailed =>
+      'Não foi possível abrir as definições HONOR. Abra manualmente as definições da caneta.';
+
+  @override
   String get setPenGestureEraser => 'Caneta / borracha';
 
   @override
