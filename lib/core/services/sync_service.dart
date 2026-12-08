@@ -1489,10 +1489,20 @@ class SyncService {
     final dir = _deltaDir(notebookId);
 
     final meta = await downloadDeltaMeta(notebookId);
+    final gate = _Gate(_remoteParallelism);
+
+    // Assets and symbols don't depend on the pages: fetched alongside them,
+    // each round trip counts on Drive.
+    final assetsDone = _downloadExplodedAssets(notebookId, dir, gate);
+    final symbolsDone = _downloadExplodedSymbols(dir);
 
     // Download all pages with per-page retry
-    final pageItems = await _remote.listDirectory('${dir}pages/');
-    final ops = StrokeOps.read ? await strokeOps.list(notebookId, dir) : null;
+    final listed = await Future.wait<Object?>([
+      _remote.listDirectory('${dir}pages/'),
+      if (StrokeOps.read) strokeOps.list(notebookId, dir),
+    ]);
+    final pageItems = listed[0] as List<RemoteItem>;
+    final ops = StrokeOps.read ? listed[1] as OpsListing : null;
     final versions = ops == null
         ? null
         : strokeOps.versions({
@@ -1525,7 +1535,6 @@ class SyncService {
       }
     }
 
-    final gate = _Gate(_remoteParallelism);
     final pageFutures = <Future<void>>[];
     for (final item in pageItems) {
       if (!item.isDirectory && item.name.endsWith('.json')) {
@@ -1555,6 +1564,26 @@ class SyncService {
       }
     }
 
+    final assets = await assetsDone;
+    final symbols = await symbolsDone;
+
+    return (
+      metadata: meta.metadata,
+      document: meta.document,
+      pages: pages,
+      assets: assets,
+      symbolLibraries: symbols,
+      pageEtags: {
+        for (final item in pageItems)
+          if (item.version != null && pages.containsKey(item.name))
+            item.name: versions?[item.name] ?? item.version!,
+      },
+    );
+  }
+
+  /// Every asset of an exploded notebook; a failed one is logged, not fatal.
+  Future<Map<String, Uint8List>> _downloadExplodedAssets(
+      String notebookId, String dir, _Gate gate) async {
     // Download assets. eagerError:false so a single transient WebDAV
     // failure on a flaky network (e.g. Tailscale) doesn't abort the
     // whole batch and leave the rebuilt .ncnote missing assets the
@@ -1601,27 +1630,17 @@ class SyncService {
       debugPrint('[Sync] downloadExplodedFull($notebookId) asset phase '
           'aborted: $e');
     }
+    return assets;
+  }
 
-    // Download symbols
-    var symbols = <Map<String, dynamic>>[];
+  Future<List<Map<String, dynamic>>> _downloadExplodedSymbols(String dir) async {
     try {
       final symData = await _remote.downloadFile('${dir}symbols.json');
-      symbols = (jsonDecode(utf8.decode(symData)) as List)
+      return (jsonDecode(utf8.decode(symData)) as List)
           .cast<Map<String, dynamic>>();
-    } catch (_) {}
-
-    return (
-      metadata: meta.metadata,
-      document: meta.document,
-      pages: pages,
-      assets: assets,
-      symbolLibraries: symbols,
-      pageEtags: {
-        for (final item in pageItems)
-          if (item.version != null && pages.containsKey(item.name))
-            item.name: versions?[item.name] ?? item.version!,
-      },
-    );
+    } catch (_) {
+      return <Map<String, dynamic>>[];
+    }
   }
 
   /// Builds a .ncnote ZIP package from already-decoded parts.
