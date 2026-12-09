@@ -241,4 +241,46 @@ void main() {
     expect(l.width, greaterThan(60 * kPtPerCm));
     expect(l.height, greaterThan(90 * kPtPerCm));
   });
+
+  test('a full ellipse is a circle shape in its box', () {
+    final l = squidLayout(page(w: 21, h: 29.7));
+    final e = squidEllipseElement(
+        const SquidEllipse(
+            colorArgb: 0xFF336699,
+            widthCm: 0.2,
+            cx: 10,
+            cy: 12,
+            rx: 2,
+            ry: 1,
+            startDeg: 0,
+            sweepDeg: 360),
+        l,
+        zIndex: 2);
+    final d = (e as ShapeElement).data;
+    expect(d.shapeType, 'circle');
+    expect((d.x1, d.y1, d.x2, d.y2),
+        (8 * kPtPerCm, 11 * kPtPerCm, 12 * kPtPerCm, 13 * kPtPerCm));
+    expect(d.strokeColor, 0xFF336699);
+  });
+
+  test('an arc is drawn as a stroke along the curve', () {
+    final l = squidLayout(page(w: 21, h: 29.7));
+    final e = squidEllipseElement(
+        const SquidEllipse(
+            colorArgb: 0xFF000000,
+            widthCm: 0.1,
+            cx: 10,
+            cy: 12,
+            rx: 2,
+            ry: 2,
+            startDeg: 0,
+            sweepDeg: 90),
+        l,
+        zIndex: 0);
+    final pts = dataOf(e).points;
+    expect(pts.first.x, closeTo(12 * kPtPerCm, 1e-6));
+    expect(pts.first.y, closeTo(12 * kPtPerCm, 1e-6));
+    expect(pts.last.x, closeTo(10 * kPtPerCm, 1e-6));
+    expect(pts.last.y, closeTo(14 * kPtPerCm, 1e-6));
+  });
 }

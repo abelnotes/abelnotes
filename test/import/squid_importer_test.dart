@@ -208,6 +208,17 @@ void main() {
                   strokes: const [
                     SquidStroke(0xFF000000, 0.05, [SquidPoint(1, 1, 1)])
                   ],
+                  ellipses: const [
+                    SquidEllipse(
+                        colorArgb: 0xFF000000,
+                        widthCm: 0.1,
+                        cx: 3,
+                        cy: 2,
+                        rx: 1,
+                        ry: 1,
+                        startDeg: 0,
+                        sweepDeg: 360)
+                  ],
                   texts: const [SquidText('Hello', 0xFF000000, 12, box)],
                   images: const [
                     SquidImage(hash: 'hash1', rect: box, flipX: false),
@@ -226,7 +237,7 @@ void main() {
             shape: (_) => 'shape',
             math: (_) => 'math',
             unknown: (_) => 'unknown')),
-        ['image', 'stroke', 'text']);
+        ['image', 'shape', 'stroke', 'text']);
     final img = _images(page).single;
     expect(img.assetPath, endsWith('.png'));
     expect(page.assetRefs, {img.assetPath});

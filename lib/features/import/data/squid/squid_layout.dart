@@ -71,6 +71,10 @@ SquidLayout squidLayout(SquidPage p, {({double w, double h})? pdfSizePt}) {
       if (_finitePoint(pt)) grow(pt.x, pt.y);
     }
   }
+  for (final e in p.ellipses) {
+    grow(e.cx - e.rx, e.cy - e.ry);
+    grow(e.cx + e.rx, e.cy + e.ry);
+  }
   for (final r in [
     for (final t in p.texts) t.rect,
     for (final i in p.images) i.rect,
@@ -173,5 +177,45 @@ ContentElement squidImageElement(SquidImage i, SquidLayout l,
     y: px(math.min(r.top, r.bottom)) + l.dy,
     w: px((r.right - r.left).abs()),
     h: px((r.bottom - r.top).abs()),
+  );
+}
+
+/// An ellipse as a canvas shape; an arc, which a shape cannot express, is
+/// drawn as a stroke.
+ContentElement squidEllipseElement(SquidEllipse e, SquidLayout l,
+    {required int zIndex}) {
+  double px(double cm) => cm * kPtPerCm * l.scale;
+  if (e.sweepDeg.abs() < 359.5) {
+    final steps = math.max(8, (e.sweepDeg.abs() / 5).ceil());
+    final stroke = SquidStroke(e.colorArgb, e.widthCm, [
+      for (var i = 0; i <= steps; i++)
+        SquidPoint(
+          e.cx +
+              e.rx *
+                  math.cos(
+                      (e.startDeg + e.sweepDeg * i / steps) * math.pi / 180),
+          e.cy +
+              e.ry *
+                  math.sin(
+                      (e.startDeg + e.sweepDeg * i / steps) * math.pi / 180),
+          1,
+        ),
+    ]);
+    return squidStrokeElement(stroke, l, zIndex: zIndex)!;
+  }
+  final alpha = (e.colorArgb >>> 24) & 0xFF;
+  return ContentElement.shape(
+    id: _uuid.v4(),
+    zIndex: zIndex,
+    data: ShapeData(
+      shapeType: 'circle',
+      x1: px(e.cx - e.rx) + l.dx,
+      y1: px(e.cy - e.ry) + l.dy,
+      x2: px(e.cx + e.rx) + l.dx,
+      y2: px(e.cy + e.ry) + l.dy,
+      strokeColor: e.colorArgb | 0xFF000000,
+      strokeWidth: px(e.widthCm).clamp(0.5, 40.0),
+      isHighlighter: alpha < 255,
+    ),
   );
 }

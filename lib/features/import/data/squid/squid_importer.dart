@@ -128,6 +128,9 @@ Future<OneNoteParsed> buildSquidNotebook(
       elements.add(squidImageElement(img, layout,
           assetPath: imageKey, zIndex: elements.length));
     }
+    for (final e in page.ellipses) {
+      elements.add(squidEllipseElement(e, layout, zIndex: elements.length));
+    }
     for (final s in page.strokes) {
       final e = squidStrokeElement(s, layout, zIndex: elements.length);
       if (e != null) elements.add(e);
