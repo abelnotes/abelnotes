@@ -58,7 +58,10 @@ undocumented; the layout below was read from real files.
   anchor in cm, repeated `4 {1,2,3}` offset from the anchor in cm and
   pressure 0..1, `5 {1,2,3,4}` bounds as min x, max x, min y, max y). The
   samples are anchor + offset; the anchor itself is drawn only when a
-  stroke has no offset (a tap).
+  stroke has no offset (a tap). `1002` = text box (`1` UTF-8, `2` ARGB, `3`
+  size in pt, `4 {1,2,3,4}` box as left, right, top, bottom in cm); `1003` =
+  image (`2` file name under `data/imgs/`, `3` box as for text, `4` flip x).
+  Pictures go under the ink and text over it.
 - Scale: pt = cm × 72 / 2.54; the PDF page has the Squid page's size, and a
   PDF page is sized as in the PDF import. Other pages are clamped to
   40–4000 pt; an unbounded page takes the ink bounds plus a 36 pt margin,
@@ -69,6 +72,6 @@ undocumented; the layout below was read from real files.
   at 96 dpi). `flutter_svg` ignores `<style>` rules, so simple class rules
   are inlined as presentation attributes first; otherwise the planner
   template renders as a black rectangle.
-- Not imported: text boxes, emoji and images (items `1001`–`1003`, counted
-  and reported as skipped; other item kinds are ignored), and no PDF text
+- Not imported: shapes (item `1001`, counted and reported as skipped; other
+  item kinds are ignored), image rotation and cropping, and no PDF text
   layer. A background that cannot be shown leaves the ink on blank paper.
