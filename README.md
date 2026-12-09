@@ -69,7 +69,7 @@ And it is **open source (AGPL-3.0)**: read exactly how your notes are handled, b
 **Import**
 - **OneNote** sections and notebooks (desktop)
 - **Samsung Notes** files (.sdocx): handwriting with its colours, typed text and pictures (text positions approximate)
-- **Squid Notes** files (.squidnote): handwriting, text boxes, images, PDF and template backgrounds; folders from `notes.manifest` become tags
+- **Squid Notes** files (.squidnote): handwriting, text boxes, images, ellipses, PDF and template backgrounds; folders from `notes.manifest` become tags
 - **Notion** exports and **Obsidian** vaults (Markdown) *(implemented, not yet tested against real exports)*
 - **PDF** with rasterized pages *and* selectable embedded text, annotated with the normal tools
 - Drop files on the library (desktop) or open them with AbelNotes (Android)

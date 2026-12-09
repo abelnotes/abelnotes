@@ -61,7 +61,9 @@ undocumented; the layout below was read from real files.
   stroke has no offset (a tap). `1002` = text box (`1` UTF-8, `2` ARGB, `3`
   size in pt, `4 {1,2,3,4}` box as left, right, top, bottom in cm); `1003` =
   image (`2` file name under `data/imgs/`, `3` box as for text, `4` flip x).
-  Pictures go under the ink and text over it.
+  `1001` = shape, read only when it holds an ellipse (`1000 {1 ARGB, 2 width,
+  3 4 centre, 5 6 radii, 9 10 start and sweep in degrees}`; a full one is a
+  circle shape, an arc a stroke). Pictures go under the ink and text over it.
 - Scale: pt = cm × 72 / 2.54; the PDF page has the Squid page's size, and a
   PDF page is sized as in the PDF import. Other pages are clamped to
   40–4000 pt; an unbounded page takes the ink bounds plus a 36 pt margin,
@@ -72,6 +74,6 @@ undocumented; the layout below was read from real files.
   at 96 dpi). `flutter_svg` ignores `<style>` rules, so simple class rules
   are inlined as presentation attributes first; otherwise the planner
   template renders as a black rectangle.
-- Not imported: shapes (item `1001`, counted and reported as skipped; other
-  item kinds are ignored), image rotation and cropping, and no PDF text
+- Not imported: other shapes (counted and reported as skipped; other item
+  kinds are ignored), image rotation and cropping, and no PDF text
   layer. A background that cannot be shown leaves the ink on blank paper.
