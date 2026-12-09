@@ -331,6 +331,11 @@ class HwFloatingDock extends StatelessWidget {
   /// so it reads as "live".
   final bool dragging;
 
+  /// Builds the zoom controls shown after the tools (fit, out, level, in),
+  /// or null to leave them out. Each widget is [DockMetrics.btn] thick; the
+  /// level label is [DockMetrics.zoomLabel] long.
+  final List<Widget> Function(DockMetrics m, bool isVert)? zoomBlock;
+
   const HwFloatingDock({
     super.key,
     required this.currentTool,
@@ -348,6 +353,7 @@ class HwFloatingDock extends StatelessWidget {
     this.onDragUpdate,
     this.onDragEnd,
     this.dragging = false,
+    this.zoomBlock,
   });
 
   /// Natural (unshrunk) geometry. Seven 40px buttons, three 34px quick-pen
@@ -362,6 +368,7 @@ class HwFloatingDock extends StatelessWidget {
   static const double _ruleBase = 20;
   static const double _rulePadBase = 4;
   static const double _borderBase = 1;
+  static const double _zoomLabelBase = 48;
   static const int _btnCount = 6;
   /// Buttons stop shrinking here; narrower than that the bar scrolls.
   static const double _minScale = 0.8;
@@ -369,14 +376,16 @@ class HwFloatingDock extends StatelessWidget {
   /// Geometry for a dock rendered into [avail] logical pixels along its
   /// main axis. Also used by the editor to place the tool popup next to
   /// the bar, which needs the bar's real thickness.
-  static DockMetrics metricsFor(double avail, {bool hasGrip = true}) {
-    final gaps = hasGrip ? 2 : 1;
+  static DockMetrics metricsFor(double avail,
+      {bool hasGrip = true, bool zoomBlock = false}) {
+    final gaps = (hasGrip ? 2 : 1) + (zoomBlock ? 1 : 0);
     // The 1px separator rules and the pill's 1px border keep their size;
     // only the rest scales.
     final fixed = _borderBase * 2 + gaps;
     final scalable = _padBase * 2 +
         _btnBase * (_btnCount + (hasGrip ? 1 : 0)) +
         _dotSlotBase * _dotCount +
+        (zoomBlock ? _btnBase * 4 + _zoomLabelBase : 0) +
         _rulePadBase * 2 * gaps;
     var scale = 1.0;
     if (avail.isFinite && avail > 0 && fixed + scalable > avail) {
@@ -393,7 +402,8 @@ class HwFloatingDock extends StatelessWidget {
     final hasGrip = onDragUpdate != null;
     return LayoutBuilder(builder: (ctx, c) {
       final avail = isVert ? c.maxHeight : c.maxWidth;
-      final m = metricsFor(avail, hasGrip: hasGrip);
+      final m = metricsFor(avail,
+          hasGrip: hasGrip, zoomBlock: zoomBlock != null);
       final indicatorAt = _indicatorOffset(m, hasGrip);
       final p = HwThemeScope.of(context);
       final flex = Flex(
@@ -421,6 +431,10 @@ class HwFloatingDock extends StatelessWidget {
           _toolBtn(context, CanvasTool.lasso, 'lasso', l10n.chromeToolLasso, m),
           _toolBtn(context, CanvasTool.text, 'text', l10n.chromeToolText, m),
           _toolBtn(context, CanvasTool.pan, 'hand', l10n.chromeToolPan, m),
+          if (zoomBlock != null) ...[
+            _gap(isVert, context, m),
+            ...zoomBlock!(m, isVert),
+          ],
         ],
       );
       // The active-tool pill slides between buttons instead of cutting.
@@ -767,6 +781,7 @@ class DockMetrics {
   double get pad => HwFloatingDock._padBase * scale;
   double get rule => HwFloatingDock._ruleBase * scale;
   double get rulePad => HwFloatingDock._rulePadBase * scale;
+  double get zoomLabel => HwFloatingDock._zoomLabelBase * scale;
   /// Thickness across the bar: button, padding and border on both sides.
   double get thickness =>
       btn + (pad + HwFloatingDock._borderBase) * 2;

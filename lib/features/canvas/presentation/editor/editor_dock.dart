@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/dock_controller.dart';
+import 'package:abelnotes/features/canvas/presentation/editor/dock_zoom_controls.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/editor_pointer_controller.dart';
 import 'package:abelnotes/ui/editor/hw_editor_chrome.dart';
 
@@ -70,6 +71,8 @@ class EditorDock extends ConsumerWidget {
           )));
     final mouseDraws =
         ref.watch(appSettingsProvider.select((s) => s.mouseDraws));
+    final zoomControls =
+        ref.watch(appSettingsProvider.select((s) => s.zoomControls));
     if (s == null) return const SizedBox.shrink();
     final quickTool = quickPenToolFor(s.tool);
     ref.watch(appSettingsProvider.select((s) => s.toolPresets[quickTool.name]));
@@ -107,6 +110,7 @@ class EditorDock extends ConsumerWidget {
           onDragStart: dock.onDragStart,
           onDragUpdate: dock.onDragUpdate,
           onDragEnd: dock.onDragEnd,
+          zoomBlock: zoomControls ? dockZoomControls : null,
         );
       },
     );
