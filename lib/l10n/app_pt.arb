@@ -1190,5 +1190,12 @@
   "supportFactNoAds": "Sem anúncios",
   "supportNudgeBody": "É grátis e vai continuar a ser. Um projeto independente, feito no tempo livre: uma pequena contribuição ajuda a continuar e a levá-lo ao iPad.",
   "supportAboutBody": "É grátis e vai continuar a ser. Um projeto independente, feito no tempo livre: uma pequena contribuição ajuda a continuar.",
-  "supportThanks": "Obrigado por apoiar o AbelNotes!"
+  "supportThanks": "Obrigado por apoiar o AbelNotes!",
+  "chromeZoomFit": "Ajustar à página",
+  "chromeZoomFitWidth": "Ajustar à largura",
+  "chromeZoomOut": "Reduzir",
+  "chromeZoomIn": "Ampliar",
+  "chromeZoomReset": "Zoom padrão",
+  "setZoomControls": "Controlos de zoom",
+  "setZoomControlsSub": "Mostra ajustar, reduzir, ampliar e o nível de zoom na barra de ferramentas"
 }

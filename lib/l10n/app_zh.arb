@@ -1190,5 +1190,12 @@
   "supportFactNoAds": "无广告",
   "supportNudgeBody": "免费，并将一直免费。这是一个利用业余时间开发的独立项目：一点支持就能让它继续下去，并帮助它登上 iPad。",
   "supportAboutBody": "免费，并将一直免费。这是一个利用业余时间开发的独立项目：一点支持就能让它继续下去。",
-  "supportThanks": "感谢你支持 AbelNotes！"
+  "supportThanks": "感谢你支持 AbelNotes！",
+  "chromeZoomFit": "适应页面",
+  "chromeZoomFitWidth": "适应页面宽度",
+  "chromeZoomOut": "缩小",
+  "chromeZoomIn": "放大",
+  "chromeZoomReset": "默认缩放",
+  "setZoomControls": "缩放控件",
+  "setZoomControlsSub": "在工具栏中显示适应页面、缩小、放大和缩放比例"
 }

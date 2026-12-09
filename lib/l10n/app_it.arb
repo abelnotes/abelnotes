@@ -3478,5 +3478,12 @@
   "supportNudgeBody": "È gratis e lo resterà. Un progetto indipendente, sviluppato nel tempo libero: un piccolo contributo aiuta a continuare e a portarlo su iPad.",
   "@supportNudgeBody": {},
   "supportAboutBody": "È gratis e lo resterà. Un progetto indipendente, sviluppato nel tempo libero: un piccolo contributo aiuta a continuare.",
-  "supportThanks": "Grazie per il tuo sostegno ad AbelNotes!"
+  "supportThanks": "Grazie per il tuo sostegno ad AbelNotes!",
+  "chromeZoomFit": "Adatta alla pagina",
+  "chromeZoomFitWidth": "Adatta alla larghezza",
+  "chromeZoomOut": "Riduci",
+  "chromeZoomIn": "Ingrandisci",
+  "chromeZoomReset": "Zoom predefinito",
+  "setZoomControls": "Controlli zoom",
+  "setZoomControlsSub": "Mostra adatta, riduci, ingrandisci e il livello di zoom nella barra degli strumenti"
 }

@@ -4326,4 +4326,25 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get supportThanks => 'AbelNotes を支援いただきありがとうございます！';
+
+  @override
+  String get chromeZoomFit => 'ページに合わせる';
+
+  @override
+  String get chromeZoomFitWidth => 'ページ幅に合わせる';
+
+  @override
+  String get chromeZoomOut => '縮小';
+
+  @override
+  String get chromeZoomIn => '拡大';
+
+  @override
+  String get chromeZoomReset => '標準の倍率';
+
+  @override
+  String get setZoomControls => 'ズーム操作';
+
+  @override
+  String get setZoomControlsSub => 'ツールバーに、全体表示・縮小・拡大・倍率を表示します';
 }

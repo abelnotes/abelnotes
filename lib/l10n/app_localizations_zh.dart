@@ -4286,4 +4286,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get supportThanks => '感谢你支持 AbelNotes！';
+
+  @override
+  String get chromeZoomFit => '适应页面';
+
+  @override
+  String get chromeZoomFitWidth => '适应页面宽度';
+
+  @override
+  String get chromeZoomOut => '缩小';
+
+  @override
+  String get chromeZoomIn => '放大';
+
+  @override
+  String get chromeZoomReset => '默认缩放';
+
+  @override
+  String get setZoomControls => '缩放控件';
+
+  @override
+  String get setZoomControlsSub => '在工具栏中显示适应页面、缩小、放大和缩放比例';
 }

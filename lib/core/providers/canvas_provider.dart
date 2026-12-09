@@ -3281,6 +3281,30 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     state = state!.copyWith(zoom: z, panOffset: centeredPanOffset(z));
   }
 
+  /// Whole page in view, centred: zoom 1 is the fit scale. A scratch page has
+  /// no edges and fits its content instead.
+  void fitWholePage() {
+    final s = state;
+    if (s == null) return;
+    if (s.isScratch) {
+      fitToContent();
+      return;
+    }
+    _bumpInteract();
+    state = s.copyWith(zoom: 1.0, panOffset: centeredPanOffset(1.0));
+  }
+
+  /// Screen pixels per page unit, the zoom level the dock shows.
+  double displayScale() {
+    final s = state;
+    final vp = _viewportSize;
+    final page = s?.currentPage;
+    if (s == null) return 1.0;
+    if (s.isScratch || vp == null || page == null) return s.zoom;
+    if (page.width <= 0 || page.height <= 0) return s.zoom;
+    return s.zoom * min(vp.width / page.width, vp.height / page.height);
+  }
+
   /// Double-tap: from the default view (page width, centred) zoom in; from
   /// anywhere else go back to it, which also brings a lost page back.
   void toggleDefaultZoom() {

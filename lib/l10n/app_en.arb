@@ -1229,5 +1229,12 @@
   "@supportAboutBody": {},
   "supportThanks": "Thank you for supporting AbelNotes!",
   "@supportThanks": {},
-  "@supportUseServers": {}
+  "@supportUseServers": {},
+  "chromeZoomFit": "Fit page",
+  "chromeZoomFitWidth": "Fit page width",
+  "chromeZoomOut": "Zoom out",
+  "chromeZoomIn": "Zoom in",
+  "chromeZoomReset": "Default zoom",
+  "setZoomControls": "Zoom controls",
+  "setZoomControlsSub": "Show fit, zoom out, zoom in and the zoom level in the tool dock"
 }
