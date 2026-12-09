@@ -78,6 +78,18 @@ void main() {
     expect(d.baseWidth, closeTo(0.1 * kPtPerCm * l.scale, 1e-6));
   });
 
+  test('pressure is clamped to 0..1 and non-finite becomes 1', () {
+    final st = SquidStroke(0xFF000000, 0.05, [
+      SquidPoint(1, 1, 2.5),
+      SquidPoint(2, 2, -1),
+      SquidPoint(3, 3, double.nan),
+      SquidPoint(4, 4, double.infinity),
+    ]);
+    final l = squidLayout(page(strokes: [st]));
+    final d = dataOf(squidStrokeElement(st, l, zIndex: 0));
+    expect(d.points.map((p) => p.pressure), [1.0, 0.0, 1.0, 1.0]);
+  });
+
   test('an unbounded page wraps the ink with a margin', () {
     final l = squidLayout(page(strokes: [
       stroke([(-5, -6), (38, 20)]),

@@ -77,10 +77,10 @@ SquidLayout squidLayout(SquidPage p, {({double w, double h})? pdfSizePt}) {
   final scale =
       extent > 0 ? math.min(1.0, (_maxSide - 2 * _margin) / extent) : 1.0;
   return SquidLayout(
-    width: ((maxX - minX) * kPtPerCm * scale + 2 * _margin)
-        .clamp(595.0, _maxSide),
-    height: ((maxY - minY) * kPtPerCm * scale + 2 * _margin)
-        .clamp(842.0, _maxSide),
+    width:
+        ((maxX - minX) * kPtPerCm * scale + 2 * _margin).clamp(595.0, _maxSide),
+    height:
+        ((maxY - minY) * kPtPerCm * scale + 2 * _margin).clamp(842.0, _maxSide),
     scale: scale,
     dx: _margin - minX * kPtPerCm * scale,
     dy: _margin - minY * kPtPerCm * scale,
@@ -97,7 +97,7 @@ ContentElement? squidStrokeElement(SquidStroke s, SquidLayout l,
         StrokePoint(
           x: p.x * kPtPerCm * l.scale + l.dx,
           y: p.y * kPtPerCm * l.scale + l.dy,
-          pressure: p.pressure,
+          pressure: p.pressure.isFinite ? p.pressure.clamp(0.0, 1.0) : 1.0,
         ),
   ];
   if (points.isEmpty) return null;
