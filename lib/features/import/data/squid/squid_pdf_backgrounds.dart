@@ -30,7 +30,8 @@ typedef RenderPdfPage = Future<PdfImage?> Function(
 /// asset is named, [registerPage] it; then save every entry of [sources]
 /// with `PdfSourceStore.save(index, pdf)`; finally [dispose].
 class SquidPdfBackgrounds {
-  SquidPdfBackgrounds._(this._docs, this._onIssue, this._renderPage);
+  SquidPdfBackgrounds._(
+      this._docs, this._onIssue, this._renderPage, this._openFailed);
 
   final Map<String, PdfDocument> _docs;
   final void Function(ImportIssue)? _onIssue;
@@ -38,6 +39,9 @@ class SquidPdfBackgrounds {
 
   /// Documents already reported for a failed render: one issue each.
   final Set<String> _renderFailed = {};
+
+  /// Documents already reported because they could not be opened.
+  final Set<String> _openFailed;
   final Map<String, List<(String, int)>> _registered = {};
 
   /// Opens every PDF of [docs] (documentId -> bytes). A document that cannot
@@ -51,18 +55,26 @@ class SquidPdfBackgrounds {
       {void Function(ImportIssue)? onIssue,
       @visibleForTesting RenderPdfPage? renderPage}) async {
     final open = <String, PdfDocument>{};
+    final failed = <String>{};
     for (final MapEntry(key: id, value: bytes) in docs.entries) {
       if (_isZip(bytes)) continue;
       try {
         open[id] =
             await openPdfForImport(bytes, askPassword: (_) async => null);
       } catch (_) {
+        failed.add(id);
         onIssue?.call(
             ImportIssue(source: id, code: ImportIssueCode.squidPdfUnavailable));
       }
     }
-    return SquidPdfBackgrounds._(open, onIssue, renderPage ?? _whitePage);
+    return SquidPdfBackgrounds._(
+        open, onIssue, renderPage ?? _whitePage, failed);
   }
+
+  /// True when [documentId] already produced a
+  /// [ImportIssueCode.squidPdfUnavailable] through `onIssue`.
+  bool hasReported(String documentId) =>
+      _openFailed.contains(documentId) || _renderFailed.contains(documentId);
 
   static Future<PdfImage?> _whitePage(
           PdfPage page, double fullW, double fullH) =>
