@@ -2224,6 +2224,10 @@
   "@importSourceSamsung": {},
   "importSourceSamsungHint": "Nota .sdocx (in Samsung Notes: Salva come file)",
   "@importSourceSamsungHint": {},
+  "importSourceSquid": "File di Squid Notes",
+  "@importSourceSquid": {},
+  "importSourceSquidHint": "Note .squidnote, anche più di una insieme; aggiungi notes.manifest per tenere le cartelle come tag",
+  "@importSourceSquidHint": {},
   "libImportInviteTitle": "Hai appunti in un'altra app?",
   "@libImportInviteTitle": {},
   "libImportInviteBody": "Portali qui. Gli originali restano come sono.",
@@ -2435,6 +2439,20 @@
       }
     }
   },
+  "qiIssueSquidPageUnreadable": "Impossibile leggere una pagina",
+  "@qiIssueSquidPageUnreadable": {},
+  "qiIssueSquidPdfUnavailable": "Impossibile aprire il PDF, le sue pagine restano su carta bianca",
+  "@qiIssueSquidPdfUnavailable": {},
+  "qiIssueSquidTemplateUnavailable": "Impossibile disegnare il modello, le sue pagine restano su carta bianca",
+  "@qiIssueSquidTemplateUnavailable": {},
+  "qiIssueSquidSkipped": "{count, plural, one{1 elemento non supportato (casella di testo, immagine) saltato} other{{count} elementi non supportati (caselle di testo, immagini) saltati}}",
+  "@qiIssueSquidSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "qiErrNoMarkdown": "Nessun file Markdown (.md) nella cartella scelta",
   "@qiErrNoMarkdown": {},
   "qiErrNoNotionContent": "Lo zip non contiene file .md o .csv: serve un export Notion «Markdown e CSV»",
@@ -2579,6 +2597,17 @@
   "@libImportSuccessMany": {
     "placeholders": {
       "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libImportBatchSummary": "{imported, plural, one{1 quaderno importato} other{{imported} quaderni importati}}, {failed, plural, one{1 file non riuscito} other{{failed} file non riusciti}}",
+  "@libImportBatchSummary": {
+    "placeholders": {
+      "imported": {
+        "type": "int"
+      },
+      "failed": {
         "type": "int"
       }
     }

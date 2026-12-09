@@ -2668,6 +2668,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importSourceSamsungHint => '.sdocx 笔记（在 Samsung Notes 中：另存为文件）';
 
   @override
+  String get importSourceSquid => 'Squid Notes 文件';
+
+  @override
+  String get importSourceSquidHint =>
+      '.squidnote 笔记，可一次选择多个；同时选择 notes.manifest 可将文件夹保留为标签';
+
+  @override
   String get libImportInviteTitle => '在其他应用里有笔记？';
 
   @override
@@ -2877,6 +2884,25 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get qiIssueSquidPageUnreadable => '无法读取某一页';
+
+  @override
+  String get qiIssueSquidPdfUnavailable => '无法打开 PDF，其页面保留为空白纸';
+
+  @override
+  String get qiIssueSquidTemplateUnavailable => '无法绘制模板，其页面保留为空白纸';
+
+  @override
+  String qiIssueSquidSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已跳过 $count 个不支持的元素（文本框、图片）',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get qiErrNoMarkdown => '所选文件夹中没有 Markdown (.md) 文件';
 
   @override
@@ -3065,6 +3091,21 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String libImportSuccessMany(int count) {
     return '已导入 $count 个笔记本';
+  }
+
+  @override
+  String libImportBatchSummary(int imported, int failed) {
+    String _temp0 = intl.Intl.pluralLogic(
+      imported,
+      locale: localeName,
+      other: '已导入 $imported 个笔记本',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      failed,
+      locale: localeName,
+      other: '$failed 个文件失败',
+    );
+    return '$_temp0，$_temp1';
   }
 
   @override

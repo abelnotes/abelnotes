@@ -2756,6 +2756,13 @@ class AppLocalizationsDe extends AppLocalizations {
       '.sdocx-Notiz (in Samsung Notes: Als Datei speichern)';
 
   @override
+  String get importSourceSquid => 'Squid-Notes-Datei(en)';
+
+  @override
+  String get importSourceSquidHint =>
+      '.squidnote-Notizen, mehrere auf einmal wählbar; notes.manifest dazunehmen, um die Ordner als Tags zu behalten';
+
+  @override
   String get libImportInviteTitle => 'Notizen in einer anderen App?';
 
   @override
@@ -2972,6 +2979,30 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other: '$count nicht unterstützte Elemente übersprungen',
       one: '1 nicht unterstütztes Element übersprungen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get qiIssueSquidPageUnreadable =>
+      'Eine Seite konnte nicht gelesen werden';
+
+  @override
+  String get qiIssueSquidPdfUnavailable =>
+      'Das PDF konnte nicht geöffnet werden, seine Seiten bleiben auf leerem Papier';
+
+  @override
+  String get qiIssueSquidTemplateUnavailable =>
+      'Die Vorlage konnte nicht gezeichnet werden, ihre Seiten bleiben auf leerem Papier';
+
+  @override
+  String qiIssueSquidSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count nicht unterstützte Elemente (Textfelder, Bilder) übersprungen',
+      one: '1 nicht unterstütztes Element (Textfeld, Bild) übersprungen',
     );
     return '$_temp0';
   }
@@ -3194,6 +3225,23 @@ class AppLocalizationsDe extends AppLocalizations {
       one: '$count Notizbuch importiert',
     );
     return '$_temp0';
+  }
+
+  @override
+  String libImportBatchSummary(int imported, int failed) {
+    String _temp0 = intl.Intl.pluralLogic(
+      imported,
+      locale: localeName,
+      other: '$imported Notizbücher importiert',
+      one: '1 Notizbuch importiert',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      failed,
+      locale: localeName,
+      other: '$failed Dateien fehlgeschlagen',
+      one: '1 Datei fehlgeschlagen',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override

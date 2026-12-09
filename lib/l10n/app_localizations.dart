@@ -4558,6 +4558,18 @@ abstract class AppLocalizations {
   /// **'Nota .sdocx (in Samsung Notes: Salva come file)'**
   String get importSourceSamsungHint;
 
+  /// No description provided for @importSourceSquid.
+  ///
+  /// In it, this message translates to:
+  /// **'File di Squid Notes'**
+  String get importSourceSquid;
+
+  /// No description provided for @importSourceSquidHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Note .squidnote, anche più di una insieme; aggiungi notes.manifest per tenere le cartelle come tag'**
+  String get importSourceSquidHint;
+
   /// No description provided for @libImportInviteTitle.
   ///
   /// In it, this message translates to:
@@ -4839,6 +4851,30 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'{count, plural, one{1 elemento non supportato saltato} other{{count} elementi non supportati saltati}}'**
   String qiIssueOneNoteSkipped(int count);
+
+  /// No description provided for @qiIssueSquidPageUnreadable.
+  ///
+  /// In it, this message translates to:
+  /// **'Impossibile leggere una pagina'**
+  String get qiIssueSquidPageUnreadable;
+
+  /// No description provided for @qiIssueSquidPdfUnavailable.
+  ///
+  /// In it, this message translates to:
+  /// **'Impossibile aprire il PDF, le sue pagine restano su carta bianca'**
+  String get qiIssueSquidPdfUnavailable;
+
+  /// No description provided for @qiIssueSquidTemplateUnavailable.
+  ///
+  /// In it, this message translates to:
+  /// **'Impossibile disegnare il modello, le sue pagine restano su carta bianca'**
+  String get qiIssueSquidTemplateUnavailable;
+
+  /// No description provided for @qiIssueSquidSkipped.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, one{1 elemento non supportato (casella di testo, immagine) saltato} other{{count} elementi non supportati (caselle di testo, immagini) saltati}}'**
+  String qiIssueSquidSkipped(int count);
 
   /// No description provided for @qiErrNoMarkdown.
   ///
@@ -5139,6 +5175,12 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'{count, plural, one{Importato {count} quaderno} other{Importati {count} quaderni}}'**
   String libImportSuccessMany(int count);
+
+  /// No description provided for @libImportBatchSummary.
+  ///
+  /// In it, this message translates to:
+  /// **'{imported, plural, one{1 quaderno importato} other{{imported} quaderni importati}}, {failed, plural, one{1 file non riuscito} other{{failed} file non riusciti}}'**
+  String libImportBatchSummary(int imported, int failed);
 
   /// No description provided for @pgtTitlePages.
   ///

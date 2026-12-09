@@ -2751,6 +2751,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'Nota .sdocx (no Samsung Notes: Salvar como arquivo)';
 
   @override
+  String get importSourceSquid => 'Arquivo(s) do Squid Notes';
+
+  @override
+  String get importSourceSquidHint =>
+      'Notas .squidnote, escolha várias de uma vez; adicione notes.manifest para manter as pastas como etiquetas';
+
+  @override
   String get libImportInviteTitle => 'Tem notas em outro app?';
 
   @override
@@ -2972,6 +2979,29 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get qiIssueSquidPageUnreadable => 'Não foi possível ler uma página';
+
+  @override
+  String get qiIssueSquidPdfUnavailable =>
+      'Não foi possível abrir o PDF, as suas páginas ficam em papel em branco';
+
+  @override
+  String get qiIssueSquidTemplateUnavailable =>
+      'Não foi possível desenhar o modelo, as suas páginas ficam em papel em branco';
+
+  @override
+  String qiIssueSquidSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count elementos não suportados (caixas de texto, imagens) ignorados',
+      one: '1 elemento não suportado (caixa de texto, imagem) ignorado',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get qiErrNoMarkdown =>
       'Nenhum ficheiro Markdown (.md) na pasta escolhida';
 
@@ -3187,6 +3217,23 @@ class AppLocalizationsPt extends AppLocalizations {
       one: '$count caderno importado',
     );
     return '$_temp0';
+  }
+
+  @override
+  String libImportBatchSummary(int imported, int failed) {
+    String _temp0 = intl.Intl.pluralLogic(
+      imported,
+      locale: localeName,
+      other: '$imported cadernos importados',
+      one: '$imported caderno importado',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      failed,
+      locale: localeName,
+      other: '$failed arquivos falharam',
+      one: '$failed arquivo falhou',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override
