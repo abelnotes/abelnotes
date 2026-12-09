@@ -842,7 +842,7 @@
   "qiIssueSquidPageUnreadable": "ページを読み取れませんでした",
   "qiIssueSquidPdfUnavailable": "PDF を開けませんでした。ページは白紙のまま残ります",
   "qiIssueSquidTemplateUnavailable": "テンプレートを描画できませんでした。ページは白紙のまま残ります",
-  "qiIssueSquidSkipped": "{count, plural, other{未対応の要素（テキストボックス、画像）{count}個をスキップしました}}",
+  "qiIssueSquidSkipped": "{count, plural, other{未対応の要素（図形）{count}個をスキップしました}}",
   "qiErrNoMarkdown": "選択したフォルダに Markdown (.md) ファイルがありません",
   "qiErrNoNotionContent": "ZIPファイルに.mdまたは.csvファイルが含まれていません。Notionで「Markdown & CSV」形式を選んでエクスポートしてください。",
   "qiErrNothingImportable": "インポート可能なものが見つかりませんでした",

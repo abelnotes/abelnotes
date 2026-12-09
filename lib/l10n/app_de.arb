@@ -842,7 +842,7 @@
   "qiIssueSquidPageUnreadable": "Eine Seite konnte nicht gelesen werden",
   "qiIssueSquidPdfUnavailable": "Das PDF konnte nicht geöffnet werden, seine Seiten bleiben auf leerem Papier",
   "qiIssueSquidTemplateUnavailable": "Die Vorlage konnte nicht gezeichnet werden, ihre Seiten bleiben auf leerem Papier",
-  "qiIssueSquidSkipped": "{count, plural, one{1 nicht unterstütztes Element (Textfeld, Bild) übersprungen} other{{count} nicht unterstützte Elemente (Textfelder, Bilder) übersprungen}}",
+  "qiIssueSquidSkipped": "{count, plural, one{1 nicht unterstütztes Element (Form) übersprungen} other{{count} nicht unterstützte Elemente (Formen) übersprungen}}",
   "qiErrNoMarkdown": "Keine Markdown-Dateien (.md) im gewählten Ordner",
   "qiErrNoNotionContent": "Die ZIP-Datei enthält keine .md- oder .csv-Dateien: Verwende einen Notion-Export „Markdown & CSV“",
   "qiErrNothingImportable": "Nichts Importierbares gefunden",

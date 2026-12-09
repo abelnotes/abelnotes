@@ -2897,7 +2897,7 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '已跳过 $count 个不支持的元素（文本框、图片）',
+      other: '已跳过 $count 个不支持的元素（形状）',
     );
     return '$_temp0';
   }

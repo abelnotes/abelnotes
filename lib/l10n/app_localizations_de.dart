@@ -3000,9 +3000,8 @@ class AppLocalizationsDe extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          '$count nicht unterstützte Elemente (Textfelder, Bilder) übersprungen',
-      one: '1 nicht unterstütztes Element (Textfeld, Bild) übersprungen',
+      other: '$count nicht unterstützte Elemente (Formen) übersprungen',
+      one: '1 nicht unterstütztes Element (Form) übersprungen',
     );
     return '$_temp0';
   }

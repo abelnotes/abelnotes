@@ -4873,7 +4873,7 @@ abstract class AppLocalizations {
   /// No description provided for @qiIssueSquidSkipped.
   ///
   /// In it, this message translates to:
-  /// **'{count, plural, one{1 elemento non supportato (casella di testo, immagine) saltato} other{{count} elementi non supportati (caselle di testo, immagini) saltati}}'**
+  /// **'{count, plural, one{1 elemento non supportato (forma) saltato} other{{count} elementi non supportati (forme) saltati}}'**
   String qiIssueSquidSkipped(int count);
 
   /// No description provided for @qiErrNoMarkdown.

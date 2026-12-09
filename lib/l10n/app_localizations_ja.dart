@@ -2903,7 +2903,7 @@ class AppLocalizationsJa extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '未対応の要素（テキストボックス、画像）$count個をスキップしました',
+      other: '未対応の要素（図形）$count個をスキップしました',
     );
     return '$_temp0';
   }

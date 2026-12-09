@@ -2981,8 +2981,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count unsupported elements (text boxes, images) skipped',
-      one: '1 unsupported element (text box, image) skipped',
+      other: '$count unsupported elements (shapes) skipped',
+      one: '1 unsupported element (shape) skipped',
     );
     return '$_temp0';
   }

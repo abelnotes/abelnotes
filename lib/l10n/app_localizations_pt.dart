@@ -2994,9 +2994,8 @@ class AppLocalizationsPt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          '$count elementos não suportados (caixas de texto, imagens) ignorados',
-      one: '1 elemento não suportado (caixa de texto, imagem) ignorado',
+      other: '$count elementos não suportados (formas) ignorados',
+      one: '1 elemento não suportado (forma) ignorado',
     );
     return '$_temp0';
   }

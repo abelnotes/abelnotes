@@ -823,7 +823,7 @@
   "qiIssueSquidPageUnreadable": "无法读取某一页",
   "qiIssueSquidPdfUnavailable": "无法打开 PDF，其页面保留为空白纸",
   "qiIssueSquidTemplateUnavailable": "无法绘制模板，其页面保留为空白纸",
-  "qiIssueSquidSkipped": "{count, plural, other{已跳过 {count} 个不支持的元素（文本框、图片）}}",
+  "qiIssueSquidSkipped": "{count, plural, other{已跳过 {count} 个不支持的元素（形状）}}",
   "qiErrNoMarkdown": "所选文件夹中没有 Markdown (.md) 文件",
   "qiErrNoNotionContent": "该 zip 中没有 .md 或 .csv 文件：请使用 Notion 的“Markdown 与 CSV”导出",
   "qiErrNothingImportable": "没有可导入的内容",

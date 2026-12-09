@@ -2445,7 +2445,7 @@
   "@qiIssueSquidPdfUnavailable": {},
   "qiIssueSquidTemplateUnavailable": "Impossibile disegnare il modello, le sue pagine restano su carta bianca",
   "@qiIssueSquidTemplateUnavailable": {},
-  "qiIssueSquidSkipped": "{count, plural, one{1 elemento non supportato (casella di testo, immagine) saltato} other{{count} elementi non supportati (caselle di testo, immagini) saltati}}",
+  "qiIssueSquidSkipped": "{count, plural, one{1 elemento non supportato (forma) saltato} other{{count} elementi non supportati (forme) saltati}}",
   "@qiIssueSquidSkipped": {
     "placeholders": {
       "count": {

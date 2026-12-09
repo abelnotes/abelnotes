@@ -842,7 +842,7 @@
   "qiIssueSquidPageUnreadable": "A page could not be read",
   "qiIssueSquidPdfUnavailable": "The PDF could not be opened, its pages are kept on blank paper",
   "qiIssueSquidTemplateUnavailable": "The template could not be drawn, its pages are kept on blank paper",
-  "qiIssueSquidSkipped": "{count, plural, one{1 unsupported element (text box, image) skipped} other{{count} unsupported elements (text boxes, images) skipped}}",
+  "qiIssueSquidSkipped": "{count, plural, one{1 unsupported element (shape) skipped} other{{count} unsupported elements (shapes) skipped}}",
   "qiErrNoMarkdown": "No Markdown (.md) files in the chosen folder",
   "qiErrNoNotionContent": "The zip contains no .md or .csv files: use a Notion \"Markdown & CSV\" export",
   "qiErrNothingImportable": "Nothing importable found",

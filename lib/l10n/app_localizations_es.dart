@@ -2993,9 +2993,8 @@ class AppLocalizationsEs extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          '$count elementos no compatibles (cuadros de texto, imágenes) omitidos',
-      one: '1 elemento no compatible (cuadro de texto, imagen) omitido',
+      other: '$count elementos no compatibles (formas) omitidos',
+      one: '1 elemento no compatible (forma) omitido',
     );
     return '$_temp0';
   }

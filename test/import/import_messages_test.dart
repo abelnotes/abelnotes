@@ -48,7 +48,7 @@ void main() {
                 source: 's',
                 code: ImportIssueCode.squidElementsSkipped,
                 count: 1)),
-        '1 unsupported element (text box, image) skipped');
+        '1 unsupported element (shape) skipped');
   });
 
   test('the batch summary shows the number where CLDR puts 0 in "one"', () {

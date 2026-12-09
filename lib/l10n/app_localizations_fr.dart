@@ -3003,9 +3003,8 @@ class AppLocalizationsFr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          '$count éléments non pris en charge (zones de texte, images) ignorés',
-      one: '1 élément non pris en charge (zone de texte, image) ignoré',
+      other: '$count éléments non pris en charge (formes) ignorés',
+      one: '1 élément non pris en charge (forme) ignoré',
     );
     return '$_temp0';
   }

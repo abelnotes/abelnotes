@@ -823,7 +823,7 @@
   "qiIssueSquidPageUnreadable": "Não foi possível ler uma página",
   "qiIssueSquidPdfUnavailable": "Não foi possível abrir o PDF, as suas páginas ficam em papel em branco",
   "qiIssueSquidTemplateUnavailable": "Não foi possível desenhar o modelo, as suas páginas ficam em papel em branco",
-  "qiIssueSquidSkipped": "{count, plural, one{1 elemento não suportado (caixa de texto, imagem) ignorado} other{{count} elementos não suportados (caixas de texto, imagens) ignorados}}",
+  "qiIssueSquidSkipped": "{count, plural, one{1 elemento não suportado (forma) ignorado} other{{count} elementos não suportados (formas) ignorados}}",
   "qiErrNoMarkdown": "Nenhum ficheiro Markdown (.md) na pasta escolhida",
   "qiErrNoNotionContent": "O zip não contém ficheiros .md nem .csv: use uma exportação do Notion «Markdown e CSV»",
   "qiErrNothingImportable": "Nada para importar",
