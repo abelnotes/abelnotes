@@ -3753,7 +3753,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
                       ],
                     ),
                   ),
-                for (final t in PaperType.values)
+                for (final t in PaperType.values.where(
+                    (t) => isPaperTypeAvailable(t, isScratch: live.isScratch)))
                   ListTile(
                     leading: Icon(
                       paper == t
@@ -3767,7 +3768,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
                     onTap: () =>
                         notifier.setPaperType(t, allPages: allPages),
                   ),
-                if (paper != PaperType.blank && !isPdf)
+                if (paper != PaperType.blank && !isPdf &&
+                    isPaperTypeAvailable(paper, isScratch: live.isScratch))
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                     child: Column(

@@ -1275,7 +1275,9 @@ class CanvasRenderEngine extends CustomPainter {
         _paintCornellBackground(canvas, bg.lineSpacing > 0 ? bg.lineSpacing : 25.0, linePaint);
         break;
       case 'isometric':
-        _paintIsometricBackground(canvas, bg.lineSpacing > 0 ? bg.lineSpacing : 30.0, linePaint);
+        _paintIsometricBackground(
+            canvas, Rect.fromLTWH(0, 0, pageData.width, pageData.height),
+            bg.lineSpacing > 0 ? bg.lineSpacing : 30.0, linePaint);
         break;
       case 'music':
         _paintMusicBackground(canvas, bg.lineSpacing > 0 ? bg.lineSpacing : 8.0, linePaint);
@@ -1362,8 +1364,63 @@ class CanvasRenderEngine extends CustomPainter {
               Offset(visible.left, y), Offset(visible.right, y), linePaint);
         }
         break;
+      case 'isometric':
+        _paintIsometricBackground(
+            canvas, visible, bg.lineSpacing > 0 ? bg.lineSpacing : 30.0,
+            linePaint);
+        break;
+      // Cornell and music staff are paged templates. Legacy sketches that
+      // contain them retain their data and show plain paper.
       // 'blank' (and anything unmapped) → just the paper fill.
     }
+  }
+
+  /// Equilateral triangles in page space: horizontal rows and two families
+  /// of diagonals at +/-60 degrees. All three meet at the same lattice
+  /// vertices. Use the page bounds for notebooks and the visible viewport
+  /// for sketches. The phase is anchored at the page origin, including
+  /// negative coordinates, and the pattern is clipped to those bounds.
+  void _paintIsometricBackground(
+      Canvas canvas, Rect visible, double spacing, Paint paint) {
+    if (!spacing.isFinite ||
+        spacing <= 0 ||
+        !_bgPatternScale.isFinite ||
+        spacing * _bgPatternScale < 3.0 ||
+        !visible.isFinite ||
+        visible.isEmpty) {
+      return;
+    }
+    final slope = sqrt(3.0);
+    final row = spacing * slope / 2;
+    final path = Path();
+    final firstRow = _snapDown(visible.top, row);
+    final rowCount = ((visible.bottom - firstRow) / row).ceil();
+    for (var i = 0; i <= rowCount; i++) {
+      final y = firstRow + i * row;
+      path.moveTo(visible.left, y);
+      path.lineTo(visible.right, y);
+    }
+
+    // y - m*x = k * 2*row, for each slope m. Use intercepts at the
+    // left edge so endpoints never depend on the nominal page dimensions.
+    for (final m in [slope, -slope]) {
+      final dy = m * visible.width;
+      final minY = visible.top - max(0.0, dy);
+      final maxY = visible.bottom - min(0.0, dy);
+      final phase = m * visible.left;
+      final step = 2 * row;
+      final first = _snapDown(minY - phase, step) + phase;
+      final count = ((maxY - first) / step).ceil();
+      for (var i = 0; i <= count; i++) {
+        final y = first + i * step;
+        path.moveTo(visible.left, y);
+        path.lineTo(visible.right, y + dy);
+      }
+    }
+    canvas.save();
+    canvas.clipRect(visible);
+    canvas.drawPath(path, paint);
+    canvas.restore();
   }
 
   /// Largest multiple of [step] that is <= [v] — snaps a tiling loop's start
@@ -1452,34 +1509,6 @@ class CanvasRenderEngine extends CustomPainter {
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
     canvas.drawLine(const Offset(0, 50), Offset(w, 50), titlePaint);
-  }
-
-  void _paintIsometricBackground(Canvas canvas, double spacing, Paint paint) {
-    final w = pageData.width;
-    final h = pageData.height;
-    final isoHeight = spacing * sqrt(3) / 2;
-
-    // Horizontal rows of triangles
-    for (double y = 0; y < h + isoHeight; y += isoHeight) {
-      // Horizontal line
-      canvas.drawLine(Offset(0, y), Offset(w, y), paint);
-    }
-    // Diagonal lines (/)
-    for (double x = -h; x < w + spacing; x += spacing) {
-      canvas.drawLine(
-        Offset(x, h),
-        Offset(x + h / tan(pi / 3), 0),
-        paint,
-      );
-    }
-    // Diagonal lines (\)
-    for (double x = 0; x < w + h; x += spacing) {
-      canvas.drawLine(
-        Offset(x, 0),
-        Offset(x - h / tan(pi / 3), h),
-        paint,
-      );
-    }
   }
 
   void _paintMusicBackground(Canvas canvas, double spacing, Paint paint) {

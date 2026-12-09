@@ -51,6 +51,11 @@ double eraserSizeToRadius(EraserSize size) {
 
 enum PaperType { blank, linedNarrow, linedWide, grid, dotted, cornell, isometric, music }
 
+/// Cornell and music staff are page templates, not infinite textures.
+/// Keep their enum values and serialization for existing documents.
+bool isPaperTypeAvailable(PaperType type, {required bool isScratch}) =>
+    !isScratch || (type != PaperType.cornell && type != PaperType.music);
+
 String paperTypeToString(PaperType type) {
   switch (type) {
     case PaperType.blank: return 'blank';
