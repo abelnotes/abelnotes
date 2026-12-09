@@ -1,13 +1,35 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:abelnotes/config/app_config.dart';
+import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
+import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
 import 'package:abelnotes/features/import/data/import_limits.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/import_service.dart';
+import 'package:abelnotes/features/import/data/onenote_importer.dart';
 import 'package:abelnotes/shared/models/ncnote_format.dart';
+
+class _FakePathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  _FakePathProvider(this.dir);
+  final String dir;
+  @override
+  Future<String?> getApplicationDocumentsPath() async => dir;
+  @override
+  Future<String?> getApplicationSupportPath() async => dir;
+  @override
+  Future<String?> getTemporaryPath() async => dir;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -114,5 +136,117 @@ void main() {
     final a = await ImportService.assembleDraft(draft(),
         resolvedTitle: 'X', isCancelled: () => true);
     expect(a, isNull);
+  });
+
+  group('importOneNote', () {
+    late Directory tmp;
+    late FileService fs;
+
+    setUpAll(() {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    });
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      tmp = await Directory.systemTemp.createTemp('import_service_test');
+      PathProviderPlatform.instance = _FakePathProvider(tmp.path);
+      fs = FileService();
+      await fs.init();
+    });
+
+    tearDown(() async {
+      try {
+        await tmp.delete(recursive: true);
+      } catch (_) {}
+    });
+
+    Map<String, dynamic> stored(String id, String name) =>
+        jsonDecode(File(p.join(fs.notebookStoreDir(id), name))
+            .readAsStringSync()) as Map<String, dynamic>;
+
+    OneNotePageDraft page({double? width, double? height}) => OneNotePageDraft(
+        title: null,
+        elements: const [],
+        assetRefs: const {},
+        width: width,
+        height: height);
+
+    test('pages keep their own size and the tags reach the metadata',
+        () async {
+      final report = await ImportService(fs).importOneNote(
+        OneNoteParsed(
+          title: 'Squid',
+          chapters: [
+            OneNoteChapter(title: 'Squid', pages: [
+              page(width: 200, height: 300),
+              page(width: 792, height: 612),
+            ]),
+          ],
+          assets: const {},
+          issues: const [],
+          tags: const ['Courses', 'Maths'],
+        ),
+        resolvedTitle: 'Squid',
+      );
+      final id = report!.notebookId;
+      final doc = DocumentStructure.fromJson(stored(id, AppConfig.documentFile));
+      expect(doc.pages.map((e) => (e.width, e.height)),
+          [(200.0, 300.0), (792.0, 612.0)]);
+      for (final e in doc.pages) {
+        final page = PageData.fromJson(
+            stored(id, p.join(AppConfig.pagesDir, e.fileName)));
+        expect((page.width, page.height), (e.width, e.height));
+        expect(page.layers.background.type, 'blank');
+      }
+      final meta = NotebookMetadata.fromJson(stored(id, AppConfig.metadataFile));
+      expect(meta.tags, ['Courses', 'Maths']);
+      expect(meta.paperType, 'blank');
+    });
+
+    test('pages without a size stay infinite canvas pages', () async {
+      final report = await ImportService(fs).importOneNote(
+        OneNoteParsed(
+          title: 'One',
+          chapters: [OneNoteChapter(title: 'S', pages: [page()])],
+          assets: const {},
+          issues: const [],
+        ),
+        resolvedTitle: 'One',
+      );
+      final id = report!.notebookId;
+      final doc = DocumentStructure.fromJson(stored(id, AppConfig.documentFile));
+      expect(doc.pages.single.width, AppConfig.scratchPageSize);
+      final meta = NotebookMetadata.fromJson(stored(id, AppConfig.metadataFile));
+      expect(meta.paperType, AppConfig.infinitePaperType);
+      expect(meta.tags, isEmpty);
+    });
+
+    test('pdf sources are stored with the notebook', () async {
+      final pdf = Uint8List.fromList('%PDF-1.7 synthetic'.codeUnits);
+      const index = PdfSourceIndex(
+          id: 'imp1', pdf: 'imp1.pdf', pages: {'a_p1.png': 0});
+      final report = await ImportService(fs).importOneNote(
+        OneNoteParsed(
+          title: 'Squid',
+          chapters: [
+            OneNoteChapter(title: 'Squid', pages: [page(width: 10, height: 10)])
+          ],
+          assets: const {},
+          issues: const [],
+          pdfSources: [(index: index, pdf: pdf)],
+        ),
+        resolvedTitle: 'Squid',
+      );
+      final store = PdfSourceStore(fs.notebookStoreDir(report!.notebookId));
+      final indexes = await store.loadIndexes();
+      expect(indexes.single.pages, {'a_p1.png': 0});
+      expect(await store.read('imp1.pdf'), pdf);
+      // Packed with the notebook, so the first upload carries them.
+      final zip = await fs.assembleZipFromLooseStore(report.notebookId);
+      final names = ZipDecoder().decodeBytes(zip!).files.map((f) => f.name);
+      expect(names, containsAll(['sources/imp1.pdf', 'sources/imp1.json']));
+      expect(await fs.listSnapshots(report.notebookId), isEmpty);
+    });
   });
 }
