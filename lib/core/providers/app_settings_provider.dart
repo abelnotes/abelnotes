@@ -104,6 +104,12 @@ class NotebookFolder {
 /// What a held pen side button does. The eraser end is always the eraser.
 enum PenButtonAction { lasso, eraser, none }
 
+/// What a two-finger double-tap does to the view. Off keeps the old behaviour.
+enum TwoFingerTapAction { off, fitPage, fitWidth }
+
+TwoFingerTapAction _twoFingerTap(Object? name) =>
+    TwoFingerTapAction.values.asNameMap()[name] ?? TwoFingerTapAction.off;
+
 /// What a pen gesture (double tap, swipe) does.
 enum PenGestureAction { eraser, previousTool, toolPanel, thicker, thinner, undo, redo, none }
 
@@ -215,6 +221,9 @@ class AppSettings {
   final GesturePen? gesturePen;
   final Map<PenGesture, PenGestureAction> penGestures;
 
+  /// What a two-finger double-tap does to the view (off by default).
+  final TwoFingerTapAction twoFingerTap;
+
   /// Module ids the user switched off in Settings → Modules.
   final Set<String> disabledModules;
 
@@ -273,6 +282,7 @@ class AppSettings {
     this.penUpperButton = PenButtonAction.eraser,
     this.gesturePen,
     this.penGestures = defaultPenGestureActions,
+    this.twoFingerTap = TwoFingerTapAction.off,
     this.disabledModules = const {},
     this.lastTool,
     this.syncBackend,
@@ -327,6 +337,7 @@ class AppSettings {
     PenButtonAction? penUpperButton,
     GesturePen? gesturePen,
     Map<PenGesture, PenGestureAction>? penGestures,
+    TwoFingerTapAction? twoFingerTap,
     Set<String>? disabledModules,
     String? lastTool,
     String? syncBackend,
@@ -370,6 +381,7 @@ class AppSettings {
         penUpperButton: penUpperButton ?? this.penUpperButton,
         gesturePen: gesturePen ?? this.gesturePen,
         penGestures: penGestures ?? this.penGestures,
+        twoFingerTap: twoFingerTap ?? this.twoFingerTap,
         disabledModules: disabledModules ?? this.disabledModules,
         lastTool: lastTool ?? this.lastTool,
         syncBackend:
@@ -494,6 +506,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
             _penButton(map['pen_button_upper'], PenButtonAction.eraser),
         gesturePen: GesturePen.from(map['gesture_pen']),
         penGestures: _penGestures(map['pen_gestures']),
+        twoFingerTap: _twoFingerTap(map['two_finger_tap']),
         disabledModules: {
           for (final id in map['modules_disabled'] as List? ?? const [])
             if (id is String) id,
@@ -550,6 +563,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         'pen_gestures': {
           for (final e in state.penGestures.entries) e.key.name: e.value.name,
         },
+        'two_finger_tap': state.twoFingerTap.name,
         'modules_disabled': state.disabledModules.toList(),
         if (state.lastTool != null) 'last_tool': state.lastTool,
         if (state.syncBackend != null) 'sync_backend': state.syncBackend,
@@ -656,6 +670,11 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
   void noteGesturePen(GesturePen pen) {
     if (state.gesturePen == pen) return;
     state = state.copyWith(gesturePen: pen);
+    _persist();
+  }
+
+  void setTwoFingerTap(TwoFingerTapAction action) {
+    state = state.copyWith(twoFingerTap: action);
     _persist();
   }
 
