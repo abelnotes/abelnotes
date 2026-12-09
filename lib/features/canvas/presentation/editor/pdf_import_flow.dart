@@ -1,9 +1,7 @@
 // PDF import of the editor: password prompt, page-range choice, rasterising
 // and text-layer extraction, taking the context, ref and callbacks explicitly.
 
-import 'dart:async';
 import 'package:uuid/uuid.dart';
-import 'dart:ui' as ui;
 import 'package:pdfrx/pdfrx.dart' as pdfrx;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -11,7 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
-import 'package:abelnotes/features/canvas/data/pdf_source_renderer.dart' show pdfSourceBytes;
+import 'package:abelnotes/features/canvas/data/pdf_source_renderer.dart'
+    show pdfImageToPng, pdfSourceBytes;
 import 'package:abelnotes/features/canvas/data/pdf_sources.dart' show PdfSourceIndex;
 import 'package:abelnotes/features/canvas/presentation/pdf_sharpener.dart';
 import 'package:abelnotes/features/canvas/data/pdf_import_support.dart';
@@ -150,7 +149,7 @@ class PdfImportFlow {
         if (pdfImg == null) continue;
         // Encode to PNG (lossless, matches the prior import output). The native
         // BGRA buffer + ui.Image are freed before the next page is rendered.
-        final assetBytes = await _pdfImageToPng(pdfImg);
+        final assetBytes = await pdfImageToPng(pdfImg);
         pdfImg.dispose();
         if (!context.mounted) return;
         if (assetBytes == null) continue;
@@ -295,28 +294,6 @@ class PdfImportFlow {
       await reloadPdfSources();
     } catch (e) {
       debugPrint('[Canvas] keeping the source PDF failed: $e');
-    }
-  }
-
-  /// Encode a pdfrx-rendered page (BGRA8888) to PNG bytes. Returns null on
-  /// failure. The intermediate ui.Image is disposed before returning.
-  Future<Uint8List?> _pdfImageToPng(pdfrx.PdfImage img) async {
-    try {
-      final completer = Completer<ui.Image>();
-      ui.decodeImageFromPixels(
-        img.pixels,
-        img.width,
-        img.height,
-        ui.PixelFormat.bgra8888,
-        completer.complete,
-      );
-      final uiImage = await completer.future;
-      final data = await uiImage.toByteData(format: ui.ImageByteFormat.png);
-      uiImage.dispose();
-      return data?.buffer.asUint8List();
-    } catch (e) {
-      debugPrint('[Canvas] PDF page → PNG encode failed: $e');
-      return null;
     }
   }
 }

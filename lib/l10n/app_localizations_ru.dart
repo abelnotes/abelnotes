@@ -2824,6 +2824,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Заметка .sdocx (в Samsung Notes: «Сохранить как файл»)';
 
   @override
+  String get importSourceSquid => 'Файлы Squid Notes';
+
+  @override
+  String get importSourceSquidHint =>
+      'Заметки .squidnote, можно выбрать несколько сразу; добавьте notes.manifest, чтобы сохранить папки как теги';
+
+  @override
   String get libImportInviteTitle => 'Заметки в другом приложении?';
 
   @override
@@ -3054,6 +3061,30 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get qiIssueSquidPageUnreadable => 'Не удалось прочитать страницу';
+
+  @override
+  String get qiIssueSquidPdfUnavailable =>
+      'Не удалось открыть PDF, его страницы остаются на чистой бумаге';
+
+  @override
+  String get qiIssueSquidTemplateUnavailable =>
+      'Не удалось нарисовать шаблон, его страницы остаются на чистой бумаге';
+
+  @override
+  String qiIssueSquidSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Пропущено неподдерживаемых элементов (фигуры): $count',
+      many: 'Пропущено $count неподдерживаемых элементов (фигуры)',
+      few: 'Пропущены $count неподдерживаемых элемента (фигуры)',
+      one: 'Пропущен $count неподдерживаемый элемент (фигура)',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get qiErrNoMarkdown => 'В выбранной папке нет файлов Markdown (.md)';
 
   @override
@@ -3278,6 +3309,27 @@ class AppLocalizationsRu extends AppLocalizations {
       one: 'Импортирован $count блокнот',
     );
     return '$_temp0';
+  }
+
+  @override
+  String libImportBatchSummary(int imported, int failed) {
+    String _temp0 = intl.Intl.pluralLogic(
+      imported,
+      locale: localeName,
+      other: 'Импортировано блокнотов: $imported',
+      many: 'Импортировано $imported блокнотов',
+      few: 'Импортированы $imported блокнота',
+      one: 'Импортирован $imported блокнот',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      failed,
+      locale: localeName,
+      other: 'файлов с ошибкой: $failed',
+      many: '$failed файлов с ошибкой',
+      few: '$failed файла с ошибкой',
+      one: '$failed файл с ошибкой',
+    );
+    return '$_temp0, $_temp1';
   }
 
   @override

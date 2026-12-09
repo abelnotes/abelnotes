@@ -2668,6 +2668,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get importSourceSamsungHint => '.sdocx メモ（Samsung Notes：ファイルとして保存）';
 
   @override
+  String get importSourceSquid => 'Squid Notes ファイル';
+
+  @override
+  String get importSourceSquidHint =>
+      '.squidnote ノート（複数選択可）。notes.manifest も選ぶとフォルダがタグとして残ります';
+
+  @override
   String get libImportInviteTitle => 'ほかのアプリにノートがありますか？';
 
   @override
@@ -2882,6 +2889,26 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get qiIssueSquidPageUnreadable => 'ページを読み取れませんでした';
+
+  @override
+  String get qiIssueSquidPdfUnavailable => 'PDF を開けませんでした。ページは白紙のまま残ります';
+
+  @override
+  String get qiIssueSquidTemplateUnavailable =>
+      'テンプレートを描画できませんでした。ページは白紙のまま残ります';
+
+  @override
+  String qiIssueSquidSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '未対応の要素（図形）$count個をスキップしました',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get qiErrNoMarkdown => '選択したフォルダに Markdown (.md) ファイルがありません';
 
   @override
@@ -3078,6 +3105,21 @@ class AppLocalizationsJa extends AppLocalizations {
       other: '$count件のノートブックをインポートしました',
     );
     return '$_temp0';
+  }
+
+  @override
+  String libImportBatchSummary(int imported, int failed) {
+    String _temp0 = intl.Intl.pluralLogic(
+      imported,
+      locale: localeName,
+      other: '$imported件のノートブックをインポート',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      failed,
+      locale: localeName,
+      other: '$failed件のファイルが失敗',
+    );
+    return '$_temp0、$_temp1';
   }
 
   @override

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:ui' as ui;
 
@@ -94,5 +95,27 @@ Future<Uint8List> pdfSourceBytes(PdfDocument doc, List<int> pageIndexes) async {
     return await copy.encodePdf(removeSecurity: true);
   } finally {
     await copy.dispose();
+  }
+}
+
+/// Encodes a pdfrx-rendered page (BGRA8888) to PNG bytes. Returns null on
+/// failure. The intermediate ui.Image is disposed before returning.
+Future<Uint8List?> pdfImageToPng(PdfImage img) async {
+  try {
+    final completer = Completer<ui.Image>();
+    ui.decodeImageFromPixels(
+      img.pixels,
+      img.width,
+      img.height,
+      ui.PixelFormat.bgra8888,
+      completer.complete,
+    );
+    final uiImage = await completer.future;
+    final data = await uiImage.toByteData(format: ui.ImageByteFormat.png);
+    uiImage.dispose();
+    return data?.buffer.asUint8List();
+  } catch (e) {
+    debugPrint('[Canvas] PDF page → PNG encode failed: $e');
+    return null;
   }
 }

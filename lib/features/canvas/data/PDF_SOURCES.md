@@ -3,7 +3,8 @@
 An imported PDF page is stored as a PNG (150 DPI, less for long PDFs), so
 zooming in enlarges the bitmap. Since 0.37.10 the import also keeps the PDF,
 and once a pinch or pan settles the visible part is rendered again from it,
-in tiles, at the density the screen needs.
+in tiles, at the density the screen needs. The Squid Notes import writes
+`sources/` the same way for its PDF backgrounds.
 
 ## Storage
 

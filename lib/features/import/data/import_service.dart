@@ -4,11 +4,13 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/pending_root_uploads.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
+import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
 import 'package:abelnotes/features/import/data/block_paginator.dart';
 import 'package:abelnotes/features/import/data/import_limits.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/onenote_importer.dart';
 import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:uuid/uuid.dart';
 
 /// Registration back-end shared by every notebook importer (.ncnote archives
@@ -32,13 +34,15 @@ class ImportService {
   /// Zip-encodes the notebook off the UI thread, writes it to local storage
   /// and registers the library row with `syncStatus: 'modified'` so the next
   /// background sync uploads it. [metadata] must already carry its final
-  /// id/title. Returns the package size in bytes.
+  /// id/title. [pdfSources] are stored next to it (see PDF_SOURCES.md).
+  /// Returns the package size in bytes.
   Future<int> registerNotebook({
     required NotebookMetadata metadata,
     required DocumentStructure document,
     required Map<String, PageData> pages,
     Map<String, Uint8List>? assets,
     List<Map<String, dynamic>>? symbolLibraries,
+    List<({PdfSourceIndex index, Uint8List pdf})> pdfSources = const [],
   }) async {
     final bytes = await SyncService.buildPackageBytesIsolated(
       metadata: metadata,
@@ -51,6 +55,19 @@ class ImportService {
     );
 
     await fileService.saveNotebookFile(metadata.id, bytes);
+    // After the store exists (an earlier write would be snapshotted as a
+    // notebook) and before the row turns 'modified', so the first upload
+    // packs them. Best effort: without its source a page keeps its PNG.
+    if (pdfSources.isNotEmpty) {
+      final store = PdfSourceStore(fileService.notebookStoreDir(metadata.id));
+      for (final s in pdfSources) {
+        try {
+          await store.save(s.index, s.pdf);
+        } catch (e) {
+          debugPrint('[Import] keeping source PDF ${s.index.id} failed: $e');
+        }
+      }
+    }
     await fileService.upsertNotebookMeta(
       id: metadata.id,
       title: metadata.title,
@@ -121,9 +138,11 @@ class ImportService {
     final pageEntries = <PageEntry>[];
     final pages = <String, PageData>{};
     var pageNumber = 1;
-    final paged = parsed.pageWidth != null && parsed.pageHeight != null;
-    final w = parsed.pageWidth ?? AppConfig.scratchPageSize;
-    final h = parsed.pageHeight ?? AppConfig.scratchPageSize;
+    final drafts = [for (final ch in parsed.chapters) ...ch.pages];
+    // Fixed pages either notebook-wide (Samsung) or each its own (Squid).
+    final paged = (parsed.pageWidth != null && parsed.pageHeight != null) ||
+        (drafts.isNotEmpty &&
+            drafts.every((d) => d.width != null && d.height != null));
 
     for (final ch in parsed.chapters) {
       final chapterId = uuid.v4();
@@ -131,6 +150,9 @@ class ImportService {
       for (final draft in ch.pages) {
         final pageId = uuid.v4();
         final fileName = 'page_${pageNumber.toString().padLeft(3, '0')}.json';
+        final w = draft.width ?? parsed.pageWidth ?? AppConfig.scratchPageSize;
+        final h =
+            draft.height ?? parsed.pageHeight ?? AppConfig.scratchPageSize;
         pageIds.add(pageId);
         pageEntries.add(PageEntry(
           pageId: pageId,
@@ -176,6 +198,7 @@ class ImportService {
       modifiedAt: now,
       paperType: paged ? 'blank' : AppConfig.infinitePaperType,
       pageCount: pages.length,
+      tags: parsed.tags,
       chapters: chapters,
     );
     final document =
@@ -188,6 +211,7 @@ class ImportService {
       document: document,
       pages: pages,
       assets: assets,
+      pdfSources: parsed.pdfSources,
     );
     onProgress?.call(const ImportProgress(phase: ImportPhase.done));
 

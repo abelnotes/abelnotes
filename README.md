@@ -32,7 +32,7 @@ Lasso a handwritten formula and it becomes editable LaTeX. Lasso a hand-drawn ci
 Sync through your own Nextcloud or any WebDAV server, or your own Google Drive. Never through a cloud we run. Windows, Linux, Android and the web today, offline-first, with real merging when two devices edit the same page.
 
 **3. Bring your notes with you.**
-Import OneNote sections, Samsung Notes files, Notion exports, Obsidian vaults and PDFs. On a fresh install the library offers it in one tap.
+Import OneNote sections, Samsung Notes and Squid Notes files, Notion exports, Obsidian vaults and PDFs. On a fresh install the library offers it in one tap.
 
 **4. Draw it once, reuse it everywhere.**
 Freehand lines, circles and arrows straighten into clean shapes, and anything you draw can be saved as a symbol and dropped onto any page.
@@ -69,6 +69,7 @@ And it is **open source (AGPL-3.0)**: read exactly how your notes are handled, b
 **Import**
 - **OneNote** sections and notebooks (desktop)
 - **Samsung Notes** files (.sdocx): handwriting with its colours, typed text and pictures (text positions approximate)
+- **Squid Notes** files (.squidnote): handwriting, text boxes, images, ellipses, PDF and template backgrounds; folders from `notes.manifest` become tags
 - **Notion** exports and **Obsidian** vaults (Markdown) *(implemented, not yet tested against real exports)*
 - **PDF** with rasterized pages *and* selectable embedded text, annotated with the normal tools
 - Drop files on the library (desktop) or open them with AbelNotes (Android)

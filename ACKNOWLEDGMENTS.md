@@ -34,6 +34,7 @@ available, as it does here).
 | flutter_math_fork | Apache-2.0 (bundled KaTeX fonts: MIT, © Khan Academy) |
 | flutter_riverpod / riverpod_annotation | MIT |
 | flutter_secure_storage | BSD-3-Clause |
+| flutter_svg | MIT |
 | freezed_annotation | MIT |
 | http | BSD-3-Clause |
 | image | MIT |

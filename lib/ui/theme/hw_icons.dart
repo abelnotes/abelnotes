@@ -500,8 +500,9 @@ class _HwIconPainter extends CustomPainter {
         p('M6.5 7h5');
         p('M6.5 10.5h5');
         break;
-      // Samsung Notes file: a page with a handwritten line on it.
+      // Samsung Notes and Squid files: a page with a handwritten line on it.
       case 'src-samsung':
+      case 'src-squid':
         canvas.drawRRect(
             RRect.fromLTRBR(4, 3, 16, 17, const Radius.circular(1.5)), stroke);
         p('M6.5 11c1-2 2-2 2.5 0s1.5 2 2.5 0 1.8-1.8 2.2 0');

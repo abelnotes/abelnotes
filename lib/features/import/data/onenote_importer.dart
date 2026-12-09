@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/config/japanese_font.dart';
+import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
 import 'package:abelnotes/features/canvas/data/text_paragraph_factory.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/onenote_ffi.dart'
@@ -29,6 +30,13 @@ class OneNoteParsed {
   final double? pageWidth;
   final double? pageHeight;
 
+  /// Library tags of the new notebook.
+  final List<String> tags;
+
+  /// Source PDFs of image assets (see PDF_SOURCES.md), stored with the
+  /// notebook so those pages re-render sharp when zoomed.
+  final List<({PdfSourceIndex index, Uint8List pdf})> pdfSources;
+
   const OneNoteParsed({
     required this.title,
     required this.chapters,
@@ -36,6 +44,8 @@ class OneNoteParsed {
     required this.issues,
     this.pageWidth,
     this.pageHeight,
+    this.tags = const [],
+    this.pdfSources = const [],
   });
 }
 
@@ -51,10 +61,16 @@ class OneNotePageDraft {
   final List<ContentElement> elements;
   final Set<String> assetRefs;
 
+  /// This page's fixed size in points (Squid Notes); null = the notebook's.
+  final double? width;
+  final double? height;
+
   const OneNotePageDraft({
     required this.title,
     required this.elements,
     required this.assetRefs,
+    this.width,
+    this.height,
   });
 }
 
