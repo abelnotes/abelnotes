@@ -1,4 +1,5 @@
-// "Fit whole page" puts the entire page in view, centred, from any zoom.
+// "Fit whole page" puts the entire page in view, centred, from any zoom, and
+// the dock's zoom level is the screen scale of the page.
 
 import 'dart:math';
 import 'dart:ui' show Offset;
@@ -25,5 +26,16 @@ void main() {
     final fit = min(vp.width / page.width, vp.height / page.height);
     expect(page.width * fit, lessThanOrEqualTo(vp.width + 1e-6));
     expect(page.height * fit, lessThanOrEqualTo(vp.height + 1e-6));
+  });
+
+  testEditor('displayScale is the page-to-screen scale', (h) async {
+    final n = h.notifier;
+    final vp = n.viewportSize!;
+    final page = h.state.currentPage!;
+    final fit = min(vp.width / page.width, vp.height / page.height);
+    n.fitWholePage();
+    expect(n.displayScale(), closeTo(fit, 1e-9));
+    n.zoomBy(1.25);
+    expect(n.displayScale(), closeTo(fit * 1.25, 1e-9));
   });
 }
