@@ -4618,4 +4618,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get supportThanks => 'Спасибо, что поддерживаете AbelNotes!';
+
+  @override
+  String get setTwoFingerTap => 'Двойное касание двумя пальцами';
+
+  @override
+  String get setTwoFingerTapSub =>
+      'Коснитесь дважды двумя пальцами, чтобы изменить вид. Одиночное касание двумя пальцами отменяет действие после короткой паузы.';
+
+  @override
+  String get setTwoFingerFit => 'Страница целиком';
+
+  @override
+  String get setTwoFingerWidth => 'По ширине страницы';
 }

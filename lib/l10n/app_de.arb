@@ -1225,5 +1225,9 @@
   "supportFactNoAds": "Keine Werbung",
   "supportNudgeBody": "Kostenlos, und das bleibt so. Ein unabhängiges Projekt, in der Freizeit entwickelt: ein kleiner Beitrag hält es am Laufen und hilft, es aufs iPad zu bringen.",
   "supportAboutBody": "Kostenlos, und das bleibt so. Ein unabhängiges Projekt, in der Freizeit entwickelt: ein kleiner Beitrag hält es am Laufen.",
-  "supportThanks": "Danke, dass du AbelNotes unterstützt!"
+  "supportThanks": "Danke, dass du AbelNotes unterstützt!",
+  "setTwoFingerTap": "Doppeltipp mit zwei Fingern",
+  "setTwoFingerTapSub": "Mit zwei Fingern zweimal tippen, um die Ansicht zu ändern. Ein einzelnes Tippen mit zwei Fingern macht dann nach kurzer Pause rückgängig.",
+  "setTwoFingerFit": "Ganze Seite",
+  "setTwoFingerWidth": "Seitenbreite"
 }

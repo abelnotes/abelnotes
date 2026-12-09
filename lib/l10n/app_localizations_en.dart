@@ -4455,4 +4455,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get supportThanks => 'Thank you for supporting AbelNotes!';
+
+  @override
+  String get setTwoFingerTap => 'Two-finger double-tap';
+
+  @override
+  String get setTwoFingerTapSub =>
+      'Tap twice with two fingers to change the view. A single two-finger tap then undoes after a short pause.';
+
+  @override
+  String get setTwoFingerFit => 'Fit page';
+
+  @override
+  String get setTwoFingerWidth => 'Page width';
 }

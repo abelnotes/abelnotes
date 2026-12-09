@@ -1225,5 +1225,9 @@
   "supportFactNoAds": "広告なし",
   "supportNudgeBody": "無料で、これからも無料です。空き時間に開発している独立したプロジェクトです。少しのご支援が開発の継続と iPad 版の実現につながります。",
   "supportAboutBody": "無料で、これからも無料です。空き時間に開発している独立したプロジェクトです。少しのご支援が開発の継続につながります。",
-  "supportThanks": "AbelNotes を支援いただきありがとうございます！"
+  "supportThanks": "AbelNotes を支援いただきありがとうございます！",
+  "setTwoFingerTap": "2本指ダブルタップ",
+  "setTwoFingerTapSub": "2本指で2回タップして表示を切り替えます。2本指の1回タップは、短い間のあとに元に戻します。",
+  "setTwoFingerFit": "ページ全体",
+  "setTwoFingerWidth": "ページ幅"
 }

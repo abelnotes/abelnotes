@@ -4496,4 +4496,17 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get supportThanks => 'Merci de soutenir AbelNotes !';
+
+  @override
+  String get setTwoFingerTap => 'Double toucher à deux doigts';
+
+  @override
+  String get setTwoFingerTapSub =>
+      'Touchez deux fois avec deux doigts pour changer la vue. Un seul toucher à deux doigts annule alors après une courte pause.';
+
+  @override
+  String get setTwoFingerFit => 'Page entière';
+
+  @override
+  String get setTwoFingerWidth => 'Largeur de page';
 }

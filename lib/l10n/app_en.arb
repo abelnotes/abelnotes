@@ -1229,5 +1229,9 @@
   "@supportAboutBody": {},
   "supportThanks": "Thank you for supporting AbelNotes!",
   "@supportThanks": {},
-  "@supportUseServers": {}
+  "@supportUseServers": {},
+  "setTwoFingerTap": "Two-finger double-tap",
+  "setTwoFingerTapSub": "Tap twice with two fingers to change the view. A single two-finger tap then undoes after a short pause.",
+  "setTwoFingerFit": "Fit page",
+  "setTwoFingerWidth": "Page width"
 }

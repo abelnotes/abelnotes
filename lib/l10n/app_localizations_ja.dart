@@ -4326,4 +4326,17 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get supportThanks => 'AbelNotes を支援いただきありがとうございます！';
+
+  @override
+  String get setTwoFingerTap => '2本指ダブルタップ';
+
+  @override
+  String get setTwoFingerTapSub =>
+      '2本指で2回タップして表示を切り替えます。2本指の1回タップは、短い間のあとに元に戻します。';
+
+  @override
+  String get setTwoFingerFit => 'ページ全体';
+
+  @override
+  String get setTwoFingerWidth => 'ページ幅';
 }

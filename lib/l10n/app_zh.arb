@@ -1190,5 +1190,9 @@
   "supportFactNoAds": "无广告",
   "supportNudgeBody": "免费，并将一直免费。这是一个利用业余时间开发的独立项目：一点支持就能让它继续下去，并帮助它登上 iPad。",
   "supportAboutBody": "免费，并将一直免费。这是一个利用业余时间开发的独立项目：一点支持就能让它继续下去。",
-  "supportThanks": "感谢你支持 AbelNotes！"
+  "supportThanks": "感谢你支持 AbelNotes！",
+  "setTwoFingerTap": "双指双击",
+  "setTwoFingerTapSub": "用两根手指点按两次可切换视图。双指单击将在短暂停顿后撤销。",
+  "setTwoFingerFit": "整页",
+  "setTwoFingerWidth": "页面宽度"
 }
