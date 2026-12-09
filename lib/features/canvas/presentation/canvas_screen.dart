@@ -619,10 +619,38 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       ValueNotifier((icon: 'undo', label: '', visible: false));
   Timer? _tapFlashTimer;
 
+  /// A two-finger tap held back to see if a second follows. Only while the
+  /// two-finger double-tap has an action: the first tap then waits instead of
+  /// undoing, so a double-tap never undoes twice.
+  Timer? _pendingTwoFingerTap;
+  static const _doubleTapGap = Duration(milliseconds: 400);
+
   void _onFingerTap(int fingers) {
-    if (!mounted || !ref.read(appSettingsProvider).tapUndo) return;
+    if (!mounted) return;
+    final settings = ref.read(appSettingsProvider);
     final notif = ref.read(canvasProvider.notifier);
     if (notif.pagesLoading.value || notif.isPreview) return;
+    if (fingers == 2 && settings.twoFingerTap != TwoFingerTapAction.off) {
+      if (_pendingTwoFingerTap != null) {
+        _pendingTwoFingerTap!.cancel();
+        _pendingTwoFingerTap = null;
+        settings.twoFingerTap == TwoFingerTapAction.fitPage
+            ? notif.fitWholePage()
+            : notif.resetZoom();
+        HapticFeedback.selectionClick();
+      } else {
+        _pendingTwoFingerTap = Timer(_doubleTapGap, () {
+          _pendingTwoFingerTap = null;
+          if (mounted) _undoFromTap(2);
+        });
+      }
+      return;
+    }
+    _undoFromTap(fingers);
+  }
+
+  void _undoFromTap(int fingers) {
+    if (!ref.read(appSettingsProvider).tapUndo) return;
     if (_undoWithFlash(redo: fingers != 2)) HapticFeedback.selectionClick();
   }
 
@@ -1019,6 +1047,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     _pendingFindSub?.close();
     _pendingFindNotebookSub?.close();
     _contentSub?.close();
+    _pendingTwoFingerTap?.cancel();
     _fingerTaps.dispose();
     _ocr.dispose();
     _focusNode.dispose();
