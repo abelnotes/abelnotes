@@ -664,6 +664,8 @@ class _InputSection extends ConsumerWidget {
     final fillShapes =
         ref.watch(appSettingsProvider.select((s) => s.fillRecognizedShapes));
     final tapUndo = ref.watch(appSettingsProvider.select((s) => s.tapUndo));
+    final zoomControls =
+        ref.watch(appSettingsProvider.select((s) => s.zoomControls));
     final penLower =
         ref.watch(appSettingsProvider.select((s) => s.penLowerButton));
     final penUpper =
@@ -743,6 +745,13 @@ class _InputSection extends ConsumerWidget {
                 value: tapUndo,
                 onChanged: (v) =>
                     ref.read(appSettingsProvider.notifier).setTapUndo(v))),
+        _Row(
+            title: l10n.setZoomControls,
+            sub: l10n.setZoomControlsSub,
+            control: HwSwitch(
+                value: zoomControls,
+                onChanged: (v) =>
+                    ref.read(appSettingsProvider.notifier).setZoomControls(v))),
         if (penHasButtons) ...[
           _Row(
               title: l10n.setPenButton,
