@@ -43,7 +43,7 @@ void main() {
                 spans: [TextSpanData(text: 'ciao', bold: true)],
                 plain: 'ciao',
                 kind: BlockKind.heading1),
-            const ImageBlock(assetKey: 'k_a.png', pxW: 10, pxH: 10),
+            ImageBlock(assetKey: 'k_a.png', pxW: 10, pxH: 10),
           ]),
           const ImportedChapterDraft(title: 'Cap 2 (vuoto)', blocks: []),
         ],
@@ -72,8 +72,8 @@ void main() {
           assets: const {},
         ),
         resolvedTitle: 'V');
-    final issue = a!.issues
-        .firstWhere((i) => i.code == ImportIssueCode.pagesTruncated);
+    final issue =
+        a!.issues.firstWhere((i) => i.code == ImportIssueCode.pagesTruncated);
     expect(issue.source, 'Huge.md');
   });
 
@@ -107,8 +107,8 @@ void main() {
 
   test('package round-trip: buildPackageBytes → valid zip, pages parse back',
       () async {
-    final a = await ImportService.assembleDraft(draft(),
-        resolvedTitle: 'Vault');
+    final a =
+        await ImportService.assembleDraft(draft(), resolvedTitle: 'Vault');
     final bytes = SyncService.buildPackageBytes(
       metadata: a!.metadata,
       document: a.document,
@@ -123,8 +123,8 @@ void main() {
     var parsedPages = 0;
     for (final f in zip.files) {
       if (!f.name.startsWith('pages/')) continue;
-      final pd = PageData.fromJson(
-          jsonDecode(utf8.decode(f.content as List<int>)));
+      final pd =
+          PageData.fromJson(jsonDecode(utf8.decode(f.content as List<int>)));
       expect(pd.width, 595.0);
       parsedPages++;
     }
@@ -161,9 +161,9 @@ void main() {
       } catch (_) {}
     });
 
-    Map<String, dynamic> stored(String id, String name) =>
-        jsonDecode(File(p.join(fs.notebookStoreDir(id), name))
-            .readAsStringSync()) as Map<String, dynamic>;
+    Map<String, dynamic> stored(String id, String name) => jsonDecode(
+            File(p.join(fs.notebookStoreDir(id), name)).readAsStringSync())
+        as Map<String, dynamic>;
 
     OneNotePageDraft page({double? width, double? height}) => OneNotePageDraft(
         title: null,
@@ -172,8 +172,7 @@ void main() {
         width: width,
         height: height);
 
-    test('pages keep their own size and the tags reach the metadata',
-        () async {
+    test('pages keep their own size and the tags reach the metadata', () async {
       final report = await ImportService(fs).importOneNote(
         OneNoteParsed(
           title: 'Squid',
@@ -190,7 +189,8 @@ void main() {
         resolvedTitle: 'Squid',
       );
       final id = report!.notebookId;
-      final doc = DocumentStructure.fromJson(stored(id, AppConfig.documentFile));
+      final doc =
+          DocumentStructure.fromJson(stored(id, AppConfig.documentFile));
       expect(doc.pages.map((e) => (e.width, e.height)),
           [(200.0, 300.0), (792.0, 612.0)]);
       for (final e in doc.pages) {
@@ -199,7 +199,8 @@ void main() {
         expect((page.width, page.height), (e.width, e.height));
         expect(page.layers.background.type, 'blank');
       }
-      final meta = NotebookMetadata.fromJson(stored(id, AppConfig.metadataFile));
+      final meta =
+          NotebookMetadata.fromJson(stored(id, AppConfig.metadataFile));
       expect(meta.tags, ['Courses', 'Maths']);
       expect(meta.paperType, 'blank');
     });
@@ -208,24 +209,28 @@ void main() {
       final report = await ImportService(fs).importOneNote(
         OneNoteParsed(
           title: 'One',
-          chapters: [OneNoteChapter(title: 'S', pages: [page()])],
+          chapters: [
+            OneNoteChapter(title: 'S', pages: [page()])
+          ],
           assets: const {},
           issues: const [],
         ),
         resolvedTitle: 'One',
       );
       final id = report!.notebookId;
-      final doc = DocumentStructure.fromJson(stored(id, AppConfig.documentFile));
+      final doc =
+          DocumentStructure.fromJson(stored(id, AppConfig.documentFile));
       expect(doc.pages.single.width, AppConfig.scratchPageSize);
-      final meta = NotebookMetadata.fromJson(stored(id, AppConfig.metadataFile));
+      final meta =
+          NotebookMetadata.fromJson(stored(id, AppConfig.metadataFile));
       expect(meta.paperType, AppConfig.infinitePaperType);
       expect(meta.tags, isEmpty);
     });
 
     test('pdf sources are stored with the notebook', () async {
       final pdf = Uint8List.fromList('%PDF-1.7 synthetic'.codeUnits);
-      const index = PdfSourceIndex(
-          id: 'imp1', pdf: 'imp1.pdf', pages: {'a_p1.png': 0});
+      const index =
+          PdfSourceIndex(id: 'imp1', pdf: 'imp1.pdf', pages: {'a_p1.png': 0});
       final report = await ImportService(fs).importOneNote(
         OneNoteParsed(
           title: 'Squid',

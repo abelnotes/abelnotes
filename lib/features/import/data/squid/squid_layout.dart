@@ -117,7 +117,8 @@ ContentElement? squidStrokeElement(SquidStroke s, SquidLayout l,
   if (points.isEmpty) return null;
   final width = s.widthCm * kPtPerCm * l.scale;
   final alpha = (s.colorArgb >>> 24) & 0xFF;
-  final highlighter = alpha < 255;
+  // The stroke kind decides; files without it fall back to translucency.
+  final highlighter = s.type != null ? s.type == 3 : alpha < 255;
   return ContentElement.stroke(
     id: _uuid.v4(),
     zIndex: zIndex,

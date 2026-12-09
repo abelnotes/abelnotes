@@ -13,10 +13,13 @@ class SquidPoint {
 }
 
 class SquidStroke {
-  const SquidStroke(this.colorArgb, this.widthCm, this.points);
+  const SquidStroke(this.colorArgb, this.widthCm, this.points, {this.type});
   final int colorArgb;
   final double widthCm;
   final List<SquidPoint> points;
+
+  /// Squid's stroke kind (field 6): 3 = highlighter; null when absent.
+  final int? type;
 }
 
 /// A box in page coordinates (cm), stored as left, right, top, bottom.
@@ -275,6 +278,7 @@ SquidStroke? _decodeStroke(Uint8List data) {
   var color = 0xFF000000;
   var widthCm = 0.0;
   double? x, y;
+  int? type;
   final offsets = <(double, double, double)>[];
   for (final f in _readFields(data)) {
     switch (f.number) {
@@ -295,6 +299,8 @@ SquidStroke? _decodeStroke(Uint8List data) {
           if (c.number == 3) p = c.float;
         }
         offsets.add((ox, oy, p));
+      case 6:
+        type = f.value;
     }
   }
   if (x == null || y == null) return null;
@@ -304,7 +310,7 @@ SquidStroke? _decodeStroke(Uint8List data) {
     if (offsets.isEmpty) SquidPoint(x, y, 1.0),
     for (final d in offsets) SquidPoint(x + d.$1, y + d.$2, d.$3),
   ];
-  return SquidStroke(color, widthCm, points);
+  return SquidStroke(color, widthCm, points, type: type);
 }
 
 /// One decoded protobuf field. [value] holds a varint or the raw bits of a

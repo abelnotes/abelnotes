@@ -26,9 +26,10 @@ SquidPage page({
     );
 
 SquidStroke stroke(List<(double, double)> pts,
-        {int color = 0xFF000000, double width = 0.05}) =>
+        {int color = 0xFF000000, double width = 0.05, int? type}) =>
     SquidStroke(
-        color, width, [for (final p in pts) SquidPoint(p.$1, p.$2, 0.7)]);
+        color, width, [for (final p in pts) SquidPoint(p.$1, p.$2, 0.7)],
+        type: type);
 
 StrokeData dataOf(ContentElement? e) => (e! as dynamic).data as StrokeData;
 
@@ -83,7 +84,7 @@ void main() {
   });
 
   test('pressure is clamped to 0..1 and non-finite becomes 1', () {
-    final st = SquidStroke(0xFF000000, 0.05, [
+    const st = SquidStroke(0xFF000000, 0.05, [
       SquidPoint(1, 1, 2.5),
       SquidPoint(2, 2, -1),
       SquidPoint(3, 3, double.nan),
@@ -141,6 +142,20 @@ void main() {
     expect(pen.toolType, 'pen');
     expect(pen.opacity, 1.0);
     expect(pen.isHighlighter, isFalse);
+  });
+
+  test('the stroke kind beats translucency when the file has it', () {
+    final l = squidLayout(page(w: 21, h: 29));
+    final faintPen = dataOf(squidStrokeElement(
+        stroke([(1, 1)], color: 0x80FF0000, type: 1), l,
+        zIndex: 0));
+    expect(faintPen.isHighlighter, isFalse);
+    expect(faintPen.toolType, 'pen');
+    expect(faintPen.opacity, closeTo(0.502, 0.001));
+    final marker = dataOf(squidStrokeElement(
+        stroke([(1, 1)], color: 0xFFFFEB3B, type: 3), l,
+        zIndex: 1));
+    expect(marker.isHighlighter, isTrue);
   });
 
   test('width is clamped to 0.5..40 pt', () {

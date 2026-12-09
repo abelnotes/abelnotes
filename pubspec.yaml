@@ -29,7 +29,7 @@ dependencies:
   
   # File Handling
   archive: ^3.6.1          # ZIP compression/decompression
-  flutter_svg: 2.3.0       # SVG template backgrounds of the Squid import
+  flutter_svg: ^2.3.0      # SVG template backgrounds of the Squid import
   
   # Networking
   http: ^1.2.1

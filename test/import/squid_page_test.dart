@@ -66,6 +66,21 @@ void main() {
     expect(p.pressure, 1.0);
   });
 
+  test('the stroke kind (field 6) is read when present', () {
+    final page = decodeSquidPage(
+      squidPageBytes(
+        wCm: 20,
+        hCm: 20,
+        strokes: [
+          const TestStroke(x: 1, y: 1, type: 3),
+          const TestStroke(x: 2, y: 2),
+        ],
+      ),
+    );
+    expect(page.strokes[0].type, 3);
+    expect(page.strokes[1].type, isNull);
+  });
+
   test('sign-extended colour varint maps to opaque black', () {
     final w = ProtoWriter()
       ..msg(
