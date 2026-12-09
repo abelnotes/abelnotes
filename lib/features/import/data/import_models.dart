@@ -238,4 +238,5 @@ enum ImportSourceType {
   goodnotes,
   onenote,
   samsungNotes,
+  squidNotes,
 }

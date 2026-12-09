@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, compute, defaultTargetPlatform, kIsWeb;
+    show TargetPlatform, compute, debugPrint, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -37,6 +37,8 @@ import 'package:abelnotes/features/import/data/notion_importer.dart';
 import 'package:abelnotes/features/import/data/obsidian_importer.dart';
 import 'package:abelnotes/features/import/data/onenote_importer.dart';
 import 'package:abelnotes/features/import/data/samsung_notes_importer.dart';
+import 'package:abelnotes/features/import/data/squid/squid_batch.dart';
+import 'package:abelnotes/features/import/data/squid/squid_note_reader.dart';
 import 'package:abelnotes/features/import/presentation/import_messages.dart';
 import 'package:abelnotes/features/import/presentation/import_progress_dialog.dart';
 import 'package:abelnotes/features/import/presentation/import_report_dialog.dart';
@@ -733,6 +735,11 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     final samsung = paths.where((p) => ext(p) == 'sdocx');
     final zips = paths.where((p) => ext(p) == 'zip');
     final folders = paths.where((p) => Directory(p).existsSync());
+    // Squid notes are zips too: tell them apart before the Notion rule.
+    final squid =
+        notebooks.isEmpty && files.isEmpty && onenote.isEmpty && samsung.isEmpty
+            ? await _droppedSquidFiles(paths)
+            : const <String>[];
     if (notebooks.isNotEmpty) {
       await _openNcnotePath(notebooks.first);
     } else if (files.isNotEmpty) {
@@ -741,6 +748,8 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
       await _importOneNote(onenote.first);
     } else if (samsung.isNotEmpty) {
       await _importSamsungNotes(samsung.first);
+    } else if (squid.isNotEmpty) {
+      await _importSquidNotes(squid);
     } else if (zips.isNotEmpty) {
       await _importForeign(ImportSourceType.notionExport, dropped: zips.first);
     } else if (folders.isNotEmpty) {
@@ -749,6 +758,34 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     } else if (mounted) {
       _toast(AppLocalizations.of(context).libDropUnsupported);
     }
+  }
+
+  /// The dropped Squid notes, named `.squidnote` or recognised by content,
+  /// plus any `notes.manifest` dropped with them; empty when there is none.
+  Future<List<String>> _droppedSquidFiles(List<String> paths) async {
+    String name(String p) => p.split(RegExp(r'[\\/]')).last.toLowerCase();
+    final notes = <String>[];
+    for (final p in paths) {
+      if (name(p).contains('.squidnote')) {
+        notes.add(p);
+      } else if (name(p).endsWith('.zip')) {
+        try {
+          // Sniffing reads the whole file: leave big zips to other importers.
+          if (await File(p).length() <= 32 * 1024 * 1024 &&
+              looksLikeSquidNote(await File(p).readAsBytes())) {
+            notes.add(p);
+          }
+        } catch (e) {
+          // An unreadable zip is not a Squid note; the other rules decide.
+          debugPrint('[Import] sniffing $p failed: $e');
+        }
+      }
+    }
+    if (notes.isEmpty) return notes;
+    return [
+      ...notes,
+      ...paths.where((p) => name(p).startsWith('notes.manifest')),
+    ];
   }
 
   /// Entry point of the import flow: source chooser first, then the
@@ -770,6 +807,8 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
         await _importOneNote();
       case ImportSourceType.samsungNotes:
         await _importSamsungNotes();
+      case ImportSourceType.squidNotes:
+        await _importSquidNotes();
       case ImportSourceType.goodnotes:
         break; // not reachable from the sheet yet
     }
@@ -928,6 +967,127 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
       // ignore: use_build_context_synchronously
       Navigator.of(ctx).pop();
       debugPrint('[Import] Samsung Notes import failed: $e');
+      _toast(importErrorText(l10n, e));
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  /// Squid Notes: one notebook per `.squidnote`, several picked or dropped at
+  /// once; a `notes.manifest` among them turns its folders into tags.
+  Future<void> _importSquidNotes([List<String>? dropped]) async {
+    final l10n = AppLocalizations.of(context);
+    final fileService = ref.read(fileServiceProvider);
+    final files = <({String name, Uint8List bytes})>[];
+    if (dropped != null) {
+      for (final path in dropped) {
+        try {
+          files.add((
+            name: path.split(RegExp(r'[\\/]')).last,
+            bytes: await File(path).readAsBytes(),
+          ));
+        } catch (_) {
+          _toast(l10n.libImportCannotReadFile);
+          return;
+        }
+      }
+    } else {
+      // Android/iOS pickers filter by MIME type and know none for .squidnote.
+      final mobile = !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS);
+      final picked = await FilePicker.platform.pickFiles(
+        type: mobile ? FileType.any : FileType.custom,
+        allowedExtensions: mobile ? null : ['squidnote', 'zip', 'manifest'],
+        allowMultiple: true,
+        withData: true,
+      );
+      if (picked == null || picked.files.isEmpty) return;
+      for (final f in picked.files) {
+        final bytes = f.bytes;
+        if (bytes == null) {
+          _toast(l10n.libImportCannotReadFile);
+          return;
+        }
+        files.add((name: f.name, bytes: bytes));
+      }
+    }
+    if (!mounted) return;
+
+    final controller = ImportRunController();
+    showImportProgressDialog(context, controller);
+    final ctx = context;
+    try {
+      final existingTitles =
+          (ref.read(notebookListProvider).valueOrNull ?? const [])
+              .map((e) => e.metadata.title.toLowerCase())
+              .toSet();
+      final results = await importSquidFiles(
+        files,
+        service: ImportService(fileService),
+        existingTitles: existingTitles,
+        dedupe: l10n.libImportedTitleSuffix,
+        onProgress: controller.update,
+        isCancelled: () => controller.cancelled,
+      );
+      if (!mounted) return;
+      // ignore: use_build_context_synchronously
+      Navigator.of(ctx).pop();
+      final reports = [
+        for (final r in results)
+          if (r.report != null) r.report!,
+      ];
+      final failed = [
+        for (final r in results)
+          if (r.error != null) r,
+      ];
+      if (reports.isNotEmpty) {
+        ref.read(notebookListProvider.notifier).syncNow(showProgress: false);
+      }
+      if (controller.cancelled) {
+        _toast(l10n.importCancelled);
+        return;
+      }
+      if (reports.isEmpty && failed.length < 2) {
+        // A lone failure says why; a manifest alone imports nothing.
+        _toast(importErrorText(
+            l10n,
+            ImportException(failed.singleOrNull?.error ??
+                ImportErrorCode.nothingImportable)));
+        return;
+      }
+      if (failed.isNotEmpty) {
+        _toast(l10n.libImportBatchSummary(reports.length, failed.length));
+      } else if (reports.length == 1) {
+        _toast(l10n.libImportSuccess(
+            reports.single.notebookTitle, reports.single.pageCount));
+      } else {
+        _toast(l10n.libImportSuccessMany(reports.length));
+      }
+      final issues = [
+        for (final r in reports) ...r.issues,
+        for (final f in failed)
+          ImportIssue(
+              source: f.name,
+              code: ImportIssueCode.fileUnreadable,
+              arg: f.error!.name),
+      ];
+      if (issues.isNotEmpty && mounted) {
+        // One dialog for the whole batch: it only lists the issues.
+        final batch = ImportReport(
+            notebookTitle: l10n.importSourceSquid,
+            notebookId: '',
+            chapterCount: reports.length,
+            pageCount: reports.fold(0, (n, r) => n + r.pageCount),
+            issues: issues);
+        // ignore: use_build_context_synchronously
+        await showImportReportDialog(ctx, batch);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      // ignore: use_build_context_synchronously
+      Navigator.of(ctx).pop();
+      debugPrint('[Import] Squid Notes import failed: $e');
       _toast(importErrorText(l10n, e));
     } finally {
       controller.dispose();

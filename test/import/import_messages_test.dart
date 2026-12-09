@@ -58,7 +58,20 @@ void main() {
       expect(l10n.libImportBatchSummary(1, 1), contains('1'), reason: lang);
     }
     final en = lookupAppLocalizations(const Locale('en'));
-    expect(en.libImportBatchSummary(1, 2),
-        '1 notebook imported, 2 files failed');
+    expect(
+        en.libImportBatchSummary(1, 2), '1 notebook imported, 2 files failed');
+  });
+
+  test('a refused batch file says why it failed', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    String why(String? arg) => importIssueText(
+        en,
+        ImportIssue(
+            source: 'f', code: ImportIssueCode.fileUnreadable, arg: arg));
+    expect(why(ImportErrorCode.zipUnreadable.name),
+        'The zip file is damaged or not a valid archive');
+    expect(why(ImportErrorCode.nothingImportable.name),
+        'Nothing importable found');
+    expect(why(null), 'File could not be read');
   });
 }
