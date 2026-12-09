@@ -4618,4 +4618,26 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get supportThanks => 'Спасибо, что поддерживаете AbelNotes!';
+
+  @override
+  String get chromeZoomFit => 'По размеру страницы';
+
+  @override
+  String get chromeZoomFitWidth => 'По ширине страницы';
+
+  @override
+  String get chromeZoomOut => 'Уменьшить';
+
+  @override
+  String get chromeZoomIn => 'Увеличить';
+
+  @override
+  String get chromeZoomReset => 'Масштаб по умолчанию';
+
+  @override
+  String get setZoomControls => 'Управление масштабом';
+
+  @override
+  String get setZoomControlsSub =>
+      'Показывает «по размеру», уменьшение, увеличение и масштаб на панели инструментов';
 }

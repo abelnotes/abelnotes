@@ -85,8 +85,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -94,9 +93,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -7077,6 +7074,48 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Grazie per il tuo sostegno ad AbelNotes!'**
   String get supportThanks;
+
+  /// No description provided for @chromeZoomFit.
+  ///
+  /// In it, this message translates to:
+  /// **'Adatta alla pagina'**
+  String get chromeZoomFit;
+
+  /// No description provided for @chromeZoomFitWidth.
+  ///
+  /// In it, this message translates to:
+  /// **'Adatta alla larghezza'**
+  String get chromeZoomFitWidth;
+
+  /// No description provided for @chromeZoomOut.
+  ///
+  /// In it, this message translates to:
+  /// **'Riduci'**
+  String get chromeZoomOut;
+
+  /// No description provided for @chromeZoomIn.
+  ///
+  /// In it, this message translates to:
+  /// **'Ingrandisci'**
+  String get chromeZoomIn;
+
+  /// No description provided for @chromeZoomReset.
+  ///
+  /// In it, this message translates to:
+  /// **'Zoom predefinito'**
+  String get chromeZoomReset;
+
+  /// No description provided for @setZoomControls.
+  ///
+  /// In it, this message translates to:
+  /// **'Controlli zoom'**
+  String get setZoomControls;
+
+  /// No description provided for @setZoomControlsSub.
+  ///
+  /// In it, this message translates to:
+  /// **'Mostra adatta, riduci, ingrandisci e il livello di zoom nella barra degli strumenti'**
+  String get setZoomControlsSub;
 }
 
 class _AppLocalizationsDelegate

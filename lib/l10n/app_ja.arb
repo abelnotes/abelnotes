@@ -1225,5 +1225,12 @@
   "supportFactNoAds": "広告なし",
   "supportNudgeBody": "無料で、これからも無料です。空き時間に開発している独立したプロジェクトです。少しのご支援が開発の継続と iPad 版の実現につながります。",
   "supportAboutBody": "無料で、これからも無料です。空き時間に開発している独立したプロジェクトです。少しのご支援が開発の継続につながります。",
-  "supportThanks": "AbelNotes を支援いただきありがとうございます！"
+  "supportThanks": "AbelNotes を支援いただきありがとうございます！",
+  "chromeZoomFit": "ページに合わせる",
+  "chromeZoomFitWidth": "ページ幅に合わせる",
+  "chromeZoomOut": "縮小",
+  "chromeZoomIn": "拡大",
+  "chromeZoomReset": "標準の倍率",
+  "setZoomControls": "ズーム操作",
+  "setZoomControlsSub": "ツールバーに、全体表示・縮小・拡大・倍率を表示します"
 }
