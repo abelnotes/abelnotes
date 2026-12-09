@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Generate the synthetic Squid Notes fixture used by the import tests.
 
-Usage: python3 tool/gen_squid_fixture.py test/import/fixtures/squid/mini.squidnote
+Usage: python3 tool/gen_squid_fixture.py test/import/fixtures/squid
+(writes mini.squidnote and many-pages.squidnote into that directory)
 
 Stdlib only. All content is synthetic. Output is deterministic (fixed zip
 timestamps, fixed ids). The protobuf layout must stay byte-identical to
@@ -132,7 +133,7 @@ def template_zip():
 
 
 # --- note.db ---------------------------------------------------------------
-def build_db(path, doc_ids):
+def build_db(path, doc_ids, name="Mini", page_ids=PAGE_IDS):
     con = sqlite3.connect(path)
     con.execute("PRAGMA page_size=1024")
     con.executescript(
@@ -155,9 +156,9 @@ CREATE TABLE manifest (key TEXT PRIMARY KEY, value TEXT);
     )
     con.execute(
         "INSERT INTO note VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-        (NOTE_ID, "Mini", 1577836800000, 1577836800000, 0, 0, 0, None, 1, 0, None, 1),
+        (NOTE_ID, name, 1577836800000, 1577836800000, 0, 0, 0, None, 1, 0, None, 1),
     )
-    for i, (pid, doc) in enumerate(zip(PAGE_IDS, doc_ids)):
+    for i, (pid, doc) in enumerate(zip(page_ids, doc_ids)):
         con.execute(
             "INSERT INTO page VALUES (?,?,?,?,?,?,?,?,?,?)",
             (pid, NOTE_ID, 1577836800000, 1577836800000, i, 0.0, 0.0, 1.0, 0, doc),
@@ -169,7 +170,29 @@ CREATE TABLE manifest (key TEXT PRIMARY KEY, value TEXT);
     con.close()
 
 
-def main(out_path):
+def write_zip(out_path, entries):
+    with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in entries:
+            z.writestr(zipfile.ZipInfo(name, ZIP_TIME), data)
+
+
+def many_pages(out_path, count=120):
+    """120 blank pages: note.db spans several 1 KB pages, so it has an
+    interior b-tree page (type 0x05), which the mini fixture never needs."""
+    ids = ["00000000-0000-4000-8000-%012x" % (0xB00 + i) for i in range(count)]
+    blank = page_bytes(0.0, 0.0)
+    with tempfile.TemporaryDirectory() as tmp:
+        db_path = os.path.join(tmp, "note.db")
+        build_db(db_path, [None] * count, name="Many", page_ids=ids)
+        with open(db_path, "rb") as f:
+            db = f.read()
+    note_json = json.dumps({"id": NOTE_ID, "name": "Many", "version": 1})
+    entries = [("note.json", note_json.encode()), ("note.db", db)]
+    entries += [(f"data/pages/{pid}.page", blank) for pid in ids]
+    write_zip(out_path, entries)
+
+
+def main(out_dir):
     pdf = minimal_pdf()
     tpl = template_zip()
     pdf_id = hashlib.sha1(pdf).hexdigest()
@@ -191,12 +214,11 @@ def main(out_path):
         entries.append((f"data/pages/{pid}.page", data))
     entries.append((f"data/docs/{pdf_id}", pdf))
     entries.append((f"data/docs/{tpl_id}", tpl))
-    with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, data in entries:
-            z.writestr(zipfile.ZipInfo(name, ZIP_TIME), data)
+    write_zip(os.path.join(out_dir, "mini.squidnote"), entries)
+    many_pages(os.path.join(out_dir, "many-pages.squidnote"))
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        sys.exit("usage: gen_squid_fixture.py OUT.squidnote")
+        sys.exit("usage: gen_squid_fixture.py OUT_DIR")
     main(sys.argv[1])
