@@ -30,6 +30,22 @@ class SquidRect {
       left.isFinite && right.isFinite && top.isFinite && bottom.isFinite;
 }
 
+/// An ellipse or arc: centre and radii in cm, angles in degrees.
+class SquidEllipse {
+  const SquidEllipse({
+    required this.colorArgb,
+    required this.widthCm,
+    required this.cx,
+    required this.cy,
+    required this.rx,
+    required this.ry,
+    required this.startDeg,
+    required this.sweepDeg,
+  });
+  final int colorArgb;
+  final double widthCm, cx, cy, rx, ry, startDeg, sweepDeg;
+}
+
 class SquidText {
   const SquidText(this.content, this.colorArgb, this.size, this.rect);
   final String content;
@@ -59,6 +75,7 @@ class SquidPage {
     required this.kind,
     required this.pdfPageIndex,
     required this.strokes,
+    this.ellipses = const [],
     this.texts = const [],
     this.images = const [],
     required this.skippedItems,
@@ -69,10 +86,12 @@ class SquidPage {
   final SquidBackgroundKind kind;
   final int? pdfPageIndex;
   final List<SquidStroke> strokes;
+  final List<SquidEllipse> ellipses;
   final List<SquidText> texts;
   final List<SquidImage> images;
 
-  /// Items that are not imported: shapes, and text or images that cannot be read.
+  /// Items that are not imported: shapes other than ellipses, and items that
+  /// cannot be read.
   final int skippedItems;
 }
 
@@ -84,6 +103,7 @@ SquidPage decodeSquidPage(Uint8List bytes) {
   var kind = SquidBackgroundKind.blank;
   int? pdfIndex;
   final strokes = <SquidStroke>[];
+  final ellipses = <SquidEllipse>[];
   final texts = <SquidText>[];
   final images = <SquidImage>[];
   var skipped = 0;
@@ -110,6 +130,13 @@ SquidPage decodeSquidPage(Uint8List bytes) {
           if (inner.number == 1000 && inner.data != null) {
             final s = _decodeStroke(inner.data!);
             if (s != null) strokes.add(s);
+          } else if (inner.number == 1001 && inner.data != null) {
+            final e = _decodeShape(inner.data!);
+            if (e == null) {
+              skipped++;
+            } else {
+              ellipses.add(e);
+            }
           } else if (inner.number == 1002 && inner.data != null) {
             final t = _decodeText(inner.data!);
             if (t == null) {
@@ -137,10 +164,43 @@ SquidPage decodeSquidPage(Uint8List bytes) {
     kind: kind,
     pdfPageIndex: pdfIndex,
     strokes: strokes,
+    ellipses: ellipses,
     texts: texts,
     images: images,
     skippedItems: skipped,
   );
+}
+
+/// The ellipse in a shape item (field 1000); null for any other shape.
+SquidEllipse? _decodeShape(Uint8List data) {
+  for (final f in _readFields(data)) {
+    if (f.number != 1000 || f.data == null) continue;
+    var color = 0xFF000000;
+    final v = <int, double>{};
+    for (final e in _readFields(f.data!)) {
+      if (e.number == 1) {
+        color = e.value.toSigned(32) & 0xFFFFFFFF;
+      } else {
+        v[e.number] = e.float;
+      }
+    }
+    final cx = v[3], cy = v[4], rx = v[5], ry = v[6];
+    if (cx == null || cy == null || rx == null || ry == null) return null;
+    final e = SquidEllipse(
+      colorArgb: color,
+      widthCm: v[2] ?? 0.05,
+      cx: cx,
+      cy: cy,
+      rx: rx.abs(),
+      ry: ry.abs(),
+      startDeg: v[9] ?? 0,
+      sweepDeg: v[10] ?? 360,
+    );
+    final finite = [e.widthCm, cx, cy, e.rx, e.ry, e.startDeg, e.sweepDeg]
+        .every((n) => n.isFinite);
+    return finite ? e : null;
+  }
+  return null;
 }
 
 SquidRect? _decodeRect(Uint8List data) {

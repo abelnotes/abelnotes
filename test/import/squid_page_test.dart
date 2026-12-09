@@ -131,6 +131,29 @@ void main() {
     }
   });
 
+  ProtoWriter ellipse({double sweep = 360}) => ProtoWriter()
+    ..varint(1, 0xFF336699.toSigned(32))
+    ..f32(2, 0.3)
+    ..f32(3, 10)
+    ..f32(4, 12)
+    ..f32(5, 2)
+    ..f32(6, 1)
+    ..f32(9, 0)
+    ..f32(10, sweep);
+
+  test('an ellipse reads its centre, radii and sweep', () {
+    final shape = ProtoWriter()
+      ..varint(1, 1)
+      ..msg(1000, ellipse(sweep: 180));
+    final page = decodeSquidPage(pageWith((1001, shape)));
+    final e = page.ellipses.single;
+    expect(e.colorArgb, 0xFF336699);
+    expect((e.cx, e.cy, e.rx, e.ry), (10.0, 12.0, 2.0, 1.0));
+    expect((e.startDeg, e.sweepDeg), (0.0, 180.0));
+    expect(e.widthCm, closeTo(0.3, 1e-6));
+    expect(page.skippedItems, 0);
+  });
+
   test('a text box reads its box as left, right, top, bottom', () {
     final text = ProtoWriter()
       ..blob(1, utf8.encode('Hi \u00e9'))
