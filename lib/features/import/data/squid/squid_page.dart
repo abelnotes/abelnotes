@@ -91,7 +91,7 @@ SquidStroke? _decodeStroke(Uint8List data) {
   var color = 0xFF000000;
   var widthCm = 0.0;
   double? x, y;
-  final deltas = <(double, double, double)>[];
+  final offsets = <(double, double, double)>[];
   for (final f in _readFields(data)) {
     switch (f.number) {
       case 1:
@@ -104,21 +104,21 @@ SquidStroke? _decodeStroke(Uint8List data) {
           if (c.number == 2) y = c.float;
         }
       case 4 when f.data != null:
-        var dx = 0.0, dy = 0.0, p = 1.0;
+        var ox = 0.0, oy = 0.0, p = 1.0;
         for (final c in _readFields(f.data!)) {
-          if (c.number == 1) dx = c.float;
-          if (c.number == 2) dy = c.float;
+          if (c.number == 1) ox = c.float;
+          if (c.number == 2) oy = c.float;
           if (c.number == 3) p = c.float;
         }
-        deltas.add((dx, dy, p));
+        offsets.add((ox, oy, p));
     }
   }
   if (x == null || y == null) return null;
   // The start is an anchor, not a sample: each sample is start + its offset.
   // Only a stroke without offsets (a tap) is drawn at the start itself.
   final points = <SquidPoint>[
-    if (deltas.isEmpty) SquidPoint(x, y, 1.0),
-    for (final d in deltas) SquidPoint(x + d.$1, y + d.$2, d.$3),
+    if (offsets.isEmpty) SquidPoint(x, y, 1.0),
+    for (final d in offsets) SquidPoint(x + d.$1, y + d.$2, d.$3),
   ];
   return SquidStroke(color, widthCm, points);
 }

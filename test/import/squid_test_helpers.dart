@@ -40,14 +40,14 @@ class TestStroke {
     this.widthCm = 0.05,
     required this.x,
     required this.y,
-    this.deltas = const [],
+    this.offsets = const [],
   });
 
   final int color;
   final double widthCm;
   final double x;
   final double y;
-  final List<(double dx, double dy, double p)> deltas;
+  final List<(double ox, double oy, double p)> offsets;
 }
 
 /// Encodes a `.page` message: header (1) + content (3) with one stroke item
@@ -79,7 +79,7 @@ Uint8List squidPageBytes({
           ..f32(1, s.x)
           ..f32(2, s.y),
       );
-    for (final d in s.deltas) {
+    for (final d in s.offsets) {
       st.msg(
         4,
         ProtoWriter()

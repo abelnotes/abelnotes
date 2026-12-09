@@ -29,7 +29,7 @@ void main() {
           const TestStroke(
             x: 7.025,
             y: 1.668,
-            deltas: [(0.1, 0.2, 0.4), (-0.5, 0.25, 0.6)],
+            offsets: [(0.1, 0.2, 0.4), (-0.5, 0.25, 0.6)],
           ),
         ],
       ),
@@ -136,7 +136,7 @@ void main() {
       hCm: 29.26,
       pdfPage: 3,
       strokes: [
-        const TestStroke(x: 1, y: 2, deltas: [(0.1, 0.2, 0.5)]),
+        const TestStroke(x: 1, y: 2, offsets: [(0.1, 0.2, 0.5)]),
       ],
     );
     for (var n = 0; n <= bytes.length; n++) {
@@ -175,7 +175,7 @@ void main() {
         const TestStroke(
           x: 1,
           y: 1,
-          deltas: [(1, 1, 0.5), (1, 1, 0.7), (1, 1, 0.9)],
+          offsets: [(1, 1, 0.5), (1, 1, 0.7), (1, 1, 0.9)],
         ),
       ],
     );
