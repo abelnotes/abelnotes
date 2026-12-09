@@ -215,6 +215,9 @@ class AppSettings {
   final GesturePen? gesturePen;
   final Map<PenGesture, PenGestureAction> penGestures;
 
+  /// Shows fit, zoom out/in and the zoom level in the tool dock.
+  final bool zoomControls;
+
   /// Module ids the user switched off in Settings → Modules.
   final Set<String> disabledModules;
 
@@ -273,6 +276,7 @@ class AppSettings {
     this.penUpperButton = PenButtonAction.eraser,
     this.gesturePen,
     this.penGestures = defaultPenGestureActions,
+    this.zoomControls = false,
     this.disabledModules = const {},
     this.lastTool,
     this.syncBackend,
@@ -327,6 +331,7 @@ class AppSettings {
     PenButtonAction? penUpperButton,
     GesturePen? gesturePen,
     Map<PenGesture, PenGestureAction>? penGestures,
+    bool? zoomControls,
     Set<String>? disabledModules,
     String? lastTool,
     String? syncBackend,
@@ -370,6 +375,7 @@ class AppSettings {
         penUpperButton: penUpperButton ?? this.penUpperButton,
         gesturePen: gesturePen ?? this.gesturePen,
         penGestures: penGestures ?? this.penGestures,
+        zoomControls: zoomControls ?? this.zoomControls,
         disabledModules: disabledModules ?? this.disabledModules,
         lastTool: lastTool ?? this.lastTool,
         syncBackend:
@@ -494,6 +500,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
             _penButton(map['pen_button_upper'], PenButtonAction.eraser),
         gesturePen: GesturePen.from(map['gesture_pen']),
         penGestures: _penGestures(map['pen_gestures']),
+        zoomControls: map['zoom_controls'] as bool? ?? false,
         disabledModules: {
           for (final id in map['modules_disabled'] as List? ?? const [])
             if (id is String) id,
@@ -550,6 +557,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         'pen_gestures': {
           for (final e in state.penGestures.entries) e.key.name: e.value.name,
         },
+        'zoom_controls': state.zoomControls,
         'modules_disabled': state.disabledModules.toList(),
         if (state.lastTool != null) 'last_tool': state.lastTool,
         if (state.syncBackend != null) 'sync_backend': state.syncBackend,
@@ -656,6 +664,11 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
   void noteGesturePen(GesturePen pen) {
     if (state.gesturePen == pen) return;
     state = state.copyWith(gesturePen: pen);
+    _persist();
+  }
+
+  void setZoomControls(bool v) {
+    state = state.copyWith(zoomControls: v);
     _persist();
   }
 
