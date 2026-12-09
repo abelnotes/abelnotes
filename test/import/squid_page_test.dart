@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -103,7 +104,18 @@ void main() {
     expect(page.heightCm, 0);
   });
 
-  test('non-stroke items are counted as skipped', () {
+  Uint8List pageWith((int, ProtoWriter) item) => (ProtoWriter()
+        ..msg(1, ProtoWriter()..varint(1, 1))
+        ..msg(3, ProtoWriter()..msg(1, ProtoWriter()..msg(item.$1, item.$2))))
+      .bytes();
+
+  ProtoWriter rect(double l, double r, double t, double b) => ProtoWriter()
+    ..f32(1, l)
+    ..f32(2, r)
+    ..f32(3, t)
+    ..f32(4, b);
+
+  test('shapes and unreadable items are counted as skipped', () {
     for (final kind in [1001, 1002, 1003]) {
       final content = ProtoWriter()
         ..msg(1, ProtoWriter()..msg(kind, ProtoWriter()..varint(1, 1)));
@@ -114,7 +126,52 @@ void main() {
       final page = decodeSquidPage(bytes);
       expect(page.skippedItems, 1, reason: '$kind');
       expect(page.strokes, isEmpty);
+      expect(page.texts, isEmpty);
+      expect(page.images, isEmpty);
     }
+  });
+
+  test('a text box reads its box as left, right, top, bottom', () {
+    final text = ProtoWriter()
+      ..blob(1, utf8.encode('Hi \u00e9'))
+      ..varint(2, 0xFF336699.toSigned(32))
+      ..f32(3, 31)
+      ..msg(4, rect(1, 9, 2, 5))
+      ..varint(5, 3);
+    final page = decodeSquidPage(pageWith((1002, text)));
+    expect(page.skippedItems, 0);
+    final t = page.texts.single;
+    expect(t.content, 'Hi \u00e9');
+    expect(t.colorArgb, 0xFF336699);
+    expect(t.size, 31);
+    expect((t.rect.left, t.rect.right, t.rect.top, t.rect.bottom),
+        (1.0, 9.0, 2.0, 5.0));
+    expect((t.rect.width, t.rect.height), (8.0, 3.0));
+  });
+
+  test('a bare line break is not a text box', () {
+    final text = ProtoWriter()
+      ..blob(1, [10])
+      ..f32(3, 39)
+      ..msg(4, rect(1, 2, 3, 4));
+    final page = decodeSquidPage(pageWith((1002, text)));
+    expect(page.texts, isEmpty);
+    expect(page.skippedItems, 0);
+  });
+
+  test('an image reads its file hash, box and flip', () {
+    final image = ProtoWriter()
+      ..blob(1, utf8.encode('some-id'))
+      ..blob(2, utf8.encode('abc123'))
+      ..msg(3, rect(0.5, 12.5, 4, 9))
+      ..varint(4, 1);
+    final page = decodeSquidPage(pageWith((1003, image)));
+    final i = page.images.single;
+    expect(i.hash, 'abc123');
+    expect((i.rect.left, i.rect.right, i.rect.top, i.rect.bottom),
+        (0.5, 12.5, 4.0, 9.0));
+    expect(i.flipX, isTrue);
+    expect(page.skippedItems, 0);
   });
 
   test('unknown top-level fields are ignored', () {

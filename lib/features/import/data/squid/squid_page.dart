@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 /// Points per centimetre; Squid stores lengths in cm, PDF pages use pt.
@@ -18,6 +19,39 @@ class SquidStroke {
   final List<SquidPoint> points;
 }
 
+/// A box in page coordinates (cm), stored as left, right, top, bottom.
+class SquidRect {
+  const SquidRect(this.left, this.right, this.top, this.bottom);
+  final double left, right, top, bottom;
+
+  double get width => right - left;
+  double get height => bottom - top;
+  bool get isFinite =>
+      left.isFinite && right.isFinite && top.isFinite && bottom.isFinite;
+}
+
+class SquidText {
+  const SquidText(this.content, this.colorArgb, this.size, this.rect);
+  final String content;
+  final int colorArgb;
+
+  /// Font size as stored; read as points.
+  final double size;
+  final SquidRect rect;
+}
+
+/// An image placed on the page; [hash] names `data/imgs/<hash>`.
+class SquidImage {
+  const SquidImage({
+    required this.hash,
+    required this.rect,
+    required this.flipX,
+  });
+  final String hash;
+  final SquidRect rect;
+  final bool flipX;
+}
+
 class SquidPage {
   const SquidPage({
     required this.widthCm,
@@ -25,6 +59,8 @@ class SquidPage {
     required this.kind,
     required this.pdfPageIndex,
     required this.strokes,
+    this.texts = const [],
+    this.images = const [],
     required this.skippedItems,
   });
 
@@ -33,8 +69,10 @@ class SquidPage {
   final SquidBackgroundKind kind;
   final int? pdfPageIndex;
   final List<SquidStroke> strokes;
+  final List<SquidText> texts;
+  final List<SquidImage> images;
 
-  /// Text boxes, emoji and images, which are not imported.
+  /// Items that are not imported: shapes, and text or images that cannot be read.
   final int skippedItems;
 }
 
@@ -46,6 +84,8 @@ SquidPage decodeSquidPage(Uint8List bytes) {
   var kind = SquidBackgroundKind.blank;
   int? pdfIndex;
   final strokes = <SquidStroke>[];
+  final texts = <SquidText>[];
+  final images = <SquidImage>[];
   var skipped = 0;
 
   for (final f in top) {
@@ -70,6 +110,20 @@ SquidPage decodeSquidPage(Uint8List bytes) {
           if (inner.number == 1000 && inner.data != null) {
             final s = _decodeStroke(inner.data!);
             if (s != null) strokes.add(s);
+          } else if (inner.number == 1002 && inner.data != null) {
+            final t = _decodeText(inner.data!);
+            if (t == null) {
+              skipped++;
+            } else if (t.content.trim().isNotEmpty) {
+              texts.add(t); // a bare line break is not worth a box
+            }
+          } else if (inner.number == 1003 && inner.data != null) {
+            final i = _decodeImage(inner.data!);
+            if (i == null) {
+              skipped++;
+            } else {
+              images.add(i);
+            }
           } else if (inner.number >= 1001 && inner.number <= 1003) {
             skipped++;
           }
@@ -83,7 +137,77 @@ SquidPage decodeSquidPage(Uint8List bytes) {
     kind: kind,
     pdfPageIndex: pdfIndex,
     strokes: strokes,
+    texts: texts,
+    images: images,
     skippedItems: skipped,
+  );
+}
+
+SquidRect? _decodeRect(Uint8List data) {
+  double? l, r, t, b;
+  for (final f in _readFields(data)) {
+    switch (f.number) {
+      case 1:
+        l = f.float;
+      case 2:
+        r = f.float;
+      case 3:
+        t = f.float;
+      case 4:
+        b = f.float;
+    }
+  }
+  if (l == null || r == null || t == null || b == null) return null;
+  final rect = SquidRect(l, r, t, b);
+  return rect.isFinite ? rect : null;
+}
+
+/// A text box; null when it has no readable box.
+SquidText? _decodeText(Uint8List data) {
+  var content = '';
+  var color = 0xFF000000;
+  var size = 16.0;
+  SquidRect? rect;
+  for (final f in _readFields(data)) {
+    switch (f.number) {
+      case 1 when f.data != null:
+        content = utf8.decode(f.data!, allowMalformed: true);
+      case 2:
+        color = f.value.toSigned(32) & 0xFFFFFFFF;
+      case 3:
+        size = f.float;
+      case 4 when f.data != null:
+        rect = _decodeRect(f.data!);
+    }
+  }
+  if (rect == null) return null;
+  return SquidText(
+    content,
+    color,
+    size.isFinite && size > 0 ? size : 16.0,
+    rect,
+  );
+}
+
+SquidImage? _decodeImage(Uint8List data) {
+  String? hash;
+  SquidRect? rect;
+  var flipX = false;
+  for (final f in _readFields(data)) {
+    switch (f.number) {
+      case 2 when f.data != null:
+        hash = utf8.decode(f.data!, allowMalformed: true);
+      case 3 when f.data != null:
+        rect = _decodeRect(f.data!);
+      case 4:
+        flipX = f.value != 0;
+    }
+  }
+  if (hash == null || hash.isEmpty || rect == null) return null;
+  return SquidImage(
+    hash: hash,
+    rect: rect,
+    flipX: flipX,
   );
 }
 

@@ -33,6 +33,7 @@ class SquidNote {
     required this.pages,
     required this.docs,
     required this.issues,
+    this.images = const {},
   });
 
   final String id, title;
@@ -41,6 +42,23 @@ class SquidNote {
   /// Raw `data/docs/<documentId>` files referenced by [pages].
   final Map<String, Uint8List> docs;
   final List<ImportIssue> issues;
+
+  /// Picture files of the pages' images, by the hash their items name.
+  final Map<String, Uint8List> images;
+}
+
+/// File extension for a picture the app can show, or null for anything else.
+String? squidImageExtension(Uint8List b) {
+  bool at(int i, List<int> m) =>
+      b.length >= i + m.length &&
+      [for (var k = 0; k < m.length; k++) b[i + k] == m[k]].every((e) => e);
+  if (at(0, [0x89, 0x50, 0x4E, 0x47])) return 'png';
+  if (at(0, [0xFF, 0xD8, 0xFF])) return 'jpg';
+  if (at(0, [0x47, 0x49, 0x46, 0x38])) return 'gif';
+  if (at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50])) {
+    return 'webp';
+  }
+  return null;
 }
 
 /// Folder chain of every note, read from a `notes.manifest` archive.
@@ -144,6 +162,7 @@ SquidNote readSquidNote(
 
   final pages = <SquidPageRef>[];
   final docs = <String, Uint8List>{};
+  final images = <String, Uint8List>{};
   final issues = <ImportIssue>[];
   var skipped = 0;
   for (final r in rows) {
@@ -166,6 +185,16 @@ SquidNote readSquidNote(
       continue;
     }
     skipped += page.skippedItems;
+    for (final img in page.images) {
+      if (images.containsKey(img.hash)) continue;
+      final bytes = _file(zip, 'data/imgs/${img.hash}',
+          limit: ImportLimits.maxImageBytes);
+      if (bytes != null && squidImageExtension(bytes) != null) {
+        images[img.hash] = bytes;
+      } else {
+        skipped++;
+      }
+    }
     final docId = r['documentId'];
     final documentId = docId is String && docId.isNotEmpty ? docId : null;
     if (documentId != null && !docs.containsKey(documentId)) {
@@ -202,6 +231,7 @@ SquidNote readSquidNote(
     pages: pages,
     docs: docs,
     issues: issues,
+    images: images,
   );
 }
 

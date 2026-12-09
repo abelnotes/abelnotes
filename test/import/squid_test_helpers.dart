@@ -19,6 +19,12 @@ class ProtoWriter {
     _rawVarint(v);
   }
 
+  void blob(int field, List<int> v) {
+    _rawVarint(field << 3 | 2);
+    _rawVarint(v.length);
+    _b.add(v);
+  }
+
   void f32(int field, double v) {
     _rawVarint(field << 3 | 5);
     _b.add((ByteData(4)..setFloat32(0, v, Endian.little)).buffer.asUint8List());
