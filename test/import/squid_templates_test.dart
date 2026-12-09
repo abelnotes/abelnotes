@@ -204,6 +204,22 @@ void main() {
       });
     });
 
+    test('expandSvgPatterns unrolls a user-space pattern fill on a rect', () {
+      final out = expandSvgPatterns(_patternRect);
+      expect(out, isNot(contains('<pattern')));
+      expect(out, contains('clip-path'));
+      expect(out, contains('translate('));
+    });
+
+    test('expandSvgPatterns leaves svg without patterns and huge tilings', () {
+      expect(expandSvgPatterns(_dotTile), _dotTile);
+      const huge = '<svg><defs><pattern id="p" width="0.001" height="0.001" '
+          'patternUnits="userSpaceOnUse"><rect width="1" height="1"/></pattern>'
+          '</defs><rect fill="url(#p)" x="0" y="0" width="500" height="500"/>'
+          '</svg>';
+      expect(expandSvgPatterns(huge), huge);
+    });
+
     testWidgets('a pattern fill paints inside its rect only', (tester) async {
       await tester.runAsync(() async {
         final r = (await _render(_template([_layer(_patternRect)]), 75, 75))!;

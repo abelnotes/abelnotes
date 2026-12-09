@@ -44,6 +44,7 @@ class SquidTemplate {
 
 /// Most tile repetitions a layer may be drawn with.
 const int _maxTiles = 20000;
+const int _maxPatternTiles = 4000;
 
 /// Longest side of a rendered template, in pixels (as the PDF import).
 const int _maxSidePx = 12000;
@@ -107,6 +108,83 @@ int _parseColor(Object? v) {
     if (m != null) return 0xFF000000 | int.parse(m.group(1)!, radix: 16);
   }
   return 0xFFFFFFFF;
+}
+
+final RegExp _patternBlock =
+    RegExp(r'<pattern\b([^>]*)>(.*?)</pattern>', dotAll: true);
+final RegExp _rectFill =
+    RegExp(r'<rect\b[^>]*\bfill="url\(#([^")]+)\)"[^>]*/>');
+
+double _svgNum(String? v) => double.tryParse(v ?? "") ?? 0;
+
+String? _attr(String tag, String name) =>
+    RegExp('\\b$name="([^"]*)"').firstMatch(tag)?.group(1);
+
+/// Unrolls `<pattern>` fills of rectangles into plain repeated shapes under
+/// a clip, because vector_graphics fails to decode patterns on the web
+/// (CanvasKit). Handles user-space patterns without a transform on `<rect>`
+/// fills; anything else, and tilings above [_maxPatternTiles], is left as is.
+String expandSvgPatterns(String svg) {
+  if (!svg.contains('<pattern')) return svg;
+  final patterns =
+      <String, ({double x, double y, double w, double h, String body})>{};
+  for (final m in _patternBlock.allMatches(svg)) {
+    final attrs = m.group(1)!;
+    final id = _attr(attrs, 'id');
+    final units = _attr(attrs, 'patternUnits');
+    final w = _svgNum(_attr(attrs, 'width')),
+        h = _svgNum(_attr(attrs, 'height'));
+    if (id == null ||
+        units != 'userSpaceOnUse' ||
+        attrs.contains('patternTransform') ||
+        !(w > 0) ||
+        !(h > 0)) {
+      continue;
+    }
+    patterns[id] = (
+      x: _svgNum(_attr(attrs, 'x')),
+      y: _svgNum(_attr(attrs, 'y')),
+      w: w,
+      h: h,
+      body: m.group(2)!,
+    );
+  }
+  if (patterns.isEmpty) return svg;
+  var n = 0;
+  var out = svg.replaceAllMapped(_rectFill, (m) {
+    final pat = patterns[m.group(1)];
+    if (pat == null) return m.group(0)!;
+    final tag = m.group(0)!;
+    final rx = _svgNum(_attr(tag, 'x')), ry = _svgNum(_attr(tag, 'y'));
+    final rw = _svgNum(_attr(tag, 'width')), rh = _svgNum(_attr(tag, 'height'));
+    if (!(rw > 0) || !(rh > 0)) return tag;
+    final i0 = ((rx - pat.x) / pat.w).floor(),
+        i1 = ((rx + rw - pat.x) / pat.w).ceil();
+    final j0 = ((ry - pat.y) / pat.h).floor(),
+        j1 = ((ry + rh - pat.y) / pat.h).ceil();
+    if ((i1 - i0).toDouble() * (j1 - j0) > _maxPatternTiles) return tag;
+    final id = 'sqpat${n++}';
+    final b = StringBuffer(
+        '<clipPath id="$id"><rect x="$rx" y="$ry" width="$rw" height="$rh"/>'
+        '</clipPath><g clip-path="url(#$id)">');
+    for (var j = j0; j < j1; j++) {
+      for (var i = i0; i < i1; i++) {
+        b.write('<g transform="translate(${pat.x + i * pat.w} '
+            '${pat.y + j * pat.h})">${pat.body}</g>');
+      }
+    }
+    b.write('</g>');
+    return b.toString();
+  });
+  for (final id in patterns.keys) {
+    if (!out.contains('url(#$id)')) {
+      out = out.replaceAllMapped(
+          RegExp('<pattern\\b[^>]*\\bid="$id"[^>]*>.*?</pattern>',
+              dotAll: true),
+          (_) => '');
+    }
+  }
+  return out;
 }
 
 /// Replaces `<style>` blocks of simple class rules (`.a, .b {k: v;}`) with
@@ -314,8 +392,8 @@ Future<Uint8List?> renderSquidTemplate(
 
     for (final layer in t.layers) {
       final info = await vg.loadPicture(
-          SvgStringLoader(
-              inlineSvgCss(utf8.decode(layer.svg, allowMalformed: true))),
+          SvgStringLoader(expandSvgPatterns(
+              inlineSvgCss(utf8.decode(layer.svg, allowMalformed: true)))),
           null);
       pictures.add(info.picture);
       final iw = info.size.width, ih = info.size.height;
