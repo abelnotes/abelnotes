@@ -1,9 +1,9 @@
 # Import
 
 Foreign formats become ordinary notebooks. Markdown sources (Obsidian, Notion)
-go through the A4 paginator; OneNote and Samsung Notes keep their own layout
-and share `ImportService.importOneNote` (infinite pages for OneNote, fixed
-pages when the parsed note carries a page size).
+go through the A4 paginator; OneNote, Samsung Notes and Squid Notes keep
+their own layout and share `ImportService.importOneNote` (infinite pages for
+OneNote, fixed pages when the parsed note carries a page size).
 
 ## Samsung Notes (.sdocx)
 
@@ -36,3 +36,39 @@ No code was taken from either public reverse-engineering project.
   approximate, unlike the ink, which is exact.
 - Not imported yet: shapes, tables, voice, PDF backgrounds, pen kinds
   (every stroke becomes a pen, translucent ones a highlighter).
+
+## Squid Notes (.squidnote)
+
+Pure Dart (`data/squid/`), so it runs on every platform. Users get one file
+per note from Squid by exporting it as a *Squid Note file*; a `notes.manifest`
+picked with them turns the folder tree into tags. The format is
+undocumented; the layout below was read from real files.
+
+- ZIP (accepted by content: it holds `note.db`, whatever the extension) with
+  `note.json`, `note.db` (SQLite, read by a minimal pure Dart reader: tables
+  `note` and `page`, pages ordered by `pageNum`), `data/pages/<id>.page`
+  (protobuf) and `data/docs/<sha1>` (a PDF, or a zip of `papyr.json` + SVG =
+  built-in template). `notes.manifest` is a zip holding `manifest.json`
+  (`folders` and `notes` with `parentId`).
+- `.page` is decoded by wire type, without a schema. Field 1 = header:
+  `1` background kind, `4`/`5` float32 width/height in cm (0 × 0 =
+  unbounded), `1003 {3}` zero-based PDF page index, `1004` = template.
+  Field 3 = content: repeated `1` items, each with one inner field;
+  `1000` = stroke (`1` ARGB colour as varint, `2` width in cm, `3 {1,2}`
+  anchor in cm, repeated `4 {1,2,3}` offset from the anchor in cm and
+  pressure 0..1, `5 {1,2,3,4}` bounds as min x, max x, min y, max y). The
+  samples are anchor + offset; the anchor itself is drawn only when a
+  stroke has no offset (a tap).
+- Scale: pt = cm × 72 / 2.54; the PDF page has the Squid page's size, and a
+  PDF page is sized as in the PDF import. Other pages are clamped to
+  40–4000 pt; an unbounded page takes the ink bounds plus a 36 pt margin,
+  at least A4 and at most 4000 pt.
+- PDF pages are rendered to PNG (150 DPI, less for long PDFs) and the PDF is
+  kept under `sources/` for sharp zoom, as in the PDF import.
+- Templates are rendered with `flutter_svg` (single or tiled layers, CSS px
+  at 96 dpi). `flutter_svg` ignores `<style>` rules, so simple class rules
+  are inlined as presentation attributes first; otherwise the planner
+  template renders as a black rectangle.
+- Not imported: text boxes, emoji and images (items `1001`–`1003`, counted
+  and reported as skipped; other item kinds are ignored), and no PDF text
+  layer. A background that cannot be shown leaves the ink on blank paper.
