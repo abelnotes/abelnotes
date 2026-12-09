@@ -1,0 +1,190 @@
+import 'dart:typed_data';
+
+/// Points per centimetre; Squid stores lengths in cm, PDF pages use pt.
+const double kPtPerCm = 72 / 2.54;
+
+enum SquidBackgroundKind { pdf, template, blank }
+
+/// A stroke sample in absolute page coordinates (cm), pressure 0..1.
+class SquidPoint {
+  const SquidPoint(this.x, this.y, this.pressure);
+  final double x, y, pressure;
+}
+
+class SquidStroke {
+  const SquidStroke(this.colorArgb, this.widthCm, this.points);
+  final int colorArgb;
+  final double widthCm;
+  final List<SquidPoint> points;
+}
+
+class SquidPage {
+  const SquidPage({
+    required this.widthCm,
+    required this.heightCm,
+    required this.kind,
+    required this.pdfPageIndex,
+    required this.strokes,
+    required this.skippedItems,
+  });
+
+  /// 0 x 0 means an unbounded page.
+  final double widthCm, heightCm;
+  final SquidBackgroundKind kind;
+  final int? pdfPageIndex;
+  final List<SquidStroke> strokes;
+
+  /// Text boxes, emoji and images, which are not imported.
+  final int skippedItems;
+}
+
+/// Decodes a `.page` protobuf (wire types only, no schema). Throws
+/// [FormatException] on truncated or malformed input, never [RangeError].
+SquidPage decodeSquidPage(Uint8List bytes) {
+  final top = _readFields(bytes);
+  var width = 0.0, height = 0.0;
+  var kind = SquidBackgroundKind.blank;
+  int? pdfIndex;
+  final strokes = <SquidStroke>[];
+  var skipped = 0;
+
+  for (final f in top) {
+    if (f.number == 1 && f.data != null) {
+      for (final h in _readFields(f.data!)) {
+        if (h.number == 4) width = h.float;
+        if (h.number == 5) height = h.float;
+        if (h.number == 1003 && h.data != null) {
+          kind = SquidBackgroundKind.pdf;
+          pdfIndex = 0;
+          for (final p in _readFields(h.data!)) {
+            if (p.number == 3) pdfIndex = p.value;
+          }
+        } else if (h.number == 1004 && kind != SquidBackgroundKind.pdf) {
+          kind = SquidBackgroundKind.template;
+        }
+      }
+    } else if (f.number == 3 && f.data != null) {
+      for (final item in _readFields(f.data!)) {
+        if (item.number != 1 || item.data == null) continue;
+        for (final inner in _readFields(item.data!)) {
+          if (inner.number == 1000 && inner.data != null) {
+            final s = _decodeStroke(inner.data!);
+            if (s != null) strokes.add(s);
+          } else if (inner.number >= 1001 && inner.number <= 1003) {
+            skipped++;
+          }
+        }
+      }
+    }
+  }
+  return SquidPage(
+    widthCm: width,
+    heightCm: height,
+    kind: kind,
+    pdfPageIndex: pdfIndex,
+    strokes: strokes,
+    skippedItems: skipped,
+  );
+}
+
+SquidStroke? _decodeStroke(Uint8List data) {
+  var color = 0xFF000000;
+  var widthCm = 0.0;
+  double? x, y;
+  final deltas = <(double, double, double)>[];
+  for (final f in _readFields(data)) {
+    switch (f.number) {
+      case 1:
+        color = f.value.toSigned(32) & 0xFFFFFFFF;
+      case 2:
+        widthCm = f.float;
+      case 3 when f.data != null:
+        for (final c in _readFields(f.data!)) {
+          if (c.number == 1) x = c.float;
+          if (c.number == 2) y = c.float;
+        }
+      case 4 when f.data != null:
+        var dx = 0.0, dy = 0.0, p = 1.0;
+        for (final c in _readFields(f.data!)) {
+          if (c.number == 1) dx = c.float;
+          if (c.number == 2) dy = c.float;
+          if (c.number == 3) p = c.float;
+        }
+        deltas.add((dx, dy, p));
+    }
+  }
+  if (x == null || y == null) return null;
+  // The start is an anchor, not a sample: each sample is start + its offset.
+  // Only a stroke without offsets (a tap) is drawn at the start itself.
+  final points = <SquidPoint>[
+    if (deltas.isEmpty) SquidPoint(x, y, 1.0),
+    for (final d in deltas) SquidPoint(x + d.$1, y + d.$2, d.$3),
+  ];
+  return SquidStroke(color, widthCm, points);
+}
+
+/// One decoded protobuf field. [value] holds a varint or the raw bits of a
+/// fixed32/fixed64; [data] is set for length-delimited fields.
+class _Field {
+  _Field(this.number, this.value, this.data);
+  final int number;
+  final int value;
+  final Uint8List? data;
+
+  double get float {
+    final b = ByteData(4)..setUint32(0, value & 0xFFFFFFFF);
+    return b.getFloat32(0);
+  }
+}
+
+List<_Field> _readFields(Uint8List b) {
+  final out = <_Field>[];
+  var pos = 0;
+
+  int varint() {
+    var result = 0;
+    for (var shift = 0; shift < 70; shift += 7) {
+      if (pos >= b.length) {
+        throw const FormatException('Truncated varint');
+      }
+      final byte = b[pos++];
+      if (shift < 64) result |= (byte & 0x7F) << shift;
+      if (byte & 0x80 == 0) return result;
+    }
+    throw const FormatException('Varint too long');
+  }
+
+  int fixed(int n) {
+    if (b.length - pos < n) throw const FormatException('Truncated value');
+    var v = 0;
+    for (var i = n - 1; i >= 0; i--) {
+      v = (v << 8) | b[pos + i];
+    }
+    pos += n;
+    return v;
+  }
+
+  while (pos < b.length) {
+    final tag = varint();
+    final number = tag >>> 3;
+    if (number == 0) throw const FormatException('Invalid field number');
+    switch (tag & 7) {
+      case 0:
+        out.add(_Field(number, varint(), null));
+      case 1:
+        out.add(_Field(number, fixed(8), null));
+      case 5:
+        out.add(_Field(number, fixed(4), null));
+      case 2:
+        final len = varint();
+        if (len < 0 || len > b.length - pos) {
+          throw const FormatException('Truncated field');
+        }
+        out.add(_Field(number, 0, Uint8List.sublistView(b, pos, pos + len)));
+        pos += len;
+      default:
+        throw const FormatException('Unsupported wire type');
+    }
+  }
+  return out;
+}
