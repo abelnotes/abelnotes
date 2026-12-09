@@ -24,6 +24,7 @@ SquidNote _withDocs(SquidNote n, Map<String, Uint8List> docs,
         title: n.title,
         pages: n.pages,
         docs: docs,
+        images: n.images,
         issues: issues ?? n.issues);
 
 /// The mini note's PDF page has no PDF when the test runs without PDFium.
@@ -181,6 +182,55 @@ void main() {
         await buildSquidNotebook(broken, await noPdfs(), tags: const []);
     expect(parsed.issues.map((i) => i.code),
         [ImportIssueCode.squidPdfUnavailable]);
+  });
+
+  test('images and text are placed under and over the ink', () async {
+    final png = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1, 2, 3, 4]);
+    const box = SquidRect(1, 5, 1, 3);
+    final note = SquidNote(
+        id: 'n',
+        title: 'Pics',
+        docs: const {},
+        issues: const [],
+        images: {
+          'hash1': png
+        },
+        pages: [
+          SquidPageRef(
+              pageId: 'p',
+              pageNum: 0,
+              documentId: null,
+              page: SquidPage(
+                  widthCm: 21,
+                  heightCm: 29.7,
+                  kind: SquidBackgroundKind.blank,
+                  pdfPageIndex: null,
+                  strokes: const [
+                    SquidStroke(0xFF000000, 0.05, [SquidPoint(1, 1, 1)])
+                  ],
+                  texts: const [SquidText('Hello', 0xFF000000, 12, box)],
+                  images: const [
+                    SquidImage(hash: 'hash1', rect: box, flipX: false),
+                    SquidImage(hash: 'gone', rect: box, flipX: false),
+                  ],
+                  skippedItems: 0)),
+        ]);
+    final parsed =
+        await buildSquidNotebook(note, await noPdfs(), tags: const []);
+    final page = parsed.chapters.single.pages.single;
+    expect(
+        page.elements.map((e) => e.map(
+            stroke: (_) => 'stroke',
+            text: (_) => 'text',
+            image: (_) => 'image',
+            shape: (_) => 'shape',
+            math: (_) => 'math',
+            unknown: (_) => 'unknown')),
+        ['image', 'stroke', 'text']);
+    final img = _images(page).single;
+    expect(img.assetPath, endsWith('.png'));
+    expect(page.assetRefs, {img.assetPath});
+    expect(parsed.assets[img.assetPath], png);
   });
 
   test('cancelling stops between pages', () async {

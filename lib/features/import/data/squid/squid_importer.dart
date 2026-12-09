@@ -40,6 +40,7 @@ Future<OneNoteParsed> buildSquidNotebook(
   final assets = <String, Uint8List>{};
   final pages = <OneNotePageDraft>[];
   final templates = <String, SquidTemplate?>{};
+  final imageKeys = <String, String>{};
   var templateFailed = false;
   var pdfFailed = false;
 
@@ -112,15 +113,33 @@ Future<OneNoteParsed> buildSquidNotebook(
       if (background != null)
         ContentElement.image(id: _uuid.v4(), zIndex: 0, data: background),
     ];
+    final refs = {if (background != null) key};
+    // Pictures sit under the ink and the text, as a pasted picture would.
+    for (final img in page.images) {
+      final bytes = note.images[img.hash];
+      final ext = bytes == null ? null : squidImageExtension(bytes);
+      if (bytes == null || ext == null) continue;
+      final imageKey = imageKeys.putIfAbsent(img.hash, () {
+        final k = '$keyPrefix${i + 1}_${imageKeys.length}.$ext';
+        assets[k] = bytes;
+        return k;
+      });
+      refs.add(imageKey);
+      elements.add(squidImageElement(img, layout,
+          assetPath: imageKey, zIndex: elements.length));
+    }
     for (final s in page.strokes) {
       final e = squidStrokeElement(s, layout, zIndex: elements.length);
       if (e != null) elements.add(e);
+    }
+    for (final t in page.texts) {
+      elements.add(squidTextElement(t, layout, zIndex: elements.length));
     }
     if (background != null) assets[key] = png!;
     pages.add(OneNotePageDraft(
       title: null,
       elements: elements,
-      assetRefs: {if (background != null) key},
+      assetRefs: refs,
       width: layout.width,
       height: layout.height,
     ));

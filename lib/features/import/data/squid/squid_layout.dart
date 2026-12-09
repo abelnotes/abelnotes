@@ -59,14 +59,24 @@ SquidLayout squidLayout(SquidPage p, {({double w, double h})? pdfSizePt}) {
 
   var minX = double.infinity, minY = double.infinity;
   var maxX = double.negativeInfinity, maxY = double.negativeInfinity;
+  void grow(double x, double y) {
+    minX = math.min(minX, x);
+    minY = math.min(minY, y);
+    maxX = math.max(maxX, x);
+    maxY = math.max(maxY, y);
+  }
+
   for (final s in p.strokes) {
     for (final pt in s.points) {
-      if (!_finitePoint(pt)) continue;
-      minX = math.min(minX, pt.x);
-      minY = math.min(minY, pt.y);
-      maxX = math.max(maxX, pt.x);
-      maxY = math.max(maxY, pt.y);
+      if (_finitePoint(pt)) grow(pt.x, pt.y);
     }
+  }
+  for (final r in [
+    for (final t in p.texts) t.rect,
+    for (final i in p.images) i.rect,
+  ]) {
+    grow(r.left, r.top);
+    grow(r.right, r.bottom);
   }
   if (minX == double.infinity) {
     return const SquidLayout(
@@ -115,5 +125,53 @@ ContentElement? squidStrokeElement(SquidStroke s, SquidLayout l,
       isHighlighter: highlighter,
       toolType: highlighter ? 'highlighter' : 'pen',
     ),
+  );
+}
+
+/// A text box as a canvas element; the box is normalised, so a reversed
+/// rectangle still lands on the page.
+ContentElement squidTextElement(SquidText t, SquidLayout l,
+    {required int zIndex}) {
+  final r = _box(t.rect, l);
+  return ContentElement.text(
+    id: _uuid.v4(),
+    zIndex: zIndex,
+    data: TextData(
+      x: r.x,
+      y: r.y,
+      width: r.w,
+      height: r.h,
+      content: t.content,
+      fontSize: t.size * l.scale,
+      color: t.colorArgb | 0xFF000000,
+    ),
+  );
+}
+
+/// An image as a canvas element drawing the asset [assetPath].
+ContentElement squidImageElement(SquidImage i, SquidLayout l,
+    {required String assetPath, required int zIndex}) {
+  final r = _box(i.rect, l);
+  return ContentElement.image(
+    id: _uuid.v4(),
+    zIndex: zIndex,
+    data: ImageData(
+      x: r.x,
+      y: r.y,
+      width: r.w,
+      height: r.h,
+      assetPath: assetPath,
+      flipHorizontal: i.flipX,
+    ),
+  );
+}
+
+({double x, double y, double w, double h}) _box(SquidRect r, SquidLayout l) {
+  double px(double cm) => cm * kPtPerCm * l.scale;
+  return (
+    x: px(math.min(r.left, r.right)) + l.dx,
+    y: px(math.min(r.top, r.bottom)) + l.dy,
+    w: px((r.right - r.left).abs()),
+    h: px((r.bottom - r.top).abs()),
   );
 }

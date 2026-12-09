@@ -11,6 +11,8 @@ SquidPage page({
   double h = 0,
   SquidBackgroundKind kind = SquidBackgroundKind.blank,
   List<SquidStroke> strokes = const [],
+  List<SquidText> texts = const [],
+  List<SquidImage> images = const [],
 }) =>
     SquidPage(
       widthCm: w,
@@ -18,6 +20,8 @@ SquidPage page({
       kind: kind,
       pdfPageIndex: kind == SquidBackgroundKind.pdf ? 0 : null,
       strokes: strokes,
+      texts: texts,
+      images: images,
       skippedItems: 0,
     );
 
@@ -199,5 +203,42 @@ void main() {
   test('non-finite bounded sizes never reach the layout', () {
     final l = squidLayout(page(w: double.nan, h: double.infinity));
     expect(l.width.isFinite && l.height.isFinite, isTrue);
+  });
+
+  test('a text box is placed by its normalised box, size in points', () {
+    final l = squidLayout(page(w: 21, h: 29.7));
+    final e = squidTextElement(
+        const SquidText('Hello', 0x00336699, 20, SquidRect(2, 6, 3, 1)), l,
+        zIndex: 4);
+    final t = (e as TextElement).data;
+    expect(e.zIndex, 4);
+    expect(t.content, 'Hello');
+    expect(t.fontSize, 20);
+    expect(t.color, 0xFF336699);
+    expect((t.x, t.y), (2 * kPtPerCm, 1 * kPtPerCm));
+    expect((t.width, t.height), (4 * kPtPerCm, 2 * kPtPerCm));
+  });
+
+  test('an image is placed by its box and keeps its flip', () {
+    final l = squidLayout(page(w: 21, h: 29.7));
+    final e = squidImageElement(
+        const SquidImage(hash: 'h', rect: SquidRect(1, 11, 2, 7), flipX: true),
+        l,
+        assetPath: 'k.png',
+        zIndex: 1);
+    final i = (e as ImageElement).data;
+    expect(i.assetPath, 'k.png');
+    expect(i.flipHorizontal, isTrue);
+    expect((i.x, i.y), (1 * kPtPerCm, 2 * kPtPerCm));
+    expect((i.width, i.height), (10 * kPtPerCm, 5 * kPtPerCm));
+  });
+
+  test('an unbounded page grows to hold its images and text', () {
+    final p = page(images: const [
+      SquidImage(hash: 'h', rect: SquidRect(0, 60, 0, 90), flipX: false),
+    ]);
+    final l = squidLayout(p);
+    expect(l.width, greaterThan(60 * kPtPerCm));
+    expect(l.height, greaterThan(90 * kPtPerCm));
   });
 }
