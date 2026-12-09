@@ -1,15 +1,19 @@
 // Paper sheet "All pages": spacing and paper type reach every ruled page,
 // PDF and image pages keep theirs, one undo step, every page saved.
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Offset;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart';
@@ -95,7 +99,9 @@ void main() {
   });
 
   Future<CanvasNotifier> open(
-      {Map<String, PageData>? pages, FakeRemoteStore? remote}) async {
+      {Map<String, PageData>? pages,
+      FakeRemoteStore? remote,
+      String paperType = 'grid'}) async {
     final c = ProviderContainer(overrides: [
       fileServiceProvider.overrideWithValue(fs),
       remoteStoreProvider.overrideWithValue(remote),
@@ -107,10 +113,15 @@ void main() {
     await n.openNotebook(
       metadata: NotebookMetadata(
           id: _id, title: 't', createdAt: now, modifiedAt: now,
-          paperType: 'grid'),
+          paperType: paperType),
       document: DocumentStructure(notebookId: _id, pages: [
         for (final (i, f) in pg.keys.indexed)
-          PageEntry(pageId: pg[f]!.pageId, pageNumber: i + 1, fileName: f),
+          PageEntry(
+              pageId: pg[f]!.pageId,
+              pageNumber: i + 1,
+              fileName: f,
+              width: pg[f]!.width,
+              height: pg[f]!.height),
       ]),
       pages: pg,
       remotePath: '/AbelNotes/nb.abelnote',
@@ -121,6 +132,151 @@ void main() {
 
   BackgroundLayer bg(CanvasNotifier n, String f) =>
       n.state!.pages[f]!.layers.background;
+
+  Future<CanvasNotifier> openSketch({String background = 'dotted'}) => open(
+        paperType: AppConfig.infinitePaperType,
+        pages: {
+          'p1.json': PageData(
+            pageId: 'p1',
+            pageNumber: 1,
+            width: AppConfig.scratchPageSize,
+            height: AppConfig.scratchPageSize,
+            layers: RenderingLayers(
+              background: BackgroundLayer(type: background, lineSpacing: 25),
+              content: const [
+                ContentElement.stroke(
+                  id: 'outside',
+                  zIndex: 0,
+                  data: StrokeData(points: [
+                    StrokePoint(x: -100, y: 7000),
+                    StrokePoint(x: -50, y: 7100),
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        },
+      );
+
+  for (final allPages in [false, true]) {
+    test('changing sketch paper keeps infinite mode (allPages: $allPages)',
+        () async {
+      final n = await openSketch();
+      n.setZoomAndPan(2.0, const Offset(-300, 400));
+      final original = n.state!.currentPage!;
+
+      void check(PaperType paper) {
+        final s = n.state!;
+        expect(s.isScratch, isTrue);
+        expect(s.metadata.paperType, AppConfig.infinitePaperType);
+        expect(s.currentPaperType, paper);
+        expect(s.currentPage!.width, original.width);
+        expect(s.currentPage!.height, original.height);
+        expect(s.currentPage!.layers.content, original.layers.content);
+        expect(s.pageCount, 1);
+        expect(s.zoom, 2.0);
+        expect(s.panOffset, const Offset(-300, 400));
+      }
+
+      check(PaperType.dotted);
+      for (final paper in const [
+        PaperType.blank,
+        PaperType.linedNarrow,
+        PaperType.linedWide,
+        PaperType.grid,
+        PaperType.dotted,
+        PaperType.isometric,
+      ]) {
+        final previous = n.state!.currentPaperType;
+        n.setPaperType(paper, allPages: allPages);
+        check(paper);
+        n.undo();
+        check(previous);
+        n.redo();
+        check(paper);
+      }
+    });
+  }
+
+  for (final allPages in [false, true]) {
+    test('sketch rejects paged templates (allPages: $allPages)', () async {
+      final n = await openSketch();
+      final original = n.state;
+      for (final paper in [PaperType.cornell, PaperType.music]) {
+        n.setPaperType(paper, allPages: allPages);
+        expect(n.state, same(original));
+      }
+    });
+  }
+
+  for (final background in ['cornell', 'music']) {
+    test('legacy sketch with $background can change to isometric', () async {
+      final n = await openSketch(background: background);
+      expect(n.state!.isScratch, isTrue);
+      expect(n.state!.currentPage!.layers.background.type, background);
+      n.setPaperType(PaperType.isometric);
+      expect(n.state!.isScratch, isTrue);
+      expect(n.state!.currentPaperType, PaperType.isometric);
+      expect(n.state!.currentPage!.layers.content.single.id, 'outside');
+    });
+  }
+
+  test('paged notebooks still accept Cornell and music staff', () async {
+    final n = await open();
+    for (final paper in [PaperType.cornell, PaperType.music]) {
+      n.setPaperType(paper, allPages: true);
+      expect(n.state!.isScratch, isFalse);
+      expect(n.state!.metadata.paperType, paperTypeToString(paper));
+      expect(bg(n, 'p1.json').type, paperTypeToString(paper));
+    }
+  });
+
+  test('sketch background and infinite marker survive saving and reopening',
+      () async {
+    final n = await openSketch();
+    n.setPaperType(PaperType.isometric);
+    expect(await n.persistLocalNow(), isTrue);
+
+    final dir = fs.notebookStoreDir(_id);
+    final metadataJson =
+        await File(p.join(dir, AppConfig.metadataFile)).readAsString();
+    final documentJson =
+        await File(p.join(dir, AppConfig.documentFile)).readAsString();
+    final metadata = NotebookMetadata.fromJson(
+        jsonDecode(metadataJson) as Map<String, dynamic>);
+    final document = DocumentStructure.fromJson(
+        jsonDecode(documentJson) as Map<String, dynamic>);
+    final page = decodePageBytes(
+        await File(p.join(dir, AppConfig.pagesDir, 'p1.json')).readAsBytes());
+
+    expect(metadata.paperType, AppConfig.infinitePaperType);
+    expect((await fs.getNotebookMeta(_id))!['paper_type'],
+        AppConfig.infinitePaperType);
+    expect(page.layers.background.type, 'isometric');
+    expect(page.layers.content.single.id, 'outside');
+
+    await n.closeNotebook();
+    await n.openNotebook(
+      metadata: metadata,
+      document: document,
+      pages: {'p1.json': page},
+      remotePath: '/AbelNotes/nb.abelnote',
+    );
+    expect(n.state!.isScratch, isTrue);
+    expect(n.state!.currentPaperType, PaperType.isometric);
+    expect(n.state!.currentPage!.layers.content.single.id, 'outside');
+    await n.closeNotebook();
+  });
+
+  test('changing the first page still updates a paged notebook default',
+      () async {
+    final n = await open();
+    n.setPaperType(PaperType.dotted);
+    expect(n.state!.isScratch, isFalse);
+    expect(n.state!.metadata.paperType, 'dotted');
+    expect(bg(n, 'p1.json').type, 'dotted');
+    expect(bg(n, 'p2.json').type, 'lined');
+  });
 
   test('the scope defaults to all pages', () async {
     final n = await open();

@@ -1829,26 +1829,28 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     final s = state!;
     final page = s.currentPage;
     if (page == null) return;
-    final bgType = paperTypeToString(type);
+    if (!isPaperTypeAvailable(type, isScratch: s.isScratch)) return;
+    // For sketches, metadata.paperType marks the infinite canvas, not its
+    // visible texture. Only the page background should change in that case.
+    final metadataPaperType =
+        s.isScratch ? AppConfig.infinitePaperType : paperTypeToString(type);
 
     if (allPages) {
-      // metadata.paperType: Library cover swatch and the default for new pages.
       _editAllRuledPages((p) => _withPaperType(p, type),
           alsoState: (n) => n.copyWith(
-              metadata: s.metadata
-                  .copyWith(paperType: bgType, modifiedAt: DateTime.now())));
+              metadata: s.metadata.copyWith(
+                  paperType: metadataPaperType, modifiedAt: DateTime.now())));
       return;
     }
 
     final fileName = s.currentPageFileName;
     final updatedPage = _withPaperType(page, type);
 
-    // metadata.paperType only drives the Library cover's texture swatch and
-    // the default for newly added pages — keep it in sync with page 1 so
-    // the cover doesn't keep showing a stale paper type after the user
-    // changes it.
+    // For paged notebooks, keep the library cover swatch and the default
+    // for new pages in sync with page 1. Sketches keep their infinite marker.
     final metadata = page.pageNumber == 1
-        ? s.metadata.copyWith(paperType: bgType, modifiedAt: DateTime.now())
+        ? s.metadata.copyWith(
+            paperType: metadataPaperType, modifiedAt: DateTime.now())
         : s.metadata;
 
     commitPageEdit(s, fileName, updatedPage,
