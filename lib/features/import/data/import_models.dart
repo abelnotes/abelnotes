@@ -136,6 +136,10 @@ enum ImportIssueCode {
   tooManyChapters(ImportIssueSeverity.warning),
   pagesTruncated(ImportIssueSeverity.warning),
   oneNoteElementsSkipped(ImportIssueSeverity.info),
+  squidPageUnreadable(ImportIssueSeverity.warning),
+  squidElementsSkipped(ImportIssueSeverity.info),
+  squidPdfUnavailable(ImportIssueSeverity.warning),
+  squidTemplateUnavailable(ImportIssueSeverity.warning),
   ;
 
   final ImportIssueSeverity severity;

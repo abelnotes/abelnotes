@@ -25,6 +25,12 @@ String importIssueText(AppLocalizations l10n, ImportIssue i) {
     ImportIssueCode.tooManyChapters => l10n.qiIssueTooManyChapters(count),
     ImportIssueCode.pagesTruncated => l10n.qiIssuePagesTruncated(count),
     ImportIssueCode.oneNoteElementsSkipped => l10n.qiIssueOneNoteSkipped(count),
+    // Interim generic texts until the Squid-specific strings are added.
+    ImportIssueCode.squidPageUnreadable ||
+    ImportIssueCode.squidPdfUnavailable ||
+    ImportIssueCode.squidTemplateUnavailable =>
+      l10n.qiIssueFileUnreadable,
+    ImportIssueCode.squidElementsSkipped => l10n.qiIssueOneNoteSkipped(count),
   };
 }
 
