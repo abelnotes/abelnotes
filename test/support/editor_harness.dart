@@ -48,6 +48,7 @@ void testEditor(String description, Future<void> Function(EditorHarness h) body,
     Size size = const Size(1280, 800),
     String? paperType,
     void Function(ProviderContainer container)? beforeShow,
+    Map<String, Object> prefs = const {},
     List<Override> overrides = const []}) {
   testWidgets(description, (tester) async {
     final h = await EditorHarness.open(tester,
@@ -55,6 +56,7 @@ void testEditor(String description, Future<void> Function(EditorHarness h) body,
         size: size,
         paperType: paperType,
         beforeShow: beforeShow,
+        prefs: prefs,
         overrides: overrides);
     await body(h);
     await tester.pump(const Duration(seconds: 3));

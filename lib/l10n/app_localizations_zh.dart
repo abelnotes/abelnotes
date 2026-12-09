@@ -4286,4 +4286,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get supportThanks => '感谢你支持 AbelNotes！';
+
+  @override
+  String get setTwoFingerTap => '双指双击';
+
+  @override
+  String get setTwoFingerTapSub => '用两根手指点按两次可切换视图。双指单击将在短暂停顿后撤销。';
+
+  @override
+  String get setTwoFingerFit => '整页';
+
+  @override
+  String get setTwoFingerWidth => '页面宽度';
 }

@@ -7077,6 +7077,30 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Grazie per il tuo sostegno ad AbelNotes!'**
   String get supportThanks;
+
+  /// No description provided for @setTwoFingerTap.
+  ///
+  /// In it, this message translates to:
+  /// **'Doppio tocco con due dita'**
+  String get setTwoFingerTap;
+
+  /// No description provided for @setTwoFingerTapSub.
+  ///
+  /// In it, this message translates to:
+  /// **'Tocca due volte con due dita per cambiare la vista. Un singolo tocco con due dita annulla dopo una breve pausa.'**
+  String get setTwoFingerTapSub;
+
+  /// No description provided for @setTwoFingerFit.
+  ///
+  /// In it, this message translates to:
+  /// **'Pagina intera'**
+  String get setTwoFingerFit;
+
+  /// No description provided for @setTwoFingerWidth.
+  ///
+  /// In it, this message translates to:
+  /// **'Larghezza pagina'**
+  String get setTwoFingerWidth;
 }
 
 class _AppLocalizationsDelegate

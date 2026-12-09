@@ -1225,5 +1225,9 @@
   "supportFactNoAds": "Sans pub",
   "supportNudgeBody": "C'est gratuit et ça le restera. Un projet indépendant, développé sur le temps libre : une petite contribution aide à continuer et à le porter sur iPad.",
   "supportAboutBody": "C'est gratuit et ça le restera. Un projet indépendant, développé sur le temps libre : une petite contribution aide à continuer.",
-  "supportThanks": "Merci de soutenir AbelNotes !"
+  "supportThanks": "Merci de soutenir AbelNotes !",
+  "setTwoFingerTap": "Double toucher à deux doigts",
+  "setTwoFingerTapSub": "Touchez deux fois avec deux doigts pour changer la vue. Un seul toucher à deux doigts annule alors après une courte pause.",
+  "setTwoFingerFit": "Page entière",
+  "setTwoFingerWidth": "Largeur de page"
 }

@@ -1190,5 +1190,9 @@
   "supportFactNoAds": "Sem anúncios",
   "supportNudgeBody": "É grátis e vai continuar a ser. Um projeto independente, feito no tempo livre: uma pequena contribuição ajuda a continuar e a levá-lo ao iPad.",
   "supportAboutBody": "É grátis e vai continuar a ser. Um projeto independente, feito no tempo livre: uma pequena contribuição ajuda a continuar.",
-  "supportThanks": "Obrigado por apoiar o AbelNotes!"
+  "supportThanks": "Obrigado por apoiar o AbelNotes!",
+  "setTwoFingerTap": "Toque duplo com dois dedos",
+  "setTwoFingerTapSub": "Toque duas vezes com dois dedos para mudar a vista. Um único toque com dois dedos desfaz após uma breve pausa.",
+  "setTwoFingerFit": "Página inteira",
+  "setTwoFingerWidth": "Largura da página"
 }

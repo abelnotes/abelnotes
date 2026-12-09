@@ -664,6 +664,8 @@ class _InputSection extends ConsumerWidget {
     final fillShapes =
         ref.watch(appSettingsProvider.select((s) => s.fillRecognizedShapes));
     final tapUndo = ref.watch(appSettingsProvider.select((s) => s.tapUndo));
+    final twoFingerTap =
+        ref.watch(appSettingsProvider.select((s) => s.twoFingerTap));
     final penLower =
         ref.watch(appSettingsProvider.select((s) => s.penLowerButton));
     final penUpper =
@@ -743,6 +745,33 @@ class _InputSection extends ConsumerWidget {
                 value: tapUndo,
                 onChanged: (v) =>
                     ref.read(appSettingsProvider.notifier).setTapUndo(v))),
+        _Row(
+            title: l10n.setTwoFingerTap,
+            sub: l10n.setTwoFingerTapSub,
+            control: HwButton(
+              label: switch (twoFingerTap) {
+                TwoFingerTapAction.off => l10n.setPenButtonNone,
+                TwoFingerTapAction.fitPage => l10n.setTwoFingerFit,
+                TwoFingerTapAction.fitWidth => l10n.setTwoFingerWidth,
+              },
+              trailing: const HwIcon('chevron-down', size: 12),
+              style: HwButtonStyle.solid,
+              onPressed: () async {
+                final picked = await _pickOne<TwoFingerTapAction>(
+                  context,
+                  l10n.setTwoFingerTap,
+                  [
+                    (TwoFingerTapAction.off, l10n.setPenButtonNone),
+                    (TwoFingerTapAction.fitPage, l10n.setTwoFingerFit),
+                    (TwoFingerTapAction.fitWidth, l10n.setTwoFingerWidth),
+                  ],
+                  twoFingerTap,
+                );
+                if (picked != null) {
+                  ref.read(appSettingsProvider.notifier).setTwoFingerTap(picked);
+                }
+              },
+            )),
         if (penHasButtons) ...[
           _Row(
               title: l10n.setPenButton,
@@ -852,6 +881,38 @@ class _PenGestureRowsState extends ConsumerState<_PenGestureRows> {
       ],
     );
   }
+}
+
+/// A bottom sheet with one row per option; null when dismissed.
+Future<T?> _pickOne<T>(BuildContext context, String title,
+    List<(T, String)> options, T current) {
+  final p = HwThemeScope.of(context);
+  return showScrollableSheet<T>(
+    context: context,
+    backgroundColor: p.paper0,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(height: 8),
+          Text(title,
+              style: TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w600, color: p.ink0)),
+          const SizedBox(height: 8),
+          for (final (value, label) in options)
+            ListTile(
+              title: Text(label, style: TextStyle(color: p.ink0, fontSize: 14)),
+              trailing: value == current
+                  ? HwIcon('check', size: 16, color: p.accent)
+                  : null,
+              onTap: () => Navigator.of(ctx).pop(value),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _ModulesSection extends ConsumerWidget {
