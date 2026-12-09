@@ -2266,6 +2266,54 @@ abstract class AppLocalizations {
   /// **'Scorrimento in giù sulla penna'**
   String get setPenSwipeDown;
 
+  /// No description provided for @setHonorSwipeMode.
+  ///
+  /// In it, this message translates to:
+  /// **'Cambio pagina HONOR'**
+  String get setHonorSwipeMode;
+
+  /// No description provided for @setHonorSwipeEnabled.
+  ///
+  /// In it, this message translates to:
+  /// **'Il cambio pagina di sistema è attivo.'**
+  String get setHonorSwipeEnabled;
+
+  /// No description provided for @setHonorSwipeDisabled.
+  ///
+  /// In it, this message translates to:
+  /// **'Il cambio pagina di sistema è disattivato. Attivalo nelle impostazioni HONOR per usare i gesti della penna.'**
+  String get setHonorSwipeDisabled;
+
+  /// No description provided for @setHonorSwipeDisabledTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'I gesti di scorrimento della penna sono disattivati'**
+  String get setHonorSwipeDisabledTitle;
+
+  /// No description provided for @setHonorSwipeOpenAction.
+  ///
+  /// In it, this message translates to:
+  /// **'Apri le impostazioni HONOR'**
+  String get setHonorSwipeOpenAction;
+
+  /// No description provided for @setHonorSwipeUnknown.
+  ///
+  /// In it, this message translates to:
+  /// **'Impostazione di sistema non disponibile. Controlla il cambio pagina nelle impostazioni HONOR.'**
+  String get setHonorSwipeUnknown;
+
+  /// No description provided for @setHonorSwipeOpen.
+  ///
+  /// In it, this message translates to:
+  /// **'Impostazioni HONOR'**
+  String get setHonorSwipeOpen;
+
+  /// No description provided for @setHonorSwipeOpenFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Impossibile aprire le impostazioni HONOR. Apri manualmente le impostazioni della penna.'**
+  String get setHonorSwipeOpenFailed;
+
   /// No description provided for @setPenGestureEraser.
   ///
   /// In it, this message translates to:

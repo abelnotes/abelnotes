@@ -1316,6 +1316,31 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setPenSwipeDown => 'ペンを下にスワイプ';
 
   @override
+  String get setHonorSwipeMode => 'HONOR ページ送り';
+
+  @override
+  String get setHonorSwipeEnabled => 'システムのページ送りが有効です。';
+
+  @override
+  String get setHonorSwipeDisabled =>
+      'ページ送りが無効です。ペンのスワイプを使うには HONOR の設定で有効にしてください。';
+
+  @override
+  String get setHonorSwipeDisabledTitle => 'ペンのスワイプ操作が無効です';
+
+  @override
+  String get setHonorSwipeOpenAction => 'HONOR の設定を開く';
+
+  @override
+  String get setHonorSwipeUnknown => 'システム設定を取得できません。HONOR の設定でページ送りを確認してください。';
+
+  @override
+  String get setHonorSwipeOpen => 'HONOR の設定';
+
+  @override
+  String get setHonorSwipeOpenFailed => 'HONOR の設定を開けませんでした。ペンの設定を手動で開いてください。';
+
+  @override
   String get setPenGestureEraser => 'ペン / 消しゴム';
 
   @override

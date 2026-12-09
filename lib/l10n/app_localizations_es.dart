@@ -1356,6 +1356,35 @@ class AppLocalizationsEs extends AppLocalizations {
   String get setPenSwipeDown => 'Deslizar hacia abajo en el lápiz';
 
   @override
+  String get setHonorSwipeMode => 'Cambio de página de HONOR';
+
+  @override
+  String get setHonorSwipeEnabled =>
+      'El cambio de página del sistema está activado.';
+
+  @override
+  String get setHonorSwipeDisabled =>
+      'El cambio de página está desactivado. Actívalo en los ajustes de HONOR para usar los gestos del lápiz.';
+
+  @override
+  String get setHonorSwipeDisabledTitle =>
+      'Los gestos de deslizamiento del lápiz están desactivados';
+
+  @override
+  String get setHonorSwipeOpenAction => 'Abrir ajustes de HONOR';
+
+  @override
+  String get setHonorSwipeUnknown =>
+      'Ajuste del sistema no disponible. Comprueba el cambio de página en los ajustes de HONOR.';
+
+  @override
+  String get setHonorSwipeOpen => 'Ajustes de HONOR';
+
+  @override
+  String get setHonorSwipeOpenFailed =>
+      'No se pudieron abrir los ajustes de HONOR. Abre manualmente los ajustes del lápiz.';
+
+  @override
   String get setPenGestureEraser => 'Pluma / borrador';
 
   @override

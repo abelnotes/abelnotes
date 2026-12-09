@@ -1392,6 +1392,33 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setPenSwipeDown => 'Свайп вниз по стилусу';
 
   @override
+  String get setHonorSwipeMode => 'Перелистывание HONOR';
+
+  @override
+  String get setHonorSwipeEnabled => 'Системный режим перелистывания включён.';
+
+  @override
+  String get setHonorSwipeDisabled =>
+      'Режим перелистывания выключен. Включите его в настройках HONOR для работы свайпов пера.';
+
+  @override
+  String get setHonorSwipeDisabledTitle => 'Свайпы стилуса отключены';
+
+  @override
+  String get setHonorSwipeOpenAction => 'Открыть настройки HONOR';
+
+  @override
+  String get setHonorSwipeUnknown =>
+      'Не удалось прочитать системную настройку. Проверьте режим перелистывания в настройках HONOR.';
+
+  @override
+  String get setHonorSwipeOpen => 'Настройки HONOR';
+
+  @override
+  String get setHonorSwipeOpenFailed =>
+      'Не удалось открыть настройки HONOR. Откройте настройки стилуса вручную.';
+
+  @override
   String get setPenGestureEraser => 'Перо / ластик';
 
   @override

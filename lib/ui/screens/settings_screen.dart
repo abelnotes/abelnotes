@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:abelnotes/core/services/pen_key_channel.dart';
+import 'package:abelnotes/core/services/honor_swipe_settings.dart';
 import 'package:abelnotes/core/platform/io.dart';
 import 'package:abelnotes/core/platform/zip_file_sink.dart';
 import 'package:abelnotes/ui/services/library_export.dart';
@@ -37,6 +38,7 @@ import 'package:abelnotes/ui/screens/trash_screen.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 import 'package:abelnotes/ui/primitives/hw_button.dart';
+import 'package:abelnotes/ui/primitives/honor_swipe_warning.dart';
 import 'package:abelnotes/ui/primitives/scrollable_sheet.dart';
 import 'package:path/path.dart' as p;
 import 'package:abelnotes/core/platform/app_dirs.dart';
@@ -837,6 +839,8 @@ class _PenGestureRowsState extends ConsumerState<_PenGestureRows> {
     if (pen == null) return const SizedBox.shrink();
     return Column(
       children: [
+        if (HonorSwipeSettings.supported && pen.name == 'HONOR Magic-Pencil 3')
+          const _HonorSwipeSettingsRow(),
         for (final g in PenGesture.values)
           if (pen.gestures.contains(g))
             _Row(
@@ -850,6 +854,77 @@ class _PenGestureRowsState extends ConsumerState<_PenGestureRows> {
               ),
             ),
       ],
+    );
+  }
+}
+
+/// Help the user enable the HONOR system mode without privileged writes.
+class _HonorSwipeSettingsRow extends StatefulWidget {
+  const _HonorSwipeSettingsRow();
+
+  @override
+  State<_HonorSwipeSettingsRow> createState() => _HonorSwipeSettingsRowState();
+}
+
+class _HonorSwipeSettingsRowState extends State<_HonorSwipeSettingsRow>
+    with WidgetsBindingObserver {
+  bool? _enabled;
+  int _readGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_refresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_refresh());
+  }
+
+  Future<void> _refresh() async {
+    final generation = ++_readGeneration;
+    final enabled = await HonorSwipeSettings.pageTurningEnabled();
+    if (mounted && generation == _readGeneration) {
+      setState(() => _enabled = enabled);
+    }
+  }
+
+  Future<void> _open() async {
+    final opened = await HonorSwipeSettings.openSettings();
+    if (!mounted || opened) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(AppLocalizations.of(context).setHonorSwipeOpenFailed)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    if (_enabled == false) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: HonorSwipeWarning(onOpen: _open),
+      );
+    }
+    return _Row(
+      title: l10n.setHonorSwipeMode,
+      sub: switch (_enabled) {
+        true => l10n.setHonorSwipeEnabled,
+        false => l10n.setHonorSwipeDisabled,
+        null => l10n.setHonorSwipeUnknown,
+      },
+      control: HwButton(
+        label: l10n.setHonorSwipeOpen,
+        style: HwButtonStyle.solid,
+        onPressed: _open,
+      ),
     );
   }
 }
