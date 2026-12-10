@@ -105,6 +105,36 @@ void main() {
     });
   });
 
+  testWidgets('isometric paper exports bounded vector segments',
+      (tester) async {
+    await tester.runAsync(() async {
+      final page = _page([], bg: 'isometric');
+      final ops = await _vector(page);
+      expect(ops.whereType<PdfVecImage>(), isEmpty);
+      final grid = ops.whereType<PdfVecPath>()
+          .where((op) => op.strokeWidth != null).single;
+      final cmds = grid.cmds;
+      expect(cmds, isNotEmpty);
+      expect(cmds.length % 6, 0);
+      final directions = <int>{};
+      for (var i = 0; i < cmds.length; i += 6) {
+        expect(cmds[i], 0); // moveTo
+        expect(cmds[i + 3], 1); // lineTo
+        for (final j in [i + 1, i + 4]) {
+          expect(cmds[j], inInclusiveRange(0, page.width));
+          expect(cmds[j + 1], inInclusiveRange(0, page.height));
+        }
+        final dy = cmds[i + 5] - cmds[i + 2];
+        if (dy.abs() < 0.01) {
+          directions.add(0);
+        } else {
+          directions.add(dy > 0 ? 1 : -1);
+        }
+      }
+      expect(directions, {-1, 0, 1});
+    });
+  });
+
   testWidgets('typed text becomes real text, per line and style',
       (tester) async {
     await tester.runAsync(() async {
