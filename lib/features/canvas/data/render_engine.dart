@@ -1392,11 +1392,12 @@ class CanvasRenderEngine extends CustomPainter {
     }
     final slope = sqrt(3.0);
     final row = spacing * slope / 2;
-    final path = Path();
+    final path = _newPath();
     final firstRow = _snapDown(visible.top, row);
     final rowCount = ((visible.bottom - firstRow) / row).ceil();
     for (var i = 0; i <= rowCount; i++) {
       final y = firstRow + i * row;
+      if (y < visible.top || y > visible.bottom) continue;
       path.moveTo(visible.left, y);
       path.lineTo(visible.right, y);
     }
@@ -1413,14 +1414,33 @@ class CanvasRenderEngine extends CustomPainter {
       final count = ((maxY - first) / step).ceil();
       for (var i = 0; i <= count; i++) {
         final y = first + i * step;
-        path.moveTo(visible.left, y);
-        path.lineTo(visible.right, y + dy);
+        // Clip the segment in parameter space. VectorCanvas supports
+        // paths, but not canvas clipping operations.
+        final tTop = (visible.top - y) / dy;
+        final tBottom = (visible.bottom - y) / dy;
+        final t0 = max(0.0, min(tTop, tBottom));
+        final t1 = min(1.0, max(tTop, tBottom));
+        if (t0 >= t1) continue;
+        path.moveTo(
+          visible.left + t0 * visible.width,
+          (y + t0 * dy).clamp(visible.top, visible.bottom).toDouble(),
+        );
+        path.lineTo(
+          visible.left + t1 * visible.width,
+          (y + t1 * dy).clamp(visible.top, visible.bottom).toDouble(),
+        );
       }
     }
-    canvas.save();
-    canvas.clipRect(visible);
-    canvas.drawPath(path, paint);
-    canvas.restore();
+    // Native painting also clips the stroke's antialiased edge. The
+    // vector export uses its own path factory and the bounded segments.
+    if (pathFactory == null) {
+      canvas.save();
+      canvas.clipRect(visible);
+      canvas.drawPath(path, paint);
+      canvas.restore();
+    } else {
+      canvas.drawPath(path, paint);
+    }
   }
 
   /// Largest multiple of [step] that is <= [v] — snaps a tiling loop's start
