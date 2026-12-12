@@ -434,6 +434,13 @@ class _HwIconPainter extends CustomPainter {
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.2);
         break;
+      case 'fitWidth':
+        p('M3 4v12');
+        p('M17 4v12');
+        p('M6.5 10h7');
+        p('M9 7.5L6.5 10 9 12.5');
+        p('M11 7.5l2.5 2.5-2.5 2.5');
+        break;
       case 'fit':
         p('M4 7V4h3');
         p('M16 7V4h-3');

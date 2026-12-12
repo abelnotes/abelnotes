@@ -153,12 +153,13 @@ class DockController {
 
   /// Where the docked layout puts a dock of the given orientation; mirrors
   /// [dockedPositioned] and the dock's own size maths.
-  static Offset dockedTopLeft(String edge, double align, Size area) {
+  static Offset dockedTopLeft(String edge, double align, Size area,
+      {bool zoomControls = false}) {
     final vert = edge == 'left' || edge == 'right';
     final availMain = vert
         ? area.height - topInset - bottomInset
         : area.width - sideInset * 2;
-    final m = HwFloatingDock.metricsFor(availMain);
+    final m = HwFloatingDock.metricsFor(availMain, zoomBlock: zoomControls);
     final main = min(m.extent, availMain);
     final cross = m.thickness;
     if (vert) {
@@ -214,7 +215,8 @@ class DockController {
     }
 
     ref.read(appSettingsProvider.notifier).setToolDock(edge, align);
-    final target = dockedTopLeft(edge, align, area);
+    final target = dockedTopLeft(edge, align, area,
+        zoomControls: ref.read(appSettingsProvider).zoomControls);
     final instant = hwReduceMotion(context);
     final spring = v.distance > 600 ? HwSprings.fling : hwSpring(response: 0.4);
     _dockFlyX.value = off.dx;
