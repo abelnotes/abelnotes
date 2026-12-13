@@ -239,4 +239,26 @@ void main() {
         utf8.decode(await store.downloadFile(page)), '{"p":2}');
     a.dispose();
   });
+
+  test('an unfinished pass tries again by itself', () async {
+    final fake = FakeRemoteStore();
+    await fake.ensureBaseDirectory();
+    await fake.uploadFile(
+        '/AbelNotes/folders.json', Uint8List.fromList(utf8.encode('{}')));
+    final saved = E2eController.retryDelay;
+    addTearDown(() => E2eController.retryDelay = saved);
+    E2eController.retryDelay = const Duration(milliseconds: 20);
+    final a = E2eController(fake, vault: MemoryVault());
+    await a.check();
+    await a.enable('correct horse battery');
+    fake.failUploads.add('/AbelNotes/$e2eTreeName/folders.json');
+    expect((await a.migrate()).complete, isFalse);
+    expect(a.value.state, E2eState.migrating);
+    expect(fake.files.keys, contains('/AbelNotes/folders.json'));
+    fake.failUploads.clear();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(a.value.state, E2eState.on);
+    expect(fake.files.keys, isNot(contains('/AbelNotes/folders.json')));
+    a.dispose();
+  });
 }

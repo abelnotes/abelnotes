@@ -1276,6 +1276,8 @@
   "e2eMigratingDesc": "Bibliothek wird verschlüsselt: {done} von {total} Dateien",
   "e2eDisablingDesc": "Verschlüsselung wird entfernt: {done} von {total} Dateien",
   "e2ePendingDesc": "Bibliothek wird verschlüsselt…",
+  "e2ePassHint": "Du kannst weiterschreiben. Wenn du die App schließt, macht sie beim nächsten Öffnen dort weiter. Die Synchronisierung läuft danach wieder.",
+  "e2ePassWaiting": "Pausiert: Einige Dateien konnten noch nicht kopiert werden. Es wird automatisch erneut versucht, nichts geht verloren.",
   "e2eTurnOn": "Einschalten",
   "e2eUnlock": "Entsperren",
   "e2eChangePassphrase": "Passphrase ändern",

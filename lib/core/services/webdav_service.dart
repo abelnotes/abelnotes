@@ -896,8 +896,9 @@ class WebDavService implements RemoteStore {
 
   @override
   Future<String?> uploadFileConditional(String remotePath, Uint8List data,
-          {String? ifMatchVersion, bool ifAbsent = false, int? timeoutSeconds}) =>
-      _put(remotePath, data, timeoutSeconds: timeoutSeconds, extraHeaders: {
+          {String? ifMatchVersion, bool ifAbsent = false, int? timeoutSeconds, bool skipVerify = false}) =>
+      _put(remotePath, data,
+          timeoutSeconds: timeoutSeconds, skipVerify: skipVerify, extraHeaders: {
         if (ifMatchVersion != null)
           'If-Match': '"${ifMatchVersion.replaceAll('"', '')}"',
         if (ifAbsent) 'If-None-Match': '*',

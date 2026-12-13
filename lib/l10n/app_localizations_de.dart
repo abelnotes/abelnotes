@@ -4673,6 +4673,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get e2ePendingDesc => 'Bibliothek wird verschlüsselt…';
 
   @override
+  String get e2ePassHint =>
+      'Du kannst weiterschreiben. Wenn du die App schließt, macht sie beim nächsten Öffnen dort weiter. Die Synchronisierung läuft danach wieder.';
+
+  @override
+  String get e2ePassWaiting =>
+      'Pausiert: Einige Dateien konnten noch nicht kopiert werden. Es wird automatisch erneut versucht, nichts geht verloren.';
+
+  @override
   String get e2eTurnOn => 'Einschalten';
 
   @override

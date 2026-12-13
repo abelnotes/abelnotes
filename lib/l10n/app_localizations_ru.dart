@@ -4800,6 +4800,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get e2ePendingDesc => 'Шифрование библиотеки…';
 
   @override
+  String get e2ePassHint =>
+      'Можно продолжать писать. Если закрыть приложение, при следующем запуске оно продолжит с того же места. Синхронизация возобновится по окончании.';
+
+  @override
+  String get e2ePassWaiting =>
+      'Пауза: некоторые файлы пока не удалось скопировать. Повтор произойдёт автоматически, ничего не потеряется.';
+
+  @override
   String get e2eTurnOn => 'Включить';
 
   @override

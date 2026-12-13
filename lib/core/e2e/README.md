@@ -119,12 +119,22 @@ device" notice. They cannot touch the encrypted library.
 2. Writes `.abelnotes-keys` with `"state": "migrating"`. Every device with
    encryption support stops syncing while the state is not `on`, so none
    takes a half-copied library for deletions.
-3. Copies every file of the plaintext library into `.e2e/`, sealed (atomic
-   upload, only where the copy is absent), titled roots as `<id>.abelnote`.
-   A copy that exists is done: a pass can stop anywhere (app closed,
-   offline) and the next unlocked check resumes it.
-4. When every file arrived, removes the plaintext library (all but the key
-   file and `.e2e/`) and sets `"state": "on"`.
+3. Copies every file of the plaintext library into `.e2e/`, sealed,
+   titled roots as `<id>.abelnote`, six at a time within a byte budget. One
+   read and one create-only write per file: nobody reads the copies yet, so
+   one listing at the end finds any upload cut short. A pass can stop anywhere (app closed, offline): it tries again by
+   itself while the app runs, and at the next start.
+4. Lists the plaintext library again and redoes what changed since its copy
+   (an older build keeps syncing there), until a look finds nothing new. A
+   copy left by an earlier pass counts only if it is clearly younger than its
+   original; otherwise the two are compared by content.
+5. Sets `"state": "on"`, then removes the plaintext library (all but the key
+   file and `.e2e/`). What a removal cut short leaves behind is taken in like
+   any file an older build adds there: a sealed copy always wins over it.
+
+Notebooks stay usable meanwhile: edits are saved on the device and synced
+when the pass ends. An older build that writes in the seconds between the
+last look and the removal is still missed.
 
 Turning it off is the same copy back out (state `disabling`), then `.e2e/`
 and the key file go. Roots keep their id names (legacy `.ncnote` roots too).

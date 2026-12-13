@@ -1276,6 +1276,8 @@
   "e2eMigratingDesc": "ライブラリを暗号化中: {done} / {total} ファイル",
   "e2eDisablingDesc": "暗号化を解除中: {done} / {total} ファイル",
   "e2ePendingDesc": "ライブラリを暗号化中…",
+  "e2ePassHint": "そのまま書き続けられます。アプリを閉じても、次に開いたときに続きから再開します。完了後に同期が再開します。",
+  "e2ePassWaiting": "一時停止中: まだコピーできていないファイルがあります。自動的に再試行します。データは失われません。",
   "e2eTurnOn": "オンにする",
   "e2eUnlock": "ロック解除",
   "e2eChangePassphrase": "パスフレーズを変更",

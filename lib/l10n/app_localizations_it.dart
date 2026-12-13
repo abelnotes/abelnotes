@@ -4663,6 +4663,14 @@ class AppLocalizationsIt extends AppLocalizations {
   String get e2ePendingDesc => 'Cifratura della libreria…';
 
   @override
+  String get e2ePassHint =>
+      'Puoi continuare a scrivere. Se chiudi l\'app, alla riapertura riprende da dove era arrivata. La sincronizzazione riparte alla fine.';
+
+  @override
+  String get e2ePassWaiting =>
+      'In pausa: alcuni file non sono ancora stati copiati. Riprova da sola, non si perde niente.';
+
+  @override
   String get e2eTurnOn => 'Attiva';
 
   @override

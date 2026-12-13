@@ -3771,6 +3771,8 @@
     }
   },
   "e2ePendingDesc": "Cifratura della libreria…",
+  "e2ePassHint": "Puoi continuare a scrivere. Se chiudi l'app, alla riapertura riprende da dove era arrivata. La sincronizzazione riparte alla fine.",
+  "e2ePassWaiting": "In pausa: alcuni file non sono ancora stati copiati. Riprova da sola, non si perde niente.",
   "e2eTurnOn": "Attiva",
   "e2eUnlock": "Sblocca",
   "e2eChangePassphrase": "Cambia passphrase",

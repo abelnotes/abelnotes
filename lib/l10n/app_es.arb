@@ -1276,6 +1276,8 @@
   "e2eMigratingDesc": "Cifrando la biblioteca: {done} de {total} archivos",
   "e2eDisablingDesc": "Quitando el cifrado: {done} de {total} archivos",
   "e2ePendingDesc": "Cifrando la biblioteca…",
+  "e2ePassHint": "Puedes seguir escribiendo. Si cierras la app, continuará donde se quedó cuando la vuelvas a abrir. La sincronización se reanuda al terminar.",
+  "e2ePassWaiting": "En pausa: algunos archivos aún no se han podido copiar. Se vuelve a intentar automáticamente; no se pierde nada.",
   "e2eTurnOn": "Activar",
   "e2eUnlock": "Desbloquear",
   "e2eChangePassphrase": "Cambiar frase de contraseña",

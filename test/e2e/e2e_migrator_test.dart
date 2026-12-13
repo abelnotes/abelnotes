@@ -13,7 +13,31 @@ import '../support/fake_remote_store.dart';
 const id = '3af90959-7a5d-4626-8038-b47e49e34475';
 const tree = '/AbelNotes/$e2eTreeName/';
 
+/// Lets a test write to the server while a pass runs, and counts how many
+/// downloads overlap.
+class BusyStore extends FakeRemoteStore {
+  void Function(String path)? onDownload;
+  Object? Function(String path)? fail;
+  bool Function(String path)? cut;
+  int running = 0, most = 0;
+
+  @override
+  Future<Uint8List> downloadFile(String remotePath,
+      {int? timeoutSeconds, bool criticalVerify = false}) async {
+    final x = fail?.call(remotePath);
+    if (x != null) throw x;
+    if (++running > most) most = running;
+    final data = await super.downloadFile(remotePath);
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+    running--;
+    onDownload?.call(remotePath);
+    if (cut?.call(remotePath) ?? false) return data.sublist(0, data.length ~/ 2);
+    return data;
+  }
+}
+
 void main() {
+  setUp(() => E2eMigrator.reconnectDelay = Duration.zero);
   final key = E2eLibraryKey(List.generate(32, (i) => i), List.filled(8, 3));
   Uint8List b(String s) => Uint8List.fromList(utf8.encode(s));
 
@@ -118,5 +142,193 @@ void main() {
     s.files['/AbelNotes/x${atomicUploadMarker}123'] = b('half');
     final r = await E2eMigrator(s, key).encrypt();
     expect(r.copied, 4);
+  });
+
+  Future<String> sealed(FakeRemoteStore s, String rel) async => utf8.decode(
+      await E2eFormat.decrypt(s.files['$tree$rel']!, libraryKey: key.key));
+
+  test('a file an older device writes after its copy is copied again',
+      () async {
+    final s = BusyStore();
+    await s.ensureBaseDirectory();
+    await s.uploadFile('/AbelNotes/a.json', b('old'));
+    await s.uploadFile('/AbelNotes/b.json', b('b'));
+    var late = true;
+    s.onDownload = (p) {
+      if (!late || p != '/AbelNotes/a.json') return;
+      late = false;
+      s.files[p] = b('new');
+      s.bumpVersion(p);
+      s.files['/AbelNotes/c.json'] = b('c');
+    };
+    final r = await E2eMigrator(s, key).encrypt();
+    expect(r.complete, isTrue, reason: '$r');
+    expect(r.refreshed, 1);
+    expect(await sealed(s, 'a.json'), 'new');
+    expect(await sealed(s, 'c.json'), 'c');
+    expect(s.files.keys, isNot(contains('/AbelNotes/a.json')));
+  });
+
+  test('a file edited between two passes is copied again, others are not',
+      () async {
+    final s = await library();
+    s.failUploads.add('${tree}folders.json');
+    await E2eMigrator(s, key).encrypt();
+    s.failUploads.clear();
+    const page = '_delta/$id/pages/page_001.json';
+    const meta = '_delta/$id/metadata.json';
+    s.lastModified['/AbelNotes/$meta'] = DateTime(2026, 1, 1, 10);
+    s.lastModified['$tree$meta'] = DateTime(2026, 1, 1, 11);
+    s.lastModified['$tree$page'] = DateTime(2026, 1, 1, 11);
+    s.lastModified['/AbelNotes/$page'] = DateTime(2026, 1, 1, 12);
+    s.files['/AbelNotes/$page'] = b('{"ink":2}');
+    s.calls.clear();
+    final r = await E2eMigrator(s, key).encrypt();
+    expect(r.complete, isTrue, reason: '$r');
+    expect((r.copied, r.refreshed, r.alreadyDone), (1, 1, 2));
+    expect(await sealed(s, page), '{"ink":2}');
+    expect(s.calls, isNot(contains('download /AbelNotes/$meta')));
+  });
+
+  test('a library that keeps changing is never removed', () async {
+    final s = BusyStore();
+    await s.ensureBaseDirectory();
+    await s.uploadFile('/AbelNotes/a.json', b('0'));
+    var n = 0;
+    s.onDownload = (p) {
+      if (p != '/AbelNotes/a.json') return;
+      s.files[p] = b('${++n}');
+      s.bumpVersion(p);
+    };
+    final r = await E2eMigrator(s, key).encrypt();
+    expect(r.pending.single, contains('keeps changing'));
+    expect(s.files.keys, contains('/AbelNotes/a.json'));
+  });
+
+  test('two roots of one notebook: the last written goes', () async {
+    final s = await library();
+    await s.uploadFile('/AbelNotes/nuovo_$id.abelnote', b('PK newer'));
+    s.lastModified['/AbelNotes/diario_$id.abelnote'] = DateTime(2026, 1, 1);
+    s.lastModified['/AbelNotes/nuovo_$id.abelnote'] = DateTime(2026, 1, 2);
+    final r = await E2eMigrator(s, key).encrypt();
+    expect(r.complete, isTrue, reason: '$r');
+    expect(await sealed(s, '$id.abelnote'), 'PK newer');
+  });
+
+  test('several at a time, and no network stops the pass early', () async {
+    final s = BusyStore();
+    await s.ensureBaseDirectory();
+    for (var i = 0; i < 100; i++) {
+      await s.uploadFile('/AbelNotes/$i.json', b('$i'));
+    }
+    var asked = 0;
+    s.fail = (_) {
+      asked++;
+      return Exception('connection closed');
+    };
+    final off = await E2eMigrator(s, key).encrypt();
+    expect(off.complete, isFalse);
+    expect(asked, lessThan(60), reason: 'of 300 tries');
+    expect(s.files.keys.where((k) => !k.startsWith(tree)), hasLength(100));
+
+    s.fail = null;
+    final r = await E2eMigrator(s, key).encrypt();
+    expect((r.complete, r.copied), (true, 100));
+    expect(s.most, E2eMigrator.parallel);
+  });
+
+  test('kept copies win over strays; removal waits for the go', () async {
+    final s = await library();
+    await E2eMigrator(s, key).encrypt();
+    await s.uploadFile('/AbelNotes/folders.json', b('stray'));
+    await expectLater(
+        E2eMigrator(s, key).encrypt(
+            keepExisting: true, beforeRemove: () => throw StateError('no')),
+        throwsStateError);
+    expect(s.files.keys, contains('/AbelNotes/folders.json'));
+    final r = await E2eMigrator(s, key).encrypt(keepExisting: true);
+    expect((r.complete, r.alreadyDone), (true, 1));
+    expect(await sealed(s, 'folders.json'), '{"folders":["Segreti"]}');
+  });
+
+  test('a dropped connection costs a retry, not the pass', () async {
+    final s = BusyStore();
+    await s.ensureBaseDirectory();
+    for (var i = 0; i < 20; i++) {
+      await s.uploadFile('/AbelNotes/$i.json', b('$i'));
+    }
+    var n = 0;
+    s.fail = (_) => ++n % 7 == 0 ? Exception('Connection closed') : null;
+    final lost = <String>{};
+    s.loseReply = (p) => p.endsWith('3.json') && lost.add(p);
+    final r = await E2eMigrator(s, key).encrypt();
+    expect(r.complete, isTrue, reason: '$r');
+    for (var i = 0; i < 20; i++) {
+      expect(await sealed(s, '$i.json'), '$i');
+    }
+  });
+
+  test('a download cut short is never taken for the file', () async {
+    final s = BusyStore();
+    await s.ensureBaseDirectory();
+    await s.uploadFile('/AbelNotes/a.json', b('whole content'));
+    s.cut = (_) => true;
+    final r = await E2eMigrator(s, key).encrypt();
+    expect(r.pending.single, contains('incomplete'));
+    expect(s.files.keys, contains('/AbelNotes/a.json'));
+    var first = true;
+    s.cut = (_) => first && !(first = false);
+    expect((await E2eMigrator(s, key).encrypt()).complete, isTrue);
+    expect(await sealed(s, 'a.json'), 'whole content');
+  });
+
+  test('what appears after the last look stays', () async {
+    final s = await library();
+    final r = await E2eMigrator(s, key).encrypt(
+        beforeRemove: () => s.uploadFile('/AbelNotes/late.json', b('late')));
+    expect(r.complete, isTrue);
+    expect(s.files.keys.where((k) => !k.startsWith(tree)),
+        ['/AbelNotes/$e2eKeyFileName', '/AbelNotes/late.json']);
+  });
+
+  test('an upload cut short is found by the last listing and redone',
+      () async {
+    final s = await library();
+    const page = '_delta/$id/pages/page_001.json';
+    var cut = true;
+    s.loseReply = (p) {
+      if (cut && p == '$tree$page') {
+        cut = false;
+        s.files[p] = Uint8List.sublistView(s.files[p]!, 0, 20);
+      }
+      return false;
+    };
+    final r = await E2eMigrator(s, key).encrypt();
+    expect((r.complete, r.refreshed), (true, 1), reason: '$r');
+    expect(await sealed(s, page), '{"ink":1}');
+  });
+
+  test('an empty copy left by a killed pass is redone', () async {
+    final s = await library();
+    await s.createDirectory(tree);
+    await s.uploadFile('${tree}folders.json', Uint8List(0));
+    final r = await E2eMigrator(s, key).encrypt();
+    expect((r.complete, r.refreshed), (true, 1), reason: '$r');
+    expect(await sealed(s, 'folders.json'), '{"folders":["Segreti"]}');
+  });
+
+  test('small files first, progress follows the bytes', () async {
+    final s = FakeRemoteStore();
+    await s.ensureBaseDirectory();
+    await s.uploadFile('/AbelNotes/big.bin', Uint8List(3 * 1024 * 1024));
+    for (var i = 0; i < 4; i++) {
+      await s.uploadFile('/AbelNotes/$i.json', b('$i'));
+    }
+    final seen = <(int, int, double)>[];
+    await E2eMigrator(s, key).encrypt(
+        progress: (d, t, share) => seen.add((d, t, share)));
+    expect(seen.last, (5, 5, 1.0));
+    expect(seen[3].$1, 4);
+    expect(seen[3].$3, lessThan(0.3), reason: 'the big one is still to come');
   });
 }

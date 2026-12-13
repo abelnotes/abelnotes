@@ -122,12 +122,15 @@ abstract class RemoteStore {
   /// does not exist yet); otherwise throws a [RemoteStoreException] with
   /// status 412 and leaves the file alone. WebDAV sends If-Match/If-None-Match;
   /// Drive has no such header and checks the version just before the write.
+  ///
+  /// [skipVerify] as in [uploadFile]: the caller checks the size itself.
   Future<String?> uploadFileConditional(
     String remotePath,
     Uint8List data, {
     String? ifMatchVersion,
     bool ifAbsent = false,
     int? timeoutSeconds,
+    bool skipVerify = false,
   });
 
   /// Writes [data] so [remotePath] holds either its previous content or all

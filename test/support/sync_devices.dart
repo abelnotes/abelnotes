@@ -109,7 +109,7 @@ class DeviceStore implements RemoteStore {
   Future<String?> uploadFileConditional(String p, Uint8List d,
           {String? ifMatchVersion,
           bool ifAbsent = false,
-          int? timeoutSeconds}) =>
+          int? timeoutSeconds, bool skipVerify = false}) =>
       _put(p, d, () => inner.uploadFileConditional(p, d,
           ifMatchVersion: ifMatchVersion,
           ifAbsent: ifAbsent,

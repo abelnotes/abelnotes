@@ -7342,6 +7342,18 @@ abstract class AppLocalizations {
   /// **'Cifratura della libreria…'**
   String get e2ePendingDesc;
 
+  /// No description provided for @e2ePassHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Puoi continuare a scrivere. Se chiudi l\'app, alla riapertura riprende da dove era arrivata. La sincronizzazione riparte alla fine.'**
+  String get e2ePassHint;
+
+  /// No description provided for @e2ePassWaiting.
+  ///
+  /// In it, this message translates to:
+  /// **'In pausa: alcuni file non sono ancora stati copiati. Riprova da sola, non si perde niente.'**
+  String get e2ePassWaiting;
+
   /// No description provided for @e2eTurnOn.
   ///
   /// In it, this message translates to:

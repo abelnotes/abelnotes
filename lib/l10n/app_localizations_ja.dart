@@ -4488,6 +4488,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get e2ePendingDesc => 'ライブラリを暗号化中…';
 
   @override
+  String get e2ePassHint =>
+      'そのまま書き続けられます。アプリを閉じても、次に開いたときに続きから再開します。完了後に同期が再開します。';
+
+  @override
+  String get e2ePassWaiting =>
+      '一時停止中: まだコピーできていないファイルがあります。自動的に再試行します。データは失われません。';
+
+  @override
   String get e2eTurnOn => 'オンにする';
 
   @override

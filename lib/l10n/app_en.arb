@@ -1280,6 +1280,8 @@
   "e2eMigratingDesc": "Encrypting your library: {done} of {total} files",
   "e2eDisablingDesc": "Removing encryption: {done} of {total} files",
   "e2ePendingDesc": "Encrypting your library…",
+  "e2ePassHint": "You can keep writing. If you close the app, it picks up where it left off next time you open it. Sync resumes when it is done.",
+  "e2ePassWaiting": "Paused: some files could not be copied yet. It tries again by itself; nothing is lost.",
   "e2eTurnOn": "Turn on",
   "e2eUnlock": "Unlock",
   "e2eChangePassphrase": "Change passphrase",

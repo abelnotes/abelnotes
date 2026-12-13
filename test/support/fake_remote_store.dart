@@ -127,7 +127,7 @@ class FakeRemoteStore implements RemoteStore {
   Future<String?> uploadFileConditional(String remotePath, Uint8List data,
       {String? ifMatchVersion,
       bool ifAbsent = false,
-      int? timeoutSeconds}) async {
+      int? timeoutSeconds, bool skipVerify = false}) async {
     calls.add('upload-if $remotePath');
     beforeConditionalCheck?.call(remotePath);
     final exists = files.containsKey(remotePath);

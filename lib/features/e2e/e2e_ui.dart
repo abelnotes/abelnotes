@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 
 import 'package:abelnotes/core/e2e/e2e_controller.dart';
 import 'package:abelnotes/core/e2e/e2e_keys.dart';
@@ -24,7 +25,7 @@ class E2eSettingsBlock extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final st = c.value;
 
-    return ValueListenableBuilder<(int, int)?>(
+    return ValueListenableBuilder<(int, int, double)?>(
       valueListenable: c.progress,
       builder: (context, prog, _) {
         final String desc;
@@ -60,10 +61,8 @@ class E2eSettingsBlock extends ConsumerWidget {
               desc = st.state == E2eState.disabling
                   ? l10n.e2eDisablingDesc(prog.$1, prog.$2)
                   : l10n.e2eMigratingDesc(prog.$1, prog.$2);
-            } else if (st.state == E2eState.migrating) {
-              desc = l10n.e2ePendingDesc;
-            } else if (st.state == E2eState.disabling) {
-              desc = l10n.e2eElsewhereDisablingDesc;
+            } else if (st.state != E2eState.on) {
+              desc = l10n.e2ePassWaiting;
             } else {
               desc = l10n.e2eOnDesc;
             }
@@ -115,8 +114,10 @@ class E2eSettingsBlock extends ConsumerWidget {
                   style: TextStyle(fontSize: 12, color: p.ink2, height: 1.5)),
               if (prog != null) ...[
                 const SizedBox(height: 10),
-                LinearProgressIndicator(
-                    value: prog.$2 == 0 ? null : prog.$1 / prog.$2),
+                _PassBar(prog),
+                const SizedBox(height: 8),
+                Text(l10n.e2ePassHint,
+                    style: TextStyle(fontSize: 12, color: p.ink2, height: 1.5)),
               ],
               if (actions.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -172,8 +173,32 @@ class E2eSettingsBlock extends ConsumerWidget {
   }
 }
 
+/// How far a pass is, by bytes; still looking at the library when total is 0.
+class _PassBar extends StatelessWidget {
+  const _PassBar(this.progress);
+  final (int, int, double) progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final (_, total, share) = progress;
+    final p = HwThemeScope.of(context);
+    return Row(children: [
+      Expanded(
+          child: LinearProgressIndicator(value: total == 0 ? null : share)),
+      if (total > 0) ...[
+        const SizedBox(width: 10),
+        // Rounded down: 100% only when it is.
+        Text(
+            NumberFormat.percentPattern(AppLocalizations.of(context).localeName)
+                .format((share * 100).floor() / 100),
+            style: TextStyle(fontSize: 12, color: p.ink2)),
+      ],
+    ]);
+  }
+}
+
 /// Library banner while this device has no key for an encrypted library,
-/// or while another device rewrites it (sync paused).
+/// or while this or another device rewrites it (sync paused).
 class E2eLockedNotice extends ConsumerWidget {
   const E2eLockedNotice({super.key});
 
@@ -194,12 +219,41 @@ class E2eLockedNotice extends ConsumerWidget {
       _ => null,
     };
     final p = HwThemeScope.of(context);
-    return ValueListenableBuilder<(int, int)?>(
+    if (mode == E2eMode.locked) return _banner(context, ref, p, l10n, paused);
+    // Unlocked: the pass runs here.
+    return ValueListenableBuilder<(int, int, double)?>(
       valueListenable: c.progress,
-      // This device's own pass shows its progress in Settings.
-      builder: (context, prog, _) => paused != null && prog != null
-          ? const SizedBox.shrink()
-          : _banner(context, ref, p, l10n, paused),
+      builder: (context, prog, _) => Container(
+        width: double.infinity,
+        color: p.paper2,
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            HwIcon('lock', size: 14, color: p.ink2),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                  switch (prog) {
+                    null => l10n.e2ePassWaiting,
+                    (_, 0, _) => state == E2eState.disabling
+                        ? l10n.e2eDisablingPendingDesc
+                        : l10n.e2ePendingDesc,
+                    (final done, final total, _) => state == E2eState.disabling
+                        ? l10n.e2eDisablingDesc(done, total)
+                        : l10n.e2eMigratingDesc(done, total),
+                  },
+                  style: TextStyle(fontSize: 13, color: p.ink1)),
+            ),
+          ]),
+          if (prog != null) ...[
+            const SizedBox(height: 8),
+            _PassBar(prog),
+            const SizedBox(height: 6),
+            Text(l10n.e2ePassHint,
+                style: TextStyle(fontSize: 12, color: p.ink2, height: 1.4)),
+          ],
+        ]),
+      ),
     );
   }
 

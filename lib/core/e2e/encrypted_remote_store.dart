@@ -29,6 +29,33 @@ class E2eDecryptException extends RemoteStoreException {
       : super('cannot decrypt $path: $why', e2eStatus);
 }
 
+/// Seals and opens whole files off the UI thread where that pays.
+abstract final class E2eCipher {
+  /// Above this size, desktop builds leave the UI isolate.
+  static const isolateThreshold = 256 * 1024;
+
+  /// Native code does the work on Android, iOS and macOS, WebCrypto on the
+  /// web; elsewhere the pure Dart cipher would stall frames.
+  static bool _offUiThread(int length) =>
+      length >= isolateThreshold &&
+      !kIsWeb &&
+      (io.Platform.isLinux || io.Platform.isWindows);
+
+  static Future<Uint8List> seal(Uint8List data, E2eLibraryKey k) {
+    final key = k.key, id = k.id;
+    return _offUiThread(data.length)
+        ? Isolate.run(() => E2eFormat.encrypt(data, libraryKey: key, keyId: id))
+        : E2eFormat.encrypt(data, libraryKey: key, keyId: id);
+  }
+
+  static Future<Uint8List> open(Uint8List data, E2eLibraryKey k) {
+    final key = k.key;
+    return _offUiThread(data.length)
+        ? Isolate.run(() => E2eFormat.decrypt(data, libraryKey: key))
+        : E2eFormat.decrypt(data, libraryKey: key);
+  }
+}
+
 /// [RemoteStore] that encrypts what goes up and decrypts what comes down,
 /// in the `.e2e` folder of the backend. The app keeps addressing
 /// `<base>/...`; this store maps it to `<base>/.e2e/...`. Design and
@@ -48,9 +75,6 @@ class EncryptedRemoteStore implements RemoteStore {
   /// Told about a plaintext file refused in the encrypted folder, so it
   /// can be sealed in place.
   void Function(String path)? onPlaintext;
-
-  /// Above this size, desktop builds encrypt off the UI isolate.
-  static const isolateThreshold = 256 * 1024;
 
   String get keyFilePath => '$basePath$e2eKeyFileName';
   bool _isKeyFile(String path) => path == keyFilePath;
@@ -83,13 +107,7 @@ class EncryptedRemoteStore implements RemoteStore {
   Future<Uint8List> _seal(String path, Uint8List data) async {
     if (_isKeyFile(path)) return data;
     _ready();
-    final k = key!;
-    if (_offUiThread(data.length)) {
-      final key = k.key, id = k.id;
-      return Isolate.run(
-          () => E2eFormat.encrypt(data, libraryKey: key, keyId: id));
-    }
-    return E2eFormat.encrypt(data, libraryKey: k.key, keyId: k.id);
+    return E2eCipher.seal(data, key!);
   }
 
   Future<Uint8List> _open(String path, Uint8List data) async {
@@ -105,23 +123,11 @@ class EncryptedRemoteStore implements RemoteStore {
       throw E2eDecryptException(path, 'sealed with another key');
     }
     try {
-      if (_offUiThread(data.length)) {
-        final key = k.key;
-        return await Isolate.run(
-            () => E2eFormat.decrypt(data, libraryKey: key));
-      }
-      return await E2eFormat.decrypt(data, libraryKey: k.key);
+      return await E2eCipher.open(data, k);
     } on E2eFormatException catch (e) {
       throw E2eDecryptException(path, e.message);
     }
   }
-
-  /// Native code does the work on Android, iOS and macOS, WebCrypto on the
-  /// web; elsewhere the pure Dart cipher would stall frames.
-  static bool _offUiThread(int length) =>
-      length >= isolateThreshold &&
-      !kIsWeb &&
-      (io.Platform.isLinux || io.Platform.isWindows);
 
   static bool _same(List<int> a, List<int> b) {
     if (a.length != b.length) return false;
@@ -201,12 +207,13 @@ class EncryptedRemoteStore implements RemoteStore {
   Future<String?> uploadFileConditional(String remotePath, Uint8List data,
           {String? ifMatchVersion,
           bool ifAbsent = false,
-          int? timeoutSeconds}) async =>
+          int? timeoutSeconds, bool skipVerify = false}) async =>
       inner.uploadFileConditional(
           _map(remotePath), await _seal(remotePath, data),
           ifMatchVersion: ifMatchVersion,
           ifAbsent: ifAbsent,
-          timeoutSeconds: timeoutSeconds);
+          timeoutSeconds: timeoutSeconds,
+          skipVerify: skipVerify);
 
   @override
   Future<String?> uploadFileAtomic(String remotePath, Uint8List data,

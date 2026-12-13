@@ -360,19 +360,28 @@ class E2eController extends ValueNotifier<E2eStatus> {
   /// A pass that stopped halfway (app closed, offline) carries on.
   void _resume() {
     final st = value.state;
-    if (st == E2eState.migrating) {
-      unawaited(migrate().catchError((Object e) {
-        debugPrint('[E2E] migration pass failed: $e');
-        return E2eMigration();
-      }));
-    } else if (st == E2eState.disabling) {
-      unawaited((_migrating ??= _pass(encrypt: false)
-              .whenComplete(() => _migrating = null))
-          .catchError((Object e) {
-        debugPrint('[E2E] decrypt pass failed: $e');
-        return E2eMigration();
-      }));
-    }
+    if (value.mode != E2eMode.unlocked || st == E2eState.on) return;
+    unawaited((_migrating ??= _pass(encrypt: st == E2eState.migrating)
+            .whenComplete(() => _migrating = null))
+        .then<void>((_) {}, onError: (Object e) {
+      debugPrint('[E2E] ${st.name} pass failed: $e');
+    }));
+  }
+
+  /// First wait before an unfinished pass tries again; doubles up to
+  /// [_maxRetryDelay] while passes get nowhere.
+  static Duration retryDelay = const Duration(seconds: 30);
+  static const _maxRetryDelay = Duration(minutes: 10);
+  Duration? _retryIn;
+  Timer? _retryTimer;
+
+  void _retryLater({required bool progressed}) {
+    if (_disposed) return;
+    var wait = progressed ? retryDelay : (_retryIn ?? retryDelay);
+    if (wait > _maxRetryDelay) wait = _maxRetryDelay;
+    _retryIn = wait * 2;
+    _retryTimer?.cancel();
+    _retryTimer = Timer(wait, _resume);
   }
 
   /// Makes a library key and its recovery key, uploading nothing: the
@@ -387,7 +396,7 @@ class E2eController extends ValueNotifier<E2eStatus> {
   Future<void> commitEnable(E2ePrepared made) async {
     final r = remote ?? (throw StateError('no remote'));
     // Busy from the tap on: the first pass follows.
-    progress.value = (0, 0);
+    progress.value = (0, 0, 0);
     try {
       await r.ensureBaseDirectory();
       final account = await _requireAccount();
@@ -429,8 +438,8 @@ class E2eController extends ValueNotifier<E2eStatus> {
 
   Future<E2eMigration>? _migrating;
 
-  /// Done / total files of the pass running now, null when none runs.
-  final ValueNotifier<(int, int)?> progress = ValueNotifier(null);
+  /// Done / total files and share of the work done, of the pass running now, null when none runs.
+  final ValueNotifier<(int, int, double)?> progress = ValueNotifier(null);
 
   /// Rewrites every plaintext file encrypted, then marks the library `on`.
   /// One pass at a time; a partial pass leaves the state `migrating` and the
@@ -440,7 +449,7 @@ class E2eController extends ValueNotifier<E2eStatus> {
 
   /// Rewrites the library as plaintext and removes the key file.
   Future<E2eMigration> disable() async {
-    progress.value = (0, 0);
+    progress.value = (0, 0, 0);
     try {
       await setState(E2eState.disabling);
     } catch (_) {
@@ -518,15 +527,36 @@ class E2eController extends ValueNotifier<E2eStatus> {
   }
 
   Future<E2eMigration> _pass({required bool encrypt}) async {
+    _retryTimer?.cancel();
     final m = E2eMigrator(remote!, _unlockedKey);
+    // Already on: these are files an older build left beside `.e2e/`.
+    final adopting = encrypt && value.state == E2eState.on;
+    var progressed = false;
+    var finished = false;
     try {
-      void tick(int d, int t) => progress.value = (d, t);
-      final r = encrypt ? await m.encrypt(progress: tick) : await m.decrypt(progress: tick);
-      debugPrint('[E2E] ${encrypt ? 'encrypt' : 'decrypt'} pass: $r');
-      if (!r.complete) return r;
+      // Listing the library comes first and takes a while.
+      if (!adopting) progress.value = (0, 0, 0);
+      void tick(int d, int t, double share) {
+        if (!_disposed) progress.value = (d, t, share);
+      }
+
+      final E2eMigration r;
       if (encrypt) {
-        if (value.state != E2eState.on) await setState(E2eState.on);
+        // `on` before the plaintext goes: a removal cut short leaves strays
+        // for [adoptStrays], never a pass that takes them for newer.
+        r = await m.encrypt(
+            progress: tick,
+            keepExisting: adopting,
+            beforeRemove: () async {
+              if (value.state != E2eState.on) await setState(E2eState.on);
+            });
       } else {
+        r = await m.decrypt(progress: tick);
+      }
+      debugPrint('[E2E] ${encrypt ? 'encrypt' : 'decrypt'} pass: $r');
+      progressed = r.copied + r.refreshed > 0;
+      if (!r.complete) return r;
+      if (!encrypt) {
         await remote!.delete(_keyPath);
         final account = await _account();
         if (account != null) {
@@ -536,9 +566,15 @@ class E2eController extends ValueNotifier<E2eStatus> {
         }
         value = const E2eStatus(E2eMode.off);
       }
+      finished = true;
       return r;
     } finally {
-      progress.value = null;
+      if (!_disposed) progress.value = null;
+      if (finished) {
+        _retryIn = null;
+      } else if (!adopting) {
+        _retryLater(progressed: progressed);
+      }
     }
   }
 
@@ -562,9 +598,13 @@ class E2eController extends ValueNotifier<E2eStatus> {
     });
   }
 
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     _sealTimer?.cancel();
+    _retryTimer?.cancel();
     progress.dispose();
     super.dispose();
   }

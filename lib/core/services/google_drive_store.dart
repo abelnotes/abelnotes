@@ -236,7 +236,7 @@ class GoogleDriveStore implements RemoteStore {
 
   @override
   Future<String?> uploadFileConditional(String remotePath, Uint8List data,
-      {String? ifMatchVersion, bool ifAbsent = false, int? timeoutSeconds}) async {
+      {String? ifMatchVersion, bool ifAbsent = false, int? timeoutSeconds, bool skipVerify = false}) async {
     if (ifMatchVersion != null && data.length <= _multipartMaxBytes) {
       final id = await _fileId(remotePath);
       if (id != null) {

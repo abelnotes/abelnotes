@@ -4444,6 +4444,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get e2ePendingDesc => '正在加密资料库…';
 
   @override
+  String get e2ePassHint => '你可以继续书写。如果关闭应用，下次打开时会从中断处继续。完成后会恢复同步。';
+
+  @override
+  String get e2ePassWaiting => '已暂停：部分文件尚未复制。应用会自动重试，不会丢失任何内容。';
+
+  @override
   String get e2eTurnOn => '开启';
 
   @override

@@ -1276,6 +1276,8 @@
   "e2eMigratingDesc": "Chiffrement de la bibliothèque : {done} sur {total} fichiers",
   "e2eDisablingDesc": "Suppression du chiffrement : {done} sur {total} fichiers",
   "e2ePendingDesc": "Chiffrement de la bibliothèque…",
+  "e2ePassHint": "Vous pouvez continuer à écrire. Si vous fermez l'application, elle reprendra là où elle s'était arrêtée à la prochaine ouverture. La synchronisation reprend à la fin.",
+  "e2ePassWaiting": "En pause : certains fichiers n'ont pas encore pu être copiés. Nouvelle tentative automatique, rien n'est perdu.",
   "e2eTurnOn": "Activer",
   "e2eUnlock": "Déverrouiller",
   "e2eChangePassphrase": "Changer la phrase secrète",
