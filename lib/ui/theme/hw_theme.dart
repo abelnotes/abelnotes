@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:abelnotes/core/config/japanese_font.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 
@@ -270,6 +271,20 @@ class HwThemeScope extends InheritedWidget {
   @override
   bool updateShouldNotify(HwThemeScope oldWidget) =>
       palette != oldWidget.palette || variant != oldWidget.variant;
+}
+
+/// Status and navigation bars that blend into the paper; [bottom] is what the
+/// screen shows above the navigation bar.
+SystemUiOverlayStyle systemBarsFor(HwPalette p, {Color? bottom}) {
+  final icons = p.isDark ? Brightness.light : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: icons,
+    statusBarBrightness: p.brightness, // iOS: the bar's own, not its icons'
+    systemNavigationBarColor: bottom ?? p.paper1,
+    systemNavigationBarIconBrightness: icons,
+    systemNavigationBarContrastEnforced: false,
+  );
 }
 
 /// Type scale. Tracking tightens as size grows (values in px, not em).

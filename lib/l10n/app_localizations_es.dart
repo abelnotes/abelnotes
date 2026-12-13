@@ -371,6 +371,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get csDelete => 'Eliminar';
 
   @override
+  String get csFingerWrites => 'Escribir con el dedo';
+
+  @override
   String get csMore => 'Más';
 
   @override
@@ -4598,8 +4601,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Estas herramientas de recuperación solo se aplican cuando hay un servidor conectado.';
 
   @override
-  String get qcStylusSwitched =>
-      'Lápiz detectado: el lápiz escribe y ahora el dedo mueve la página.';
+  String get qcStylusSwitched => 'Ahora el dedo mueve la página';
 
   @override
   String get qcStylusKeepFinger => 'Dibujar con el dedo';

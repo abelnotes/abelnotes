@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:abelnotes/core/platform/touch_platform.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/ui/editor/hw_editor_chrome.dart';
@@ -82,6 +83,7 @@ class EditorTopBar extends ConsumerWidget {
           syncState = HwSyncState.ok;
         }
         return HwEditorTopBar(
+          phone: isPhoneLayout(context),
           notebookTitle: s.title,
           coverColor: Color(s.cover),
           currentPage: s.page + 1,

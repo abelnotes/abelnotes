@@ -15,6 +15,7 @@ import 'package:abelnotes/ui/primitives/hw_motion_widgets.dart';
 class EditorToolPanel extends StatelessWidget {
   const EditorToolPanel({
     super.key,
+    required this.dock,
     required this.dockPosition,
     required this.align,
     required this.area,
@@ -22,6 +23,7 @@ class EditorToolPanel extends StatelessWidget {
     required this.onClose,
   });
 
+  final DockController dock;
   final DockPosition dockPosition;
   final double align;
   final Size area;
@@ -34,7 +36,7 @@ class EditorToolPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder(
       valueListenable: popup,
-      builder: (context, p, _) => DockController.placePopup(
+      builder: (context, p, _) => dock.placePopup(
         dockPosition,
         align,
         area,

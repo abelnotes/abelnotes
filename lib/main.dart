@@ -6,7 +6,8 @@ import 'package:abelnotes/ui/services/snackbar_route_observer.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show BrowserContextMenu, rootBundle;
+import 'package:flutter/services.dart'
+    show BrowserContextMenu, SystemUiOverlayStyle, rootBundle;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -229,7 +230,12 @@ class AbelNotesApp extends ConsumerWidget {
           data: japanese
               ? buildHwThemeData(variant, japanese: true, eink: eink)
               : Theme.of(context),
-          child: content,
+          // System bars in the theme's paper: Flutter's default is a grey veil
+          // over the status bar and a black navigation bar.
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: systemBarsFor(palette),
+            child: content,
+          ),
         );
       },
     );

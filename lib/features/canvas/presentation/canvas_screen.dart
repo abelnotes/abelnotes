@@ -99,6 +99,7 @@ import 'package:abelnotes/features/canvas/presentation/editor/editor_states.dart
 import 'package:abelnotes/features/canvas/presentation/editor/editor_tool_panel.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/editor_top_bar.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/pen_cursor_layer.dart';
+import 'package:abelnotes/features/canvas/presentation/editor/phone_quick_actions.dart';
 
 /// What the editor's route completes with when the user leaves: the save
 /// still running. Wrapped so the route completes at the pop, not after it.
@@ -442,6 +443,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       ..showSnackBar(SnackBar(
         content: Text(l10n.qcStylusSwitched),
         persist: false,
+        actionOverflowThreshold: 1, // the action stays on the text's line
         duration: const Duration(seconds: 8),
         action: SnackBarAction(
           label: l10n.qcStylusKeepFinger,
@@ -2062,9 +2064,15 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     final palette = HwThemeScope.of(context);
     final notifier = ref.read(canvasProvider.notifier);
     final toolDock = ref.watch(appSettingsProvider.select((s) => s.toolDock));
-    final barFits = MediaQuery.sizeOf(context).width >= DockController.barMinWidth;
+    final barFits = DockController.barFits(context);
+    final phone = isPhoneLayout(context);
+    final stripOpen = ref.watch(appSettingsProvider
+        .select((s) => phone ? s.showPageStripPhone : s.showPageStrip));
+    _dock.bottomInset = phone && (!stripOpen || canvasState.isScratch)
+        ? DockController.handleInset
+        : DockController.stripInset;
     final dockPosition = toolDock.edge == 'bar'
-        ? (barFits ? DockPosition.bar : DockPosition.bottom)
+        ? (barFits ? DockPosition.bar : DockPosition.top)
         : DockController.edgePosition(toolDock.edge);
     final dockInBar = dockPosition == DockPosition.bar;
 
@@ -2087,7 +2095,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         focusNode: _focusNode,
         autofocus: true,
         onKeyEvent: _keyboard.handle,
-        child: Scaffold(
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: systemBarsFor(palette, bottom: palette.paper0),
+          child: Scaffold(
           backgroundColor: palette.paper1,
           // System bars stay visible while writing (immersive only when
           // presenting): their strips take the top bar's paper.
@@ -2173,17 +2183,19 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
                         ? Positioned(
                             left: drag.dx,
                             top: drag.dy,
-                            child: dockGhost ?? dock!)
+                            child: _dock.boundedWhileDragging(
+                                dockGhost ?? dock!))
                         : dockInBar
                             // Lives in the top bar (its `center`).
                             ? const SizedBox.shrink()
-                            : DockController.dockedPositioned(
+                            : _dock.dockedPositioned(
                                 dockPosition, toolDock.align, dock!),
                   ),
                 if (_presentationMode)
                   PresentationOverlay(onExit: _exitPresentationMode),
                 if (!_presentationMode && !notifier.isPreview)
                   EditorToolPanel(
+                    dock: _dock,
                     dockPosition: dockPosition,
                     align: toolDock.align,
                     area: _dock.area,
@@ -2202,6 +2214,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
           }),
             ),
           ),
+        ),
         ),
       ),
     );
@@ -3690,24 +3703,31 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   void _showMoreSheet(CanvasState state) {
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(canvasProvider.notifier);
-    ListTile tile(Widget icon, String title, String? sub, VoidCallback run) =>
+    // A phone's sheet keeps to one line per entry.
+    final phone = isPhoneLayout(context);
+    final quiet = HwThemeScope.of(context).ink2;
+    ListTile tile(Widget icon, String title, String? sub, VoidCallback run,
+            {bool subIsValue = false}) =>
         ListTile(
           dense: true,
           leading: icon,
           title: Text(title),
-          subtitle: sub == null ? null : Text(sub),
+          subtitle: sub == null || phone ? null : Text(sub),
+          trailing: phone && subIsValue
+              ? Text(sub!, style: TextStyle(fontSize: 13, color: quiet))
+              : null,
           onTap: () {
             Navigator.of(context).pop();
             run();
           },
         );
     // Same breakpoint as the top bar, which hides its Import button there.
-    final compact = MediaQuery.of(context).size.width < 720;
+    final compact = phone || MediaQuery.of(context).size.width < 720;
     // Groups: show, insert, page, notebook, device. Empty groups vanish.
     final groups = <List<Widget>>[
       [
         // Wide windows have it in the top bar.
-        if (compact)
+        if (compact && !phone)
           tile(const HwIcon('search', size: 22), l10n.findInNotebook,
               l10n.findInNotebookSub, () => _openFind()),
         if (!state.isScratch)
@@ -3742,7 +3762,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         tile(const Icon(Icons.dashboard_customize_outlined),
             l10n.csChangePaperType,
             _paperTypeLabel(l10n, state.currentPaperType),
-            () => _showPaperTypePicker(state)),
+            () => _showPaperTypePicker(state),
+            subIsValue: true),
       ],
       [
         if (_ocr.isSupported)
@@ -3779,10 +3800,15 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: 12),
-            Text(l10n.csMore,
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 4),
+            if (phone) ...[
+              PhoneQuickActions(onFind: _openFind, onPickTool: _pickTool),
+              const Divider(height: 9, indent: 16, endIndent: 16),
+            ] else ...[
+              const SizedBox(height: 12),
+              Text(l10n.csMore,
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 4),
+            ],
             for (var i = 0; i < groups.length; i++) ...[
               if (i > 0) const Divider(height: 9, indent: 16, endIndent: 16),
               ...groups[i],

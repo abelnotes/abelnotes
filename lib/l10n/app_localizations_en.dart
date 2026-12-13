@@ -370,6 +370,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get csDelete => 'Delete';
 
   @override
+  String get csFingerWrites => 'Finger writes';
+
+  @override
   String get csMore => 'More';
 
   @override
@@ -4571,8 +4574,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'These recovery tools only apply when a server is connected.';
 
   @override
-  String get qcStylusSwitched =>
-      'Pen detected: the pen writes, your finger now moves the page.';
+  String get qcStylusSwitched => 'Your finger now moves the page';
 
   @override
   String get qcStylusKeepFinger => 'Draw with finger';

@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:abelnotes/core/platform/touch_platform.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/near_point_layout.dart';
 import 'package:abelnotes/ui/editor/hw_editor_chrome.dart';
@@ -37,13 +38,23 @@ class DockController {
   // The insets keep the docked toolbar clear of the 52px top bar and the
   // 84px bottom page strip.
   static const double topInset = 64;
-  static const double bottomInset = 110;
+  static const double stripInset = 110;
+  /// On a phone with the page strip collapsed to its handle.
+  static const double handleInset = 34;
+  /// Set by the layout.
+  double bottomInset = stripInset;
   static const double sideInset = 16;
   static const double popupGap = 12;
   /// Editor top bar height; a dock dropped on it docks inside it.
   static const double topBarHeight = 52;
-  /// Narrower than this the top bar has no room for the tools.
-  static const double barMinWidth = 720;
+  /// Narrower than this the top bar has no room for all the tools.
+  static const double barMinWidth = 880;
+  /// The phone's top bar carries less, so more of it is left.
+  static const double phoneBarMinWidth = 740;
+
+  static bool barFits(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >=
+      (isPhoneLayout(context) ? phoneBarMinWidth : barMinWidth);
 
   // While the grip is dragged, [drag] holds the dock's top-left in stack
   // coordinates. A notifier, not state: a drag frame moves only the dock,
@@ -60,6 +71,9 @@ class DockController {
   /// The live editor area, cached by the layout for snap zones and clamping.
   Size area = Size.zero;
   final GlobalKey key = GlobalKey();
+
+  /// The finger on the grip, in stack coordinates.
+  Offset _finger = Offset.zero;
 
   /// Unresisted drag position; the shown one rubber-bands past the edges.
   Offset _rawOffset = Offset.zero;
@@ -100,7 +114,7 @@ class DockController {
   /// Map a 0..1 along-edge fraction to Flutter's -1..1 [Alignment] axis.
   static double alignToAxis(double align) => (align.clamp(0.0, 1.0) * 2) - 1;
 
-  void onDragStart(DragStartDetails _) {
+  void onDragStart(DragStartDetails d) {
     final dockCtx = key.currentContext;
     final stackCtx = stackKey.currentContext;
     if (dockCtx == null || stackCtx == null) return;
@@ -121,6 +135,7 @@ class DockController {
     dragSize = dockBox.size;
     drag.value = topLeft;
     _rawOffset = topLeft;
+    _finger = stackBox.globalToLocal(d.globalPosition);
     // A panel that floats around mid-drag is more distracting than useful:
     // close it; the user reopens it after parking the dock.
     closePopup();
@@ -136,6 +151,7 @@ class DockController {
   void onDragUpdate(DragUpdateDetails d) {
     if (dragOffset == null) return;
     _rawOffset += d.delta;
+    _finger += d.delta;
     var next = _rawOffset;
     if (area.width > 0 && area.height > 0) {
       next = Offset(
@@ -153,7 +169,7 @@ class DockController {
 
   /// Where the docked layout puts a dock of the given orientation; mirrors
   /// [dockedPositioned] and the dock's own size maths.
-  static Offset dockedTopLeft(String edge, double align, Size area) {
+  Offset dockedTopLeft(String edge, double align, Size area) {
     final vert = edge == 'left' || edge == 'right';
     final availMain = vert
         ? area.height - topInset - bottomInset
@@ -179,12 +195,16 @@ class DockController {
     final v = d.velocity.pixelsPerSecond;
     final projected = off + Offset(hwProject(v.dx), hwProject(v.dy));
     final center = Offset(
-      projected.dx.clamp(0.0, area.width - dragSize.width),
-      projected.dy.clamp(0.0, area.height - dragSize.height),
+      projected.dx.clamp(0.0, max(0.0, area.width - dragSize.width)),
+      projected.dy.clamp(0.0, max(0.0, area.height - dragSize.height)),
     ) + Offset(dragSize.width / 2, dragSize.height / 2);
+    // A tall dock's centre never gets near the top or bottom of a phone, so
+    // the finger decides there. A sideways throw keeps where it let go.
+    final fingerY = _finger.dy +
+        (v.dy.abs() > v.dx.abs() ? hwProject(v.dy) : 0);
     // Dropped on the top bar: dock inside it, if the window is wide enough.
-    if (center.dy < topBarHeight + 16 &&
-        MediaQuery.sizeOf(context).width >= barMinWidth) {
+    if (min(center.dy, fingerY) < topBarHeight + 16 &&
+        barFits(context)) {
       ref.read(appSettingsProvider.notifier).setToolDock('bar', 0.5);
       drag.value = null;
       HapticFeedback.lightImpact();
@@ -199,10 +219,10 @@ class DockController {
 
     final String edge;
     final double align;
-    if (nearest == dTop) {
+    if (nearest == dTop || fingerY < topInset + 8) {
       edge = 'top';
       align = _spanFraction(center.dx, sideInset, area.width - sideInset);
-    } else if (nearest == dBottom) {
+    } else if (nearest == dBottom || fingerY > area.height - stripInset) {
       edge = 'bottom';
       align = _spanFraction(center.dx, sideInset, area.width - sideInset);
     } else if (nearest == dLeft) {
@@ -241,10 +261,20 @@ class DockController {
     return ((v - lo) / (hi - lo)).clamp(0.0, 1.0);
   }
 
+  /// The dragged dock keeps the room it has when docked: given more, a dock
+  /// that scrolls its tools would rebuild unscrolled and drop the gesture.
+  Widget boundedWhileDragging(Widget child) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: max(0, area.width - sideInset * 2),
+          maxHeight: max(0, area.height - topInset - bottomInset),
+        ),
+        child: child,
+      );
+
   /// Place the docked toolbar against its edge. Left/right anchor to the
   /// side and centre vertically by [align]; top/bottom anchor to the
   /// top/bottom and centre horizontally by [align].
-  static Widget dockedPositioned(DockPosition pos, double align, Widget child) {
+  Widget dockedPositioned(DockPosition pos, double align, Widget child) {
     final axis = alignToAxis(align);
     switch (pos) {
       case DockPosition.left:
@@ -282,7 +312,7 @@ class DockController {
 
   /// The tool panel beside the dock, or next to the Pencil's tip when a
   /// squeeze opened it there ([popupAt]).
-  static Widget placePopup(DockPosition pos, double align, Size area,
+  Widget placePopup(DockPosition pos, double align, Size area,
       ({Offset tip, Rect area})? popupAt, Widget child) {
     if (popupAt == null) return _popupPositioned(pos, align, area, child);
     return Positioned.fill(
@@ -295,7 +325,7 @@ class DockController {
   /// bottom edge, below for the top, and to the inner side for left/right.
   /// For the vertical edges we position by an estimated height so the
   /// ~300px panel can never be clipped against the top/bottom of the band.
-  static Widget _popupPositioned(
+  Widget _popupPositioned(
       DockPosition pos, double align, Size area, Widget child) {
     final axis = alignToAxis(align);
     // The dock shrinks itself to fit narrow screens, so ask it how thick

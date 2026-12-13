@@ -380,6 +380,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get csDelete => 'Удалить';
 
   @override
+  String get csFingerWrites => 'Писать пальцем';
+
+  @override
   String get csMore => 'Ещё';
 
   @override
@@ -4739,8 +4742,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Эти средства восстановления доступны только при подключённом сервере.';
 
   @override
-  String get qcStylusSwitched =>
-      'Обнаружено перо: пишет перо, а пальцем теперь можно двигать страницу.';
+  String get qcStylusSwitched => 'Теперь палец двигает страницу';
 
   @override
   String get qcStylusKeepFinger => 'Рисовать пальцем';

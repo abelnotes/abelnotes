@@ -359,6 +359,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get csDelete => '削除';
 
   @override
+  String get csFingerWrites => '指で書く';
+
+  @override
   String get csMore => 'その他';
 
   @override
@@ -4433,7 +4436,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get qlAdvancedLocalOnlyFoss => 'これらの回復ツールは、サーバーが接続されている場合にのみ適用されます。';
 
   @override
-  String get qcStylusSwitched => 'ペンを検出しました。ペンで書き、指でページを動かします。';
+  String get qcStylusSwitched => '指でページを動かせます';
 
   @override
   String get qcStylusKeepFinger => '指でも書く';

@@ -31,7 +31,8 @@ void collect(WidgetTester tester, String name, double w, double s) {
   var e = tester.takeException();
   while (e != null) {
     final msg = e.toString();
-    if (msg.contains('overflowed')) {
+    // Several at once come as one "Multiple exceptions" summary.
+    if (msg.contains('overflowed') || msg.contains('Multiple exceptions')) {
       _overflows.add('$name w=${w.toInt()} scale=$s :: ${msg.trim()}');
     }
     e = tester.takeException();

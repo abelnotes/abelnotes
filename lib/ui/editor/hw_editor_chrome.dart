@@ -53,8 +53,13 @@ class HwEditorTopBar extends StatelessWidget {
   /// Tools docked into the bar ([DockPosition.bar]), shown in its middle.
   final Widget? center;
 
+  /// Phone: only back, title, sync, undo, pages and More; the rest is in the
+  /// More sheet.
+  final bool phone;
+
   const HwEditorTopBar({
     super.key,
+    this.phone = false,
     required this.notebookTitle,
     required this.coverColor,
     required this.currentPage,
@@ -92,13 +97,41 @@ class HwEditorTopBar extends StatelessWidget {
         io.Platform.isIOS &&
         MediaQuery.of(context).size.shortestSide >= 600;
     return LayoutBuilder(builder: (ctx, c) {
-      final isCompact = c.maxWidth < 720;
+      final isCompact = phone || c.maxWidth < 720;
       // Very narrow phone: the title comes first, so the cover chip, the
       // dividers and Redo (two-finger / three-finger taps still work) go.
-      final tiny = c.maxWidth < 360 && center == null;
+      final tiny = phone || (c.maxWidth < 360 && center == null);
       // Docked tools take the room: back becomes an icon.
       final iconBack = isCompact || center != null;
       final leftPad = (isCompact ? 6.0 : 12.0) + (isIPad ? 28.0 : 0.0);
+      final title = Text(
+        notebookTitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: HwType.headline.copyWith(color: p.ink0),
+      );
+      final status = [
+        const SizedBox(width: 6),
+        SyncBadge(state: syncState, onTap: onSyncTap),
+        // Reserve constant space for the "Non salvato" pill so the
+        // toolbar to the right (undo/redo/pages/etc.) doesn't shift
+        // every time the dirty flag flips. Visibility.maintainSize
+        // keeps the slot in the layout regardless of visibility.
+        if (!isCompact) ...[
+          const SizedBox(width: 8),
+          Visibility(
+            visible: dirty,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: HwPill(
+              label: l10n.chromeUnsaved,
+              background: HwTheme.syncPending.withValues(alpha: 0.20),
+              foreground: HwTheme.syncPending,
+            ),
+          ),
+        ],
+      ];
       return Container(
         height: 52,
         padding: EdgeInsets.fromLTRB(
@@ -146,55 +179,22 @@ class HwEditorTopBar extends StatelessWidget {
               ),
             ),
             if (!tiny) const SizedBox(width: 8),
-            if (center != null)
+            if (center != null) ...[
               // Capped, not flexible: leftover flex space would sit unused
               // at the end of the row instead of going to the tools.
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: c.maxWidth * 0.18),
-                child: Text(
-                  notebookTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: HwType.headline.copyWith(color: p.ink0),
-                ),
-              )
-            else
-              // Takes the free room before the Spacer does: the title only
-              // truncates when the tools really leave it no space.
-              Flexible(
-                flex: 1000,
-                child: Text(
-                  notebookTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: HwType.headline.copyWith(color: p.ink0),
-                ),
+                child: title,
               ),
-            const SizedBox(width: 6),
-            SyncBadge(state: syncState, onTap: onSyncTap),
-            // Reserve constant space for the "Non salvato" pill so the
-            // toolbar to the right (undo/redo/pages/etc.) doesn't shift
-            // every time the dirty flag flips. Visibility.maintainSize
-            // keeps the slot in the layout regardless of visibility.
-            if (!isCompact) ...[
-              const SizedBox(width: 8),
-              Visibility(
-                visible: dirty,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: HwPill(
-                  label: l10n.chromeUnsaved,
-                  background: HwTheme.syncPending.withValues(alpha: 0.20),
-                  foreground: HwTheme.syncPending,
-                ),
+              ...status,
+              // Title yields to the docked tools, never the other way round.
+              Expanded(child: Center(child: center!)),
+            ] else
+              // One flexible block: the buttons after it stay at the edge
+              // however short the title is.
+              Expanded(
+                child: Row(children: [Flexible(child: title), ...status]),
               ),
-            ],
-            // Title yields to the docked tools, never the other way round.
-            if (center != null)
-              Expanded(child: Center(child: center!))
-            else
-              const Spacer(),
             // Mouse mode toggle: draw like a pen vs select. Tinted accent when
             // the mouse draws, so the current mode is always visible.
             if (onToggleMouseMode != null)
@@ -208,7 +208,7 @@ class HwEditorTopBar extends StatelessWidget {
               ),
             // Touch mode (phone/tablet): what a finger does, as two segments
             // with the current one highlighted: moves the page or writes.
-            if (onSetTouchDraws != null)
+            if (onSetTouchDraws != null && !phone)
               _FingerModeToggle(
                 touchDraws: touchDraws,
                 compact: c.maxWidth < 480,
@@ -236,7 +236,7 @@ class HwEditorTopBar extends StatelessWidget {
             // Page indicator: show with label on wide, icon-only on compact.
             // Hidden for the infinite scratch canvas (single page, no nav).
             if (showPages)
-              if (isCompact)
+              if (isCompact && !phone)
                 HwButton.icon(
                   icon: const HwIcon('pages', size: 16),
                   tooltip: l10n.chromeAllPages,
@@ -253,7 +253,7 @@ class HwEditorTopBar extends StatelessWidget {
                   onPressed: onPagesTap,
                   tooltip: l10n.chromeAllPages,
                 ),
-            if (onAddPage != null)
+            if (onAddPage != null && !phone)
               HwButton.icon(
                 icon: const HwIcon('plus', size: 16),
                 tooltip: l10n.chromeAddPage,
@@ -515,11 +515,18 @@ class HwFloatingDock extends StatelessWidget {
       label: l10n.chromeDragToMoveBar,
       child: MouseRegion(
         cursor: SystemMouseCursors.move,
-        child: GestureDetector(
+        child: RawGestureDetector(
           behavior: HitTestBehavior.opaque,
-          onPanStart: onDragStart,
-          onPanUpdate: onDragUpdate,
-          onPanEnd: onDragEnd,
+          gestures: {
+            _GripRecognizer:
+                GestureRecognizerFactoryWithHandlers<_GripRecognizer>(
+              _GripRecognizer.new,
+              (r) => r
+                ..onStart = onDragStart
+                ..onUpdate = onDragUpdate
+                ..onEnd = onDragEnd,
+            ),
+          },
           child: Tooltip(
             message: l10n.chromeDragToMoveBar,
             waitDuration: const Duration(milliseconds: 500),
@@ -2261,4 +2268,13 @@ class _FingerModeToggle extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Pan that starts before a scroll view's drag would: on a small phone the
+/// tools scroll inside the dock, and the grip must still move it.
+class _GripRecognizer extends PanGestureRecognizer {
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+          PointerDeviceKind pointerDeviceKind, double? deviceTouchSlop) =>
+      globalDistanceMoved.abs() > 4;
 }

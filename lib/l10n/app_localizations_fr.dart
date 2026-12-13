@@ -372,6 +372,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get csDelete => 'Supprimer';
 
   @override
+  String get csFingerWrites => 'Écrire au doigt';
+
+  @override
   String get csMore => 'Plus';
 
   @override
@@ -4614,8 +4617,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ces outils de récupération ne s\'appliquent que lorsqu\'un serveur est connecté.';
 
   @override
-  String get qcStylusSwitched =>
-      'Stylet détecté : le stylet écrit, le doigt déplace maintenant la page.';
+  String get qcStylusSwitched => 'Le doigt déplace maintenant la page';
 
   @override
   String get qcStylusKeepFinger => 'Dessiner au doigt';

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:abelnotes/core/platform/touch_platform.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
@@ -33,7 +34,9 @@ class EditorPageStrip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isScratch =
         ref.watch(canvasProvider.select((s) => s?.isScratch ?? false));
-    final show = ref.watch(appSettingsProvider.select((s) => s.showPageStrip));
+    final phone = isPhoneLayout(context);
+    final show = ref.watch(appSettingsProvider
+        .select((s) => phone ? s.showPageStripPhone : s.showPageStrip));
     // The strip's inputs; the page lists are derived from them below.
     ref.watch(canvasProvider.select((s) => s == null
         ? null
@@ -52,7 +55,7 @@ class EditorPageStrip extends ConsumerWidget {
     if (!show) {
       return HwPageStripHandle(
         onExpand: () =>
-            ref.read(appSettingsProvider.notifier).setShowPageStrip(true),
+            ref.read(appSettingsProvider.notifier).setShowPageStrip(true, phone: phone),
       );
     }
     final notifier = ref.read(canvasProvider.notifier);
@@ -85,7 +88,7 @@ class EditorPageStrip extends ConsumerWidget {
         onPageSecondary: onPageSecondary,
         onAllPagesTap: onAllPagesTap,
         onCollapse: () =>
-            ref.read(appSettingsProvider.notifier).setShowPageStrip(false),
+            ref.read(appSettingsProvider.notifier).setShowPageStrip(false, phone: phone),
       ),
     );
   }

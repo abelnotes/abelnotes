@@ -372,6 +372,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get csDelete => 'Löschen';
 
   @override
+  String get csFingerWrites => 'Finger schreibt';
+
+  @override
   String get csMore => 'Mehr';
 
   @override
@@ -4612,8 +4615,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Wiederherstellungswerkzeuge gelten nur, wenn ein Server verbunden ist.';
 
   @override
-  String get qcStylusSwitched =>
-      'Stift erkannt: Der Stift schreibt, der Finger verschiebt jetzt die Seite.';
+  String get qcStylusSwitched => 'Der Finger verschiebt jetzt die Seite';
 
   @override
   String get qcStylusKeepFinger => 'Mit Finger zeichnen';

@@ -694,6 +694,12 @@ abstract class AppLocalizations {
   /// **'Elimina'**
   String get csDelete;
 
+  /// No description provided for @csFingerWrites.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrivi col dito'**
+  String get csFingerWrites;
+
   /// No description provided for @csMore.
   ///
   /// In it, this message translates to:
@@ -7243,7 +7249,7 @@ abstract class AppLocalizations {
   /// No description provided for @qcStylusSwitched.
   ///
   /// In it, this message translates to:
-  /// **'Penna rilevata: ora scrivi con la penna e col dito sposti la pagina.'**
+  /// **'Ora il dito sposta la pagina'**
   String get qcStylusSwitched;
 
   /// No description provided for @qcStylusKeepFinger.

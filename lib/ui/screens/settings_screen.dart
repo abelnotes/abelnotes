@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:abelnotes/features/e2e/e2e_ui.dart';
@@ -95,7 +96,15 @@ class _SettingsScreenV2State extends ConsumerState<SettingsScreenV2> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (constraints.maxWidth < _kPhoneBreakpoint) {
-              return _phoneMenuOpen
+              // The system Back of a section opened from the menu returns
+              // there, like the arrow on screen.
+              final toMenu = !_phoneMenuOpen && widget.initialSection == null;
+              return PopScope(
+                canPop: !toMenu,
+                onPopInvokedWithResult: (didPop, _) {
+                  if (!didPop) setState(() => _phoneMenuOpen = true);
+                },
+                child: _phoneMenuOpen
                   ? _PhoneMenu(
                       section: _section,
                       hasModules: hasModules,
@@ -109,7 +118,8 @@ class _SettingsScreenV2State extends ConsumerState<SettingsScreenV2> {
                   : _PhoneSectionView(
                       onBack: () => setState(() => _phoneMenuOpen = true),
                       child: _buildSection(),
-                    );
+                    ),
+              );
             }
             return Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1339,14 +1349,16 @@ class _ShortcutsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _SectionHeader(l10n.setKeyboardShortcutsTitle),
-        GridView.builder(
+        LayoutBuilder(builder: (context, c) => GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            // Two columns don't fit a phone.
+            crossAxisCount: c.maxWidth < 480 ? 1 : 2,
             mainAxisSpacing: 0,
             crossAxisSpacing: 32,
-            mainAxisExtent: 40,
+            mainAxisExtent:
+                math.max(40, 22 + MediaQuery.textScalerOf(context).scale(18)),
           ),
           itemCount: shortcuts.length,
           itemBuilder: (_, i) {
@@ -1359,7 +1371,13 @@ class _ShortcutsSection extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(s.$1, style: TextStyle(fontSize: 13, color: p.ink0)),
+                  Expanded(
+                    child: Text(s.$1,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, color: p.ink0)),
+                  ),
+                  const SizedBox(width: 8),
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -1378,7 +1396,7 @@ class _ShortcutsSection extends StatelessWidget {
               ),
             );
           },
-        ),
+        )),
       ],
     );
   }

@@ -357,6 +357,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get csDelete => '删除';
 
   @override
+  String get csFingerWrites => '用手指书写';
+
+  @override
   String get csMore => '更多';
 
   @override
@@ -4389,7 +4392,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get qlAdvancedLocalOnlyFoss => '这些恢复工具仅在连接了服务器时适用。';
 
   @override
-  String get qcStylusSwitched => '已检测到手写笔：用笔书写，现在用手指移动页面。';
+  String get qcStylusSwitched => '现在手指用来移动页面';
 
   @override
   String get qcStylusKeepFinger => '用手指书写';

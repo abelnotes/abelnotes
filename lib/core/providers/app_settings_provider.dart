@@ -247,6 +247,10 @@ class AppSettings {
   /// handle left in its place.
   final bool showPageStrip;
 
+  /// The same on a phone, where it starts collapsed: the strip takes a third
+  /// of the height left to the page in landscape.
+  final bool showPageStripPhone;
+
   /// UI language override: 'system' (default) follows the OS locale;
   /// otherwise a supported language code — keep in sync with
   /// MaterialApp's supportedLocales in main.dart.
@@ -292,6 +296,7 @@ class AppSettings {
     this.lastTool,
     this.syncBackend,
     this.showPageStrip = true,
+    this.showPageStripPhone = false,
     this.localeCode = 'system',
   }) : _folderDoc = folderDoc;
 
@@ -353,6 +358,7 @@ class AppSettings {
     /// clear* flags.
     bool clearSyncBackend = false,
     bool? showPageStrip,
+    bool? showPageStripPhone,
     String? localeCode,
   }) =>
       AppSettings(
@@ -396,6 +402,7 @@ class AppSettings {
         syncBackend:
             clearSyncBackend ? null : (syncBackend ?? this.syncBackend),
         showPageStrip: showPageStrip ?? this.showPageStrip,
+        showPageStripPhone: showPageStripPhone ?? this.showPageStripPhone,
         localeCode: localeCode ?? this.localeCode,
       );
 }
@@ -526,6 +533,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         lastTool: map['last_tool'] as String?,
         syncBackend: map['sync_backend'] as String?,
         showPageStrip: map['show_page_strip'] as bool? ?? true,
+        showPageStripPhone: map['show_page_strip_phone'] as bool? ?? false,
         localeCode: map['locale'] as String? ?? 'system',
       );
       if (migrated) await _persist();
@@ -582,6 +590,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         if (state.lastTool != null) 'last_tool': state.lastTool,
         if (state.syncBackend != null) 'sync_backend': state.syncBackend,
         'show_page_strip': state.showPageStrip,
+        'show_page_strip_phone': state.showPageStripPhone,
         'locale': state.localeCode,
       }));
     } catch (_) {}
@@ -773,8 +782,10 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     _persist();
   }
 
-  void setShowPageStrip(bool v) {
-    state = state.copyWith(showPageStrip: v);
+  void setShowPageStrip(bool v, {bool phone = false}) {
+    state = phone
+        ? state.copyWith(showPageStripPhone: v)
+        : state.copyWith(showPageStrip: v);
     _persist();
   }
 
