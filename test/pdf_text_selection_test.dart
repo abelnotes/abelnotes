@@ -6,7 +6,7 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:abelnotes/features/canvas/presentation/pdf_text_selection.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Build a run with one char box per character, laid out left-to-right at
 /// [y] with [charW]-wide cells starting at [x].

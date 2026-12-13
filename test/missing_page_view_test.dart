@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/canvas/presentation/missing_page_view.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class _FakeCanvas extends CanvasNotifier {
   _FakeCanvas(super.ref) {

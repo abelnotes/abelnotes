@@ -4,7 +4,7 @@ import 'dart:ui';
 
 import 'package:abelnotes/features/canvas/data/render_engine.dart'
     show shapeEllipseRect, triangleCorners;
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Apply a point transform to each vertex pair in [v] (length 6 = 3
 /// vertices). Returns the input unchanged when empty. Used to keep

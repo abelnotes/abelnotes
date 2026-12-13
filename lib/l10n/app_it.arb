@@ -597,22 +597,22 @@
   "@csExportAsPdf": {},
   "csExportAsPng": "Esporta come PNG",
   "@csExportAsPng": {},
-  "csExportAsNcnote": "Esporta come .abelnote (nativo)",
-  "@csExportAsNcnote": {},
-  "csExportNcnoteSubtitle": "Formato nativo, qualità vettoriale piena (per backup o trasferimento)",
-  "@csExportNcnoteSubtitle": {},
-  "csGeneratingNcnote": "Generazione .abelnote in corso…",
-  "@csGeneratingNcnote": {},
-  "csNcnoteExported": ".abelnote esportato ({size} KB)",
-  "@csNcnoteExported": {
+  "csExportAsNotebook": "Esporta come .abelnote (nativo)",
+  "@csExportAsNotebook": {},
+  "csExportNotebookSubtitle": "Formato nativo, qualità vettoriale piena (per backup o trasferimento)",
+  "@csExportNotebookSubtitle": {},
+  "csGeneratingNotebook": "Generazione .abelnote in corso…",
+  "@csGeneratingNotebook": {},
+  "csNotebookExported": ".abelnote esportato ({size} KB)",
+  "@csNotebookExported": {
     "placeholders": {
       "size": {
         "type": "String"
       }
     }
   },
-  "csNcnoteExportError": "Errore export .abelnote: {error}",
-  "@csNcnoteExportError": {
+  "csNotebookExportError": "Errore export .abelnote: {error}",
+  "@csNotebookExportError": {
     "placeholders": {
       "error": {
         "type": "String"
@@ -876,8 +876,8 @@
       }
     }
   },
-  "libImportNcnoteMenu": "Importa…",
-  "@libImportNcnoteMenu": {},
+  "libImportNotebookMenu": "Importa…",
+  "@libImportNotebookMenu": {},
   "libYourNotebooks": "I tuoi taccuini",
   "@libYourNotebooks": {},
   "libItemsCount": "{count, plural, one{{count} elemento} other{{count} elementi}}",
@@ -2182,8 +2182,8 @@
   "@chromeLabelLaser": {},
   "importSourceTitle": "Importa nella libreria",
   "@importSourceTitle": {},
-  "importSourceNcnote": "Taccuino .abelnote",
-  "@importSourceNcnote": {},
+  "importSourceNotebook": "Taccuino .abelnote",
+  "@importSourceNotebook": {},
   "importSourceObsidian": "Vault Obsidian",
   "@importSourceObsidian": {},
   "importSourceObsidianHint": "Cartella con file Markdown",

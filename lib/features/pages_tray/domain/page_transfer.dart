@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:uuid/uuid.dart';
 
 import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 // Pure planners behind the pages tray; rationale in ../README.md.
 

@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'support/fake_remote_store.dart';
 
@@ -42,13 +42,13 @@ void main() {
   test('remoteFileAbsent: 404 is absence, any other failure is not', () async {
     final store = _WebDavLikeStore();
     final sync = SyncService(store);
-    await store.uploadFile('/AbelNotes/nb.ncnote', Uint8List(4));
+    await store.uploadFile('/AbelNotes/nb.abelnote', Uint8List(4));
 
-    expect(await sync.remoteFileAbsent('/AbelNotes/nb.ncnote'), isFalse);
-    expect(await sync.remoteFileAbsent('/AbelNotes/other.ncnote'), isTrue);
+    expect(await sync.remoteFileAbsent('/AbelNotes/nb.abelnote'), isFalse);
+    expect(await sync.remoteFileAbsent('/AbelNotes/other.abelnote'), isTrue);
 
     store.failing = true;
-    await expectLater(sync.remoteFileAbsent('/AbelNotes/other.ncnote'),
+    await expectLater(sync.remoteFileAbsent('/AbelNotes/other.abelnote'),
         throwsA(isA<RemoteStoreException>()));
   });
 

@@ -1192,35 +1192,35 @@ abstract class AppLocalizations {
   /// **'Esporta come PNG'**
   String get csExportAsPng;
 
-  /// No description provided for @csExportAsNcnote.
+  /// No description provided for @csExportAsNotebook.
   ///
   /// In it, this message translates to:
   /// **'Esporta come .abelnote (nativo)'**
-  String get csExportAsNcnote;
+  String get csExportAsNotebook;
 
-  /// No description provided for @csExportNcnoteSubtitle.
+  /// No description provided for @csExportNotebookSubtitle.
   ///
   /// In it, this message translates to:
   /// **'Formato nativo, qualità vettoriale piena (per backup o trasferimento)'**
-  String get csExportNcnoteSubtitle;
+  String get csExportNotebookSubtitle;
 
-  /// No description provided for @csGeneratingNcnote.
+  /// No description provided for @csGeneratingNotebook.
   ///
   /// In it, this message translates to:
   /// **'Generazione .abelnote in corso…'**
-  String get csGeneratingNcnote;
+  String get csGeneratingNotebook;
 
-  /// No description provided for @csNcnoteExported.
+  /// No description provided for @csNotebookExported.
   ///
   /// In it, this message translates to:
   /// **'.abelnote esportato ({size} KB)'**
-  String csNcnoteExported(String size);
+  String csNotebookExported(String size);
 
-  /// No description provided for @csNcnoteExportError.
+  /// No description provided for @csNotebookExportError.
   ///
   /// In it, this message translates to:
   /// **'Errore export .abelnote: {error}'**
-  String csNcnoteExportError(String error);
+  String csNotebookExportError(String error);
 
   /// No description provided for @csImageOrPdf.
   ///
@@ -1768,11 +1768,11 @@ abstract class AppLocalizations {
   /// **'Ordinamento: {sortLabel}'**
   String libSortWithLabel(String sortLabel);
 
-  /// No description provided for @libImportNcnoteMenu.
+  /// No description provided for @libImportNotebookMenu.
   ///
   /// In it, this message translates to:
   /// **'Importa…'**
-  String get libImportNcnoteMenu;
+  String get libImportNotebookMenu;
 
   /// No description provided for @libYourNotebooks.
   ///
@@ -4528,11 +4528,11 @@ abstract class AppLocalizations {
   /// **'Importa nella libreria'**
   String get importSourceTitle;
 
-  /// No description provided for @importSourceNcnote.
+  /// No description provided for @importSourceNotebook.
   ///
   /// In it, this message translates to:
   /// **'Taccuino .abelnote'**
-  String get importSourceNcnote;
+  String get importSourceNotebook;
 
   /// No description provided for @importSourceObsidian.
   ///

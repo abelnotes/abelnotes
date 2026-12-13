@@ -11,7 +11,7 @@ import 'package:abelnotes/features/canvas/data/render_engine.dart';
 import 'package:abelnotes/features/canvas/data/zoom_snapshot.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/editor_pointer_controller.dart';
 import 'package:abelnotes/features/canvas/presentation/pdf_sharpener.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class CanvasPaintLayer extends StatelessWidget {
   const CanvasPaintLayer({

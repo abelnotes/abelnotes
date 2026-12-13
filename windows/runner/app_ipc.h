@@ -8,7 +8,7 @@
 // Single-instance guard and "open this file" plumbing.
 //
 // Windows starts a fresh process for every file activation (double-click on a
-// .ncnote, shell "Open with"). Two instances writing the same SQLite database
+// .abelnote, shell "Open with"). Two instances writing the same SQLite database
 // and notebook directory under Documents is a corruption risk, so the second
 // process never builds an engine: it forwards its file argument to the mutex
 // owner over WM_COPYDATA and exits.

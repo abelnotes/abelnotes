@@ -4,7 +4,7 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:abelnotes/core/providers/canvas_state.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// What the notifier's collaborators may use of it.
 abstract interface class CanvasCore {

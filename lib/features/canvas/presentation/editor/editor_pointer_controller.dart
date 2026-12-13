@@ -24,7 +24,7 @@ import 'package:abelnotes/features/canvas/presentation/editor/element_hit_test.d
 import 'package:abelnotes/features/canvas/presentation/editor/page_view_transform.dart';
 import 'package:abelnotes/features/canvas/presentation/pdf_text_selection.dart';
 import 'package:abelnotes/features/canvas/presentation/pen_contact.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class EditorPointerController {
   EditorPointerController({

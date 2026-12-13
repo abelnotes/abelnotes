@@ -4,7 +4,7 @@
 //  Scale-aware stroke simplification for page previews.
 // ═══════════════════════════════════════════════════════════════
 
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Preview detail limit, in DEVICE pixels. Below this the rendered-pixel
 /// error against a full-detail render stops improving while cost keeps rising.

@@ -17,7 +17,7 @@ import 'package:abelnotes/features/import/data/import_limits.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/import_service.dart';
 import 'package:abelnotes/features/import/data/onenote_importer.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -115,7 +115,7 @@ void main() {
       pages: a.pages,
       assets: a.assets,
     );
-    SyncService.validateNcnoteArchive(bytes, context: 'test');
+    SyncService.validateNotebookArchive(bytes, context: 'test');
     final zip = ZipDecoder().decodeBytes(bytes);
     final names = zip.files.map((f) => f.name).toSet();
     expect(names, contains('metadata.json'));

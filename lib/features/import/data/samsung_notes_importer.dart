@@ -6,7 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/onenote_importer.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Samsung Notes (.sdocx) import: pen strokes per page plus the typed body
 /// text and its pictures, on A4 pages. Format notes: README.md here.

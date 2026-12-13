@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/painting.dart';
 
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// The styled runs of a text block, shared by the width/height measures
 /// so the two can never lay the same content out differently.

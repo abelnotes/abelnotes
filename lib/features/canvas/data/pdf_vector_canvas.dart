@@ -6,7 +6,7 @@ import 'dart:ui';
 import 'package:abelnotes/core/config/japanese_font.dart';
 import 'package:abelnotes/features/canvas/data/pdf_export.dart';
 import 'package:abelnotes/features/canvas/data/text_paragraph_factory.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// A canvas call the vector export can't express. The caller falls back to
 /// a raster page.

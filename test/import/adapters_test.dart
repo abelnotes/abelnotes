@@ -9,7 +9,7 @@ import 'package:abelnotes/features/import/data/frontmatter.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/notion_importer.dart';
 import 'package:abelnotes/features/import/data/obsidian_importer.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:image/image.dart' as img;
 
 Uint8List tinyPng() =>

@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:abelnotes/features/search/region_route.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// No native engine on this platform: nothing is routed.
 class RegionRouter {

@@ -51,7 +51,7 @@ class AppConfig {
   static const int webdavTimeoutSeconds = 120;
   /// Shorter timeout for lightweight delta operations (page JSON, metadata).
   static const int webdavDeltaTimeoutSeconds = 30;
-  /// Longer timeout for downloading the root .ncnote ZIP — these can be
+  /// Longer timeout for downloading the root .abelnote ZIP — these can be
   /// 60+ MB on a heavy notebook (e.g. Automotive with ~200 PDF page assets)
   /// and a 120 s overall deadline kills the request before the body is
   /// fully streamed in over a Tailscale link.  10 minutes covers the worst
@@ -89,49 +89,20 @@ class AppConfig {
   static const String infinitePaperType = 'infinite';
   static const double scratchPageSize = 6000.0;
 
-  // ── File Format ──
-  //
-  // Three names for what is the same ZIP, because they have different
-  // lifetimes:
-  //
-  //  * [fileExtension] is what the USER sees — exports and the desktop file
-  //    association. Renamed with the app.
-  //  * [legacyFileExtension] is what those files were called before the
-  //    rename. Still accepted on open/import: it names exports already in the
-  //    wild and notebooks synced by devices that haven't updated.
-  //  * [storageExtension] names files inside the local store, the trash and
-  //    the remote. Renamed after the user-facing one: builds since 0.37.4
-  //    already list both spellings on the remote, and older files are
-  //    renamed on sight (locally at startup, remotely during library sync).
+  /// Notebook files: exports, the desktop file association, the local
+  /// store, the trash and the remote all use it.
   static const String fileExtension = '.abelnote';
-  static const String legacyFileExtension = '.ncnote';
-  static const String storageExtension = '.abelnote';
-  static const String legacyStorageExtension = '.ncnote';
+  static const String storageExtension = fileExtension;
 
-  /// [path] with a legacy storage extension swapped for [storageExtension];
-  /// any other path comes back unchanged.
-  static String toStorageName(String path) =>
-      path.toLowerCase().endsWith(legacyStorageExtension)
-          ? path.substring(0, path.length - legacyStorageExtension.length) +
-              storageExtension
+  /// [path] without its notebook extension.
+  static String notebookStem(String path) =>
+      path.toLowerCase().endsWith(storageExtension)
+          ? path.substring(0, path.length - storageExtension.length)
           : path;
 
-  /// [path] without its notebook extension, so both spellings of one
-  /// notebook compare equal.
-  static String notebookStem(String path) {
-    final lower = path.toLowerCase();
-    for (final ext in const [storageExtension, legacyStorageExtension]) {
-      if (lower.endsWith(ext)) return path.substring(0, path.length - ext.length);
-    }
-    return path;
-  }
-
-  /// Whether [path] names a notebook archive, in either the current or the
-  /// pre-rename spelling.
-  static bool isNotebookPath(String path) {
-    final lower = path.toLowerCase();
-    return lower.endsWith(fileExtension) || lower.endsWith(legacyFileExtension);
-  }
+  /// Whether [path] names a notebook archive.
+  static bool isNotebookPath(String path) =>
+      path.toLowerCase().endsWith(fileExtension);
   static const String metadataFile = 'metadata.json';
   static const String documentFile = 'document.json';
 

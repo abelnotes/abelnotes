@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,7 +37,7 @@ class SyncSession {
   /// Tracks the latest in-flight local save of pulled-from-remote changes.
   /// Needed so [closeNotebook] can await it — otherwise the user can exit
   /// fast enough after a pull that the merged state never hits disk, and
-  /// the next open reads a stale .ncnote (the "sync adds pages, exit,
+  /// the next open reads a stale .abelnote (the "sync adds pages, exit,
   /// re-enter, everything gone, re-sync" bug).
   Future<void>? pendingPulledLocalSave;
 
@@ -311,7 +311,7 @@ class SyncSession {
   /// it ourselves so the notifier recovers instead of wedging the UI.
   ///
   /// The timeout must exceed the longest LEGITIMATE critical section: an
-  /// asset-heavy pull over a degraded link runs for minutes (the .ncnote
+  /// asset-heavy pull over a degraded link runs for minutes (the .abelnote
   /// download alone is allowed webdavLargeDownloadTimeoutSeconds = 600 s).
   /// The old 30 s default force-released the lock out from under such a
   /// healthy pull, letting a concurrent save() mutate lastSyncedPages /

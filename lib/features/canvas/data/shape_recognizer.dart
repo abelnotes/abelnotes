@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'dart:ui';
 
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 // Freehand-to-figure recognition. The stroke is resampled, then every closed
 // candidate is FITTED (3/4-gon by edge line fits, oval by least squares) and

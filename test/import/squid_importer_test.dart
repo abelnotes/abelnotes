@@ -11,7 +11,7 @@ import 'package:abelnotes/features/import/data/squid/squid_importer.dart';
 import 'package:abelnotes/features/import/data/squid/squid_note_reader.dart';
 import 'package:abelnotes/features/import/data/squid/squid_page.dart';
 import 'package:abelnotes/features/import/data/squid/squid_pdf_backgrounds.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 SquidNote _mini() => readSquidNote(
     File('test/import/fixtures/squid/mini.squidnote').readAsBytesSync(),

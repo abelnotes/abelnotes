@@ -2,7 +2,7 @@
 // came from. Disconnecting left every row at sync_status='synced' with the
 // old remote_path/etag, so connecting a different account made the library's
 // remote-deletion cleanup ("this synced notebook is not on the server
-// anymore") hard-delete the local .ncnote, loose store, snapshots and DB row.
+// anymore") hard-delete the local .abelnote, loose store, snapshots and DB row.
 //
 // Disconnect now downgrades the rows to 'modified' — the honest state for
 // local content no server owns. The cleanup only touches 'synced' rows, and
@@ -56,7 +56,7 @@ void main() {
     return fs.upsertNotebookMeta(
       id: id,
       title: id,
-      remotePath: '/AbelNotes/$id.ncnote',
+      remotePath: '/AbelNotes/$id.abelnote',
       etag: etag,
       localModifiedAt: DateTime(2026, 7, 25),
       syncStatus: status,
@@ -75,7 +75,7 @@ void main() {
 
     expect(byId['synced_nb']!['sync_status'], 'modified');
     expect(byId['synced_nb']!['etag'], isNull);
-    expect(byId['synced_nb']!['remote_path'], '/AbelNotes/synced_nb.ncnote',
+    expect(byId['synced_nb']!['remote_path'], '/AbelNotes/synced_nb.abelnote',
         reason: 'the retry needs a path to upload to');
     expect(byId['dirty_nb']!['sync_status'], 'modified');
 

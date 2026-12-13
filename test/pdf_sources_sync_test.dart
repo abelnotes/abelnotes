@@ -18,7 +18,7 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'support/fake_remote_store.dart';
 

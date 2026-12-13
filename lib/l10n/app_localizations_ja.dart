@@ -693,21 +693,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get csExportAsPng => 'PNGとしてエクスポート';
 
   @override
-  String get csExportAsNcnote => '.abelnote形式でエクスポート';
+  String get csExportAsNotebook => '.abelnote形式でエクスポート';
 
   @override
-  String get csExportNcnoteSubtitle => 'ベクター情報を保持する標準形式（バックアップや移行用）';
+  String get csExportNotebookSubtitle => 'ベクター情報を保持する標準形式（バックアップや移行用）';
 
   @override
-  String get csGeneratingNcnote => '.abelnote を生成中…';
+  String get csGeneratingNotebook => '.abelnote を生成中…';
 
   @override
-  String csNcnoteExported(String size) {
+  String csNotebookExported(String size) {
     return '.abelnote がエクスポートされました ($size KB)';
   }
 
   @override
-  String csNcnoteExportError(String error) {
+  String csNotebookExportError(String error) {
     return '.abelnote エクスポートエラー：$error';
   }
 
@@ -1017,7 +1017,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get libImportNcnoteMenu => 'インポート…';
+  String get libImportNotebookMenu => 'インポート…';
 
   @override
   String get libYourNotebooks => 'ノートブック';
@@ -2649,7 +2649,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get importSourceTitle => 'ライブラリにインポートする';
 
   @override
-  String get importSourceNcnote => '.abelnoteノートブック';
+  String get importSourceNotebook => '.abelnoteノートブック';
 
   @override
   String get importSourceObsidian => 'Obsidianの保管庫';

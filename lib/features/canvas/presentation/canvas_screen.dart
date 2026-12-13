@@ -44,7 +44,7 @@ import 'package:abelnotes/features/canvas/presentation/conflict_resolution_scree
 import 'package:abelnotes/features/canvas/presentation/symbol_library_panel.dart';
 import 'package:abelnotes/features/canvas/presentation/math_editor_dialog.dart';
 import 'package:abelnotes/features/canvas/presentation/text_editor_dialog.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/core/services/apple_pencil_channel.dart';
@@ -1246,7 +1246,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         state == AppLifecycleState.detached) {
       // App is being backgrounded / screen locked / process about to die.
       // Skip if we're already tearing down (via _onWillPop → closeNotebook)
-      // to avoid two concurrent save paths fighting over the .ncnote.
+      // to avoid two concurrent save paths fighting over the .abelnote.
       if (_closing) return;
 
       // Commit any stroke still inside the 50 ms pen-up defer window FIRST.

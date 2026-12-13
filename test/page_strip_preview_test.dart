@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/ui/editor/hw_editor_chrome.dart';
 
 import 'support/editor_harness.dart';

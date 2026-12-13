@@ -3,7 +3,7 @@
 // and the record each makes of the router's and the OCR model's outputs.
 import 'dart:typed_data';
 
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// The fixture file both compare against.
 const engineOutputsFixture = 'test/fixtures/region_router/engine_outputs.json';

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas/thumbnails.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 final _refProvider = Provider<Ref>((ref) => ref);
 

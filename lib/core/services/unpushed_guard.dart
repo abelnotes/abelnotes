@@ -1,4 +1,4 @@
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Whether a closed notebook's pending pages can go up although the server
 /// moved since this device last synced it.

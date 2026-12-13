@@ -6,7 +6,7 @@ import 'package:pdf/pdf.dart';
 import 'package:vector_math/vector_math_64.dart' show Matrix4;
 
 import 'package:abelnotes/core/config/japanese_font.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// One invisible text run placed over the page, in page-logical points
 /// (origin top-left, same space as the notebook page).

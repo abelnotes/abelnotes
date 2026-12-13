@@ -6,28 +6,27 @@ import 'package:abelnotes/core/services/file_open_receiver.dart';
 
 void main() {
   group('notebook file extension', () {
-    test('exports and the file association use the AbelNotes spelling', () {
+    test('exports, the file association, storage and remote share it', () {
       expect(AppConfig.fileExtension, '.abelnote');
-    });
-
-    test('storage and the remote use it too, the old one is still known', () {
-      // Older files are renamed on sight; see storage_extension_test.dart.
       expect(AppConfig.storageExtension, '.abelnote');
-      expect(AppConfig.legacyStorageExtension, '.ncnote');
     });
 
-    test('both spellings are recognised, case-insensitively', () {
+    test('recognised case-insensitively, the pre-rename name no more', () {
       expect(AppConfig.isNotebookPath('/tmp/Appunti.abelnote'), isTrue);
-      expect(AppConfig.isNotebookPath('/tmp/Appunti.ncnote'), isTrue);
       expect(AppConfig.isNotebookPath(r'C:\Users\me\Appunti.ABELNOTE'), isTrue);
-      expect(AppConfig.isNotebookPath(r'C:\Users\me\Appunti.NCNOTE'), isTrue);
+      expect(AppConfig.isNotebookPath('/tmp/Vecchio.nc' 'note'), isFalse);
     });
 
     test('unrelated files are rejected', () {
       expect(AppConfig.isNotebookPath('/tmp/report.pdf'), isFalse);
       expect(AppConfig.isNotebookPath('/tmp/archive.zip'), isFalse);
-      expect(AppConfig.isNotebookPath('/tmp/ncnote'), isFalse);
+      expect(AppConfig.isNotebookPath('/tmp/abelnote'), isFalse);
       expect(AppConfig.isNotebookPath(''), isFalse);
+    });
+
+    test('the stem drops the extension only', () {
+      expect(AppConfig.notebookStem('/AbelNotes/a_1.abelnote'), '/AbelNotes/a_1');
+      expect(AppConfig.notebookStem('/AbelNotes/a_1.zip'), '/AbelNotes/a_1.zip');
     });
   });
 
@@ -40,16 +39,11 @@ void main() {
       );
     });
 
-    test('picks a real notebook of either spelling', () async {
+    test('picks a real notebook', () async {
       final dir = await Directory.systemTemp.createTemp('abelnotes_ext_test');
       addTearDown(() => dir.delete(recursive: true));
-
-      final current = File('${dir.path}/Nuovo.abelnote')..writeAsBytesSync([1]);
-      final legacy = File('${dir.path}/Vecchio.ncnote')..writeAsBytesSync([1]);
-
-      expect(FileOpenReceiver.notebookPathFrom(['--flag', current.path]),
-          current.path);
-      expect(FileOpenReceiver.notebookPathFrom([legacy.path]), legacy.path);
+      final f = File('${dir.path}/Nuovo.abelnote')..writeAsBytesSync([1]);
+      expect(FileOpenReceiver.notebookPathFrom(['--flag', f.path]), f.path);
     });
   });
 }

@@ -12,7 +12,7 @@ import 'package:abelnotes/features/search/ink_recognizer.dart';
 import 'package:abelnotes/features/search/ink_text.dart';
 import 'package:abelnotes/features/search/region_router.dart';
 import 'package:abelnotes/features/search/search_indexer.dart' show ocrGate;
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 List<StrokeData> _strokes(Map<String, dynamic> u) {
   final xy = (u['xy'] as List).cast<num>();

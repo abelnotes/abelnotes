@@ -3,7 +3,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:abelnotes/features/search/ink_text.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 StrokeData _stroke(List<num> flat) => StrokeData(points: [
       for (var i = 0; i + 1 < flat.length; i += 2)

@@ -8,7 +8,7 @@
 //  Pure Dart — unit-testable without Flutter.
 // ═══════════════════════════════════════════════════════════════
 
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class HtmlTextResult {
   final String plain;

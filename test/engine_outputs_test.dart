@@ -13,7 +13,7 @@ import 'package:abelnotes/features/search/ink_decode.dart';
 import 'package:abelnotes/features/search/ink_recognizer.dart';
 import 'package:abelnotes/features/search/ink_text.dart';
 import 'package:abelnotes/features/search/region_router.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'support/engine_parity.dart';
 

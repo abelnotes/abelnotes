@@ -11,7 +11,7 @@ import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/thumbnail_service.dart';
 import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
 import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// The notebook is open in the editor, which owns it.
 class NotebookBusyException implements Exception {

@@ -17,7 +17,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:abelnotes/core/platform/io.dart';
 import 'package:abelnotes/features/modules/bundled_model.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'ink_features.dart';
 import 'ink_to_latex.dart';

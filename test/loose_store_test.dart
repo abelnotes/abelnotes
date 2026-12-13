@@ -1,5 +1,5 @@
 // Round-trip tests for FileService's incremental "loose store" — the per-page
-// local persistence that replaces rewriting the whole .ncnote ZIP on every
+// local persistence that replaces rewriting the whole .abelnote ZIP on every
 // save. Data-critical, so we exercise explode → assemble → incremental patch →
 // delete → legacy migration against the real FileService methods.
 
@@ -18,7 +18,7 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/core/services/webdav_service.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -355,7 +355,7 @@ void main() {
     expect(pages.keys, {'page_001.json'});
   });
 
-  test('ensureLooseStore migrates a legacy .ncnote exactly once', () async {
+  test('ensureLooseStore migrates a legacy .abelnote exactly once', () async {
     final zip = _buildZip(pages: {'page_001.json': _u('{"legacy":true}')});
     // Simulate a pre-migration notebook: only the legacy file exists.
     await File(fs.localPath('nb')).writeAsBytes(zip, flush: true);

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/import_service.dart';
 import 'package:abelnotes/features/import/data/onenote_importer.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:image/image.dart' as img;
 
 Map<String, dynamic> fakeTree() {
@@ -99,7 +99,7 @@ Map<String, dynamic> fakeTree() {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('fromTree maps sections/pages/elements onto ncnote drafts', () async {
+  test('fromTree maps sections/pages/elements onto notebook drafts', () async {
     final parsed =
         await OneNoteImporter().fromTree(fakeTree(), title: 'Quaderno');
     expect(parsed.title, 'Quaderno');

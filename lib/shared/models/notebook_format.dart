@@ -1,7 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-part 'ncnote_format.freezed.dart';
-part 'ncnote_format.g.dart';
+part 'notebook_format.freezed.dart';
+part 'notebook_format.g.dart';
 
 // ═══════════════════════════════════════════════════════════════
 //  METADATA.JSON – Informazioni del taccuino

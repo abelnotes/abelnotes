@@ -7,7 +7,7 @@ import 'package:abelnotes/core/providers/notebook_provider.dart'
     show NotebookEntry;
 import 'package:abelnotes/core/services/search_service.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/ui/screens/library_search_results.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 

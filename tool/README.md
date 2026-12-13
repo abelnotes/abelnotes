@@ -57,14 +57,14 @@ dart run tool/repair_empty_delta.dart
 
 ```bash
 # Rebuild document.json from the live state of pages/ + metadata.json.
-# Preferred over .ncnote restore: preserves work done AFTER the backup
+# Preferred over .abelnote restore: preserves work done AFTER the backup
 # date. Only acts on document.json — page content is untouched.
 dart run tool/repair_empty_delta.dart --rebuild-document
 ```
 
 ```bash
-# Restore empty files from the corresponding root .ncnote ZIP backup.
-# Use only when the .ncnote is fresh — older backups WILL overwrite
+# Restore empty files from the corresponding root .abelnote ZIP backup.
+# Use only when the .abelnote is fresh — older backups WILL overwrite
 # recent work in OTHER pages/metadata of that notebook.
 dart run tool/repair_empty_delta.dart --repair
 ```
@@ -80,7 +80,7 @@ dart run tool/repair_empty_delta.dart --delete-empty
 
 Server has 0-byte `document.json` (and maybe one or two 0-byte pages),
 the rest of the notebook is fine, the user worked beyond the last
-`.ncnote` backup:
+`.abelnote` backup:
 
 ```bash
 dart run tool/repair_empty_delta.dart --rebuild-document --delete-empty
@@ -104,7 +104,7 @@ Periodic structural audit + optional cleanup of the local Nextcloud
 AbelNotes mirror. Catches the residual drift that accumulates over
 months of multi-device sync: orphan pages, orphan assets, duplicate
 pageId entries, stale chapter references, page-count mismatches, old
-conflict `.ncnote` backups.
+conflict `.abelnote` backups.
 
 ```bash
 # Read-only audit (safe default)
@@ -122,7 +122,7 @@ dart run tool/audit_notebooks.dart /custom/AbelNotes
 
 The `--clean` pass does, in order:
 
-1. Removes `_conflict_*.ncnote` files from the root older than 14 days
+1. Removes `_conflict_*.abelnote` files from the root older than 14 days
    (Nextcloud-style conflict copies the app accumulated but never
    cleaned).
 2. **Reports** `page_*.json` files on disk that aren't in `document.json`

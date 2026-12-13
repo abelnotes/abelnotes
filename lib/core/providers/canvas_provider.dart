@@ -27,7 +27,7 @@ import 'package:abelnotes/features/canvas/data/render_engine.dart'
 import 'package:abelnotes/features/canvas/data/math_rasterizer.dart';
 import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
 import 'package:abelnotes/features/canvas/data/shape_recognizer.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/shared/utils/rich_paste.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -943,7 +943,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
       final initialRefs = _assets.refsForPage(startPageIndex, repaired.document, repaired.pages);
       // Phase 1: kick off decodes for the initial page. Missing-bytes
       // assets get routed through ensureAssetDecodedForThumbnail which
-      // triggers a lazy fetch — so an incomplete .ncnote heals itself
+      // triggers a lazy fetch — so an incomplete .abelnote heals itself
       // on open without the user having to navigate away and back.
       for (final assetId in initialRefs) {
         if (carriedImages.containsKey(assetId)) continue;
@@ -1285,7 +1285,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// successfully downloaded or uploaded. Never pre-populate from live
   /// server state on open: the server may have moved while we were closed,
   /// and pre-filling with current server ETags would silently make the
-  /// first pull think 'nothing changed' even though our local .ncnote is
+  /// first pull think 'nothing changed' even though our local .abelnote is
   /// stale (the 'iPad wrote page_164 while PC was offline → PC opens but
   /// pull is no-op → local stays stale forever' bug).
   ///
@@ -1313,7 +1313,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
       // current state when prefs is empty. Seeding from live server state
       // is UNSAFE: if another device (iPad) has uploaded new page content
       // but the ordered commit didn't finish (metadata.json still stale),
-      // the server's page ETags are newer than what our local .ncnote
+      // the server's page ETags are newer than what our local .abelnote
       // reflects — caching them as-is lies to the pull diff ('cached ==
       // server, nothing to download') and the iPad edits stay invisible
       // forever. Silent data loss.
@@ -1442,7 +1442,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
 
   /// Persist [_sync.lastPageEtags] to disk. Called after every pull/save cycle
   /// that updates the map so a cold restart resumes with the ETag state
-  /// that matches our local .ncnote content.
+  /// that matches our local .abelnote content.
   Future<void> _persistLastPageEtags(String notebookId) async {
     final t = await _baselineTarget(notebookId);
     await SyncBaselines.write(t.dir, notebookId, t.identity,
@@ -1473,7 +1473,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     }
   }
 
-  /// Drain every in-flight pull / pulled-save / remote-save so the .ncnote +
+  /// Drain every in-flight pull / pulled-save / remote-save so the .abelnote +
   /// SQLite metadata are up to date on disk.  Keeps `state` alive so the UI
   /// doesn't flash the "Nessun notebook aperto" fallback while the caller is
   /// still animating a pop.
@@ -1534,7 +1534,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     _sync.pendingRemoteSave = null;
 
     // Await in-flight local ZIP rebuild (from save()'s background task).
-    // Otherwise exit-after-stroke can leave the .ncnote without the very
+    // Otherwise exit-after-stroke can leave the .abelnote without the very
     // last stroke, and a cold reopen would show pre-stroke content until
     // the next pull brings it back from the server.
     await _save.awaitPendingWrite();
@@ -4118,25 +4118,25 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
 
     // Persist the merged state locally. Tracked so closeNotebook() can
     // await it — otherwise exiting immediately after an auto-accept loses
-    // the pulled pages (they're in memory but the .ncnote wasn't rewritten
+    // the pulled pages (they're in memory but the .abelnote wasn't rewritten
     // in time).
     //
     // Validate BEFORE kicking off the save: the merged state already lives
     // in the notifier's state, so if we let _savePulledChangesLocally's own
     // skip conditions trigger later, the in-memory merge survives but disk
-    // never catches up → first re-open reverts to pre-merge .ncnote and
+    // never catches up → first re-open reverts to pre-merge .abelnote and
     // the pulled pages silently vanish.
     // Validate against the MERGED document + `mergedPages` (what we actually
     // applied to state and are about to persist), NOT the pull-start snapshot.
     // Persisting the snapshot dropped any strokes/structure the user changed
     // DURING the pull window — they survived in memory but the on-disk
-    // .ncnote was written from the older snapshot, so a cold reopen lost them.
+    // .abelnote was written from the older snapshot, so a cold reopen lost them.
     final missingCount = finalDoc.pages
         .where((e) => !mergedPages.containsKey(e.fileName))
         .length;
     if (mergedPages.isEmpty && finalDoc.pages.isNotEmpty) {
       print('[Canvas] acceptRemoteChanges: merged pages empty — '
-          'skipping .ncnote persist but refreshing DB metadata');
+          'skipping .abelnote persist but refreshing DB metadata');
       // Still refresh the library-visible metadata so the card reflects the
       // (partial) pull — otherwise after a failed pull the notebook is stuck
       // showing the install-time pageCount (e.g. "1 pagina") until the user
@@ -4146,7 +4146,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     }
     if (missingCount > 0) {
       print('[Canvas] acceptRemoteChanges: $missingCount merged page entries '
-          'have no data — skipping .ncnote persist but refreshing DB metadata');
+          'have no data — skipping .abelnote persist but refreshing DB metadata');
       _sync.pendingPulledLocalSave = _persistPulledMetaOnly(finalMeta);
       return;
     }
@@ -4180,7 +4180,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// Refresh just the SQLite metadata row for a notebook whose pulled
   /// content couldn't be fully materialised on disk (partial pull, missing
   /// page data). Keeps the library card in sync with what the user sees
-  /// in memory even when the .ncnote rewrite has to be deferred to a
+  /// in memory even when the .abelnote rewrite has to be deferred to a
   /// retry, so a notebook doesn't stay pinned at "1 pagina" after a flaky
   /// first-sync.
   Future<void> _persistPulledMetaOnly(NotebookMetadata metadata) async {
@@ -4198,7 +4198,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
         etag: _sync.remoteMetaEtag,
         // Use now() — see _savePulledChangesLocally for the rationale:
         // the library's overwrite guard compares local_modified_at against
-        // the root .ncnote's server mtime. If we stamp a server timestamp
+        // the root .abelnote's server mtime. If we stamp a server timestamp
         // here, the next library refresh sees "server newer" and trample
         // our pulled state.
         localModifiedAt: DateTime.now(),

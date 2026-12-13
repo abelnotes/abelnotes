@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart'
     show binaryPageBytes, compactPageJson;
 import 'package:abelnotes/features/search/page_text.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 PageData _page({
   List<String> texts = const [],

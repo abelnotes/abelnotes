@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/config/app_config.dart';
 
-/// A notebook the OS asked us to open — a `.ncnote` double-click, or a path on
+/// A notebook the OS asked us to open — a `.abelnote` double-click, or a path on
 /// the command line.
 @immutable
 class PendingFileOpen {
@@ -64,8 +64,8 @@ class FileOpenReceiver extends StateNotifier<PendingFileOpen?> {
     }
   }
 
-  /// First argument naming an existing notebook file, in either the current or
-  /// the pre-rename spelling. The Windows runner already drops non-files, but
+  /// First argument naming an existing notebook file.
+  /// The Windows runner already drops non-files, but
   /// `flutter run` adds flags of its own and the other runners don't filter.
   static String? notebookPathFrom(List<String> args) {
     for (final arg in args) {

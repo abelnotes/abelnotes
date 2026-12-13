@@ -13,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/core/services/webdav_service.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 void main() {
   group('TransferableTypedData wrap/unwrap', () {
@@ -267,7 +267,7 @@ void main() {
     });
   });
 
-  group('STOREd precompressed assets in .ncnote package', () {
+  group('STOREd precompressed assets in .abelnote package', () {
     test('isPrecompressedAsset classifies by extension', () {
       expect(SyncService.isPrecompressedAsset('images/foo.png'), isTrue);
       expect(SyncService.isPrecompressedAsset('images/foo.JPG'), isTrue);
@@ -298,7 +298,7 @@ void main() {
         password: 'p',
       ));
 
-      final package = sync.createNcnotePackage(
+      final package = sync.createNotebookPackage(
         metadata: meta,
         document: doc,
         pages: const {},
@@ -306,7 +306,7 @@ void main() {
       );
 
       // Archive must stay structurally valid with mixed STORE/DEFLATE.
-      SyncService.validateNcnoteArchive(package, context: 'store-test');
+      SyncService.validateNotebookArchive(package, context: 'store-test');
 
       final extracted = sync.extractAllAssets(package);
       expect(extracted.keys, contains('images/test.png'));

@@ -8,7 +8,7 @@ import 'package:abelnotes/features/canvas/data/circuit_recognizer/native_engine_
     show circuitEngineLibrary;
 import 'package:abelnotes/features/search/ink_decode.dart';
 import 'package:abelnotes/features/search/ink_text.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 typedef _LoadC = Pointer<Void> Function(Pointer<Uint8>, Size);
 typedef _Load = Pointer<Void> Function(Pointer<Uint8>, int);

@@ -15,7 +15,7 @@ import 'package:abelnotes/features/pages_tray/data/closed_notebook_editor.dart';
 import 'package:abelnotes/features/pages_tray/data/tray_store.dart';
 import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
 import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 // Controller of the pages tray; the flows and their invariants are in
 // ../README.md.

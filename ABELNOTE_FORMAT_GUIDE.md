@@ -9,16 +9,13 @@ A notebook's data exists in two forms:
 
 The two are structurally identical inside — same `metadata.json`/`document.json`/`pages/*.json` — only the container differs (plain directory vs. ZIP).
 
-### Two extensions, one format
+### One extension
 
-The archive has two spellings, and which one you see depends on who wrote the file, not on its contents:
-
-| | extension | written by |
-|---|---|---|
-| export, file association | `.abelnote` | what the user sees and shares |
-| storage, snapshots, trash, WebDAV, legacy notebooks | `.ncnote` | internal, never renamed |
-
-Both are accepted on open and import. `.ncnote` was the user-facing spelling before the app was renamed; it stays as the *storage* name because renaming it would orphan local notebooks and desync every other device against the server. The three constants live in `AppConfig` (`fileExtension`, `legacyFileExtension`, `storageExtension`) and `test/file_extension_test.dart` locks them down.
+Every notebook archive is a `.abelnote`: exports, the desktop file
+association, the local store, snapshots, the trash and the server. Builds
+before 0.37.7 used `.ncnote`; that name is no longer read. The constants
+live in `AppConfig` (`fileExtension`, `storageExtension`) and
+`test/file_extension_test.dart` locks them down.
 
 ## On-disk layout
 
@@ -249,4 +246,4 @@ Pages created by importing a PDF for annotation carry an optional `pdfTextLayer`
 
 ### Storage
 - The loose store keeps every JSON file uncompressed on disk — it's synced and diffed per file, so there's nothing to gain from compressing individual pages.
-- The `.ncnote` export/legacy format uses standard ZIP deflate. Embedded PNG/JPEG assets stay in their native format either way.
+- The `.abelnote` archive uses standard ZIP deflate. Embedded PNG/JPEG assets stay in their native format either way.

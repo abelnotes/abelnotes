@@ -36,12 +36,12 @@ class StoreWrite {
 /// Directory layout (inside getApplicationDocumentsDirectory()):
 ///   AbelNotes/
 ///     notebooks/
-///       <notebookId>.ncnote        ← full ZIP archive
+///       <notebookId>.abelnote        ← full ZIP archive
 ///     snapshots/
 ///       <notebookId>/
-///         <timestamp>.ncnote       ← rolling local backups (last 3, ≥1 h apart)
+///         <timestamp>.abelnote       ← rolling local backups (last 3, ≥1 h apart)
 ///     trash/
-///       <trashId>.ncnote           ← soft-deleted notebooks
+///       <trashId>.abelnote           ← soft-deleted notebooks
 ///       <trashId>.meta.json        ← metadata sidecar for restore
 ///     abelnotes.db                 ← sync metadata
 class FileService {
@@ -73,7 +73,7 @@ class FileService {
   bool get isInitialized => _initialized;
 
   /// Per-notebook save serialisation. Two concurrent writers (e.g. save()
-  /// and _savePulledChangesLocally()) must not race on the same .ncnote
+  /// and _savePulledChangesLocally()) must not race on the same .abelnote
   /// path or the later rename can truncate the earlier ZIP mid-flush.
   final Map<String, Future<void>> _saveLocks = {};
 
@@ -105,7 +105,6 @@ class FileService {
       onUpgrade: _upgradeTables,
     );
     await _migrateRemotePathPrefix();
-    await _migrateStorageExtension();
     await _recoverInterruptedSwaps();
     unawaited(sweepStaleTemps());
 
@@ -204,43 +203,6 @@ class FileService {
     await db.execute('ALTER TABLE notebooks ADD COLUMN $column $definition');
   }
 
-  /// Moves what an older build stored as `.ncnote` to [AppConfig.storageExtension]:
-  /// files in the store, trash and snapshots, and the remote paths in the
-  /// index (library sync renames the server copies). When both spellings
-  /// exist an older build ran in between, and the newer file wins.
-  Future<void> _migrateStorageExtension() async {
-    const legacy = AppConfig.legacyStorageExtension;
-    const next = AppConfig.storageExtension;
-    if (legacy == next) return;
-    final stale = <File>[];
-    for (final dir in [_notebooksDir, _trashDir, _snapshotsDir]) {
-      await for (final e in Directory(dir).list(recursive: true)) {
-        if (e is File && e.path.endsWith(legacy)) stale.add(e);
-      }
-    }
-    for (final old in stale) {
-      final target = File(AppConfig.toStorageName(old.path));
-      try {
-        if (await target.exists() &&
-            !(await old.lastModified()).isAfter(await target.lastModified())) {
-          await old.delete();
-        } else {
-          // Windows refuses to rename onto an existing file.
-          if (await target.exists()) await target.delete();
-          await old.rename(target.path);
-        }
-      } catch (e) {
-        debugPrint('[FileService] Could not rename ${old.path}: $e');
-      }
-    }
-    await _db.rawUpdate(
-      'UPDATE notebooks SET remote_path = '
-      'substr(remote_path, 1, length(remote_path) - ?) || ? '
-      'WHERE remote_path LIKE ?',
-      [legacy.length, next, '%$legacy'],
-    );
-  }
-
   // ── Local File I/O ──
 
   /// Runs [body] holding [notebookId]'s lock, after every earlier holder.
@@ -326,10 +288,10 @@ class FileService {
   String localPath(String notebookId) =>
       p.join(_notebooksDir, '$notebookId${AppConfig.storageExtension}');
 
-  /// Saves a raw .ncnote archive to local storage.
+  /// Saves a raw .abelnote archive to local storage.
   ///
   /// Before overwriting the existing file, snapshots the previous version
-  /// to `snapshots/<id>/<timestamp>.ncnote` keeping only the latest [_maxSnapshots].
+  /// to `snapshots/<id>/<timestamp>.abelnote` keeping only the latest [_maxSnapshots].
   Future<void> saveNotebookFile(String notebookId, Uint8List data) =>
       // Serialised with every other writer of this notebook, so a later
       // rename never lands over an in-flight one.
@@ -457,11 +419,11 @@ class FileService {
     await saveNotebookFile(notebookId, data); // will also snapshot the current version
   }
 
-  /// Reads a raw .ncnote archive from local storage.
+  /// Reads a raw .abelnote archive from local storage.
   ///
   /// Prefers the incremental loose store (a directory of per-page / per-asset
-  /// files) when present — assembling the `.ncnote` ZIP on demand — and falls
-  /// back to the legacy monolithic `<id>.ncnote` file otherwise. Returns null
+  /// files) when present — assembling the `.abelnote` ZIP on demand — and falls
+  /// back to the legacy monolithic `<id>.abelnote` file otherwise. Returns null
   /// if neither exists. Every existing consumer (sync upload, search, rename,
   /// export, trash) keeps getting a full ZIP and needs no change; only the
   /// hot-path *save* writes the loose store directly via
@@ -485,7 +447,7 @@ class FileService {
   // ══════════════════════════════════════════════════════════════════════
   //  Incremental "loose store"
   //
-  //  Local working copy of a notebook as a DIRECTORY mirroring the .ncnote
+  //  Local working copy of a notebook as a DIRECTORY mirroring the .abelnote
   //  ZIP layout (and the server's `.sync/<id>/` delta layout):
   //
   //    notebooks/<id>/
@@ -496,15 +458,15 @@ class FileService {
   //      symbols.json              (optional)
   //
   //  A one-page edit writes ONE small page file instead of rebuilding +
-  //  re-snapshotting the entire (here ~232 MB) ZIP. The `.ncnote` ZIP becomes
+  //  re-snapshotting the entire (here ~232 MB) ZIP. The `.abelnote` ZIP becomes
   //  a derived/interchange artifact, assembled on demand for the consumers
-  //  that still want a single blob. The legacy `<id>.ncnote` file is the
+  //  that still want a single blob. The legacy `<id>.abelnote` file is the
   //  fallback for notebooks not yet migrated and is exploded into the loose
   //  store lazily on first access.
   // ══════════════════════════════════════════════════════════════════════
 
   /// Directory backing the incremental loose store for [notebookId].
-  /// Distinct from [localPath] (which ends in `.ncnote`), so the two coexist.
+  /// Distinct from [localPath] (which ends in `.abelnote`), so the two coexist.
   String notebookStoreDir(String notebookId) =>
       p.join(_notebooksDir, notebookId);
 
@@ -644,7 +606,7 @@ class FileService {
     }
   }
 
-  /// Assemble the `.ncnote` ZIP from the loose store on demand. Returns null if
+  /// Assemble the `.abelnote` ZIP from the loose store on demand. Returns null if
   /// no loose store exists. Assets are STORED (not re-deflated) — they're
   /// already-compressed (PNG/JPEG/PDF) and this is an occasional, off-hot-path
   /// call (sync upload, search, export), so speed beats the ~0-3% size gain.
@@ -706,7 +668,7 @@ class FileService {
     return Uint8List.fromList(encoded);
   }
 
-  /// Explode a full `.ncnote` ZIP into the loose store (migration + the rare
+  /// Explode a full `.abelnote` ZIP into the loose store (migration + the rare
   /// full-write paths: server download, import, rename/cover/paper rebuild,
   /// duplicate). Writes into a tmp dir then renames into place so a partially
   /// exploded store is never observed as "present".
@@ -747,7 +709,7 @@ class FileService {
         // Baselines describe this disk only: never taken from a package.
         if (f.name == AppConfig.syncBaselineFile) continue;
         // Zip-slip guard: skip entries with absolute paths or `..` segments
-        // that would escape the tmp dir (malicious/corrupt .ncnote).
+        // that would escape the tmp dir (malicious/corrupt .abelnote).
         final entryPath = p.normalize(p.join(tmpDir, f.name));
         if (p.isAbsolute(f.name) || !p.isWithin(tmpDir, entryPath)) continue;
         final out = File(entryPath);
@@ -851,7 +813,7 @@ class FileService {
   final Map<String, ({int bytes, DateTime at})> _storeSizes = {};
 
   /// Ensure the loose store exists for [notebookId], lazily exploding the
-  /// legacy `<id>.ncnote` into it on first access. Returns true if a loose
+  /// legacy `<id>.abelnote` into it on first access. Returns true if a loose
   /// store is available afterwards. No-op (returns true) if it already exists.
   Future<bool> ensureLooseStore(String notebookId) async {
     if (await hasLooseStore(notebookId)) return true;
@@ -1020,7 +982,7 @@ class FileService {
   /// "Pulisci cache sync" recovery path when the local state is stuck
   /// (e.g. a partial pull left state.pages with fewer entries than
   /// document, and the fast-path HEAD keeps saying "nothing changed").
-  /// Doesn't touch the .ncnote files themselves — only the sync bookkeeping.
+  /// Doesn't touch the .abelnote files themselves — only the sync bookkeeping.
   Future<int> invalidateAllEtags() async {
     return _db.update(
       'notebooks',
@@ -1037,7 +999,7 @@ class FileService {
   /// user connects — a different account, a different host, or the same
   /// account with a different base directory — reports "these notebooks are
   /// not on the server", and the library's remote-deletion cleanup HARD
-  /// deletes them (DB row, loose store, .ncnote and snapshots, no trash).
+  /// deletes them (DB row, loose store, .abelnote and snapshots, no trash).
   /// `modified` is the honest state after a disconnect: local content that no
   /// server owns. The cleanup skips those rows, and the pending-upload retry
   /// bootstraps them onto whatever server comes next (or just re-marks them
@@ -1320,7 +1282,7 @@ class FileService {
     // Serialised via _saveLocks like every other writer: without the lock an
     // in-flight autosave could recreate the loose store between our snapshot
     // and deleteLooseStore, leaving an orphaned partial store that shadows
-    // the .ncnote at the next restore (readNotebookFile prefers the store).
+    // the .abelnote at the next restore (readNotebookFile prefers the store).
     final prev = _saveLocks[notebookId];
     final completer = Completer<void>();
     _saveLocks[notebookId] = completer.future;
@@ -1328,7 +1290,7 @@ class FileService {
       if (prev != null) {
         try { await prev; } catch (_) {}
       }
-      // Capture the CURRENT content as a single .ncnote. readNotebookFile
+      // Capture the CURRENT content as a single .abelnote. readNotebookFile
       // resolves the live loose store first (the source of truth), falling back
       // to the legacy file — so trashing a notebook edited since migration
       // preserves the latest content, not a stale pre-migration ZIP.
@@ -1349,9 +1311,9 @@ class FileService {
       final metaFile = File(p.join(_trashDir, '$trashId.meta.json'));
 
       // Atomic writes, meta BEFORE data: a crash between the two leaves a
-      // meta without its .ncnote, which listTrash skips gracefully (and the
+      // meta without its .abelnote, which listTrash skips gracefully (and the
       // live notebook hasn't been deleted yet). The old order left an
-      // invisible orphan .ncnote the UI could never restore or clean up.
+      // invisible orphan .abelnote the UI could never restore or clean up.
       await _writeStoreFileAtomic(
           metaFile.path,
           utf8.encode(jsonEncode({
@@ -1427,7 +1389,7 @@ class FileService {
         try { await prev; } catch (_) {}
       }
       await deleteLooseStore(originalId);
-      // Restore the .ncnote file (atomically — a crash mid-write must not
+      // Restore the .abelnote file (atomically — a crash mid-write must not
       // leave a truncated live file that bricks the next open).
       await _writeNotebookAtomic(originalId, bytes);
       _emit(StoreWrite(originalId, all: true));

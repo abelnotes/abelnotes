@@ -17,7 +17,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class _Glyph {
   const _Glyph(this.runIndex, this.text, this.rect);

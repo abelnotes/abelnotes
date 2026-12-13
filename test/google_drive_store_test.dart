@@ -104,7 +104,7 @@ void main() {
     fake.reply({'files': [{'id': 'file-1'}]}); // source
     fake.reply({'id': 'file-1'});
 
-    await store().rename('/AbelNotes/nb.ncnote', '/AbelNotes/nb.abelnote');
+    await store().rename('/AbelNotes/nb.abelnote', '/AbelNotes/nb.abelnote');
 
     final patch = fake.seen.last as http.Request;
     expect(patch.method, 'PATCH');
@@ -117,7 +117,7 @@ void main() {
     fake.reply({'files': [{'id': 'file-9'}]}); // target taken
 
     expect(
-      () => store().rename('/AbelNotes/nb.ncnote', '/AbelNotes/nb.abelnote'),
+      () => store().rename('/AbelNotes/nb.abelnote', '/AbelNotes/nb.abelnote'),
       throwsA(isA<RemoteStoreException>()),
     );
   });

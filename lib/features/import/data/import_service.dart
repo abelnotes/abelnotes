@@ -9,11 +9,11 @@ import 'package:abelnotes/features/import/data/block_paginator.dart';
 import 'package:abelnotes/features/import/data/import_limits.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/onenote_importer.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:uuid/uuid.dart';
 
-/// Registration back-end shared by every notebook importer (.ncnote archives
+/// Registration back-end shared by every notebook importer (.abelnote archives
 /// and the foreign-format adapters). UI-free: title-collision naming and
 /// toasts stay with the caller.
 class ImportService {
@@ -22,7 +22,7 @@ class ImportService {
   ImportService(this.fileService);
 
   /// Remote path a freshly imported notebook will sync to. Same sanitising
-  /// rules the .ncnote import has always used.
+  /// rules the .abelnote import has always used.
   static String remotePathFor(String title, String id) {
     final safeName = title
         .replaceAll(RegExp(r'[^\w\s\-]'), '')
@@ -225,7 +225,7 @@ class ImportService {
   }
 
   /// Pure assembly step (no I/O): paginates every chapter and builds the
-  /// ncnote structures. Split from [importDraft] so it can be tested without
+  /// notebook archive structures. Split from [importDraft] so it can be tested without
   /// a [FileService]. Returns null when cancelled mid-way.
   static Future<AssembledNotebook?> assembleDraft(
     ImportedNotebookDraft draft, {

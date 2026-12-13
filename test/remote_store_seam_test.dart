@@ -108,7 +108,7 @@ void main() {
     // revision id.
     expect(found.single.version, 'v1');
 
-    final info = await sync.getNcnoteInfo('/AbelNotes/nb.abelnote');
+    final info = await sync.getNotebookFileInfo('/AbelNotes/nb.abelnote');
     expect(info?.etag, 'v1');
   });
 

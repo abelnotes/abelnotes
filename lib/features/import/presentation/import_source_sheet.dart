@@ -38,8 +38,8 @@ Future<ImportSourceType?> showImportSourceSheet(BuildContext context) {
             logo: 'assets/branding/logo.png',
             icon: 'src-abelnote',
             tint: p.accent,
-            title: l10n.importSourceNcnote,
-            onTap: () => Navigator.of(ctx).pop(ImportSourceType.ncnote),
+            title: l10n.importSourceNotebook,
+            onTap: () => Navigator.of(ctx).pop(ImportSourceType.abelnote),
           ),
           _SourceTile(
             icon: 'src-obsidian',

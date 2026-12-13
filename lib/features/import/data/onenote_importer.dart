@@ -14,7 +14,7 @@ import 'package:abelnotes/features/canvas/data/text_paragraph_factory.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/onenote_ffi.dart'
     if (dart.library.js_interop) 'package:abelnotes/features/import/data/onenote_ffi_web.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// A parsed OneNote file, ready for [ImportService.registerNotebook]:
 /// OneNote pages are freeform, so — unlike the Markdown sources — they skip
@@ -76,7 +76,7 @@ class OneNotePageDraft {
 
 /// Maps the JSON tree produced by the Rust bridge (see
 /// native/onenote_bridge/src/lib.rs — all coordinates already in points)
-/// onto ncnote elements. Sections become chapters, pages become
+/// onto notebook archive elements. Sections become chapters, pages become
 /// infinite-canvas pages.
 class OneNoteImporter {
   /// OneNote's default text size when a run/paragraph specifies none.

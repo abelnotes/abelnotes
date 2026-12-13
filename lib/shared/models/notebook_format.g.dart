@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'ncnote_format.dart';
+part of 'notebook_format.dart';
 
 // **************************************************************************
 // JsonSerializableGenerator

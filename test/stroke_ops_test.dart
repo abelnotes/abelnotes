@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:abelnotes/core/notebook/page_codec.dart';
 import 'package:abelnotes/core/sync/stroke_ops.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 ContentElement line(String id, double y, {double x = 10}) =>
     ContentElement.stroke(

@@ -13,7 +13,7 @@ import 'package:abelnotes/features/canvas/presentation/editor/pdf_selection_pain
 import 'package:abelnotes/features/canvas/presentation/image_handle_overlay.dart';
 import 'package:abelnotes/ui/editor/hw_editor_chrome.dart';
 import 'package:abelnotes/features/search/notebook_find_bar.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'support/editor_harness.dart';
 

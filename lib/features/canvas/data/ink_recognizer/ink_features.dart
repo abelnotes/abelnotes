@@ -33,7 +33,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// x, y, dx, dy, isStart, isEnd
 const int kFeatureCount = 6;

@@ -3,7 +3,7 @@
 // per-page JSON written to the loose store and shipped by delta sync).
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 void main() {
   test('PageData.pdfTextLayer round-trips through JSON', () {

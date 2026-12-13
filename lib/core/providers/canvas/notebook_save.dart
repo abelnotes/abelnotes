@@ -8,7 +8,7 @@ import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/app_windows.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Writing the open notebook to its local store: the queue of writes, what
 /// the store holds, the retry after a failed write and the error shown.

@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:abelnotes/core/providers/canvas_provider.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ContentElement _stroke(String id, List<StrokePoint> points) =>

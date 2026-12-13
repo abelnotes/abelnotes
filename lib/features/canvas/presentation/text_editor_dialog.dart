@@ -5,7 +5,7 @@
 //  (bold / italic / underline / strikethrough / color / size) kept in
 //  a parallel style list inside RichTextEditingController, spliced on
 //  every edit by diffing the text. On confirm the char styles are
-//  run-length-encoded into TextSpanData runs for the .ncnote model.
+//  run-length-encoded into TextSpanData runs for the .abelnote model.
 // ═══════════════════════════════════════════════════════════════
 
 import 'dart:async';
@@ -15,7 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:abelnotes/core/config/japanese_font.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/ui/editor/hw_editor_chrome.dart' show showHwColorPicker;
 
 /// Unstyled character: all flags off, color/size inherited from the

@@ -9,7 +9,7 @@ import 'package:abelnotes/features/import/data/squid/squid_note_reader.dart';
 import 'package:abelnotes/features/import/data/squid/squid_page.dart';
 import 'package:abelnotes/features/import/data/squid/squid_pdf_backgrounds.dart';
 import 'package:abelnotes/features/import/data/squid/squid_templates.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 const _uuid = Uuid();
 

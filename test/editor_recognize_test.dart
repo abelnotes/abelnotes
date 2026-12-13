@@ -15,7 +15,7 @@ import 'package:abelnotes/features/modules/recognize_route.dart';
 import 'package:abelnotes/features/modules/selection_action.dart';
 import 'package:abelnotes/features/search/region_route.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'editor_e2e_test.dart' show loopAround, key;
 import 'support/editor_harness.dart';

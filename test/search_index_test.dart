@@ -24,7 +24,7 @@ import 'package:abelnotes/core/services/search_service.dart';
 import 'package:abelnotes/features/search/page_text.dart';
 import 'package:abelnotes/features/search/search_index.dart';
 import 'package:abelnotes/features/search/search_indexer.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -115,7 +115,7 @@ void main() {
       fs.upsertNotebookMeta(
         id: id,
         title: title,
-        remotePath: '/$id.ncnote',
+        remotePath: '/$id.abelnote',
         localModifiedAt: modified ?? DateTime(2026, 1, 1),
       );
 
@@ -408,7 +408,7 @@ void main() {
     test('a full package write is picked up', () async {
       await registerNotebook('full', 'Full');
       final src = Directory(p.join(tmp.path, 'src'))..createSync();
-      // Same layout as the .ncnote zip, built through the loose store.
+      // Same layout as the .abelnote zip, built through the loose store.
       await fs.saveNotebookIncremental('full',
           metadataJson: metaJson('full', 'Full'),
           documentJson:

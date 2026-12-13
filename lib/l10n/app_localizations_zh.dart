@@ -694,21 +694,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get csExportAsPng => '导出为 PNG';
 
   @override
-  String get csExportAsNcnote => '导出为 .abelnote（原生格式）';
+  String get csExportAsNotebook => '导出为 .abelnote（原生格式）';
 
   @override
-  String get csExportNcnoteSubtitle => '原生格式，保留完整矢量质量（用于备份或迁移）';
+  String get csExportNotebookSubtitle => '原生格式，保留完整矢量质量（用于备份或迁移）';
 
   @override
-  String get csGeneratingNcnote => '正在生成 .abelnote…';
+  String get csGeneratingNotebook => '正在生成 .abelnote…';
 
   @override
-  String csNcnoteExported(String size) {
+  String csNotebookExported(String size) {
     return '.abelnote 已导出（$size KB）';
   }
 
   @override
-  String csNcnoteExportError(String error) {
+  String csNotebookExportError(String error) {
     return '.abelnote 导出出错：$error';
   }
 
@@ -1017,7 +1017,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get libImportNcnoteMenu => '导入…';
+  String get libImportNotebookMenu => '导入…';
 
   @override
   String get libYourNotebooks => '你的笔记本';
@@ -2647,7 +2647,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importSourceTitle => '导入到笔记库';
 
   @override
-  String get importSourceNcnote => '.abelnote 笔记本';
+  String get importSourceNotebook => '.abelnote 笔记本';
 
   @override
   String get importSourceObsidian => 'Obsidian 仓库';

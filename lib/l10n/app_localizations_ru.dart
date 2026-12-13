@@ -740,22 +740,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get csExportAsPng => 'Экспорт в PNG';
 
   @override
-  String get csExportAsNcnote => 'Экспорт в .abelnote (собственный формат)';
+  String get csExportAsNotebook => 'Экспорт в .abelnote (собственный формат)';
 
   @override
-  String get csExportNcnoteSubtitle =>
+  String get csExportNotebookSubtitle =>
       'Собственный формат, без потери качества векторной графики (для резервного копирования или переноса)';
 
   @override
-  String get csGeneratingNcnote => 'Создание .abelnote…';
+  String get csGeneratingNotebook => 'Создание .abelnote…';
 
   @override
-  String csNcnoteExported(String size) {
+  String csNotebookExported(String size) {
     return 'Файл .abelnote экспортирован ($size КБ)';
   }
 
   @override
-  String csNcnoteExportError(String error) {
+  String csNotebookExportError(String error) {
     return 'Ошибка экспорта .abelnote: $error';
   }
 
@@ -1072,7 +1072,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get libImportNcnoteMenu => 'Импорт…';
+  String get libImportNotebookMenu => 'Импорт…';
 
   @override
   String get libYourNotebooks => 'Ваши блокноты';
@@ -2806,7 +2806,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get importSourceTitle => 'Импорт в библиотеку';
 
   @override
-  String get importSourceNcnote => 'Блокнот .abelnote';
+  String get importSourceNotebook => 'Блокнот .abelnote';
 
   @override
   String get importSourceObsidian => 'Хранилище Obsidian';

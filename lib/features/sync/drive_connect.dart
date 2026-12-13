@@ -149,7 +149,7 @@ Future<void> disconnectDrive(WidgetRef ref) async {
 /// notebooks table records WHICH remote a row came from: rows left `synced`
 /// while a different remote answers are read by the library's cleanup as
 /// "this notebook was deleted on the server" and hard deleted — DB row,
-/// loose store, .ncnote and snapshots, with no trash to recover from.
+/// loose store, .abelnote and snapshots, with no trash to recover from.
 ///
 /// Downgraded to `modified` they are what they actually are, local content
 /// no remote owns yet. The cleanup skips them, and the pending-upload retry

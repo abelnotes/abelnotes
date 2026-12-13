@@ -1,4 +1,4 @@
-// Export (PDF, PNG, .ncnote) and share-link flow of the editor, taking the
+// Export (PDF, PNG, .abelnote) and share-link flow of the editor, taking the
 // context, ref and a few callbacks explicitly.
 
 import 'dart:async';
@@ -22,7 +22,7 @@ import 'package:abelnotes/features/canvas/data/math_rasterizer.dart';
 import 'package:abelnotes/features/canvas/data/pdf_export.dart';
 import 'package:abelnotes/core/config/japanese_font.dart';
 import 'package:abelnotes/features/canvas/data/pdf_vector_canvas.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:abelnotes/ui/services/file_export.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
@@ -1075,11 +1075,11 @@ class ExportFlow {
             const Divider(height: 8),
             ListTile(
               leading: const Icon(Icons.archive_outlined),
-              title: Text(l10n.csExportAsNcnote),
-              subtitle: Text(l10n.csExportNcnoteSubtitle),
+              title: Text(l10n.csExportAsNotebook),
+              subtitle: Text(l10n.csExportNotebookSubtitle),
               onTap: () {
                 Navigator.of(ctx).pop();
-                _exportAsNcnote();
+                _exportAsNotebook();
               },
             ),
           ],
@@ -1088,17 +1088,17 @@ class ExportFlow {
     );
   }
 
-  /// Native export: rebuild the .ncnote ZIP from current state and save it.
+  /// Native export: rebuild the .abelnote ZIP from current state and save it.
   /// Lossless — preserves vector strokes, text, shapes, images, symbols
   /// exactly as they're stored in memory.
-  Future<void> _exportAsNcnote() async {
+  Future<void> _exportAsNotebook() async {
     final state = ref.read(canvasProvider);
     if (state == null) return;
     final l10n = AppLocalizations.of(context);
     try {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.csGeneratingNcnote)),
+          SnackBar(content: Text(l10n.csGeneratingNotebook)),
         );
       }
       final bytes = sync_svc.SyncService.buildPackageBytes(
@@ -1117,7 +1117,7 @@ class ExportFlow {
         ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(l10n.csNcnoteExported(
+            content: Text(l10n.csNotebookExported(
                 (bytes.length / 1024).toStringAsFixed(1))),
           ),
         );
@@ -1126,7 +1126,7 @@ class ExportFlow {
       if (context.mounted) {
         ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(l10n.csNcnoteExportError(e.toString()))));
+            SnackBar(content: Text(l10n.csNotebookExportError(e.toString()))));
       }
     }
   }

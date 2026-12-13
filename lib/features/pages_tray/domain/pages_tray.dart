@@ -1,4 +1,4 @@
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 enum TrayMode { copy, move }
 

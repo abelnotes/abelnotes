@@ -15,7 +15,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:abelnotes/config/app_config.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 // ═══════════════════════════════════════════════════════════════
 //  ENUMS & CONSTANTS

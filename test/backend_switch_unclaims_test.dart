@@ -2,7 +2,7 @@
 // to Google Drive left every notebook row at sync_status='synced' with the
 // old remote_path. The Drive account is empty on the first connect, so the
 // library's remote-deletion cleanup reads "this synced notebook is not on
-// the server anymore" and hard deletes the local .ncnote, loose store,
+// the server anymore" and hard deletes the local .abelnote, loose store,
 // snapshots and DB row — for every notebook the user had.
 //
 // The disconnect path already knew this (see markAllNotebooksLocal); the
@@ -64,7 +64,7 @@ void main() {
     return fs.upsertNotebookMeta(
       id: id,
       title: id,
-      remotePath: '/AbelNotes/$id.ncnote',
+      remotePath: '/AbelNotes/$id.abelnote',
       etag: etag,
       localModifiedAt: DateTime(2026, 8, 25),
       syncStatus: status,
@@ -151,7 +151,7 @@ void main() {
     final after = await fs.getAllNotebookMeta();
     expect(after.length, before.length,
         reason: 'switching remotes must never remove a notebook');
-    expect(after.single['remote_path'], '/AbelNotes/keep_me.ncnote',
+    expect(after.single['remote_path'], '/AbelNotes/keep_me.abelnote',
         reason: 'the retry needs a path to upload to');
   });
 }

@@ -1,8 +1,8 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Notebooks whose root `.ncnote` has never reached the server.
+/// Notebooks whose root `.abelnote` has never reached the server.
 ///
-/// Other devices discover notebooks only by listing root `.ncnote` files, and
+/// Other devices discover notebooks only by listing root `.abelnote` files, and
 /// the delta sync never writes one, so this set is what keeps a failed
 /// create/import upload from leaving the notebook invisible elsewhere.
 /// Per-device and separate from `sync_status`, which a delta save clears.

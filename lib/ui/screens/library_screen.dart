@@ -23,7 +23,7 @@ import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/thumbnail_service.dart';
 import 'package:abelnotes/core/services/file_open_receiver.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart'
+import 'package:abelnotes/shared/models/notebook_format.dart'
     show DocumentStructure, NotebookMetadata;
 import 'package:abelnotes/features/canvas/presentation/canvas_screen.dart';
 import 'package:abelnotes/features/canvas/presentation/notebook_preview.dart';
@@ -212,7 +212,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
       return;
     }
     ref.read(fileOpenReceiverProvider.notifier).consume();
-    _openNcnotePath(pending.path);
+    _openNotebookFilePath(pending.path);
   }
 
   bool _fileOpenWaiting = false;
@@ -279,7 +279,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     final settings = ref.watch(appSettingsProvider);
     final asyncList = ref.watch(notebookListProvider);
 
-    // A .ncnote double-click while the app is already running.
+    // A .abelnote double-click while the app is already running.
     ref.listen<PendingFileOpen?>(fileOpenReceiverProvider, (_, next) {
       if (next != null) _consumePendingFileOpen();
     });
@@ -724,7 +724,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     String ext(String p) => p.toLowerCase().split('.').last;
     const media = {'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'};
     final notebooks = paths
-        .where((p) => ext(p) == 'abelnote' || ext(p) == 'ncnote')
+        .where((p) => ext(p) == 'abelnote')
         .toList();
     final files = paths.where((p) => media.contains(ext(p))).toList();
     final onenote = paths.where((p) => ext(p) == 'one' || ext(p) == 'onetoc2');
@@ -737,7 +737,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
             ? await _droppedSquidFiles(paths)
             : const <String>[];
     if (notebooks.isNotEmpty) {
-      await _openNcnotePath(notebooks.first);
+      await _openNotebookFilePath(notebooks.first);
     } else if (files.isNotEmpty) {
       await _importFilePaths(files);
     } else if (onenote.isNotEmpty) {
@@ -785,7 +785,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
   }
 
   /// Entry point of the import flow: source chooser first, then the
-  /// format-specific pipeline (.ncnote archive, Obsidian vault, Notion zip).
+  /// format-specific pipeline (.abelnote archive, Obsidian vault, Notion zip).
   Future<void> _importFlow() async {
     final type = await showImportSourceSheet(context);
     if (type == null || !mounted) return;
@@ -794,8 +794,8 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
 
   Future<void> _importFrom(ImportSourceType type) async {
     switch (type) {
-      case ImportSourceType.ncnote:
-        await _importNcnote();
+      case ImportSourceType.abelnote:
+        await _importNotebookFile();
       case ImportSourceType.obsidianVault:
       case ImportSourceType.notionExport:
         await _importForeign(type);
@@ -1164,7 +1164,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
         return;
       }
 
-      // Same title-collision policy as the .ncnote import.
+      // Same title-collision policy as the .abelnote import.
       final existingTitles =
           (ref.read(notebookListProvider).valueOrNull ?? const [])
               .map((e) => e.metadata.title.toLowerCase())
@@ -1205,14 +1205,14 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     }
   }
 
-  /// Import a .ncnote archive from disk: validates, optionally renames on
+  /// Import a .abelnote archive from disk: validates, optionally renames on
   /// title collision, registers a new notebook and refreshes the library.
-  Future<void> _importNcnote() async {
+  Future<void> _importNotebookFile() async {
     final l10n = AppLocalizations.of(context);
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       // Legacy spelling stays selectable: exports made before the rename.
-      allowedExtensions: ['abelnote', 'ncnote', 'zip'],
+      allowedExtensions: ['abelnote', 'zip'],
       allowMultiple: true,
       withData: true,
     );
@@ -1226,7 +1226,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
         continue;
       }
       if (!mounted) return;
-      if (await _importNcnoteBytes(bytes, file.name, announce: single)) imported++;
+      if (await _importNotebookBytes(bytes, file.name, announce: single)) imported++;
     }
     if (!single && imported > 0) _toast(l10n.libImportSuccessMany(imported));
   }
@@ -1239,18 +1239,18 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
   /// Shows a notebook file from outside read-only. Nothing reaches the
   /// library unless the user adds it: opening a file used to import it on
   /// the spot, a new copy every time the same file was opened.
-  Future<void> _openNcnotePath(String path) async {
+  Future<void> _openNotebookFilePath(String path) async {
     final l10n = AppLocalizations.of(context);
     final name = path.split(RegExp(r'[\\/]')).last;
     final Uint8List bytes;
     final ({NotebookMetadata metadata, DocumentStructure document}) parsed;
-    final NcnoteContents contents;
+    final NotebookContents contents;
     try {
       bytes = await File(path).readAsBytes();
-      SyncService.validateNcnoteArchive(bytes, context: 'preview $name');
+      SyncService.validateNotebookArchive(bytes, context: 'preview $name');
       final syncService = ref.read(syncServiceProvider);
       if (syncService == null) throw StateError('no sync service');
-      parsed = syncService.parseNcnoteMetadata(bytes);
+      parsed = syncService.parseNotebookMetadata(bytes);
       contents = syncService.extractNotebookContents(bytes);
     } catch (e) {
       if (mounted) _toast(l10n.libErrorImport(e.toString()));
@@ -1286,7 +1286,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     if (!mounted) return;
     ref.read(notebookPreviewProvider.notifier).state = null;
     if (choice == PreviewChoice.addToLibrary) {
-      await _importNcnoteBytes(bytes, name);
+      await _importNotebookBytes(bytes, name);
     } else if (choice == PreviewChoice.openLibraryCopy && mine != null) {
       await _openNotebook(mine);
     }
@@ -1318,13 +1318,13 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     return null;
   }
 
-  /// Export straight from the library — the same .ncnote package the in-canvas
+  /// Export straight from the library — the same .abelnote package the in-canvas
   /// export produces, read from disk instead of from live canvas state.
   Future<void> _exportNotebook(NotebookEntry entry) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.csGeneratingNcnote)));
+      messenger.showSnackBar(SnackBar(content: Text(l10n.csGeneratingNotebook)));
       final bytes =
           await ref.read(fileServiceProvider).readNotebookFile(entry.metadata.id);
       messenger.clearSnackBars();
@@ -1343,18 +1343,18 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(
           content: Text(
-              l10n.csNcnoteExported((bytes.length / 1024).toStringAsFixed(1)))));
+              l10n.csNotebookExported((bytes.length / 1024).toStringAsFixed(1)))));
     } catch (e) {
       messenger.clearSnackBars();
       if (!mounted) return;
       messenger.showSnackBar(
-          SnackBar(content: Text(l10n.csNcnoteExportError(e.toString()))));
+          SnackBar(content: Text(l10n.csNotebookExportError(e.toString()))));
     }
   }
 
   /// Returns whether the notebook was imported. [announce] shows the
   /// per-notebook success toast; a batch shows one summary instead.
-  Future<bool> _importNcnoteBytes(Uint8List bytes, String name, {bool announce = true}) async {
+  Future<bool> _importNotebookBytes(Uint8List bytes, String name, {bool announce = true}) async {
     final l10n = AppLocalizations.of(context);
 
     // Show progress
@@ -1382,7 +1382,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
 
     try {
       // Validate ZIP integrity first
-      SyncService.validateNcnoteArchive(bytes, context: 'import $name');
+      SyncService.validateNotebookArchive(bytes, context: 'import $name');
 
       final syncService = ref.read(syncServiceProvider);
       final fileService = ref.read(fileServiceProvider);
@@ -1392,14 +1392,14 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
 
       // Parse to read metadata, document, pages, assets, symbols.
       // Contents come from a single ZIP walk (was 3 separate decodes).
-      final parsed = syncService.parseNcnoteMetadata(bytes);
+      final parsed = syncService.parseNotebookMetadata(bytes);
       final contents = syncService.extractNotebookContents(bytes);
       final pages = contents.pages;
       final assets = contents.assets;
       final symbols = contents.symbolLibraries;
 
       // Always assign a fresh ID so two devices/users importing the same
-      // .ncnote don't end up sharing/colliding the notebook id (and so
+      // .abelnote don't end up sharing/colliding the notebook id (and so
       // the importer can keep their original alongside).
       final newId = const Uuid().v4();
       final originalTitle = parsed.metadata.title;
@@ -1442,10 +1442,10 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
       // ignore: use_build_context_synchronously
       Navigator.of(ctx).pop();
       // A corrupt archive is a normal thing for a user to hit — a truncated
-      // download, a half-synced file, a double-click on the wrong .ncnote — so
+      // download, a half-synced file, a double-click on the wrong .abelnote — so
       // it gets a sentence they can act on. The exception text stays in the
       // log for diagnosis.
-      debugPrint('[Import] .ncnote import failed: $e');
+      debugPrint('[Import] .abelnote import failed: $e');
       final msg = e is CorruptedArchiveException
           ? l10n.libImportCorruptedFile
           : l10n.libErrorImport(e.toString());
@@ -2721,7 +2721,7 @@ class _TopBar extends StatelessWidget {
         item('pages', l10n.libNewNotebook, onNewNotebook, l10n.libNewNotebookSub),
         item('pen', l10n.libNewSketch, onNewSketch, l10n.libNewSketchSub),
         const PopupMenuDivider(),
-        item('export', l10n.libImportNcnoteMenu, onImportTap),
+        item('export', l10n.libImportNotebookMenu, onImportTap),
       ],
     );
     run?.call();

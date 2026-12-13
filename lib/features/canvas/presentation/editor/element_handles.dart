@@ -10,7 +10,7 @@ import 'package:abelnotes/features/canvas/presentation/editor/page_view_transfor
 import 'package:abelnotes/features/canvas/presentation/image_handle_overlay.dart';
 import 'package:abelnotes/features/modules/builtin_modules.dart';
 import 'package:abelnotes/features/modules/module_registry.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class ElementHandles extends ConsumerWidget {
   const ElementHandles({

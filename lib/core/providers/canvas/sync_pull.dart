@@ -16,7 +16,7 @@ import 'package:abelnotes/core/services/remote_store.dart'
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/core/services/sync_thrift.dart';
 import 'package:abelnotes/core/sync/page_merge.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Pulling the open notebook from the server: the cheap change probe, the
 /// download of what changed and the merge of it into the editor's state.
@@ -123,7 +123,7 @@ class SyncPull {
   static const Duration _failedPullMaxInterval = Duration(minutes: 5);
 
   /// Checks if the remote metadata.json ETag has changed, then pulls
-  /// only the pages that differ. Falls back to checking the .ncnote ZIP
+  /// only the pages that differ. Falls back to checking the .abelnote ZIP
   /// for devices that don't use delta sync. Merges into the live canvas.
   ///
   /// Now mutex-protected: waits for any in-flight save() to finish first,
@@ -568,7 +568,7 @@ class SyncPull {
       // Wait for the pulled-changes local save to land on disk BEFORE
       // persisting the meta ETag. Otherwise a crash/kill in the small
       // window between persist and save completion leaves the
-      // _sync.remoteMetaEtag matching the server while the .ncnote zip is
+      // _sync.remoteMetaEtag matching the server while the .abelnote zip is
       // still the pre-pull version — next open's fast path skips
       // because ETag matches, and the user is wedged at the old
       // page count until they manually force-sync.
@@ -772,7 +772,7 @@ class SyncPull {
     //
     // IMPORTANT: we gate on `_sync.lastPageEtags.containsKey(fn)`, NOT
     // `_sync.lastSyncedPages`. `_sync.lastSyncedPages` is re-populated from the
-    // local .ncnote on every open — which means it also contains pages
+    // local .abelnote on every open — which means it also contains pages
     // the user added offline and that have NEVER been uploaded. Using
     // that signal would classify brand-new local pages as "deleted
     // remotely" and silently drop them the first time the canvas pulls
@@ -1343,7 +1343,7 @@ class SyncPull {
     // renders correctly when this function returns); the rest fire as an
     // unawaited background task that updates `state.assetBytes` incremen-
     // tally and marks the notebook dirty so the next save flushes them to
-    // the .ncnote zip. The ETag can advance as soon as page commit + local
+    // the .abelnote zip. The ETag can advance as soon as page commit + local
     // save complete, independent of asset progress.
     if (missingAssets.isNotEmpty) {
       final maxAssetConcurrency =

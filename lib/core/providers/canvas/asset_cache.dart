@@ -12,7 +12,7 @@ import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart' show syncServiceProvider;
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/features/canvas/data/math_rasterizer.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Decoded-image window and LRU cache, typeset-math raster cache and the
 /// corrupt/heal/loading asset sets. Pixels only: asset bytes live in CanvasState.
@@ -374,7 +374,7 @@ class AssetCache {
     final bytes = s.assetBytes[assetId];
     if (bytes == null) {
       // The asset is referenced by a page but its bytes aren't in
-      // memory. This commonly happens when the .ncnote ZIP cache was
+      // memory. This commonly happens when the .abelnote ZIP cache was
       // built from an incomplete state (a delta pull whose asset GETs
       // were truncated by Tailscale and silently dropped) but the
       // server actually has the bytes. Try a one-shot fetch from the

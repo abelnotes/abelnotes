@@ -14,7 +14,7 @@ import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:abelnotes/core/sync/stroke_ops.dart';
 import 'package:abelnotes/core/sync/device_id.dart';
 import 'package:abelnotes/core/sync/stroke_ops_remote.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Runs at most [max] remote calls at once. Firing every page at the
 /// connection pool queued them all and started each timeout at queue time,
@@ -93,8 +93,8 @@ class SyncService {
   bool get isOffline => _remoteOrNull == null;
 
   /// Network client. Throws [NoRemoteException] in local-only mode. Pure
-  /// helpers (createNcnotePackage, extractNotebookContents,
-  /// loadLooseStoreFromDisk, parseNcnoteMetadata, buildPackageBytes) never
+  /// helpers (createNotebookPackage, extractNotebookContents,
+  /// loadLooseStoreFromDisk, parseNotebookMetadata, buildPackageBytes) never
   /// touch this, so they run offline; only real network operations reach it.
   RemoteStore get _remote => _remoteOrNull ?? (throw NoRemoteException());
 
@@ -106,9 +106,9 @@ class SyncService {
   // ── Integrity Protection ──
 
   /// Validates that a byte buffer is a well-formed ZIP with the required
-  /// ncnote entries (metadata.json + document.json).
+  /// notebook archive entries (metadata.json + document.json).
   /// Throws [CorruptedArchiveException] on failure.
-  static void validateNcnoteArchive(Uint8List data, {String context = ''}) {
+  static void validateNotebookArchive(Uint8List data, {String context = ''}) {
     if (data.length < 22) {
       throw CorruptedArchiveException(
         'Archive too small (${data.length} bytes)${context.isNotEmpty ? ' [$context]' : ''}',
@@ -141,7 +141,7 @@ class SyncService {
   }
 
   /// True for asset types that are already internally compressed (PNG,
-  /// JPEG, PDF, ...). Deflating them again inside the .ncnote ZIP is the
+  /// JPEG, PDF, ...). Deflating them again inside the .abelnote ZIP is the
   /// dominant CPU cost of every local autosave on image-heavy notebooks
   /// and yields a ~0-3% size gain — such entries are STOREd instead.
   /// Page/metadata JSON keeps normal deflate (it compresses 5-10×).
@@ -164,13 +164,13 @@ class SyncService {
     return false;
   }
 
-  /// Crea un pacchetto .ncnote da metadata, document e pagine.
+  /// Crea un pacchetto .abelnote da metadata, document e pagine.
   ///
   /// [preEncodedPages] è una cache opzionale di `fileName -> jsonBytes`: se la
   /// pagina è presente qui, i suoi byte verranno riusati senza rifare
   /// `jsonEncode`, che per pagine con molti stroke è l'overhead dominante.
   /// Le pagine non presenti nella cache vengono codificate normalmente.
-  Uint8List createNcnotePackage({
+  Uint8List createNotebookPackage({
     required NotebookMetadata metadata,
     required DocumentStructure document,
     required Map<String, PageData> pages,
@@ -231,15 +231,15 @@ class SyncService {
     return Uint8List.fromList(ZipEncoder().encode(archive)!);
   }
 
-  /// Parsa un archivio .ncnote scaricato.
+  /// Parsa un archivio .abelnote scaricato.
   ({NotebookMetadata metadata, DocumentStructure document})
-      _parseNcnoteArchive(Uint8List data) {
+      _parseNotebookArchive(Uint8List data) {
     final archive = decodeNotebookArchive(data);
 
     // Estrai metadata.json
     final metadataFile = archive.findFile(AppConfig.metadataFile);
     if (metadataFile == null) {
-      throw Exception('Invalid .ncnote: missing ${AppConfig.metadataFile}');
+      throw Exception('Invalid .abelnote: missing ${AppConfig.metadataFile}');
     }
     final metadataJson = jsonDecode(
       utf8.decode(metadataFile.content as List<int>),
@@ -250,7 +250,7 @@ class SyncService {
     // Estrai document.json
     final documentFile = archive.findFile(AppConfig.documentFile);
     if (documentFile == null) {
-      throw Exception('Invalid .ncnote: missing ${AppConfig.documentFile}');
+      throw Exception('Invalid .abelnote: missing ${AppConfig.documentFile}');
     }
     final documentJson = jsonDecode(
       utf8.decode(documentFile.content as List<int>),
@@ -261,13 +261,13 @@ class SyncService {
     return (metadata: metadata, document: document);
   }
 
-  /// Public wrapper for parsing .ncnote metadata from raw bytes.
+  /// Public wrapper for parsing .abelnote metadata from raw bytes.
   /// Used by the library to read from local cache.
   ({NotebookMetadata metadata, DocumentStructure document})
-      parseNcnoteMetadata(Uint8List data) => _parseNcnoteArchive(data);
+      parseNotebookMetadata(Uint8List data) => _parseNotebookArchive(data);
 
-  /// Parse .ncnote metadata off the main thread using compute().
-  static Future<NotebookMetadata> parseNcnoteMetadataIsolate(Uint8List data) {
+  /// Parse .abelnote metadata off the main thread using compute().
+  static Future<NotebookMetadata> parseNotebookMetadataIsolate(Uint8List data) {
     return compute(_parseMetadataInIsolate, data);
   }
 
@@ -281,7 +281,7 @@ class SyncService {
     return NotebookMetadata.fromJson(json as Map<String, dynamic>);
   }
 
-  /// Lista i notebook .ncnote presenti sul server nella cartella base.
+  /// Lista i notebook .abelnote presenti sul server nella cartella base.
   /// Throws on network/server errors so the UI can show them.
   Future<List<RemoteItem>> listRemoteNotebooks() async =>
       notebooksIn(await listRemoteRoot());
@@ -314,7 +314,7 @@ class SyncService {
       .toList();
 
   /// Upload di un notebook completo sul server.
-  /// Extract symbol libraries from an .ncnote archive.
+  /// Extract symbol libraries from an .abelnote archive.
   List<Map<String, dynamic>> extractSymbolLibraries(Uint8List data) {
     final archive = decodeNotebookArchive(data);
     final symbolsFile = archive.findFile('symbols.json');
@@ -335,7 +335,7 @@ class SyncService {
     Map<String, Uint8List>? assets,
     List<Map<String, dynamic>>? symbolLibraries,
   }) async {
-    final package = createNcnotePackage(
+    final package = createNotebookPackage(
       metadata: metadata,
       document: document,
       pages: pages,
@@ -344,7 +344,7 @@ class SyncService {
     );
 
     // ── Pre-upload validation ──
-    validateNcnoteArchive(package, context: 'pre-upload ${metadata.title}');
+    validateNotebookArchive(package, context: 'pre-upload ${metadata.title}');
     debugPrint('[Sync] Validated package for "${metadata.title}": '
         '${package.length} bytes, uploading...');
 
@@ -506,10 +506,10 @@ class SyncService {
   Future<bool> remoteFileExists(String remotePath) async =>
       (await _remote.getFileInfo(remotePath)) != null;
 
-  /// Upload the full .ncnote ZIP to the server at the given remotePath.
+  /// Upload the full .abelnote ZIP to the server at the given remotePath.
   /// This keeps the ZIP in sync with the delta folder so other devices
-  /// that download the .ncnote can see the latest changes.
-  Future<String?> uploadNcnoteZip(String remotePath, Uint8List package) async {
+  /// that download the .abelnote can see the latest changes.
+  Future<String?> uploadNotebookZip(String remotePath, Uint8List package) async {
     return _remote.uploadFile(remotePath, package);
   }
 
@@ -1227,9 +1227,9 @@ class SyncService {
     }
   }
 
-  /// Gets both ETag + Last-Modified of the remote .ncnote in one PROPFIND.
+  /// Gets both ETag + Last-Modified of the remote .abelnote in one PROPFIND.
   /// Returns null on any error or if the file doesn't exist.
-  Future<({String? etag, DateTime? lastModified})?> getNcnoteInfo(
+  Future<({String? etag, DateTime? lastModified})?> getNotebookFileInfo(
       String remotePath) async {
     final info = await _remote.getFileInfo(remotePath);
     if (info == null) return null;
@@ -1270,7 +1270,7 @@ class SyncService {
   /// document.json) or [downloadExplodedFull] (which pulls every page).
   ///
   /// Returns null on any error so the caller can fall back to the root
-  /// .ncnote metadata without propagating a failure.
+  /// .abelnote metadata without propagating a failure.
   Future<NotebookMetadata?> downloadDeltaMetadataOnly(String notebookId) async {
     try {
       final bytes = await _remote
@@ -1352,7 +1352,7 @@ class SyncService {
   /// RETHROWN so callers can distinguish "server says gone" from "I don't
   /// know". The library's remote-deletion cleanup depends on this
   /// distinction — treating a network blip as "gone" would permanently
-  /// wipe the local .ncnote of a notebook that's actually still alive.
+  /// wipe the local .abelnote of a notebook that's actually still alive.
   Future<bool> deltaFolderExists(String notebookId,
       {bool fresh = false}) async {
     // Fast path: already confirmed in this session ([fresh] skips it: another
@@ -1389,20 +1389,13 @@ class SyncService {
     }
   }
 
-  /// [remoteFileAbsent] for a notebook root under both spellings, so a
-  /// rename another device is part-way through never reads as a deletion.
-  Future<bool> notebookRootAbsent(String remotePath) async {
-    final stem = AppConfig.notebookStem(remotePath);
-    return await remoteFileAbsent('$stem${AppConfig.storageExtension}') &&
-        await remoteFileAbsent('$stem${AppConfig.legacyStorageExtension}');
-  }
+  /// [remoteFileAbsent] for a notebook root.
+  Future<bool> notebookRootAbsent(String remotePath) =>
+      remoteFileAbsent(remotePath);
 
-  /// Whether the notebook root is on the server under either spelling.
-  Future<bool> notebookRootExists(String remotePath) async {
-    final stem = AppConfig.notebookStem(remotePath);
-    return await remoteFileExists('$stem${AppConfig.storageExtension}') ||
-        await remoteFileExists('$stem${AppConfig.legacyStorageExtension}');
-  }
+  /// Whether the notebook root is on the server.
+  Future<bool> notebookRootExists(String remotePath) =>
+      remoteFileExists(remotePath);
 
   /// Current server version of each of [fileNames] under pages/, null where
   /// the page is not there. Throws on any failure other than a 404.
@@ -1449,12 +1442,12 @@ class SyncService {
     await _remote.delete(_deltaDir(notebookId));
   }
 
-  /// One-time migration: explodes a .ncnote ZIP into the per-page folder.
+  /// One-time migration: explodes a .abelnote ZIP into the per-page folder.
   /// Files go up [_remoteParallelism] at a time.
-  Future<void> migrateToExploded(String notebookId, Uint8List ncnoteData) async {
+  Future<void> migrateToExploded(String notebookId, Uint8List archiveData) async {
     await _ensureDeltaDir(notebookId);
     final dir = _deltaDir(notebookId);
-    final archive = decodeNotebookArchive(ncnoteData);
+    final archive = decodeNotebookArchive(archiveData);
 
     // Create asset subdirectories that might be needed
     final subDirs = <String>{};
@@ -1586,7 +1579,7 @@ class SyncService {
       String notebookId, String dir, _Gate gate) async {
     // Download assets. eagerError:false so a single transient WebDAV
     // failure on a flaky network (e.g. Tailscale) doesn't abort the
-    // whole batch and leave the rebuilt .ncnote missing assets the
+    // whole batch and leave the rebuilt .abelnote missing assets the
     // server actually has — those would later render with the orange
     // broken-image badge on the iPad even though "Ricarica" appeared
     // to succeed. Per-asset retry mirrors the per-page retry above.
@@ -1643,7 +1636,7 @@ class SyncService {
     }
   }
 
-  /// Builds a .ncnote ZIP package from already-decoded parts.
+  /// Builds a .abelnote ZIP package from already-decoded parts.
   ///
   /// Used after [downloadExplodedFull] so the caller can persist the freshly
   /// downloaded notebook to local storage (otherwise re-opening would
@@ -1689,7 +1682,7 @@ class SyncService {
     return Uint8List.fromList(ZipEncoder().encode(archive)!);
   }
 
-  /// Estrae tutte le pagine da un archivio .ncnote raw bytes.
+  /// Estrae tutte le pagine da un archivio .abelnote raw bytes.
   Map<String, PageData> extractAllPages(Uint8List data) {
     final archive = decodeNotebookArchive(data);
     final pages = <String, PageData>{};
@@ -1711,7 +1704,7 @@ class SyncService {
   /// passes that calling [extractAllPages] + [extractAllAssets] +
   /// [extractSymbolLibraries] on the same buffer costs. Use whenever
   /// more than one of those is needed on the same archive.
-  NcnoteContents extractNotebookContents(Uint8List data) =>
+  NotebookContents extractNotebookContents(Uint8List data) =>
       _extractContentsImpl(data);
 
   /// Background-isolate version of [extractNotebookContents].
@@ -1719,13 +1712,13 @@ class SyncService {
   /// Replaces the old extractAllPagesIsolated + extractAllAssetsIsolated
   /// pair on the notebook-open path: one isolate spawn and ONE copy of
   /// the multi-MB archive across the isolate boundary instead of two.
-  Future<NcnoteContents> extractNotebookContentsIsolated(Uint8List data) {
+  Future<NotebookContents> extractNotebookContentsIsolated(Uint8List data) {
     return compute(_extractContentsImpl, data);
   }
 
   /// Load + parse a notebook's loose store directly from its on-disk directory
   /// [dir] (see [FileService.notebookStoreDir]), on a BACKGROUND ISOLATE,
-  /// WITHOUT ever building or decoding a `.ncnote` ZIP. Returns null when the
+  /// WITHOUT ever building or decoding a `.abelnote` ZIP. Returns null when the
   /// directory or its metadata/document are missing, so the caller can fall
   /// back to the legacy file / server-download recovery.
   ///
@@ -1757,9 +1750,9 @@ class SyncService {
     final data = await _remote.downloadFile(remotePath);
 
     // ── Validate before any parsing ──
-    validateNcnoteArchive(data, context: 'downloadFull $remotePath');
+    validateNotebookArchive(data, context: 'downloadFull $remotePath');
 
-    final result = _parseNcnoteArchive(data);
+    final result = _parseNotebookArchive(data);
     final pages = extractAllPages(data);
     final assets = extractAllAssets(data);
     final symbols = extractSymbolLibraries(data);
@@ -1775,8 +1768,8 @@ class SyncService {
   /// Every part of a notebook package already on disk, e.g. one read for
   /// display only.
   LooseStoreContents parsePackage(Uint8List data) {
-    validateNcnoteArchive(data, context: 'parsePackage');
-    final result = _parseNcnoteArchive(data);
+    validateNotebookArchive(data, context: 'parsePackage');
+    final result = _parseNotebookArchive(data);
     return (
       metadata: result.metadata,
       document: result.document,
@@ -1786,7 +1779,7 @@ class SyncService {
     );
   }
 
-  /// Estrae tutti gli asset binari (immagini) da un archivio .ncnote.
+  /// Estrae tutti gli asset binari (immagini) da un archivio .abelnote.
   Map<String, Uint8List> extractAllAssets(Uint8List data) {
     final archive = decodeNotebookArchive(data);
     final assets = <String, Uint8List>{};
@@ -1805,7 +1798,7 @@ class SyncService {
   ///
   /// Serialises the parameters to plain JSON-compatible types (sendable across
   /// isolate boundaries), builds the ZIP on a worker thread, and returns the
-  /// raw bytes.  Use this whenever you build a .ncnote off the UI thread.
+  /// raw bytes.  Use this whenever you build a .abelnote off the UI thread.
   static Future<Uint8List> buildPackageBytesIsolated({
     required NotebookMetadata metadata,
     required DocumentStructure document,
@@ -1834,7 +1827,7 @@ class NoRemoteException implements Exception {
   String toString() => 'NoRemoteException: no server connected (local-only mode)';
 }
 
-/// Exception thrown when a .ncnote archive is detected as corrupted.
+/// Exception thrown when a .abelnote archive is detected as corrupted.
 class CorruptedArchiveException implements Exception {
   final String message;
   CorruptedArchiveException(this.message);
@@ -1886,16 +1879,16 @@ class _PageMovedOnServer implements Exception {
   const _PageMovedOnServer();
 }
 
-/// Pages + assets + symbol libraries decoded from a .ncnote archive in a
+/// Pages + assets + symbol libraries decoded from a .abelnote archive in a
 /// single pass. See [SyncService.extractNotebookContents].
-typedef NcnoteContents = ({
+typedef NotebookContents = ({
   Map<String, PageData> pages,
   Map<String, Uint8List> assets,
   List<Map<String, dynamic>> symbolLibraries,
 });
 
 /// Open-ready notebook data parsed straight from a loose store, bypassing the
-/// `.ncnote` ZIP entirely. See [SyncService.loadLooseStoreFromDisk].
+/// `.abelnote` ZIP entirely. See [SyncService.loadLooseStoreFromDisk].
 typedef LooseStoreContents = ({
   NotebookMetadata metadata,
   DocumentStructure document,
@@ -1968,7 +1961,7 @@ Future<LooseStoreContents?> _loadLooseStoreImpl(String dir) async {
 
   // Any undecodable file (truncated/0-byte json from a crash mid-write)
   // makes the whole store unusable — return null instead of throwing so
-  // the opener falls through to its designed recovery path (legacy .ncnote
+  // the opener falls through to its designed recovery path (legacy .abelnote
   // → server download). Throwing here used to skip that recovery entirely
   // and brick the notebook behind an "Impossibile aprire" snackbar.
   final NotebookMetadata metadata;
@@ -2081,7 +2074,7 @@ Map<String, PageData> _decodePageFiles(List<String> paths) => {
 
 /// Shared implementation for [SyncService.extractNotebookContents] and its
 /// isolate variant — top level so [compute] can take it directly.
-NcnoteContents _extractContentsImpl(Uint8List data) {
+NotebookContents _extractContentsImpl(Uint8List data) {
   final archive = decodeNotebookArchive(data);
   final pages = <String, PageData>{};
   final assets = <String, Uint8List>{};

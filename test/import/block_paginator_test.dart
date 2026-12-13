@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:abelnotes/features/import/data/block_paginator.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 TextBlock para(String text, {BlockKind kind = BlockKind.paragraph}) =>
     TextBlock(

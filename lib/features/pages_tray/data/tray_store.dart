@@ -7,7 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:abelnotes/core/providers/canvas_provider.dart'
     show decodePageBytes, encodePageBytes;
 import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Disk persistence of the tray (layout in ../README.md).
 class TrayStore {

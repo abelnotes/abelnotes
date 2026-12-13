@@ -19,7 +19,7 @@ import 'package:abelnotes/core/services/remote_store.dart'
     show RemoteStorageFullException, RemoteStoreException;
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/core/sync/stroke_ops.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Pushing the open notebook to the server: the upload of what a save
 /// changed, its outcome, and the retries that follow a failure.
@@ -216,7 +216,7 @@ class SyncPush {
     final deletedPages = plan.deletedPages;
     // Fire remote delta sync RIGHT NOW — it only needs the in-memory
     //    objects (changedPages + document + metadata), does not need the
-    //    full .ncnote ZIP. Putting it ahead of the expensive
+    //    full .abelnote ZIP. Putting it ahead of the expensive
     //    local write is what makes small-stroke
     //    edits actually reach the server in ~seconds on Tailscale instead
     //    of waiting for the ZIP build to finish first.
@@ -326,7 +326,7 @@ class SyncPush {
         // local ZIP rebuild has landed on disk. If we persist before the
         // ZIP write completes (the previous behaviour) and the process
         // is killed in-between (iOS jetsam, OOM, force-quit), the cold
-        // boot reads "we're synced at these ETags" but the .ncnote on
+        // boot reads "we're synced at these ETags" but the .abelnote on
         // disk is the pre-save bundle — the next pull's "ETag matches,
         // skip" path then leaves the user with stale local content
         // forever, an undetectable form of silent data loss.

@@ -37,7 +37,7 @@ Every operation writes locally first (loose store on disk + SQLite for the dirty
 
 ### 2. Loose store as source of truth
 
-Local persistence is a plain, unpacked directory tree (the "loose store"), not a single-file ZIP. Each save writes only the pages/assets that actually changed, instead of rewriting the whole archive. The ZIP is assembled on demand — as `.abelnote` for export, and as the legacy `.ncnote` monolithic format still read as a fallback when no loose store exists yet. See [ABELNOTE_FORMAT_GUIDE.md](ABELNOTE_FORMAT_GUIDE.md) for the on-disk layout and for why the two extensions differ.
+Local persistence is a plain, unpacked directory tree (the "loose store"), not a single-file ZIP. Each save writes only the pages/assets that actually changed, instead of rewriting the whole archive. The ZIP is assembled on demand as `.abelnote` (export, sync), and a single `.abelnote` file is still read as a fallback when no loose store exists yet. See [ABELNOTE_FORMAT_GUIDE.md](ABELNOTE_FORMAT_GUIDE.md) for the on-disk layout.
 
 ### 3. Single-pass rendering
 
@@ -85,7 +85,7 @@ Raw pointer samples are smoothed with an adaptive Catmull-Rom spline (segment co
 3b. Cache miss/stale → WebDAV GET of the remote delta layout
    ↓
 4. Read metadata.json + the current page from the loose store
-   (or unzip the legacy .ncnote if no loose store exists yet)
+   (or unzip the single .abelnote file if no loose store exists yet)
    ↓
 5. Deserialize PageModel (Freezed fromJson)
    ↓

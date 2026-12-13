@@ -1,5 +1,5 @@
 // Keeps a page's PDF text layer across edits that leave its source image alone.
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Keeps [before]'s PDF text layer on [after] while its source image is unchanged;
 /// a moved, cropped or deleted image would leave the text misaligned, so it goes.

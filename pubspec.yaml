@@ -245,7 +245,6 @@ msix_config:
   # internetClient: WebDAV sync. privateNetworkClientServer: a self-hosted
   # Nextcloud on the LAN, which is the common setup for this app.
   capabilities: internetClient, privateNetworkClientServer
-  # Both extensions: .ncnote is the pre-rename name and is still opened.
-  file_extension: .abelnote, .ncnote
+  file_extension: .abelnote
   publisher: CN=D06E1C3A-EBDE-4548-8241-6185A5378F5C
   store: true

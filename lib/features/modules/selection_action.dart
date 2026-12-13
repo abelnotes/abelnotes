@@ -5,7 +5,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:abelnotes/l10n/app_localizations.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Cheap facts about the selection, checked whenever a menu is built.
 class SelectionSummary {

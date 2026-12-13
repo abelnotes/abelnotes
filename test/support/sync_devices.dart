@@ -21,7 +21,7 @@ import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:abelnotes/core/services/sync_service.dart' show LooseStoreContents;
 import 'package:abelnotes/core/sync/stroke_ops.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class SyncTestPaths extends PathProviderPlatform
     with MockPlatformInterfaceMixin {

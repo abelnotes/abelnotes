@@ -9,7 +9,7 @@ import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/features/canvas/data/element_geometry.dart';
 import 'package:abelnotes/features/canvas/data/text_measure.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Create, edit, move, resize and delete single text, image, shape and math
 /// elements of the current page.

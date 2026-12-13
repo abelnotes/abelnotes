@@ -10,7 +10,7 @@ import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/core/providers/cross_notebook_clipboard_provider.dart';
 import 'package:abelnotes/features/canvas/data/element_geometry.dart';
 import 'package:abelnotes/features/canvas/data/text_measure.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/shared/utils/rich_paste.dart';
 
 /// Copy, paste and duplicate of elements, in-app and across notebooks.

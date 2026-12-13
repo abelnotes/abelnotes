@@ -8,7 +8,7 @@ import 'dart:typed_data';
 import 'package:abelnotes/features/canvas/data/photo_ink/ink_net_ffi.dart';
 import 'package:abelnotes/features/canvas/data/photo_ink/photo_ink.dart';
 import 'package:abelnotes/features/canvas/data/photo_ink/photo_ink_strokes.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;

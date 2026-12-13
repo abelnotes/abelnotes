@@ -17,7 +17,7 @@ import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart';
 import 'package:abelnotes/core/services/file_service.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class _TempPaths extends PathProviderPlatform with MockPlatformInterfaceMixin {
   _TempPaths(this.dir);

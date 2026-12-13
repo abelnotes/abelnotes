@@ -24,7 +24,7 @@ import 'package:abelnotes/features/pages_tray/data/closed_notebook_editor.dart';
 import 'package:abelnotes/features/pages_tray/data/tray_store.dart';
 import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
 import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -175,7 +175,7 @@ void main() {
     await fs.upsertNotebookMeta(
         id: id,
         title: meta.title,
-        remotePath: '/AbelNotes/$id.ncnote',
+        remotePath: '/AbelNotes/$id.abelnote',
         localModifiedAt: _t0,
         pageCount: es.length);
   }

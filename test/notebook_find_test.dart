@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:abelnotes/features/search/ink_text.dart';
 import 'package:abelnotes/features/search/notebook_find.dart';
 import 'package:abelnotes/features/search/notebook_find_bar.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 ContentElement _text(String id, String content,
         {double x = 50, double y = 50, double width = 300}) =>

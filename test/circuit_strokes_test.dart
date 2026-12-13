@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/circuit_recognizer_service.dart';
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/circuit_strokes.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

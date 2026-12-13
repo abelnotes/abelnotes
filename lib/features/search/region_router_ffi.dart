@@ -6,7 +6,7 @@ import 'package:ffi/ffi.dart';
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/native_engine_ffi.dart'
     show circuitEngineLibrary;
 import 'package:abelnotes/features/search/region_route.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 typedef _LoadC = Pointer<Void> Function(Pointer<Uint8>, Size);
 typedef _Load = Pointer<Void> Function(Pointer<Uint8>, int);

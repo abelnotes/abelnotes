@@ -11,7 +11,7 @@ import 'package:abelnotes/core/notebook/page_codec.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/core/sync/stroke_ops.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'support/fake_remote_store.dart';
 

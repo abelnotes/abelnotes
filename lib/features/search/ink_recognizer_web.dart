@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/engine_worker_web.dart';
 import 'package:abelnotes/features/search/ink_decode.dart';
 import 'package:abelnotes/features/search/ink_text.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Handwriting lines on the web: raster and model (abnn) as WebAssembly in the
 /// engine's worker, decoding here; only the async forms answer.

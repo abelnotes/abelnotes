@@ -48,7 +48,7 @@ void main() {
     await fs.upsertNotebookMeta(
       id: 'n',
       title: 'Old',
-      remotePath: '/AbelNotes/n.ncnote',
+      remotePath: '/AbelNotes/n.abelnote',
       etag: 'e1',
       localModifiedAt: DateTime(2026, 8, 26),
       syncStatus: 'synced',
@@ -73,6 +73,6 @@ void main() {
     expect(row['sync_status'], 'modified');
     expect(row['etag'], 'e1');
     expect(row['local_only'], 1);
-    expect(row['remote_path'], '/AbelNotes/n.ncnote');
+    expect(row['remote_path'], '/AbelNotes/n.abelnote');
   });
 }

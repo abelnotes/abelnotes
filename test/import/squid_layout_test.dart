@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:abelnotes/features/canvas/data/pdf_import_support.dart';
 import 'package:abelnotes/features/import/data/squid/squid_layout.dart';
 import 'package:abelnotes/features/import/data/squid/squid_page.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 SquidPage page({
   double w = 0,

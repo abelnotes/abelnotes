@@ -11,7 +11,7 @@ import 'package:abelnotes/core/platform/io.dart' as io;
 import 'dart:math' show sqrt;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart'
     show CanvasRenderEngine;
 

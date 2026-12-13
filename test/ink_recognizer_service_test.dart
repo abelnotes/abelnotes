@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:abelnotes/features/canvas/data/ink_recognizer/ink_recognizer_service.dart';
 import 'package:abelnotes/features/canvas/data/ink_recognizer/latex_delimiters.dart';
 import 'package:abelnotes/features/canvas/data/ink_recognizer/model_file.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'support/ml_dir.dart';
 

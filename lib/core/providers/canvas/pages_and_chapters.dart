@@ -9,7 +9,7 @@ import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/features/canvas/data/pdf_text_carry.dart';
 import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
 import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart' show TrayPage;
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Page navigation, page structure (add, insert, duplicate, delete, move,
 /// paste) and chapters.

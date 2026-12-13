@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:abelnotes/features/search/ink_text.dart' show InkSegment;
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 // Line segmentation (rationale in lib/features/search/README.md).
 

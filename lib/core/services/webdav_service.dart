@@ -560,7 +560,7 @@ class WebDavService implements RemoteStore {
   /// Scarica un file dal server.
   ///
   /// [timeoutSeconds] overrides the default; pass a larger value for known-
-  /// big files (root .ncnote ZIPs in particular).  Default `null` falls
+  /// big files (root .abelnote ZIPs in particular).  Default `null` falls
   /// back to the general WebDAV timeout — fine for most page/asset GETs.
   ///
   /// Post-GET integrity check: if the server sends a `Content-Length`
@@ -692,7 +692,7 @@ class WebDavService implements RemoteStore {
           // see a suspicious body — clean downloads pay nothing.
           //
           // Without this, asset bytes truncated at a 1024-aligned cut
-          // sneak through and end up in the local .ncnote ZIP cache,
+          // sneak through and end up in the local .abelnote ZIP cache,
           // causing `ui.instantiateImageCodec` to throw on every page
           // paint until the user re-imports the source PDF.
           try {

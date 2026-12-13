@@ -1,7 +1,7 @@
 // Pure 3-way merge and structure-diff helpers used when a pull meets local edits.
 import 'dart:ui' show Size;
 
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart' show UndoEntry;
 
 bool _listEqStr(List<String> a, List<String> b) {

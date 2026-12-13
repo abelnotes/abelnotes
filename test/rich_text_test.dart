@@ -1,5 +1,5 @@
 // Tests for the rich-text feature: per-char style splicing, span
-// run-length encoding, HTML clipboard conversion, and .ncnote JSON
+// run-length encoding, HTML clipboard conversion, and .abelnote JSON
 // round-trip of TextSpanData.
 
 import 'dart:convert';
@@ -7,7 +7,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/canvas/presentation/text_editor_dialog.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/shared/utils/html_text.dart';
 
 const bold = TextSpanData(text: '', bold: true);
@@ -99,7 +99,7 @@ void main() {
     });
   });
 
-  group('.ncnote JSON round-trip with spans', () {
+  group('.abelnote JSON round-trip with spans', () {
     test('spans survive compactPageJson + decodePageData', () {
       final page = PageData(
         pageId: 'p1',

@@ -23,7 +23,7 @@ import 'package:abelnotes/core/services/pen_input_channel.dart' show LinuxPenPre
 import 'package:abelnotes/ui/primitives/file_drop_zone.dart';
 import 'package:abelnotes/features/canvas/presentation/canvas_screen.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 
 import 'fake_remote_store.dart';

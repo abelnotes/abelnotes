@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:abelnotes/features/canvas/data/pdf_source_renderer.dart';
 import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
 import 'package:abelnotes/features/canvas/data/pdf_tiles.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Sharp zoom of imported PDF pages for one open notebook: knows which image
 /// assets have a source PDF and keeps the visible tiles rendered.

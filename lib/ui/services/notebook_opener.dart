@@ -376,9 +376,9 @@ Future<void> _openNotebookAndNavigate(
     Uint8List? localData = await fileService.readNotebookFile(entry.metadata.id);
 
     if (localData != null && syncService != null) {
-      SyncService.validateNcnoteArchive(localData,
+      SyncService.validateNotebookArchive(localData,
           context: 'open ${entry.metadata.title}');
-      final parsed = syncService.parseNcnoteMetadata(localData);
+      final parsed = syncService.parseNotebookMetadata(localData);
       final isLarge = localData.lengthInBytes > kLazyThresholdBytes ||
           parsed.document.pages.length > kLazyThresholdPages;
 

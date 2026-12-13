@@ -13,7 +13,7 @@
 //  and style of html_text.dart (RLE into spans; all-plain → empty spans).
 // ═══════════════════════════════════════════════════════════════
 
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Inline `code` color (distinct purple) so code reads as code even before
 /// the per-span monospace font renders.

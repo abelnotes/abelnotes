@@ -13,7 +13,7 @@ import 'package:abelnotes/features/import/data/squid/squid_layout.dart';
 import 'package:abelnotes/features/import/data/squid/squid_note_reader.dart';
 import 'package:abelnotes/features/import/data/squid/squid_page.dart';
 import 'package:abelnotes/features/import/data/squid/squid_pdf_backgrounds.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// The bounds Squid stores in field 5 of each stroke (min x, max x, min y,
 /// max y in cm), in page order, for strokes that have a start point. Read

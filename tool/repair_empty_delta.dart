@@ -14,10 +14,10 @@
 //   2. With --rebuild-document: when document.json is 0 bytes, rebuild
 //      it from the CURRENT state of pages/ + metadata.json. Preserves
 //      the user's recent work — preferred over restoring from a stale
-//      .ncnote backup that would revert the notebook to its older state.
+//      .abelnote backup that would revert the notebook to its older state.
 //   3. With --repair: attempt to recover each empty file from the
-//      corresponding root .ncnote ZIP (the library cache's safety-net
-//      copy). Use only when the .ncnote is reasonably fresh — older
+//      corresponding root .abelnote ZIP (the library cache's safety-net
+//      copy). Use only when the .abelnote is reasonably fresh — older
 //      backups will lose recent work.
 //   4. With --delete-empty: hard-delete every remaining 0-byte file.
 //      The app handles missing assets/pages gracefully.
@@ -25,7 +25,7 @@
 // Usage (with the app CLOSED):
 //   dart run tool/repair_empty_delta.dart                       # report
 //   dart run tool/repair_empty_delta.dart --rebuild-document    # rebuild doc.json
-//   dart run tool/repair_empty_delta.dart --repair              # restore from .ncnote
+//   dart run tool/repair_empty_delta.dart --repair              # restore from .abelnote
 //   dart run tool/repair_empty_delta.dart --delete-empty        # nuke empties
 //
 // Typical recovery for the "0-byte document.json + 1 lost page" case:
@@ -104,13 +104,13 @@ Future<void> main(List<String> args) async {
 
     // ── Repair phase ──
     if (repair) {
-      final ncnotePath = await _findRootNcnote(root, notebookId);
-      if (ncnotePath == null) {
-        print('  ⚠ No root .ncnote found for $notebookId — cannot repair, '
+      final notebookFilePath = await _findRootArchive(root, notebookId);
+      if (notebookFilePath == null) {
+        print('  ⚠ No root .abelnote found for $notebookId — cannot repair, '
             'consider --delete-empty.');
       } else {
-        final repaired = await _repairFromNcnote(
-            ncnotePath, notebookDeltaDir, empties);
+        final repaired = await _repairFromArchive(
+            notebookFilePath, notebookDeltaDir, empties);
         totalRepaired += repaired;
         // Drop repaired files from the empties list so --delete-empty
         // below doesn't touch them.
@@ -121,9 +121,9 @@ Future<void> main(List<String> args) async {
 
     // ── Rebuild document.json from server-side state ──
     //
-    // Preferred over .ncnote restore when:
+    // Preferred over .abelnote restore when:
     //   - metadata.json is intact (we need it for chapter info)
-    //   - the user has done work AFTER the .ncnote backup date and
+    //   - the user has done work AFTER the .abelnote backup date and
     //     loses progress if we revert to an old document
     //
     // Builds document.json from a directory walk of the pages folder:
@@ -171,14 +171,14 @@ Future<void> main(List<String> args) async {
   print('═══ Summary ═══');
   print('  Empty files found: $totalReported');
   if (!dryRun) {
-    print('  Repaired from .ncnote: $totalRepaired');
+    print('  Repaired from .abelnote: $totalRepaired');
     print('  Deleted: $totalDeleted');
     if (repair && !deleteEmpty) {
       print('  Still empty (no recovery): $totalSkipped');
     }
   } else {
     print('');
-    print('Re-run with --repair to attempt restoration from local .ncnote');
+    print('Re-run with --repair to attempt restoration from local .abelnote');
     print('Re-run with --delete-empty to remove the empty files so the app');
     print('  can fall back to re-syncing from another device.');
   }
@@ -194,16 +194,16 @@ Future<void> _collectEmptyJsonFiles(
   }
 }
 
-/// Find the root .ncnote (safety-net copy) for [notebookId]. Returns
+/// Find the root .abelnote (safety-net copy) for [notebookId]. Returns
 /// null if no candidate exists in the Nextcloud root. Conflict-suffix
-/// files (`_conflict_<ts>.ncnote`) are skipped.
-Future<String?> _findRootNcnote(String root, String notebookId) async {
+/// files (`_conflict_<ts>.abelnote`) are skipped.
+Future<String?> _findRootArchive(String root, String notebookId) async {
   final dir = Directory(root);
   if (!await dir.exists()) return null;
   await for (final entity in dir.list(followLinks: false)) {
     if (entity is! File) continue;
     final name = entity.path.split(Platform.pathSeparator).last;
-    if (!name.endsWith('.ncnote')) continue;
+    if (!name.endsWith('.abelnote')) continue;
     if (name.contains('_conflict_')) continue;
     if (name.contains(notebookId)) {
       // Check it's not empty itself.
@@ -216,7 +216,7 @@ Future<String?> _findRootNcnote(String root, String notebookId) async {
 /// Rebuild a notebook's `document.json` from the current state of its
 /// `pages/` folder + intact `metadata.json`. Used when the server's
 /// document.json is 0 bytes but the page files are all still valid
-/// and contain newer work than any local .ncnote backup. Preserves
+/// and contain newer work than any local .abelnote backup. Preserves
 /// chapter assignments via metadata.chapters[].pageIds.
 Future<bool> _rebuildDocumentFromPages(Directory notebookDeltaDir) async {
   final metadataFile = File('${notebookDeltaDir.path}/metadata.json');
@@ -267,7 +267,7 @@ Future<bool> _rebuildDocumentFromPages(Directory notebookDeltaDir) async {
       final chapterId = pageIdToChapter[pageId];
 
       // Field name MUST be `pageId` (matches PageEntry.pageId in
-      // ncnote_format.dart). Writing `id` instead made the app's
+      // notebook_format.dart). Writing `id` instead made the app's
       // DocumentStructure.fromJson cast null→String and abort the
       // entire pull. The nullable fields (thumbnailFile, chapterId,
       // lastModified) are emitted explicitly as null so the rebuilt
@@ -311,17 +311,17 @@ Future<bool> _rebuildDocumentFromPages(Directory notebookDeltaDir) async {
   return true;
 }
 
-/// Restore [empties] from a root .ncnote ZIP. Returns the count of
+/// Restore [empties] from a root .abelnote ZIP. Returns the count of
 /// successfully repaired files. Files not present in the archive (or
 /// also empty in the archive) are left untouched.
-Future<int> _repairFromNcnote(
-    String ncnotePath, Directory deltaDir, List<File> empties) async {
-  final bytes = await File(ncnotePath).readAsBytes();
+Future<int> _repairFromArchive(
+    String notebookFilePath, Directory deltaDir, List<File> empties) async {
+  final bytes = await File(notebookFilePath).readAsBytes();
   late final Archive archive;
   try {
     archive = ZipDecoder().decodeBytes(bytes);
   } catch (e) {
-    print('  ⚠ Root .ncnote unreadable ($ncnotePath): $e');
+    print('  ⚠ Root .abelnote unreadable ($notebookFilePath): $e');
     return 0;
   }
   final byName = <String, ArchiveFile>{};
@@ -333,12 +333,12 @@ Future<int> _repairFromNcnote(
     final rel = emptyFile.path.substring(deltaDir.path.length + 1);
     final archiveEntry = byName[rel];
     if (archiveEntry == null) {
-      print('  ✗ $rel: not present in .ncnote backup');
+      print('  ✗ $rel: not present in .abelnote backup');
       continue;
     }
     final content = archiveEntry.content;
     if (content is! List<int> || content.isEmpty) {
-      print('  ✗ $rel: also empty in .ncnote backup');
+      print('  ✗ $rel: also empty in .abelnote backup');
       continue;
     }
     // Atomic rewrite: tmp + rename so a Nextcloud client mid-sync
@@ -346,7 +346,7 @@ Future<int> _repairFromNcnote(
     final tmp = '${emptyFile.path}.tmp.repair';
     await File(tmp).writeAsBytes(content);
     await File(tmp).rename(emptyFile.path);
-    print('  ✓ $rel: ${content.length} bytes restored from .ncnote');
+    print('  ✓ $rel: ${content.length} bytes restored from .abelnote');
     repaired++;
   }
   return repaired;

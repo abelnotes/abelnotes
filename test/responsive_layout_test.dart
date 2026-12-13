@@ -9,7 +9,7 @@ import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/features/canvas/presentation/text_editor_dialog.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/main.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/ui/editor/hw_editor_chrome.dart';
 import 'package:abelnotes/ui/primitives/sync_badge.dart';
 import 'package:abelnotes/ui/screens/library_screen.dart';

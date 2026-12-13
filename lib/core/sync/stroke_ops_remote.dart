@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:abelnotes/core/notebook/page_codec.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:abelnotes/core/sync/stroke_ops.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Chunks listed for one notebook: page file → chunk ids, plus their sizes.
 class OpsListing {

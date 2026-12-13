@@ -4,7 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:abelnotes/features/canvas/data/pdf_import_support.dart';
 import 'package:abelnotes/features/import/data/squid/squid_page.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 const _uuid = Uuid();
 const _margin = 36.0;

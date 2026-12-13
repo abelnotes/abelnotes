@@ -50,7 +50,7 @@ void main() {
     return fs.upsertNotebookMeta(
       id: id,
       title: id,
-      remotePath: '/AbelNotes/$id.ncnote',
+      remotePath: '/AbelNotes/$id.abelnote',
       localModifiedAt: DateTime(2026, 8, 26),
       syncStatus: status,
     );
@@ -85,7 +85,7 @@ void main() {
     expect(row['local_only'], 1);
     // The notebook itself is untouched — this is a routing decision, not a
     // deletion.
-    expect(row['remote_path'], '/AbelNotes/secret.ncnote');
+    expect(row['remote_path'], '/AbelNotes/secret.abelnote');
   });
 
   test('turning sync back on re-queues it', () async {

@@ -9,7 +9,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Modal dialog that lets the user drag a crop rectangle over an image.
 /// [onCrop] is called with the resulting rect in normalized 0..1 coords.

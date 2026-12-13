@@ -23,7 +23,7 @@ import 'package:abelnotes/features/pages_tray/presentation/pages_tray_overlay.da
     show showTrayMenu;
 import 'package:abelnotes/features/pages_tray/presentation/tray_widgets.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/shared/utils/chapter_title.dart';
 import 'package:abelnotes/ui/primitives/hw_button.dart';
 import 'package:abelnotes/ui/primitives/hw_glass.dart';

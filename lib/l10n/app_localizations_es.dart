@@ -715,22 +715,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get csExportAsPng => 'Exportar como PNG';
 
   @override
-  String get csExportAsNcnote => 'Exportar como .abelnote (nativo)';
+  String get csExportAsNotebook => 'Exportar como .abelnote (nativo)';
 
   @override
-  String get csExportNcnoteSubtitle =>
+  String get csExportNotebookSubtitle =>
       'Formato nativo, calidad vectorial completa (para copia de seguridad o transferencia)';
 
   @override
-  String get csGeneratingNcnote => 'Generando .abelnote…';
+  String get csGeneratingNotebook => 'Generando .abelnote…';
 
   @override
-  String csNcnoteExported(String size) {
+  String csNotebookExported(String size) {
     return '.abelnote exportado ($size KB)';
   }
 
   @override
-  String csNcnoteExportError(String error) {
+  String csNotebookExportError(String error) {
     return 'Error al exportar .abelnote: $error';
   }
 
@@ -1044,7 +1044,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get libImportNcnoteMenu => 'Importar…';
+  String get libImportNotebookMenu => 'Importar…';
 
   @override
   String get libYourNotebooks => 'Tus cuadernos';
@@ -2734,7 +2734,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get importSourceTitle => 'Importar en la biblioteca';
 
   @override
-  String get importSourceNcnote => 'Cuaderno .abelnote';
+  String get importSourceNotebook => 'Cuaderno .abelnote';
 
   @override
   String get importSourceObsidian => 'Vault de Obsidian';

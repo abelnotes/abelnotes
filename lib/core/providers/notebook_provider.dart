@@ -29,7 +29,7 @@ import 'package:abelnotes/core/services/unpushed_guard.dart';
 import 'package:abelnotes/features/pages_tray/application/pages_tray_provider.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
 
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:uuid/uuid.dart';
 
 /// Full-text search across all notebooks, from the search index.
@@ -399,9 +399,8 @@ class NotebookListNotifier
     final settled = {..._deleteSettled};
     final root = await syncService.listRemoteRoot();
     unawaited(_ref.read(folderSyncProvider).sync(root: root));
-    final remoteFiles = await _adoptStorageExtension(
-        remote, syncService, SyncService.notebooksIn(root));
-    debugPrint('[Library] PROPFIND returned ${remoteFiles.length} .ncnote files');
+    final remoteFiles = SyncService.notebooksIn(root);
+    debugPrint('[Library] PROPFIND returned ${remoteFiles.length} notebooks');
 
     // Build map of locally cached ETags keyed by remote path, without the
     // extension: a rename half-done by another device must still match.
@@ -481,21 +480,21 @@ class NotebookListNotifier
       // Skip if the currently-open notebook in the canvas owns this row.
       // The canvas has an authoritative in-memory state and just persisted
       // the fresh version locally via _savePulledChangesLocally / save().
-      // Overwriting its .ncnote with the server's stale root ZIP while the
+      // Overwriting its .abelnote with the server's stale root ZIP while the
       // user is editing would trample pulled pages (the "orphan page_071
       // hydrated then vanished" bug).
       if (localRow != null) {
         final lrId = localRow['id'] as String?;
         if (lrId != null && await _ownedByEditor(lrId)) {
-          debugPrint('[Library] Skipping .ncnote download for $remotePath '
+          debugPrint('[Library] Skipping .abelnote download for $remotePath '
               '(notebook is open in canvas, which owns the local copy)');
           continue;
         }
       }
 
-      // Skip downloading the server .ncnote if a local row AND a delta
+      // Skip downloading the server .abelnote if a local row AND a delta
       // folder exist on the server.  Delta sync is authoritative for
-      // these notebooks and the root .ncnote is a legacy snapshot that
+      // these notebooks and the root .abelnote is a legacy snapshot that
       // no delta-era writer updates; it's typically stale by minutes to
       // hours. Downloading it would rewrite the local cache with old
       // content and reset the library page count (the bug where AICD's
@@ -516,7 +515,7 @@ class NotebookListNotifier
             deltaAlive = false;
           }
           if (deltaAlive) {
-            debugPrint('[Library] Skipping .ncnote download for $remotePath '
+            debugPrint('[Library] Skipping .abelnote download for $remotePath '
                 '(delta folder on server is authoritative)');
             // The root changed (rename, cover, tags): pick up the title and
             // cover from the delta metadata, which those edits also patch.
@@ -526,9 +525,9 @@ class NotebookListNotifier
         }
       }
 
-      // Skip downloading the server .ncnote if local data is NEWER.
+      // Skip downloading the server .abelnote if local data is NEWER.
       // Notebooks that use delta sync are never re-packaged into the server
-      // .ncnote — their local copy is always more up-to-date than the static
+      // .abelnote — their local copy is always more up-to-date than the static
       // file on the server.  Re-downloading would corrupt the local cache
       // with stale data and reset the library page-count to an old value.
       // The pull timer inside CanvasNotifier handles actual remote-change
@@ -538,17 +537,17 @@ class NotebookListNotifier
         if (localModAt != null) {
           final localDt = DateTime.tryParse(localModAt);
           if (localDt != null && localDt.isAfter(file.lastModified!)) {
-            debugPrint('[Library] Skipping .ncnote download for $remotePath '
+            debugPrint('[Library] Skipping .abelnote download for $remotePath '
                 '(local $localDt > server ${file.lastModified})');
             // Even though we skip the download, refresh the DB from the local
-            // .ncnote so the library card always shows correct page-count/title.
+            // .abelnote so the library card always shows correct page-count/title.
             // Without this, a notebook that was never opened on this device
             // (so _savePulledChangesLocally never ran) can show stale metadata.
             final nbId = localRow['id'] as String;
             try {
               final localBytes = await fileService.readNotebookFile(nbId);
               if (localBytes != null) {
-                final parsed = syncService.parseNcnoteMetadata(localBytes);
+                final parsed = syncService.parseNotebookMetadata(localBytes);
                 final existingPageCount = localRow['page_count'] as int? ?? 0;
                 if (parsed.metadata.pageCount != existingPageCount) {
                   await fileService.refreshNotebookCard(
@@ -605,7 +604,7 @@ class NotebookListNotifier
 
     // ── Lightweight library-meta refresh for ETag-unchanged notebooks ──
     //
-    // The root `.ncnote` ETag doesn't move when another device delta-syncs
+    // The root `.abelnote` ETag doesn't move when another device delta-syncs
     // (it writes to `.sync/<id>/*` and never re-packs the root), so the
     // ETag-skip above can leave the library card stuck at an old page
     // count even though the real content moved on.  Fix: for every
@@ -677,8 +676,8 @@ class NotebookListNotifier
 
     // ── Detect remote deletions: remove notebooks no longer on server ──
     //
-    // The PROPFIND only lists root-level `.ncnote` files. A notebook whose
-    // root `.ncnote` is missing may still be alive via its delta folder
+    // The PROPFIND only lists root-level `.abelnote` files. A notebook whose
+    // root `.abelnote` is missing may still be alive via its delta folder
     // (another device may have deleted the legacy ZIP by accident, or a
     // pre-delta sync cycle never uploaded one). Before wiping the local
     // cache, verify the delta folder doesn't exist — without that check
@@ -700,13 +699,13 @@ class NotebookListNotifier
         debugPrint('[Library] Skipping remote-delete cleanup for $id — notebook is currently open');
         continue;
       }
-      // Root .ncnote missing — check the delta folder. If it's still
+      // Root .abelnote missing — check the delta folder. If it's still
       // there, the notebook is alive; just the legacy ZIP is gone.
       //
       // PARANOID default: assume alive on ANY uncertainty. deltaFolderExists
       // silently returns false on network errors, and we must never mistake
       // a Tailscale glitch or transient 5xx for "notebook was deleted" —
-      // that mistake permanently wipes the local .ncnote + snapshots + DB
+      // that mistake permanently wipes the local .abelnote + snapshots + DB
       // row for a notebook the user is still actively using.
       bool deltaAlive = true;
       bool deltaConfirmed = false;
@@ -718,7 +717,7 @@ class NotebookListNotifier
         deltaAlive = true; // explicit: uncertainty ⇒ keep local
       }
       if (deltaAlive) {
-        debugPrint('[Library] Root .ncnote missing for $id but delta folder alive — '
+        debugPrint('[Library] Root .abelnote missing for $id but delta folder alive — '
             'skipping cleanup (notebook still exists on server)');
         // Other devices discover notebooks only through the root file, so
         // without it this one stays invisible there. Pre-fix notebooks never
@@ -754,74 +753,9 @@ class NotebookListNotifier
     }
   }
 
-  /// `${title}_${uuid}` plus either notebook extension.
+  /// `[<title>_]<uuid>.abelnote`.
   static final _rootIdRe = RegExp(
-      r'([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\.(?:ncnote|abelnote)$');
-
-  /// Legacy-named roots seen without a delta folder this session.
-  final Set<String> _legacyWithoutDelta = {};
-
-  /// Server files an older build named `.ncnote` get renamed to
-  /// [AppConfig.storageExtension]. When the new name is already there, the old
-  /// one is a root an older device re-uploaded under the name it remembered:
-  /// stale by design (pages live in the delta folder), so it goes.
-  ///
-  /// Only notebooks with a delta folder are touched: builds up to 0.37.6 drop
-  /// their local copy of a synced notebook whose root vanished unless that
-  /// folder is there. The rest keep the old name until someone edits them.
-  /// Returns the listing as it now stands; a failed rename keeps the old
-  /// entry, which the stem-keyed matching in [_syncWithServer] still pairs.
-  Future<List<RemoteItem>> _adoptStorageExtension(RemoteStore remote,
-      SyncService syncService, List<RemoteItem> files) async {
-    final names = {for (final f in files) f.name};
-    final out = <RemoteItem>[];
-    for (final f in files) {
-      final next = AppConfig.toStorageName(f.name);
-      if (next == f.name) {
-        out.add(f);
-        continue;
-      }
-      final twin = names.contains(next);
-      final id = _rootIdRe.firstMatch(f.name)?.group(1);
-      var hasDelta = false;
-      if (id != null && !_legacyWithoutDelta.contains(f.name)) {
-        try {
-          hasDelta = await syncService.deltaFolderExists(id, fresh: true);
-        } catch (_) {}
-        if (!hasDelta) _legacyWithoutDelta.add(f.name);
-      }
-      if (!hasDelta) {
-        // A twin with no delta folder would make both copies download every
-        // pass; the new name stands for it.
-        if (!twin) out.add(f);
-        continue;
-      }
-      final from = '${AppConfig.defaultRemotePath}${f.name}';
-      final to = '${AppConfig.defaultRemotePath}$next';
-      try {
-        if (twin) {
-          await remote.delete(from);
-          unawaited(CrashLogger.append('[Ext] dropped stale twin $from'));
-        } else {
-          await remote.rename(from, to);
-          unawaited(CrashLogger.append('[Ext] renamed $from'));
-          out.add(RemoteItem(
-            path: to,
-            name: next,
-            isDirectory: false,
-            contentLength: f.contentLength,
-            version: f.version,
-            lastModified: f.lastModified,
-            contentType: f.contentType,
-          ));
-        }
-      } catch (e) {
-        debugPrint('[Library] Could not rename $from: $e');
-        out.add(f);
-      }
-    }
-    return out;
-  }
+      r'([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\.abelnote$');
 
   /// The card reads the DB row but the editor reads the stored metadata.json:
   /// a rename made elsewhere has to reach both or they disagree.
@@ -856,14 +790,14 @@ class NotebookListNotifier
 
   /// Download a single notebook's cache + library metadata.
   ///
-  /// IMPORTANT: the `<name>.ncnote` file at the server root is NOT updated
+  /// IMPORTANT: the `<name>.abelnote` file at the server root is NOT updated
   /// by other devices doing delta-sync — they write pages directly to the
   /// `.sync/<id>/` folder and never re-pack the monolithic ZIP.  Downloading
-  /// the root `.ncnote` therefore yields a stale snapshot for the page
+  /// the root `.abelnote` therefore yields a stale snapshot for the page
   /// count (often just "1 pagina" until the user opens the notebook).
   ///
   /// Two-stage strategy to keep the library fast AND show a correct count:
-  ///   1. Cache the root `.ncnote` bytes as-is so `_openNotebook` has
+  ///   1. Cache the root `.abelnote` bytes as-is so `_openNotebook` has
   ///      something to open instantly offline.
   ///   2. Fetch ONLY `.sync/<id>/metadata.json` (tiny, ~1 KB) and use
   ///      that metadata to stamp the library card — gives real pageCount
@@ -885,7 +819,7 @@ class NotebookListNotifier
     for (var attempt = 0; attempt < maxRetries; attempt++) {
       try {
         // ── Best-effort UUID extraction from filename ──────────────────
-        // The app names new notebooks as `${sanitized_title}_${uuid}.ncnote`.
+        // The app names new notebooks as `${sanitized_title}_${uuid}.abelnote`.
         // If the pattern matches we can kick off the delta-metadata GET in
         // PARALLEL with the root download, halving the per-notebook latency
         // on the initial sync pass.  If the filename doesn't embed a UUID,
@@ -893,13 +827,13 @@ class NotebookListNotifier
         final uuidMatch = _rootIdRe.firstMatch(file.name);
 
         // ── Fast path: if we already have a local copy of this notebook AND
-        // the delta folder is alive on the server, skip the big root .ncnote
+        // the delta folder is alive on the server, skip the big root .abelnote
         // download entirely. We only need the tiny `<id>/metadata.json`
         // (~1 KB) to refresh the library card; the canvas pull takes care
         // of pulling page content when the notebook is opened.
         //
         // Saves ~33 MB per library refresh for a heavy notebook whose root
-        // .ncnote is stale anyway (nobody rewrites it in the delta era).
+        // .abelnote is stale anyway (nobody rewrites it in the delta era).
         if (uuidMatch != null) {
           final candidateId = uuidMatch.group(1)!;
           final hasLocal = await fileService.hasLocalCopy(candidateId);
@@ -932,7 +866,7 @@ class NotebookListNotifier
                   createdAt: deltaMeta.createdAt,
                 );
                 debugPrint('[Library] Fast-path refresh for $candidateId '
-                    '(delta-meta only, root .ncnote NOT downloaded, '
+                    '(delta-meta only, root .abelnote NOT downloaded, '
                     'pageCount=${deltaMeta.pageCount})');
                 return true;
               }
@@ -964,7 +898,7 @@ class NotebookListNotifier
             ? syncService.downloadDeltaMetadataOnly(uuidMatch.group(1)!)
             : Future.value(null);
 
-        // Use the long timeout for the root .ncnote — these can be 60+ MB
+        // Use the long timeout for the root .abelnote — these can be 60+ MB
         // for heavy notebooks and the default 120 s deadline killed the
         // request mid-stream (Automotive notebook download timing out
         // after 2 minutes on Tailscale).
@@ -974,11 +908,11 @@ class NotebookListNotifier
         );
 
         // Validate ZIP integrity before touching anything else
-        SyncService.validateNcnoteArchive(
+        SyncService.validateNotebookArchive(
             fullData, context: 'downloadAndCache $remotePath');
 
         // Parse metadata off the main thread (cheap, single-file decode)
-        final rootMeta = await SyncService.parseNcnoteMetadataIsolate(fullData);
+        final rootMeta = await SyncService.parseNotebookMetadataIsolate(fullData);
 
         // ── Get authoritative pageCount from delta folder if present ──
         NotebookMetadata libraryMeta = rootMeta;
@@ -1007,7 +941,7 @@ class NotebookListNotifier
               '(pageCount=${deltaMeta.pageCount})');
         } else {
           // No delta metadata (legacy single-device notebook or transient
-          // network failure) — fall back to the root .ncnote's metadata
+          // network failure) — fall back to the root .abelnote's metadata
           // and integrity-check it since it's now our source of truth.
           if (rootMeta.pageCount > 0) {
             final actualPages = syncService.extractAllPages(fullData);
@@ -1022,7 +956,7 @@ class NotebookListNotifier
         }
 
         // Save file ONLY if a local copy doesn't already exist. An
-        // existing local .ncnote is always considered more authoritative
+        // existing local .abelnote is always considered more authoritative
         // than the server's root ZIP: the delta-sync path writes pages
         // directly to .sync/<id>/* without updating the root ZIP, so the
         // root is typically stale by minutes to hours. Overwriting local
@@ -1041,9 +975,9 @@ class NotebookListNotifier
         } else if (!hasLocal) {
           await fileService.saveNotebookFile(rootMeta.id, fullData);
           debugPrint('[Library] First-time cache of ${rootMeta.id} '
-              '(${fullData.length} bytes from server root .ncnote)');
+              '(${fullData.length} bytes from server root .abelnote)');
         } else {
-          debugPrint('[Library] NOT overwriting local .ncnote for ${rootMeta.id} '
+          debugPrint('[Library] NOT overwriting local .abelnote for ${rootMeta.id} '
               '(local is canvas-maintained, server root ZIP is stale)');
         }
         await fileService.upsertNotebookMeta(
@@ -1301,7 +1235,7 @@ class NotebookListNotifier
 
     // Always save locally first
     if (syncService != null) {
-      final package = syncService.createNcnotePackage(
+      final package = syncService.createNotebookPackage(
         metadata: metadata,
         document: document,
         pages: {'page_001.json': pageData},
@@ -1395,7 +1329,7 @@ class NotebookListNotifier
     final localData = await fileService.readNotebookFile(entry.metadata.id);
     if (localData == null) return null;
 
-    final parsed = syncService.parseNcnoteMetadata(localData);
+    final parsed = syncService.parseNotebookMetadata(localData);
     final contents = syncService.extractNotebookContents(localData);
     const uuid = Uuid();
     final newId = uuid.v4();
@@ -1440,7 +1374,7 @@ class NotebookListNotifier
     final remotePath =
         '${AppConfig.defaultRemotePath}${safeName}_$newId${AppConfig.storageExtension}';
 
-    final package = syncService.createNcnotePackage(
+    final package = syncService.createNotebookPackage(
       metadata: metadata,
       document: document,
       pages: pages,
@@ -1563,7 +1497,7 @@ class NotebookListNotifier
       pendingRemoteDeletes.value = (await PendingRemoteDeletes.load()).length;
     }
 
-    // Soft-delete locally: preserve the .ncnote in the trash so it can be restored.
+    // Soft-delete locally: preserve the .abelnote in the trash so it can be restored.
     final String? trashId;
     try {
       trashId = await fileService.moveNotebookToTrash(entry.metadata.id);
@@ -1613,7 +1547,7 @@ class NotebookListNotifier
     if (remotePath.isNotEmpty) {
       try {
         final bytes = await sync.downloadFile(remotePath);
-        SyncService.validateNcnoteArchive(bytes, context: remotePath);
+        SyncService.validateNotebookArchive(bytes, context: remotePath);
         await fileService.saveNotebookFile(id, bytes);
         return;
       } catch (e) {
@@ -1641,13 +1575,9 @@ class NotebookListNotifier
     await _deleteRoot(remote, remotePath);
   }
 
-  /// The root under either spelling: another device may have renamed it
-  /// since this one last listed the server.
   Future<void> _deleteRoot(RemoteStore remote, String remotePath) async {
     if (remotePath.isEmpty) return;
-    final stem = AppConfig.notebookStem(remotePath);
-    await remote.delete('$stem${AppConfig.storageExtension}');
-    await remote.delete('$stem${AppConfig.legacyStorageExtension}');
+    await remote.delete(remotePath);
   }
 
   Future<void> _retryPendingRemoteDeletes() async {
@@ -1765,7 +1695,7 @@ class NotebookListNotifier
         // The root file is a full copy, built from the disk as it is now.
         final localData = await fileService.readNotebookFile(updatedMeta.id);
         if (localData == null) throw StateError('local copy vanished');
-        final result = syncService.parseNcnoteMetadata(localData);
+        final result = syncService.parseNotebookMetadata(localData);
         // Single ZIP walk for pages + assets + symbols.
         final contents = syncService.extractNotebookContents(localData);
         final etag = await syncService.uploadNotebook(
@@ -1814,7 +1744,7 @@ class NotebookListNotifier
         entry, (m) => m.copyWith(title: newTitle), 'Rename');
   }
 
-  /// Uploads the root `.ncnote` of notebooks whose create/import PUT never
+  /// Uploads the root `.abelnote` of notebooks whose create/import PUT never
   /// landed. A 404 check first: a rename or another retry may have written
   /// it since.
   Future<void> _uploadPendingRoots(
@@ -1866,10 +1796,10 @@ class NotebookListNotifier
       }
       // Under the old name it is there already; library sync renames it.
       if (!await syncService.notebookRootExists(remotePath)) {
-        SyncService.validateNcnoteArchive(bytes, context: 'root retry $id');
-        await syncService.uploadNcnoteZip(remotePath, bytes);
+        SyncService.validateNotebookArchive(bytes, context: 'root retry $id');
+        await syncService.uploadNotebookZip(remotePath, bytes);
         storageFull.value = false;
-        debugPrint('[Library] Uploaded missing root .ncnote for $id');
+        debugPrint('[Library] Uploaded missing root .abelnote for $id');
         unawaited(CrashLogger.append(
             '[Root] $id uploaded (${bytes.length} bytes) to $remotePath'));
       }
@@ -1891,7 +1821,7 @@ class NotebookListNotifier
   /// at cold boot, again the first time a server is connected mid-session,
   /// and on its periodic background-sync tick.
   ///
-  /// Uses the local .ncnote as source of truth, pushes it via the delta-sync
+  /// Uses the local .abelnote as source of truth, pushes it via the delta-sync
   /// exploded folder. Failures are logged but never throw — the notebook stays
   /// marked `modified` so the next retry picks it up again.
   Future<void> retryPendingUploads() async {
@@ -2249,7 +2179,7 @@ class NotebookListNotifier
         final pushedKeys = await fileService.dirtyPagesOf(id);
         final localData = await fileService.readNotebookFile(id);
         if (localData == null) continue;
-        final result = syncService.parseNcnoteMetadata(localData);
+        final result = syncService.parseNotebookMetadata(localData);
         // Single ZIP walk for pages + assets + symbols (was 3 decodes).
         final contents = syncService.extractNotebookContents(localData);
         final allPages = contents.pages;

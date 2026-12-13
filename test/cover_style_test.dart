@@ -1,4 +1,4 @@
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/ui/primitives/sync_badge.dart';
 import 'package:flutter_test/flutter_test.dart';
 

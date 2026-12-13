@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'package:abelnotes/core/notebook/page_codec.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Switches and limits of the stroke delta sync. This release reads chunks
 /// and does not write them: writing waits until every device reads them

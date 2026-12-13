@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/engine_worker_web.dart';
 import 'package:abelnotes/features/search/region_route.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// The router on the web: the same C (abnn_route) as WebAssembly, in the
 /// engine's worker, so only the async forms answer.

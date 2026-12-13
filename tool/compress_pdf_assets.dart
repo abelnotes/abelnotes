@@ -141,7 +141,7 @@ void main(List<String> args) async {
   if (converted > 0) {
     print('Nextcloud will sync the modified files to the server.');
     print('Other devices will re-download just the changed assets on');
-    print('their next pull (ETag mismatch). Local .ncnote caches will');
+    print('their next pull (ETag mismatch). Local .abelnote caches will');
     print('be rebuilt with the new bytes on the next save in each device.');
   }
 }

@@ -16,7 +16,6 @@
 *.otf           binary
 *.woff          binary
 *.woff2         binary
-*.ncnote        binary
 *.zip           binary
 *.jks           binary
 *.keystore      binary

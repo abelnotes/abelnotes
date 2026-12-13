@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:abelnotes/features/search/ink_decode.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 export 'package:abelnotes/features/search/ink_segment.dart' show segmentInk;
 

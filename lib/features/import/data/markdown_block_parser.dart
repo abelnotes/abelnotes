@@ -1,7 +1,7 @@
 import 'package:markdown/markdown.dart' as md;
 
 import 'package:abelnotes/features/import/data/import_models.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Markdown → [ImportBlock] list. Pure Dart (no Flutter imports) so it can
 /// run inside the parsing isolate and be unit-tested headless.

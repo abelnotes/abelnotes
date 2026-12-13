@@ -12,7 +12,7 @@
 //   - pageIds in metadata.chapters[].pageIds that don't exist in document.pages
 //   - asset files on disk NOT referenced by any active page (orphans)
 //   - asset paths referenced by active pages but file missing
-//   - _conflict_*.ncnote files in the root mirror (>14 days old)
+//   - _conflict_*.abelnote files in the root mirror (>14 days old)
 //
 // Usage (with the app CLOSED to avoid race writes):
 //   dart run tool/audit_notebooks.dart                 # report only
@@ -20,7 +20,7 @@
 //   dart run tool/audit_notebooks.dart --clean --yes   # clean without prompting
 //
 // What --clean actually does (in order):
-//   1. Removes _conflict_*.ncnote files older than 14 days from the root
+//   1. Removes _conflict_*.abelnote files older than 14 days from the root
 //   2. REPORTS (does NOT delete) page_*.json files on disk that aren't
 //      in document.json. Small (< 1 KB) files used to be deleted here
 //      but they're often PDF-imported placeholders whose content lives
@@ -76,7 +76,7 @@ Future<void> main(List<String> args) async {
   }
 
   // Conflict files at root mirror level (not inside _delta).
-  final rootConflicts = await _findOldConflictNcnotes(root);
+  final rootConflicts = await _findOldConflictArchives(root);
 
   _printReport(reports, rootConflicts);
 
@@ -277,7 +277,7 @@ Future<_NotebookReport> _auditNotebook(Directory dir) async {
   return report;
 }
 
-Future<List<File>> _findOldConflictNcnotes(String root) async {
+Future<List<File>> _findOldConflictArchives(String root) async {
   final out = <File>[];
   final dir = Directory(root);
   if (!await dir.exists()) return out;
@@ -285,7 +285,7 @@ Future<List<File>> _findOldConflictNcnotes(String root) async {
   for (final ent in dir.listSync()) {
     if (ent is! File) continue;
     final name = ent.path.split(Platform.pathSeparator).last;
-    if (!name.endsWith('.ncnote')) continue;
+    if (!name.endsWith('.abelnote')) continue;
     if (!name.contains('_conflict_')) continue;
     final ageDays = now.difference(ent.statSync().modified).inDays;
     if (ageDays >= _conflictAgeDays) out.add(ent);
@@ -333,7 +333,7 @@ void _printReport(List<_NotebookReport> reports, List<File> rootConflicts) {
 
   if (rootConflicts.isNotEmpty) {
     print('');
-    print('Root mirror has ${rootConflicts.length} conflict .ncnote files '
+    print('Root mirror has ${rootConflicts.length} conflict .abelnote files '
         '(>$_conflictAgeDays days old, will be removed on --clean):');
     for (final f in rootConflicts) {
       print('  ${f.path.split(Platform.pathSeparator).last} (${f.lengthSync() ~/ (1024 * 1024)} MB)');

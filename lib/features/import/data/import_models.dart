@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Intermediate representation shared by every foreign-format importer
 /// (Obsidian, Notion, later GoodNotes/OneNote). Format adapters run in a
 /// background isolate and emit these plain-data drafts; the paginator turns
-/// them into ncnote [PageData] on the main isolate.
+/// them into notebook archive [PageData] on the main isolate.
 
 /// Kind of a text block — drives base styling and spacing in the paginator.
 enum BlockKind {
@@ -232,7 +232,7 @@ class ImportReport {
 
 /// Source types the detector can recognise.
 enum ImportSourceType {
-  ncnote,
+  abelnote,
   obsidianVault,
   notionExport,
   goodnotes,

@@ -13,7 +13,7 @@ import 'package:abelnotes/features/canvas/data/circuit_recognizer/circuit_stroke
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/detector.dart';
 import 'package:abelnotes/features/canvas/data/ink_recognizer/model_file.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

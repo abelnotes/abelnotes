@@ -52,7 +52,7 @@ void main() {
     return fs.upsertNotebookMeta(
       id: id,
       title: id,
-      remotePath: '/AbelNotes/$id.ncnote',
+      remotePath: '/AbelNotes/$id.abelnote',
       localModifiedAt: DateTime(2026, 8, 26),
       syncStatus: status,
     );

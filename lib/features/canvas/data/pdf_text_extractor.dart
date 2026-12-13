@@ -27,7 +27,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:pdfrx/pdfrx.dart';
 
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// How a raster image of a PDF page was placed on the note page, in
 /// page-logical points. Mirrors the centring math in the PDF import loop.

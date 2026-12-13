@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:abelnotes/core/services/unpushed_guard.dart';
-import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 NotebookMetadata meta({String title = 'N', DateTime? at}) => NotebookMetadata(
     id: 'n', title: title, createdAt: DateTime(2026), modifiedAt: at ?? DateTime(2026));

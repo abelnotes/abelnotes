@@ -4,7 +4,7 @@
 //! `.onepkg` or `.onetoc2` file and returns a JSON document tree (sections →
 //! pages → positioned contents). Keeping the FFI surface to a single
 //! path-in / JSON-string-out call avoids all struct marshalling; the Dart
-//! side decodes the JSON and maps it onto ncnote elements.
+//! side decodes the JSON and maps it onto notebook elements.
 //!
 //! Unit conventions in the emitted JSON — everything is in POINTS (72 dpi),
 //! the app's page-logical unit:
