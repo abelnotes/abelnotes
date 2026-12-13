@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/features/canvas/data/photo_ink/photo_ink.dart';
+import 'package:abelnotes/features/canvas/data/photo_ink/photo_ink_strokes.dart' show photoSheetModel;
 import 'package:abelnotes/features/scan/data/scan_frame.dart';
 import 'package:abelnotes/features/scan/data/scan_tracker.dart';
 import 'package:abelnotes/features/scan/data/scan_worker.dart';
@@ -40,7 +41,7 @@ class ScanScreen extends StatefulWidget {
 }
 
 class _ScanScreenState extends State<ScanScreen> with SingleTickerProviderStateMixin {
-  late final ScanWorker _worker = widget.worker ?? ScanWorker();
+  late final ScanWorker _worker = widget.worker ?? ScanWorker(photoSheetModel());
   final _tracker = ScanTracker();
   final _clock = Stopwatch()..start();
   StreamSubscription<FramePlanes>? _sub;

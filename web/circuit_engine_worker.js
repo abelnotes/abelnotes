@@ -1,6 +1,7 @@
 // The circuit engine (circuit_engine.wasm) off the UI thread: the detector's
 // forward pass and the picture passes (native_engine_web.dart), and the abnn
-// models: region router and handwriting OCR (engine_worker_web.dart).
+// models: region router, handwriting OCR (engine_worker_web.dart) and the
+// photo-to-ink nets (ink_net_web.dart).
 let ce = null;
 let net = 0;
 
@@ -175,6 +176,36 @@ function ocr(data) {
   }
 }
 
+// The photo-to-ink net on RGB planes (w x h): pixel classes at 2w x 2h.
+function inkseg({ m, r, g, b, w, h }) {
+  const a = arena();
+  try {
+    const out = a.alloc(4 * w * h);
+    if (ce.abnn_inkseg(m, a.put(Float32Array, r), a.put(Float32Array, g), a.put(Float32Array, b), w, h, out) !== 0) {
+      return null;
+    }
+    return new Uint8Array(heap(), out, 4 * w * h).slice();
+  } finally {
+    a.free();
+  }
+}
+
+// One float input through an abnn model (dims: its shape): the output values.
+function abnnRun({ m, x, dims }) {
+  const a = arena();
+  try {
+    const d = a.put(BigInt64Array, BigInt64Array.from(dims, (v) => BigInt(v)));
+    const out = a.alloc(4), nd = a.alloc(4), od = a.alloc(8 * 8);
+    if (ce.abnn_run(m, a.put(Float32Array, x), dims.length, d, out, nd, od) !== 0) return null;
+    const n = new Int32Array(heap(), nd, 1)[0];
+    const size = Array.from(new BigInt64Array(heap(), od, n), Number).reduce((p, q) => p * q, 1);
+    const at = new Uint32Array(heap(), out, 1)[0];
+    return new Float32Array(heap(), at, size).slice();
+  } finally {
+    a.free();
+  }
+}
+
 onmessage = async ({ data }) => {
   const { id, type } = data;
   try {
@@ -208,6 +239,10 @@ onmessage = async ({ data }) => {
       result = raster(data);
     } else if (type === 'ocr') {
       result = ocr(data);
+    } else if (type === 'inkseg') {
+      result = inkseg(data);
+    } else if (type === 'abnnRun') {
+      result = abnnRun(data);
     } else {
       throw new Error(`unknown request ${type}`);
     }

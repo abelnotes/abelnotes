@@ -95,6 +95,9 @@ assets/models/*
 !assets/models/handwriting_text.abnn
 !assets/models/handwriting_text.json
 !assets/models/region_router.abnn
+!assets/models/photo_ink.abnn
+!assets/models/photo_print.abnn
+!assets/models/photo_sheet.abnn
 
 # Playwright for tool/web_smoke.mjs (npm install --no-save)
 /node_modules/

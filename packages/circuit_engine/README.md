@@ -45,3 +45,30 @@ gained of 409; keeping the most sensitive half of the tensors f16 still gave
 formulas 15.5 -> 7.9 MB. The circuit detector stays f16 (5.2 MB): int8 kept
 mAP50 within +-0.01, but pushed a drawn resistor over the inductor floor
 (0.300 -> 0.323), the confusion its pipeline test guards against.
+
+## abnn speed
+
+Every output adds its bias, then input channel by channel, kernel row by
+row, in every path, so the paths below give the same bits as the plain loop
+did (the pinned OCR and router outputs did not move):
+
+- A Relu whose input is used by nothing else is folded into the Conv or Add
+  that makes it at load; Reshape / Unsqueeze / Identity take the buffer of an
+  input that dies there instead of copying it.
+- 1x1 convolutions pack a block of 64 pixels channel after channel (the
+  planes are often a power of two apart, which thrashed the cache) and sum
+  4 outputs x 8 pixels in vector registers (GCC/Clang vector extensions:
+  SSE, NEON, WebAssembly SIMD; plain loops under MSVC). Threads take pixel
+  blocks.
+- Other convolutions go one output row at a time, rows of all channels
+  shared out between threads; a 3x3 adds its nine taps in one pass where the
+  whole kernel is inside the input; stride 2 reads its rows split into even
+  and odd columns, so each tap is a contiguous run.
+- `Upsample` (nearest, integer factors) and `abnn_inkseg` (the photo-to-ink
+  net run in overlapping tiles, class per pixel) serve
+  `lib/features/canvas/data/photo_ink`.
+
+Measured on an i5-8600K (busy with other jobs), the phase-1 photo-ink net
+over a 1250x1800 input in 512 px tiles: 2.45 s -> 1.46 s on one thread,
+1.76 s -> 0.92 s on six; the shipped photo-ink net through `abnn_inkseg`:
+1.0 s / 0.5 s. The OCR and router run at the same speed or faster.

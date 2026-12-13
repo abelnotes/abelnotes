@@ -92,7 +92,7 @@ Future<(ImageCircuit?, String)> imageCircuitStrokes(CircuitRecognizer recognizer
   if (left == null) return ((strokes: drawn, rest: null), why);
   // The leftover's centre, carried through flip and rotation like the image.
   final (premul, x0, y0, cw, ch) = left;
-  final png = await _encodePng(premul, cw, ch);
+  final png = await encodePremulPng(premul, cw, ch);
   final lx = ((d.flipHorizontal ? w - x0 - cw / 2 : x0 + cw / 2) - w / 2) * sx;
   final ly = (y0 + ch / 2 - h / 2) * sy;
   final cx = d.x + d.width / 2 + lx * cosR - ly * sinR, cy = d.y + d.height / 2 + lx * sinR + ly * cosR;
@@ -144,7 +144,7 @@ Future<(Uint8List, int, int)?> decodeRgba(Uint8List bytes) async {
 
 /// PNG through the engine's encoder, off the UI thread (Dart's took 0.6 s on
 /// a photo); package:image where that fails.
-Future<Uint8List> _encodePng(Uint8List premul, int w, int h) async {
+Future<Uint8List> encodePremulPng(Uint8List premul, int w, int h) async {
   try {
     final done = Completer<ui.Image>();
     ui.decodeImageFromPixels(premul, w, h, ui.PixelFormat.rgba8888, done.complete);

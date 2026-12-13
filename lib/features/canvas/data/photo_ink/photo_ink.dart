@@ -4,15 +4,21 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+part 'photo_pressure.dart';
+part 'photo_print.dart';
 part 'photo_scan.dart';
+part 'photo_sheet.dart';
 part 'photo_scan_edges.dart';
 
 /// One traced line: flat [x0, y0, x1, y1, ...] in output pixels, the ink's
 /// width there, its colour against the paper (ARGB) and whether it is
 /// highlighter rather than pen.
 class PhotoStroke {
-  PhotoStroke(this.points, this.width, this.color, {this.highlighter = false});
+  PhotoStroke(this.points, this.width, this.color, {this.highlighter = false, this.widths});
   final Float64List points;
+
+  /// Per point, a multiple of [width] (null: even).
+  final Float64List? widths;
   final double width;
   final int color;
   final bool highlighter;
@@ -23,8 +29,11 @@ class PhotoStroke {
 /// [toSource] (3x3, row-major) maps output pixels back to photo pixels.
 class PhotoInk {
   PhotoInk(this.strokes, this.width, this.height, this.toSource,
-      {required this.rectified, this.surface = PhotoSurface.paper});
+      {required this.rectified, this.surface = PhotoSurface.paper, this.pictures = const []});
   final List<PhotoStroke> strokes;
+
+  /// Printed parts kept as pictures (not traced), same output space.
+  final List<PhotoPicture> pictures;
   final double width, height;
   final Float64List toSource;
   final bool rectified;
@@ -41,13 +50,17 @@ class PhotoInkOptions {
     this.hi = 0.55,
     this.core = 0.55,
     this.sigma = 1.5,
-    this.maxSide = 3600,
+    this.maxSide = 4800,
     this.page = true,
     this.rule = true,
     this.carve = 1.5,
     this.splice = 6,
+    this.printMin = 0.9,
     this.surface,
   });
+
+  /// Ink is printed where the classifier's mean probability reaches this.
+  final double printMin;
 
   /// Paper or board; null reads it from the photo.
   final PhotoSurface? surface;
@@ -75,13 +88,85 @@ class PhotoInkOptions {
 }
 
 /// Longest side the photo is read at; bigger ones are averaged down first.
-const int _kSourceSide = 3200;
+const int _kSourceSide = 4096;
 
 /// Milliseconds since start at the end of each step, when set (benches).
 Map<String, int>? photoInkLaps;
 
-/// Traces the handwriting in an RGBA photo ([w] x [h], row-major).
-PhotoInk photoToInk(Uint8List rgba, int w, int h, [PhotoInkOptions o = const PhotoInkOptions()]) {
+/// The ink net: pixel classes at twice [w] x [h] (row-major, 0 paper, 1 ink,
+/// 2 highlighter, +4 on a pen line's centre) for the straightened sheet's RGB planes (0..255) at [w] x
+/// [h], or null when it could not run.
+typedef InkNetFn = Uint8List? Function(Float32List r, Float32List g, Float32List b, int w, int h);
+
+/// Traces the handwriting in an RGBA photo ([w] x [h], row-major); with
+/// [net], ink and highlighter come from it (README.md, step 4), with
+/// [printNet] printed text is kept as pictures (step 4p).
+PhotoInk photoToInk(Uint8List rgba, int w, int h,
+    [PhotoInkOptions o = const PhotoInkOptions(), InkNetFn? net, PrintNetFn? printNet, InkNetFn? sheetNet]) {
+  final sheet = sheetNet == null ? null : sheetRegion(rgba, w, h, sheetNet);
+  final st = photoInkStage(rgba, w, h, o: o, net: net != null, sheet: sheet);
+  if (net == null) return st.finish(null);
+  final (qr, qg, qb, qw, qh) = st.probeInput();
+  st.fitScale(net(qr, qg, qb, qw, qh));
+  final (r, g, b) = st.netInput();
+  final cls = net(r, g, b, st.netW, st.netH);
+  final pin = printNet == null ? null : st.printInput(cls);
+  if (pin == null) return st.finish(cls);
+  final (x, pw, ph) = pin;
+  final tiles = printTiles(pw, ph);
+  final logits = [for (final t in tiles) printNet!(printTileInput(x, pw, t), t.$3, t.$4)];
+  return st.finish(cls, printAssemble(logits, tiles, pw, ph));
+}
+
+/// [photoToInk] in two halves, for a net that answers later (the web's
+/// worker): [netInput] goes to the net, its classes to [finish] (null: the
+/// heuristic threshold).
+class PhotoInkStage {
+  PhotoInkStage._(this._size, this._probe, this._fit, this._input, this._finish, {this.board = false});
+
+  /// A blackboard: all chalk is handwriting, the print classifier does not run.
+  final bool board;
+
+  /// The net's input size, half the working scale.
+  int get netW => _size().$1;
+  int get netH => _size().$2;
+  final (int, int) Function() _size;
+  final (Float32List, Float32List, Float32List, int, int) Function() _probe;
+  final void Function(Uint8List) _fit;
+  final (Float32List, Float32List, Float32List) Function() _input;
+  final PhotoInk Function(Uint8List? classes, Float32List? printLogits) _finish;
+
+  /// A small first look for the net: planes, width, height.
+  (Float32List, Float32List, Float32List, int, int) probeInput() => _probe();
+
+  /// Working scale from the pen in the first look's [classes]; before
+  /// [netInput]. Without it the scale comes from everything dark, ruling too.
+  void fitScale(Uint8List? classes) {
+    if (classes != null) _fit(classes);
+  }
+
+  (Float32List, Float32List, Float32List) netInput() => _input();
+
+  /// The print classifier's input for the net's [classes] (null if none).
+  (Float32List, int, int)? printInput(Uint8List? classes) =>
+      !board && classes?.length == 4 * netW * netH ? printNetInput(classes!, 2 * netW, 2 * netH) : null;
+
+  /// [printLogits]: the classifier's output for [printInput], if it ran.
+  PhotoInk finish(Uint8List? classes, [Float32List? printLogits]) => _finish(classes, printLogits);
+}
+
+/// Longest side of the net's first look ([PhotoInkStage.probeInput]).
+const _kProbeSide = 1200;
+
+/// Width the net's mask gives a hairline (added in quadrature).
+const _kMaskBlur = 3.0;
+
+/// The net finds more short strokes with the pen a little over its size.
+const _kOver = 1.3;
+
+/// Sheet and scale of [photoToInk]; [net]: working size even, for the net.
+PhotoInkStage photoInkStage(Uint8List rgba, int w, int h,
+    {PhotoInkOptions o = const PhotoInkOptions(), bool net = false, SheetRegion? sheet}) {
   final watch = Stopwatch()..start();
   void lap(String s) => photoInkLaps?[s] = watch.elapsedMilliseconds;
   var src = _Rgb.fromRgba(rgba, w, h);
@@ -91,16 +176,22 @@ PhotoInk photoToInk(Uint8List rgba, int w, int h, [PhotoInkOptions o = const Pho
     src = src.resize((w * f).round(), (h * f).round());
     toSrc = _scale(w / src.w, h / src.h);
   }
-  // A board becomes paper first: chalk as ink, the board as the sheet.
+  // A board becomes paper first: chalk as ink, the board as the sheet. The
+  // net reads the board as it is.
   final surface = o.surface ?? _surface(src);
+  final raw = src;
   if (surface == PhotoSurface.board) src = _boardToPaper(src);
   var work = src;
+  var rawWork = raw;
   var rectified = false;
+  // The net knows paper only; a board keeps the brightness finder.
+  if (surface == PhotoSurface.board) sheet = null;
   if (o.page) {
-    final quad = _findPage(src);
+    final quad = sheet == null ? _findPage(src) : sheet.quad(src.w, src.h);
     if (quad != null) {
       final (img, m) = _rectify(src, quad);
       work = img;
+      if (net) rawWork = identical(raw, src) ? img : _rectify(raw, quad).$1;
       toSrc = _mul(toSrc, _invert(m));
       rectified = true;
     }
@@ -131,12 +222,58 @@ PhotoInk photoToInk(Uint8List rgba, int w, int h, [PhotoInkOptions o = const Pho
   }
   wv.sort();
   final width0 = wv.length > 50 ? 2 * wv[wv.length ~/ 2] - 1 : 3.0;
-  var s = s0 * math.max(0.5, o.penPx / math.max(width0, 1.0));
-  s = math.min(s, o.maxSide / math.max(work.w, work.h));
-  final int W = math.max(1, (work.w * s).round()), H = math.max(1, (work.h * s).round());
-  final n = W * H;
-  final k = math.max(15, (6 * o.penPx).toInt()) | 1;
+  final side = math.max(work.w, work.h);
+  var W = 1, H = 1;
+  // [width]: the pen in pixels of the sheet [ref] px long.
+  void fit(double width, double ref) {
+    final s = math.min(ref / side * math.max(0.5 * 1600 / ref, o.penPx / math.max(width, 1.0)), o.maxSide / side);
+    W = math.max(1, (work.w * s).round());
+    H = math.max(1, (work.h * s).round());
+    if (net) {
+      W += W & 1;
+      H += H & 1;
+    }
+  }
+
+  fit(width0, 1600);
   lap('scale');
+  // The net's input: the raw sheet at half the working scale (pen ~3 px).
+  (Float32List, Float32List, Float32List) planes(int w, int h) => (
+        _resizePlane(rawWork.r, rawWork.w, rawWork.h, w, h, cubic: true),
+        _resizePlane(rawWork.g, rawWork.w, rawWork.h, w, h, cubic: true),
+        _resizePlane(rawWork.b, rawWork.w, rawWork.h, w, h, cubic: true),
+      );
+  // Smaller when all that is dark is thick: of a pen past the net's range it
+  // sees the edges only.
+  final double ps = _kProbeSide * math.min(1.0, 1.5 * o.penPx / (width0 * 2 * _kProbeSide / 1600));
+  final pw = math.max(1, (work.w * ps / side).round()), ph = math.max(1, (work.h * ps / side).round());
+  return PhotoInkStage._(() => (W ~/ 2, H ~/ 2), () {
+    final (r, g, b) = planes(pw, ph);
+    return (r, g, b, pw, ph);
+  }, (c) {
+    // Chalk is the only thing light on a board: the first measure holds.
+    if (surface == PhotoSurface.board) return;
+    final w = 2 * pw, h = 2 * ph;
+    if (c.length != w * h) return;
+    final m = Uint8List.fromList([for (final v in c) v & 3 == 1 ? 1 : 0]);
+    final pen = _meanWidth(m, w, h);
+    if (pen > 0) fit(math.sqrt(math.max(1.0, pen * pen - _kMaskBlur * _kMaskBlur)) / _kOver, 2.0 * ps);
+  }, () => planes(W ~/ 2, H ~/ 2), (cls, pl) {
+    final ok = cls?.length == W * H;
+    final gw = ((W + 63) ~/ 64) * 4, gh = ((H + 63) ~/ 64) * 4;
+    if (ok && sheet != null) {
+      // Working pixels -> photo pixels, for the region outside the sheet.
+      sheet.clearOutside(cls!, W, H, _mul(toSrc, _scale(work.w / W, work.h / H)), w, h);
+    }
+    return _traceInk(work, yw, W, H, o, surface, rectified, toSrc, ok ? cls : null,
+        ok && pl?.length == gw * gh ? pl : null, gw, gh, lap);
+  }, board: surface == PhotoSurface.board);
+}
+
+PhotoInk _traceInk(_Rgb work, Float32List yw, int W, int H, PhotoInkOptions o, PhotoSurface surface,
+    bool rectified, Float64List toSrc, Uint8List? cls, Float32List? printLogits, int gw, int gh,
+    void Function(String) lap) {
+  final k = math.max(15, (6 * o.penPx).toInt()) | 1;
 
   // Paper colour on a copy f times smaller (it is smooth); darkness of the
   // grey at full working size against it.
@@ -150,8 +287,10 @@ PhotoInk photoToInk(Uint8List rgba, int w, int h, [PhotoInkOptions o = const Pho
   for (var i = 0; i < py.length; i++) {
     py[i] = 0.299 * pr[i] + 0.587 * pg[i] + 0.114 * pb[i];
   }
-  final yi = _resizePlane(yw, work.w, work.h, W, H, cubic: true);
-  final d = _lumaDarkness(yi, _resizePlane(py, sw, sh, W, H), W, H);
+  // Every pixel's darkness: only printed pictures and a run without the
+  // net's centre lines need it.
+  late final d = _lumaDarkness(
+      _resizePlane(yw, work.w, work.h, W, H, cubic: true), _resizePlane(py, sw, sh, W, H), W, H);
   lap('flatten');
 
   // Highlighter: light and strongly coloured. Out of the ink, traced apart.
@@ -159,8 +298,103 @@ PhotoInk photoToInk(Uint8List rgba, int w, int h, [PhotoInkOptions o = const Pho
   final kw = 3 * ks;
   final qr = _paperLevel(small.r, sw, sh, kw), qg = _paperLevel(small.g, sw, sh, kw);
   final qb = _paperLevel(small.b, sw, sh, kw);
-  final ref = _percentile(Float32List.fromList([for (final v in py) v / 255]), 0.9);
   final hlSmall = Uint8List(sw * sh);
+  final Uint8List ink;
+  if (cls != null) {
+    ink = _netInk(cls, W, H, rectified, hlSmall, sw, sh);
+  } else {
+    ink = _thresholdInk(d, W, H, o, surface, rectified, small, sw, sh, ks, py, qr, qg, qb, hlSmall);
+  }
+  final printed = printLogits == null ? null : _splitPrinted(ink, W, H, printLogits, gw, gh, o.penPx, o.printMin);
+  lap('ruling');
+  final traced = _traceMask(ink, cls, () => d, yw, py, work, W, H, o, surface, rectified, toSrc, small, sw, sh, f, pr, pg, pb, qr, qg,
+      qb, hlSmall, lap);
+  if (printed == null) return traced;
+  final pictures = _printedPictures(printed, ink, d, work, W, H, pr, pg, pb, sw, sh, o.penPx);
+  lap('print');
+  return PhotoInk(traced.strokes, traced.width, traced.height, toSrc,
+      rectified: rectified, surface: surface, pictures: pictures);
+}
+
+/// The net's classes as the ink mask (the sheet's rectified edge cleared);
+/// highlighter where it covers half of a block of the small copy.
+Uint8List _netInk(Uint8List cls, int W, int H, bool rectified, Uint8List hlSmall, int sw, int sh) {
+  final ink = Uint8List(W * H);
+  final cnt = Uint32List(sw * sh), tot = Uint32List(sw * sh);
+  for (var y = 0; y < H; y++) {
+    final int ys = math.min(sh - 1, y * sh ~/ H) * sw;
+    for (var x = 0; x < W; x++) {
+      final int j = ys + math.min(sw - 1, x * sw ~/ W);
+      tot[j]++;
+      if (cls[y * W + x] & 3 == 2) cnt[j]++;
+    }
+  }
+  for (var j = 0; j < hlSmall.length; j++) {
+    hlSmall[j] = tot[j] > 0 && 2 * cnt[j] >= tot[j] ? 1 : 0;
+  }
+  final m = rectified ? math.max(3, (0.01 * math.max(W, H)).round()) : 0;
+  for (var y = m; y < H - m; y++) {
+    for (var x = m; x < W - m; x++) {
+      if (cls[y * W + x] & 3 == 1) ink[y * W + x] = 1;
+    }
+  }
+  return ink;
+}
+
+/// What to thin: the net's centre lines where the ink is clotted (deeper than
+/// [_kClot] times [half], the pen's half width: strokes that touch), the ink
+/// itself elsewhere; null when the model has no centre lines.
+Uint8List? _centreLines(Uint8List cls, Uint8List ink, Float32List dist, double half, int W, int H, bool board) {
+  final clot = Uint8List(W * H);
+  var any = false;
+  for (var i = 0; i < clot.length; i++) {
+    if (dist[i] > _kClot * half) clot[i] = 1;
+    if (cls[i] & 4 != 0) any = true;
+  }
+  if (!any) return null;
+  final k = 2 * (_kClot * half + 1).ceil() + 1;
+  final near = _dilate(clot, W, H, k, k);
+  // One pixel fatter: the lines' small gaps close, touching strokes stay
+  // apart (not on a board: chalk is broader, its letters tighter).
+  var mid = Uint8List(W * H);
+  for (var i = 0; i < mid.length; i++) {
+    mid[i] = cls[i] >> 2 & 1;
+  }
+  if (!board) mid = _dilate(mid, W, H, 3, 3);
+  final c = Uint8List(W * H);
+  for (var i = 0; i < c.length; i++) {
+    if (ink[i] == 1 && (near[i] == 0 || mid[i] == 1)) c[i] = 1;
+  }
+  // Ink with no line near it (a stroke too thick for the net) is thinned as
+  // it is: nothing the mask holds may vanish here.
+  final reach = 2 * (2 * _kClot * half + 1).ceil() + 1;
+  final near2 = _dilate(c, W, H, reach, reach);
+  final bare = Uint8List(W * H);
+  var some = false;
+  for (var i = 0; i < c.length; i++) {
+    if (ink[i] == 1 && near2[i] == 0) {
+      bare[i] = 1;
+      some = true;
+    }
+  }
+  if (some) {
+    final back = _dilate(bare, W, H, 2 * reach - 1, 2 * reach - 1);
+    for (var i = 0; i < c.length; i++) {
+      if (ink[i] == 1 && back[i] == 1) c[i] = 1;
+    }
+  }
+  return c;
+}
+
+const _kClot = 1.3;
+
+/// The heuristic ink mask: darkness hysteresis, highlighter by tint, desk by
+/// level, ruling profiles (README.md steps 4-6); fills [hlSmall].
+Uint8List _thresholdInk(Float32List d, int W, int H, PhotoInkOptions o, PhotoSurface surface, bool rectified,
+    _Rgb small, int sw, int sh, int ks, Float32List py, Float32List qr, Float32List qg, Float32List qb,
+    Uint8List hlSmall) {
+  final n = W * H;
+  final ref = _percentile(Float32List.fromList([for (final v in py) v / 255]), 0.9);
   for (var i = 0; i < hlSmall.length; i++) {
     // Only on the sheet: warm wood and dark cloth look tinted against themselves.
     if (py[i] / 255 < 0.7 * ref || surface == PhotoSurface.board) continue;
@@ -203,7 +437,6 @@ PhotoInk photoToInk(Uint8List rgba, int w, int h, [PhotoInkOptions o = const Pho
     if (ink[i] == 1 && d[i] < o.core * peak[i]) ink[i] = 0;
   }
 
-  lap('threshold');
   if (o.rule) {
     final faint = Uint8List(n);
     for (var i = 0; i < n; i++) {
@@ -218,25 +451,54 @@ PhotoInk photoToInk(Uint8List rgba, int w, int h, [PhotoInkOptions o = const Pho
       ink = _hysteresis(dd, W, H, o.lo * lvl, o.hi * lvl);
     }
   }
+  return ink;
+}
 
-  lap('ruling');
-  ink = _majority(ink, W, H);
-  _fillHoles(ink, W, H, math.max(2, (0.6 * o.penPx * o.penPx).toInt()));
-  _dropSmall(ink, W, H, math.max(4, (0.5 * o.penPx * o.penPx).toInt()));
+PhotoInk _traceMask(Uint8List ink0, Uint8List? cls, Float32List Function() dark, Float32List yw, Float32List py, _Rgb work, int W, int H, PhotoInkOptions o, PhotoSurface surface,
+    bool rectified, Float64List toSrc, _Rgb small, int sw, int sh, int f, Float32List pr, Float32List pg,
+    Float32List pb, Float32List qr, Float32List qg, Float32List qb, Uint8List hlSmall, void Function(String) lap) {
+  // The pen as it came out: [PhotoInkOptions.maxSide] leaves thin writing on
+  // a big photo well under penPx, and every size below follows the pen.
+  final half0 = _halfWidth(_chamfer(ink0, W, H), W, H);
+  final pen = half0 == 0 ? o.penPx : _lineWidth(half0).clamp(2.0, o.penPx);
+  final ink = pen < 4.5 ? Uint8List.fromList(ink0) : _majority(ink0, W, H);
+  _fillHoles(ink, W, H, math.max(2, (0.6 * pen * pen).toInt()));
+  _dropSmall(ink, W, H, math.max(4, (0.5 * pen * pen).toInt()));
   final dist = _chamfer(ink, W, H);
-  if (o.carve > 0) _carveLoops(ink, dist, W, H, o.carve);
-  final sk = _thin(ink, W, H);
+  // The net's centre lines keep touching strokes apart; without them the
+  // mask itself is thinned, closed-up loops reopened first.
+  final centre = cls == null ? null : _centreLines(cls, ink, dist, half0, W, H, surface == PhotoSurface.board);
+  if (centre == null && o.carve > 0) _carveLoops(ink, dist, dark(), W, H, o.carve);
+  final sk = _thin(centre ?? ink, W, H);
   _unstair(sk, W, H);
   // Also after straightening: a sliver of desk along the sheet's edge.
-  _dropTouching(ink, sk, dist, W, H, o.penPx);
-  _clearFrame(sk, W, H, math.max(2, (0.5 * o.penPx).round()));
+  _dropTouching(ink, sk, dist, W, H, pen);
+  _clearFrame(sk, W, H, math.max(2, (0.5 * pen).round()));
   lap('thin');
-  final paths = traceSkeleton(sk, W, H, math.max(2, (0.8 * o.penPx).toInt()));
+  final paths = traceSkeleton(sk, W, H, math.max(2, (0.8 * pen).toInt()));
 
   lap('trace');
   final out = <PhotoStroke>[];
   // Output: working pixels back to the straightened sheet (or the photo).
   final ox = work.w / W, oy = work.h / H;
+  double darkAt(int p) {
+    final x = p % W, y = p ~/ W;
+    final int j = math.min(sh - 1, y * sh ~/ H) * sw + math.min(sw - 1, x * sw ~/ W);
+    final int i = math.min(work.h - 1, (y * oy).floor()) * work.w + math.min(work.w - 1, (x * ox).floor());
+    return math.max(0, 1 - yw[i] / math.max(py[j], 1));
+  }
+
+  // The same between pixels.
+  double inkAt(double x, double y) {
+    final fx = (x * ox - 0.5).clamp(0.0, work.w - 1.0), fy = (y * oy - 0.5).clamp(0.0, work.h - 1.0);
+    final x0 = fx.floor(), y0 = fy.floor(), x1 = math.min(x0 + 1, work.w - 1), y1 = math.min(y0 + 1, work.h - 1);
+    final tx = fx - x0, ty = fy - y0;
+    final v = (yw[y0 * work.w + x0] * (1 - tx) + yw[y0 * work.w + x1] * tx) * (1 - ty) +
+        (yw[y1 * work.w + x0] * (1 - tx) + yw[y1 * work.w + x1] * tx) * ty;
+    final int j = (y * sh / H).floor().clamp(0, sh - 1) * sw + (x * sw / W).floor().clamp(0, sw - 1);
+    return math.max(0, 1 - v / math.max(py[j], 1));
+  }
+
   // Ink colour against the paper: the photo's pixel over the paper level.
   (double, double, double) colourAt(int p) {
     final x = p % W, y = p ~/ W;
@@ -255,25 +517,27 @@ PhotoInk photoToInk(Uint8List rgba, int w, int h, [PhotoInkOptions o = const Pho
   final widths = <double>[], argb = <int>[];
   for (final path in kept) {
     final closed = path.length > 8 && path.first == path.last;
-    smooth.add(_smooth([for (final p in path) (p % W + 0.5, p ~/ W + 0.5)], o.sigma, closed));
+    smooth.add(_smooth([for (final p in path) (p % W + 0.5, p ~/ W + 0.5)], math.max(0.7, o.sigma * pen / o.penPx), closed));
     final ws = [for (final p in path) dist[p]]..sort();
-    final dk = [for (final p in path) d[p]]..sort();
+    final dp = [for (final p in path) darkAt(p)], dk = [...dp]..sort();
     final cut = dk[dk.length ~/ 2];
     final rs = <double>[], gs = <double>[], bs = <double>[];
-    for (final p in path) {
-      if (d[p] < cut) continue;
-      final (r, g, b) = colourAt(p);
+    for (var k = 0; k < path.length; k++) {
+      if (dp[k] < cut) continue;
+      final (r, g, b) = colourAt(path[k]);
       rs.add(r);
       gs.add(g);
       bs.add(b);
     }
-    widths.add(2 * ws[ws.length ~/ 2] * ox);
+    widths.add(_lineWidth(ws[ws.length ~/ 2]) * ox);
     argb.add(_argb(_median(rs), _median(gs), _median(bs)));
   }
   final half = math.max(1.0, _halfWidth(dist, W, H));
   for (final (i, pts) in _splice(kept, smooth, argb, W, H, o.splice * 2 * half, half + 1.5)) {
-    final dp = _douglasPeucker(pts, 0.4);
-    out.add(PhotoStroke(Float64List.fromList([for (final (x, y) in dp) ...[x * ox, y * oy]]), widths[i], argb[i]));
+    final wide = math.max(2.0, widths[i] / ox), f = _pressure(pts, wide, inkAt), dp = _thinOut(pts, f, wide, 0.4);
+    out.add(PhotoStroke(
+        Float64List.fromList([for (final k in dp) ...[pts[k].$1 * ox, pts[k].$2 * oy]]), widths[i], argb[i],
+        widths: Float64List.fromList([for (final k in dp) f[k]])));
   }
 
   // Highlighter strokes, on the small copy: wide, along each band's middle.
@@ -301,8 +565,245 @@ PhotoInk photoToInk(Uint8List rgba, int w, int h, [PhotoInkOptions o = const Pho
       ));
     }
   }
+  // A found sheet is the picture: its edge is the frame.
+  if (!rectified) dropSheetEdges(out, work.w.toDouble(), work.h.toDouble());
+  _dropFrameEdges(out, work.w.toDouble(), work.h.toDouble());
   lap('emit');
   return PhotoInk(out, work.w.toDouble(), work.h.toDouble(), toSrc, rectified: rectified, surface: surface);
+}
+
+/// The sheet's own edge inside the picture (a desk band below a scan, a
+/// found sheet a little too large): README.md step 10.
+void dropSheetEdges(List<PhotoStroke> strokes, double w, double h) {
+  final ws = [
+    for (final s in strokes)
+      if (!s.highlighter) s.width
+  ];
+  if (ws.isEmpty) return;
+  final pen = math.max(1.0, _median(ws));
+  for (var side = 0; side < 4; side++) {
+    // u along the side, v the distance from it (0 top, 1 bottom, 2 left, 3 right).
+    final along = side < 2 ? w : h, depth = side < 2 ? h : w;
+    (double, double) uv(double x, double y) => switch (side) {
+          0 => (x, y),
+          1 => (x, h - y),
+          2 => (y, x),
+          _ => (y, w - x),
+        };
+    final edge = _sheetEdge(strokes, uv, along, depth, pen);
+    if (edge == null) continue;
+    final (a, b, c, tol) = edge;
+    bool off(double x, double y) {
+      final (u, v) = uv(x, y);
+      return v <= a + b * u + c * u * u + tol;
+    }
+
+    final cut = <PhotoStroke>[];
+    for (final s in strokes) {
+      final p = s.points;
+      var any = false;
+      for (var k = 0; k + 1 < p.length && !any; k += 2) {
+        any = off(p[k], p[k + 1]);
+      }
+      if (!any) {
+        cut.add(s);
+        continue;
+      }
+      // Keep the runs on the sheet, resampled at half a pen width.
+      var run = <(double, double)>[];
+      void flush() {
+        if (_length(run) >= 2 * pen) {
+          final dp = _douglasPeucker(run, 0.2);
+          cut.add(PhotoStroke(
+              Float64List.fromList([
+                for (final (x, y) in dp) ...[x, y]
+              ]),
+              s.width,
+              s.color,
+              highlighter: s.highlighter));
+        }
+        run = [];
+      }
+
+      for (final (x, y) in _resample(p, pen / 2)) {
+        if (off(x, y)) {
+          flush();
+        } else {
+          run.add((x, y));
+        }
+      }
+      flush();
+    }
+    strokes
+      ..clear()
+      ..addAll(cut);
+  }
+}
+
+/// A line of ink along one side ([uv] maps to along / away from it) within
+/// its outer tenth, reaching both ends: (a, b, c, tol) of v = a + bu + cu^2.
+(double, double, double, double)? _sheetEdge(
+    List<PhotoStroke> strokes, (double, double) Function(double, double) uv, double along, double depth, double pen) {
+  final band = 0.1 * depth;
+  // Per stroke its resampled points as (u, v), only strokes reaching the band.
+  final su = <Float64List>[], sv = <Float64List>[];
+  var count = 0;
+  for (final s in strokes) {
+    if (s.highlighter) continue;
+    final pts = _resample(s.points, pen / 2);
+    final u = Float64List(pts.length), v = Float64List(pts.length);
+    var inBand = false;
+    for (var i = 0; i < pts.length; i++) {
+      final (pu, pv) = uv(pts[i].$1, pts[i].$2);
+      u[i] = pu;
+      v[i] = pv;
+      inBand |= v[i] <= band;
+    }
+    if (!inBand) continue;
+    su.add(u);
+    sv.add(v);
+    count += pts.length;
+  }
+  const bins = 40;
+  if (count < bins) return null;
+  final wide = math.max(3 * pen, 0.01 * depth), tol = math.max(2 * pen, 0.005 * depth);
+  final maxSlope = math.tan(8 * math.pi / 180), parallel = math.cos(20 * math.pi / 180);
+  // Bins of the side covered by strokes running along the curve: half their
+  // steps near it and parallel to it (a written line zigzags), and the span.
+  (int, int, int) cover(double a, double b, double c, double t) {
+    final hit = List<bool>.filled(bins, false);
+    for (var k = 0; k < su.length; k++) {
+      final u = su[k], v = sv[k];
+      bool near(int i) => (v[i] - a - b * u[i] - c * u[i] * u[i]).abs() <= t;
+      var good = 0;
+      for (var i = 1; i < u.length; i++) {
+        if (!near(i) || !near(i - 1)) continue;
+        final du = u[i] - u[i - 1], dv = v[i] - v[i - 1], len = math.sqrt(du * du + dv * dv);
+        final tu = 1.0, tv = b + 2 * c * u[i], tl = math.sqrt(1 + tv * tv);
+        if (len > 0 && (du * tu + dv * tv).abs() / (len * tl) >= parallel) good++;
+      }
+      if (u.length > 1 ? 2 * good < u.length - 1 : !near(0)) continue;
+      for (var i = 0; i < u.length; i++) {
+        if (near(i) && u[i] >= 0 && u[i] <= along) hit[math.min(bins - 1, (u[i] / along * bins).floor())] = true;
+      }
+    }
+    final first = hit.indexOf(true), last = hit.lastIndexOf(true);
+    return (hit.where((e) => e).length, first, last);
+  }
+
+  // Line hypotheses through pairs of points far apart along the side.
+  var best = (0, 0.0, 0.0);
+  var seed = 12345;
+  int next(int n) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
+  final us = [for (final u in su) ...u], vs = [for (final v in sv) ...v];
+  for (var t = 0; t < 400; t++) {
+    final i = next(us.length), j = next(us.length);
+    final du = us[j] - us[i];
+    if (du.abs() < 0.3 * along || vs[i] > band || vs[j] > band) continue;
+    final b = (vs[j] - vs[i]) / du;
+    if (b.abs() > maxSlope) continue;
+    final a = vs[i] - b * us[i];
+    final (n, _, _) = cover(a, b, 0, wide);
+    if (n > best.$1) best = (n, a, b);
+  }
+  if (best.$1 < 0.5 * bins) return null;
+  // Refit a gentle curve (a curled edge) to the points near the line.
+  final (_, a0, b0) = best;
+  final fit = _fitQuadratic([
+    for (var i = 0; i < us.length; i++)
+      if ((vs[i] - a0 - b0 * us[i]).abs() <= wide && us[i] >= 0 && us[i] <= along) (us[i], vs[i])
+  ]);
+  if (fit == null) return null;
+  final (a, b, c) = fit;
+  final (n, first, last) = cover(a, b, c, tol);
+  if (n < 0.5 * bins || first > 1 || last < bins - 2) return null;
+  for (var k = 0; k <= 10; k++) {
+    final u = along * k / 10, v = a + b * u + c * u * u;
+    if (v < -tol || v > band + tol || (b + 2 * c * u).abs() > maxSlope) return null;
+  }
+  // A margin or a ruled line has writing beyond it, a desk next to nothing.
+  var onLine = 0.0, beyond = 0.0;
+  for (var k = 0; k < su.length; k++) {
+    for (var i = 0; i < su[k].length; i++) {
+      final u = su[k][i], dv = sv[k][i] - (a + b * u + c * u * u);
+      if (dv.abs() <= tol) {
+        onLine += 1;
+      } else if (dv < 0) {
+        beyond += 1;
+      }
+    }
+  }
+  return 10 * beyond <= onLine ? (a, b, c, tol) : null;
+}
+
+/// Least squares v = a + bu + cu^2 (u scaled for conditioning).
+(double, double, double)? _fitQuadratic(List<(double, double)> p) {
+  if (p.length < 3) return null;
+  var su = 0.0;
+  for (final (u, _) in p) {
+    su = math.max(su, u.abs());
+  }
+  if (su == 0) return null;
+  final m = List.generate(3, (_) => List<double>.filled(4, 0));
+  for (final (u0, v) in p) {
+    final u = u0 / su, r = [1.0, u, u * u];
+    for (var i = 0; i < 3; i++) {
+      for (var j = 0; j < 3; j++) {
+        m[i][j] += r[i] * r[j];
+      }
+      m[i][3] += r[i] * v;
+    }
+  }
+  for (var i = 0; i < 3; i++) {
+    var piv = i;
+    for (var k = i + 1; k < 3; k++) {
+      if (m[k][i].abs() > m[piv][i].abs()) piv = k;
+    }
+    final t = m[i];
+    m[i] = m[piv];
+    m[piv] = t;
+    if (m[i][i].abs() < 1e-9) return null;
+    for (var k = 0; k < 3; k++) {
+      if (k == i) continue;
+      final f = m[k][i] / m[i][i];
+      for (var j = i; j < 4; j++) {
+        m[k][j] -= f * m[i][j];
+      }
+    }
+  }
+  return (m[0][3] / m[0][0], m[1][3] / m[1][1] / su, m[2][3] / m[2][2] / (su * su));
+}
+
+/// A flat [x0, y0, ...] polyline as points at most [step] apart.
+List<(double, double)> _resample(Float64List p, double step) {
+  final out = <(double, double)>[];
+  for (var k = 0; k + 1 < p.length; k += 2) {
+    if (k == 0) {
+      out.add((p[0], p[1]));
+      continue;
+    }
+    final x0 = p[k - 2], y0 = p[k - 1], dx = p[k] - x0, dy = p[k + 1] - y0;
+    final n = math.max(1, (math.sqrt(dx * dx + dy * dy) / step).ceil());
+    for (var i = 1; i <= n; i++) {
+      out.add((x0 + dx * i / n, y0 + dy * i / n));
+    }
+  }
+  return out;
+}
+
+/// Highlighter along the picture's border: the sheet's tinted curl or
+/// shadow (a highlighter marks writing, never the page's outer 4%).
+void _dropFrameEdges(List<PhotoStroke> strokes, double w, double h) {
+  final mx = 0.04 * w, my = 0.04 * h;
+  strokes.removeWhere((s) {
+    if (!s.highlighter) return false;
+    final p = s.points;
+    var near = 0;
+    for (var k = 0; k + 1 < p.length; k += 2) {
+      if (p[k] < mx || p[k] > w - mx || p[k + 1] < my || p[k + 1] > h - my) near++;
+    }
+    return near >= 0.3 * (p.length ~/ 2);
+  });
 }
 
 int _argb(double r, double g, double b) {
@@ -328,6 +829,12 @@ class _Rgb {
     final n = w * h;
     final r = Float32List(n), g = Float32List(n), b = Float32List(n);
     for (var i = 0; i < n; i++) {
+      if (rgba[4 * i + 3] == 255) {
+        r[i] = rgba[4 * i].toDouble();
+        g[i] = rgba[4 * i + 1].toDouble();
+        b[i] = rgba[4 * i + 2].toDouble();
+        continue;
+      }
       final a = rgba[4 * i + 3] / 255;
       r[i] = rgba[4 * i] * a + 255 * (1 - a);
       g[i] = rgba[4 * i + 1] * a + 255 * (1 - a);
@@ -354,31 +861,67 @@ class _Rgb {
 Float32List _resizePlane(Float32List src, int w, int h, int nw, int nh, {bool cubic = false}) {
   if (nw == w && nh == h) return src;
   final tmp = Float32List(nw * h);
-  final cols = _resampleWeights(w, nw, cubic);
-  for (var y = 0; y < h; y++) {
-    final row = y * w, orow = y * nw;
-    for (var x = 0; x < nw; x++) {
-      final (idx, wt) = cols[x];
-      var sum = 0.0;
-      for (var j = 0; j < idx.length; j++) {
-        sum += src[row + idx[j]] * wt[j];
+  final (nx, ix, wx) = _taps(_resampleWeights(w, nw, cubic));
+  for (var y = 0, o = 0; y < h; y++) {
+    final row = y * w;
+    if (nx == 4) {
+      for (var t = 0; t < ix.length; t += 4) {
+        tmp[o++] = src[row + ix[t]] * wx[t] + src[row + ix[t + 1]] * wx[t + 1] + src[row + ix[t + 2]] * wx[t + 2] +
+            src[row + ix[t + 3]] * wx[t + 3];
       }
-      tmp[orow + x] = sum;
+    } else if (nx == 2) {
+      for (var t = 0; t < ix.length; t += 2) {
+        tmp[o++] = src[row + ix[t]] * wx[t] + src[row + ix[t + 1]] * wx[t + 1];
+      }
+    } else {
+      for (var t = 0; t < ix.length;) {
+        var sum = 0.0;
+        for (final e = t + nx; t < e; t++) {
+          sum += src[row + ix[t]] * wx[t];
+        }
+        tmp[o++] = sum;
+      }
     }
   }
   final out = Float32List(nw * nh);
-  final rows = _resampleWeights(h, nh, cubic);
-  for (var y = 0; y < nh; y++) {
-    final (idx, wt) = rows[y];
-    final orow = y * nw;
-    for (var j = 0; j < idx.length; j++) {
-      final srow = idx[j] * nw, f = wt[j];
+  final (ny, iy, wy) = _taps(_resampleWeights(h, nh, cubic));
+  for (var y = 0, o = 0; y < nh; y++, o += nw) {
+    final t = y * ny;
+    if (ny == 4) {
+      final a = iy[t] * nw, b = iy[t + 1] * nw, c = iy[t + 2] * nw, d = iy[t + 3] * nw;
+      final fa = wy[t], fb = wy[t + 1], fc = wy[t + 2], fd = wy[t + 3];
       for (var x = 0; x < nw; x++) {
-        out[orow + x] += tmp[srow + x] * f;
+        out[o + x] = tmp[a + x] * fa + tmp[b + x] * fb + tmp[c + x] * fc + tmp[d + x] * fd;
+      }
+      continue;
+    }
+    for (var j = t; j < t + ny; j++) {
+      final srow = iy[j] * nw, f = wy[j];
+      if (f == 0) continue;
+      for (var x = 0; x < nw; x++) {
+        out[o + x] += tmp[srow + x] * f;
       }
     }
   }
   return out;
+}
+
+/// [_resampleWeights] in two flat lists, every output with the same number
+/// of taps (the missing ones weigh 0).
+(int, Int32List, Float64List) _taps(List<(Int32List, Float64List)> w) {
+  var n = 0;
+  for (final (i, _) in w) {
+    n = math.max(n, i.length);
+  }
+  final idx = Int32List(n * w.length), wt = Float64List(n * w.length);
+  for (var k = 0; k < w.length; k++) {
+    final (i, f) = w[k];
+    for (var j = 0; j < n; j++) {
+      idx[k * n + j] = i[math.min(j, i.length - 1)];
+      if (j < i.length) wt[k * n + j] = f[j];
+    }
+  }
+  return (n, idx, wt);
 }
 
 /// Per output index along one axis: source indices and weights. Area
@@ -639,43 +1182,96 @@ Float32List _boxBlur(Float32List src, int w, int h, int k) {
   return out;
 }
 
+/// The [value] pixels of a mask as row runs joined into components (8- or
+/// 4-connected), numbered 1..n in reading order.
+class _Runs {
+  _Runs(Uint8List m, int w, int h, {int value = 1, bool eight = true}) {
+    var cap = 1024, n = 0;
+    var a = Int32List(cap), b = Int32List(cap), up = Int32List(cap);
+    int root(int i) {
+      while (up[i] != i) {
+        i = up[i] = up[up[i]];
+      }
+      return i;
+    }
+
+    final reach = eight ? 1 : 0;
+    var prev0 = 0, prev1 = 0;
+    for (var y = 0; y < h; y++) {
+      final row = y * w, end = row + w, first = n;
+      var q = prev0;
+      for (var i = row; i < end; i++) {
+        if (m[i] != value) continue;
+        final s = i;
+        while (i < end && m[i] == value) {
+          i++;
+        }
+        if (n == cap) {
+          cap *= 2;
+          a = Int32List(cap)..setAll(0, a);
+          b = Int32List(cap)..setAll(0, b);
+          up = Int32List(cap)..setAll(0, up);
+        }
+        a[n] = s;
+        b[n] = i;
+        up[n] = n;
+        // Runs of the row above touching this one ([s], [i]).
+        while (q < prev1 && b[q] + w + reach <= s) {
+          q++;
+        }
+        for (var k = q; k < prev1 && a[k] + w < i + reach; k++) {
+          final r0 = root(k), r1 = root(n);
+          if (r0 < r1) {
+            up[r1] = r0;
+          } else {
+            up[r0] = r1;
+          }
+        }
+        n++;
+      }
+      prev0 = first;
+      prev1 = n;
+    }
+    start = a;
+    stop = b;
+    length = n;
+    id = Int32List(n);
+    final areas = <int>[0];
+    for (var i = 0; i < n; i++) {
+      final r = root(i);
+      if (r == i) {
+        id[i] = areas.length;
+        areas.add(0);
+      } else {
+        id[i] = id[r];
+      }
+      areas[id[i]] += b[i] - a[i];
+    }
+    area = Int32List.fromList(areas);
+  }
+
+  /// Per run: first pixel, one past the last, component.
+  late final Int32List start, stop, id;
+  late final int length;
+
+  /// Pixels per component ([0] unused).
+  late final Int32List area;
+}
+
 /// Components of [m] (8- or 4-connected): labels (0 = none, 1..n) and per
 /// component [area, x0, y0, x1, y1].
 (Int32List, List<Int32List>) _label(Uint8List m, int w, int h, {bool eight = true}) {
+  final r = _Runs(m, w, h, eight: eight);
   final lab = Int32List(m.length);
-  final stats = <Int32List>[Int32List(5)];
-  final stack = Int32List(m.length);
-  for (var s = 0; s < m.length; s++) {
-    if (m[s] == 0 || lab[s] != 0) continue;
-    final id = stats.length;
-    final st = Int32List.fromList([0, w, h, -1, -1]);
-    var top = 0;
-    stack[top++] = s;
-    lab[s] = id;
-    while (top > 0) {
-      final p = stack[--top];
-      final x = p % w, y = p ~/ w;
-      st[0]++;
-      if (x < st[1]) st[1] = x;
-      if (y < st[2]) st[2] = y;
-      if (x > st[3]) st[3] = x;
-      if (y > st[4]) st[4] = y;
-      for (var dy = -1; dy <= 1; dy++) {
-        final yy = y + dy;
-        if (yy < 0 || yy >= h) continue;
-        for (var dx = -1; dx <= 1; dx++) {
-          if (dx == 0 && dy == 0 || (!eight && dx != 0 && dy != 0)) continue;
-          final xx = x + dx;
-          if (xx < 0 || xx >= w) continue;
-          final q = yy * w + xx;
-          if (m[q] == 1 && lab[q] == 0) {
-            lab[q] = id;
-            stack[top++] = q;
-          }
-        }
-      }
-    }
-    stats.add(st);
+  final stats = [for (var c = 0; c < r.area.length; c++) Int32List.fromList([r.area[c], w, h, -1, -1])];
+  for (var i = 0; i < r.length; i++) {
+    final a = r.start[i], b = r.stop[i], y = a ~/ w, x0 = a - y * w, x1 = b - 1 - y * w;
+    lab.fillRange(a, b, r.id[i]);
+    final st = stats[r.id[i]];
+    if (x0 < st[1]) st[1] = x0;
+    if (y < st[2]) st[2] = y;
+    if (x1 > st[3]) st[3] = x1;
+    if (y > st[4]) st[4] = y;
   }
   return (lab, stats);
 }
@@ -714,20 +1310,16 @@ Uint8List _majority(Uint8List m, int w, int h) {
 
 /// Pinholes in thick ink (they would thin to small rings).
 void _fillHoles(Uint8List m, int w, int h, int maxArea) {
-  final inv = Uint8List(m.length);
-  for (var i = 0; i < m.length; i++) {
-    inv[i] = 1 - m[i];
-  }
-  final (lab, stats) = _label(inv, w, h, eight: false);
-  for (var i = 0; i < m.length; i++) {
-    if (lab[i] != 0 && stats[lab[i]][0] <= maxArea) m[i] = 1;
+  final r = _Runs(m, w, h, value: 0, eight: false);
+  for (var i = 0; i < r.length; i++) {
+    if (r.area[r.id[i]] <= maxArea) m.fillRange(r.start[i], r.stop[i], 1);
   }
 }
 
 void _dropSmall(Uint8List m, int w, int h, int minArea) {
-  final (lab, stats) = _label(m, w, h);
-  for (var i = 0; i < m.length; i++) {
-    if (lab[i] != 0 && stats[lab[i]][0] < minArea) m[i] = 0;
+  final r = _Runs(m, w, h);
+  for (var i = 0; i < r.length; i++) {
+    if (r.area[r.id[i]] < minArea) m.fillRange(r.start[i], r.stop[i], 0);
   }
 }
 
@@ -764,6 +1356,25 @@ void _dropTouching(Uint8List m, Uint8List sk, Float32List dist, int w, int h, do
   }
 }
 
+/// Width of a line whose middle pixel is [half] from the paper ([_chamfer]
+/// counts whole pixels: 1, 3, 5 px lines give 1, 2, 3 steps).
+double _lineWidth(double half) => math.max(1.0, 2 * half / 0.955 - 1);
+
+/// Mean line width of a mask, from its area and outline; 0 when nearly empty.
+double _meanWidth(Uint8List m, int w, int h) {
+  var area = 0, edge = 0;
+  for (var y = 1; y < h - 1; y++) {
+    for (var x = 1; x < w - 1; x++) {
+      final i = y * w + x;
+      if (m[i] == 0) continue;
+      area++;
+      edge += 4 - m[i - 1] - m[i + 1] - m[i - w] - m[i + w];
+    }
+  }
+  // Pixel edges along a line of any direction: 4/pi of its length.
+  return area < 200 ? 0 : 2 * area / (edge * math.pi / 4);
+}
+
 /// Half the pen's width: median distance to paper along the ink's ridges.
 double _halfWidth(Float32List dist, int w, int h) {
   final v = <double>[];
@@ -781,13 +1392,17 @@ double _halfWidth(Float32List dist, int w, int h) {
 
 /// Ink far wider than the pen is a loop the photo filled (o, a, e, d): a
 /// hole is cut where it is deepest, so it thins to a ring, not a stub.
-void _carveLoops(Uint8List ink, Float32List dist, int w, int h, double f) {
+void _carveLoops(Uint8List ink, Float32List dist, Float32List d, int w, int h, double f) {
   final half = _halfWidth(dist, w, h);
   if (half == 0) return;
   // Dots (i, full stops) stay solid: only ink spanning 3 pen widths.
   final (il, ist) = _label(ink, w, h);
+  // A closed-up loop is lighter in its middle than the line around it; a
+  // crossing or a thick pen is not, and stays solid.
+  final k = (4 * half).round() | 1;
+  final peak = _maxFilterF(d, w, h, k, k);
   for (var i = 0; i < ink.length; i++) {
-    if (dist[i] <= f * half) continue;
+    if (dist[i] <= f * half || d[i] > 0.85 * peak[i]) continue;
     final st = ist[il[i]];
     if (math.max(st[3] - st[1], st[4] - st[2]) + 1 >= 6 * half) ink[i] = 0;
   }
@@ -805,26 +1420,38 @@ void _clearFrame(Uint8List sk, int w, int h, int m) {
 
 /// Distance to the nearest paper pixel, 3x3 chamfer (0.955, 1.3693).
 Float32List _chamfer(Uint8List m, int w, int h) {
-  const a = 0.955, b = 1.3693, big = 1e9;
+  const a = 0.955, b = 1.3693;
   final d = Float32List(m.length);
-  for (var i = 0; i < m.length; i++) {
-    d[i] = m[i] == 1 ? big : 0;
-  }
-  double at(int x, int y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : d[y * w + x];
-  for (var y = 0; y < h; y++) {
-    for (var x = 0; x < w; x++) {
-      final i = y * w + x;
-      if (d[i] == 0) continue;
-      d[i] = math.min(d[i],
-          math.min(math.min(at(x - 1, y) + a, at(x, y - 1) + a), math.min(at(x - 1, y - 1) + b, at(x + 1, y - 1) + b)));
+  // Off the picture is paper.
+  for (var y = 0, i = 0; y < h; y++) {
+    for (var x = 0; x < w; x++, i++) {
+      if (m[i] == 0) continue;
+      if (x == 0 || y == 0 || x == w - 1) {
+        d[i] = a;
+        continue;
+      }
+      var v = d[i - 1] + a;
+      final n = d[i - w] + a, nw = d[i - w - 1] + b, ne = d[i - w + 1] + b;
+      if (n < v) v = n;
+      if (nw < v) v = nw;
+      if (ne < v) v = ne;
+      d[i] = v;
     }
   }
-  for (var y = h - 1; y >= 0; y--) {
-    for (var x = w - 1; x >= 0; x--) {
-      final i = y * w + x;
-      if (d[i] == 0) continue;
-      d[i] = math.min(d[i],
-          math.min(math.min(at(x + 1, y) + a, at(x, y + 1) + a), math.min(at(x + 1, y + 1) + b, at(x - 1, y + 1) + b)));
+  for (var y = h - 1, i = m.length - 1; y >= 0; y--) {
+    for (var x = w - 1; x >= 0; x--, i--) {
+      if (m[i] == 0) continue;
+      if (x == 0 || y == h - 1 || x == w - 1) {
+        d[i] = a;
+        continue;
+      }
+      var v = d[i];
+      final e = d[i + 1] + a, s = d[i + w] + a, se = d[i + w + 1] + b, sw = d[i + w - 1] + b;
+      if (e < v) v = e;
+      if (s < v) v = s;
+      if (se < v) v = se;
+      if (sw < v) v = sw;
+      d[i] = v;
     }
   }
   return d;
@@ -835,40 +1462,86 @@ const _nb = [(-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1
 
 int _px(Uint8List img, int w, int h, int x, int y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : img[y * w + x];
 
+/// Bit k = neighbour [_nb][k] of pixel [i] set.
+int _ring(Uint8List img, int w, int h, int i) {
+  final y = i ~/ w, x = i - y * w;
+  if (x > 0 && y > 0 && x < w - 1 && y < h - 1) {
+    return img[i - w] | img[i - w + 1] << 1 | img[i + 1] << 2 | img[i + w + 1] << 3 |
+        img[i + w] << 4 | img[i + w - 1] << 5 | img[i - 1] << 6 | img[i - w - 1] << 7;
+  }
+  var r = 0;
+  for (var k = 0; k < 8; k++) {
+    r |= _px(img, w, h, x + _nb[k].$2, y + _nb[k].$1) << k;
+  }
+  return r;
+}
+
+/// Per ring: bit s set when Zhang-Suen's half step s removes the pixel.
+final Uint8List _thinTable = () {
+  final t = Uint8List(256);
+  for (var r = 0; r < 256; r++) {
+    final p = [for (var k = 0; k < 8; k++) r >> k & 1];
+    final b = p.reduce((a, b) => a + b);
+    var a = 0;
+    for (var k = 0; k < 8; k++) {
+      if (p[k] == 0 && p[(k + 1) % 8] == 1) a++;
+    }
+    if (b < 2 || b > 6 || a != 1) continue;
+    if (p[0] * p[2] * p[4] == 0 && p[2] * p[4] * p[6] == 0) t[r] |= 1;
+    if (p[0] * p[2] * p[6] == 0 && p[0] * p[4] * p[6] == 0) t[r] |= 2;
+  }
+  return t;
+}();
+
+/// Per ring: 1 when the pixel is a staircase corner.
+final Uint8List _stairTable = () {
+  final t = Uint8List(256);
+  for (var r = 0; r < 256; r++) {
+    final p = [for (var k = 0; k < 8; k++) r >> k & 1];
+    final sum = p.reduce((a, b) => a + b);
+    if (sum >= 2 && sum <= 4 && _groups(p) == 1) t[r] = 1;
+  }
+  return t;
+}();
+
+/// The set pixels of [m].
+Int32List _set(Uint8List m) {
+  var n = 0;
+  for (var i = 0; i < m.length; i++) {
+    n += m[i];
+  }
+  final out = Int32List(n);
+  n = 0;
+  for (var i = 0; i < m.length; i++) {
+    if (m[i] == 1) out[n++] = i;
+  }
+  return out;
+}
+
 /// Zhang-Suen thinning to a one-pixel skeleton.
 Uint8List _thin(Uint8List ink, int w, int h) {
-  final img = Uint8List.fromList(ink);
-  var live = Int32List.fromList([for (var i = 0; i < img.length; i++) if (img[i] == 1) i]);
-  final p = List<int>.filled(8, 0);
+  final img = Uint8List.fromList(ink), table = _thinTable;
+  final live = _set(img), kill = Int32List(live.length);
+  var n = live.length;
   var changed = true;
   while (changed) {
     changed = false;
-    for (final step in [0, 1]) {
-      final kill = <int>[];
-      for (final i in live) {
-        if (img[i] == 0) continue;
-        final x = i % w, y = i ~/ w;
-        var b = 0;
-        for (var k = 0; k < 8; k++) {
-          p[k] = _px(img, w, h, x + _nb[k].$2, y + _nb[k].$1);
-          b += p[k];
-        }
-        if (b < 2 || b > 6) continue;
-        var a = 0;
-        for (var k = 0; k < 8; k++) {
-          if (p[k] == 0 && p[(k + 1) % 8] == 1) a++;
-        }
-        if (a != 1) continue;
-        final c1 = step == 0 ? p[0] * p[2] * p[4] : p[0] * p[2] * p[6];
-        final c2 = step == 0 ? p[2] * p[4] * p[6] : p[0] * p[4] * p[6];
-        if (c1 == 0 && c2 == 0) kill.add(i);
+    for (var step = 1; step <= 2; step++) {
+      var k = 0;
+      for (var j = 0; j < n; j++) {
+        final i = live[j];
+        if (img[i] == 1 && table[_ring(img, w, h, i)] & step != 0) kill[k++] = i;
       }
-      for (final i in kill) {
-        img[i] = 0;
+      for (var j = 0; j < k; j++) {
+        img[kill[j]] = 0;
       }
-      if (kill.isNotEmpty) changed = true;
+      if (k > 0) changed = true;
     }
-    live = Int32List.fromList([for (final i in live) if (img[i] == 1) i]);
+    var m = 0;
+    for (var j = 0; j < n; j++) {
+      if (img[live[j]] == 1) live[m++] = live[j];
+    }
+    n = m;
   }
   return img;
 }
@@ -897,19 +1570,12 @@ int _groups(List<int> ring) {
 
 /// Staircase corners dropped, so plain runs have exactly two neighbours.
 void _unstair(Uint8List sk, int w, int h) {
-  final ring = List<int>.filled(8, 0);
+  final live = _set(sk), table = _stairTable;
   var changed = true;
   while (changed) {
     changed = false;
-    for (var i = 0; i < sk.length; i++) {
-      if (sk[i] == 0) continue;
-      final x = i % w, y = i ~/ w;
-      var sum = 0;
-      for (var k = 0; k < 8; k++) {
-        ring[k] = _px(sk, w, h, x + _nb[k].$2, y + _nb[k].$1);
-        sum += ring[k];
-      }
-      if (sum >= 2 && sum <= 4 && _groups(ring) == 1) {
+    for (final i in live) {
+      if (sk[i] == 1 && table[_ring(sk, w, h, i)] == 1) {
         sk[i] = 0;
         changed = true;
       }
@@ -1081,7 +1747,12 @@ List<(double, double)>? _findPage(_Rgb im, {int side = 512, double minArea = 0.2
     if (best == 0 || stats[c][0] > stats[best][0]) best = c;
   }
   if (best == 0 || stats[best][0] < minArea * n) return null;
-  // The region's outline: each row's and each column's two ends.
+  final fit = _regionQuad(lab, best, w, h);
+  return fit == null ? null : [for (final (x, y) in fit) (x / s, y / s)];
+}
+
+/// Outline points of region [best]: each row's and each column's two ends.
+List<(double, double)> _outline(Int32List lab, int best, int w, int h) {
   final pts = <(double, double)>[];
   for (var y = 0; y < h; y++) {
     var x0 = -1, x1 = -1;
@@ -1103,14 +1774,21 @@ List<(double, double)>? _findPage(_Rgb im, {int side = 512, double minArea = 0.2
     }
     if (y0 >= 0) pts.addAll([(x.toDouble(), y0.toDouble()), (x.toDouble(), y1.toDouble())]);
   }
+  return pts;
+}
+
+/// The four-sided sheet around region [best]; null when it fills the frame
+/// or is not four-sided.
+List<(double, double)>? _regionQuad(Int32List lab, int best, int w, int h) {
+  final u = math.max(w, h) / 512;
+  final pts = _outline(lab, best, w, h);
   final hull = _convexHull(pts);
   if (_area(hull) > 0.97 * (w - 1) * (h - 1)) return null;
   final q = fitQuad(hull, w, h);
   if (q == null) return null;
   // A refit corner may move up to 3% of the frame: the simplified hull
   // can cut a corner by more than the old 10 px at 512.
-  final fit = _refineQuad(q, pts, u, math.max(10 * u, 0.03 * math.max(w, h))) ?? q;
-  return [for (final (x, y) in fit) (x / s, y / s)];
+  return _refineQuad(q, pts, u, math.max(10 * u, 0.03 * math.max(w, h))) ?? q;
 }
 
 Float32List _gauss5(Float32List a, int w, int h) {

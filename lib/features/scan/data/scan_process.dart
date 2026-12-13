@@ -27,10 +27,11 @@ class ScanStill {
 
 enum ScanLook { scan, original }
 
-ScanStill analyseStill((Uint8List, int, int) p) {
+/// RGBA, width, height, the sheet net's find (null: brightness alone).
+ScanStill analyseStill((Uint8List, int, int, SheetRegion?) p) {
   final (rgba, w, h) = shrinkRgba(p.$1, p.$2, p.$3, kStillSide);
   final surface = photoSurface(rgba, w, h);
-  return ScanStill(rgba, w, h, surface, findSheet(rgba, w, h, surface: surface));
+  return ScanStill(rgba, w, h, surface, findSheet(rgba, w, h, surface: surface, sheet: p.$4));
 }
 
 /// What the review shows and stores: [quad] straightened, in [look], turned

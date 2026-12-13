@@ -2947,8 +2947,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     notifier.replaceStrokesWithDrawing(fileName, {elementId}, circuit.strokes, image: circuit.rest);
   }
 
-  /// Traces the handwriting in image [elementId] into strokes in its place,
-  /// one undo step. A picture with none is left as it is, with a toast.
+  /// Traces the handwriting in image [elementId] into strokes in its place
+  /// (printed text kept as clean pictures), one undo step. A picture with
+  /// neither is left as it is, with a toast.
   Future<void> _convertImageToInk(String elementId) async {
     final l10n = AppLocalizations.of(context);
     final s = ref.read(canvasProvider);
@@ -2962,17 +2963,18 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     _busy(l10n.csPhotoInkBusy);
     // On the web the trace runs on this thread: the toast paints first.
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    final (strokes, why) = await photoInkStrokes(bytes, image.data);
+    final (result, why) = await photoInkStrokes(bytes, image.data);
     CrashLogger.append('[photo-ink] image $elementId: $why');
     if (!mounted) return;
-    if (strokes == null) {
+    if (result == null) {
       _note(l10n.csPhotoInkFailed);
       return;
     }
     _endBusy();
     final notifier = ref.read(canvasProvider.notifier);
     notifier.deselectElement();
-    notifier.replaceStrokesWithDrawing(fileName, {elementId}, strokes);
+    // Printed text comes back as clean pictures under the traced handwriting.
+    notifier.replaceStrokesWithDrawing(fileName, {elementId}, result.strokes, pictures: result.pictures);
   }
 
   /// Scans notes (live camera, or a picked picture where there is none),

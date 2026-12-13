@@ -1,5 +1,8 @@
 // Looks at live frames off the UI thread where the platform allows it.
 
+import 'dart:typed_data';
+
+import 'package:abelnotes/features/canvas/data/photo_ink/ink_net.dart';
 import 'package:abelnotes/features/canvas/data/photo_ink/photo_ink.dart';
 
 import 'scan_frame.dart';
@@ -15,7 +18,8 @@ class FrameLook {
 /// Finds the sheet in camera frames. A frame offered while the previous one
 /// is still being looked at is dropped: the camera never waits.
 abstract class ScanWorker {
-  factory ScanWorker() = impl.PlatformScanWorker;
+  /// [sheetModel]: the sheet net's weights, once loaded.
+  factory ScanWorker(Future<Uint8List?> sheetModel) = impl.PlatformScanWorker;
 
   /// The look at [frame], or null when busy (frame dropped).
   Future<FrameLook?> look(FramePlanes frame);
@@ -27,9 +31,9 @@ abstract class ScanWorker {
 const int kLiveSide = 256;
 
 /// The work itself, the same in the isolate and inline.
-FrameLook lookAtPlanes(FramePlanes frame, int side) {
+Future<FrameLook> lookAtPlanes(FramePlanes frame, int side, LiveSheet sheet) async {
   final watch = Stopwatch()..start();
   final (rgba, w, h) = smallRgba(frame, side);
-  final look = lookAtFrame(rgba, w, h);
+  final look = lookAtFrame(rgba, w, h, sheet: await sheet.find(rgba, w, h));
   return FrameLook(look, watch.elapsedMicroseconds / 1000);
 }

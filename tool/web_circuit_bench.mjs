@@ -1,6 +1,6 @@
 // Serves a built bench (tool/web_circuit_bench.sh, tool/web_abnn_bench.sh) on
 // 127.0.0.1, opens it in headless Chromium and prints its report; exit 1 on
-// any mismatch. Second argument: the report's tag (CIRCUIT, default, or ABNN).
+// any mismatch. Second argument: the report's tag (CIRCUIT, default, ABNN or PHOTO_INK).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -43,7 +43,7 @@ server.closeAllConnections();
 server.close();
 
 console.log(JSON.stringify(r, null, 1));
-const bad = tag === 'ABNN_BENCH '
+const bad = tag === 'PHOTO_INK_BENCH ' ? Boolean(r.error) : tag === 'ABNN_BENCH '
   ? r.error || r.mismatches.length > 0 || r.featWorstRel > 1e-5 || r.probWorstVsNative > 1e-5 || r.ocrProbWorst > 1e-5
   : r.error || !r.wasm || !r.worker || r.cases.some((c) =>
   c.sameResult === false || c.sameWorker === false || c.sameDetections === false || c.traceSame === false || c.rasterSame === false ||

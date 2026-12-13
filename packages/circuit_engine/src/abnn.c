@@ -40,7 +40,9 @@ enum {
   OP_SOFTMAX, OP_LAYERNORM, OP_REDUCEMEAN, OP_GEMM, OP_MATMUL, OP_TRANSPOSE,
   OP_RESHAPE, OP_SLICE, OP_SQUEEZE, OP_UNSQUEEZE, OP_CONCAT, OP_GATHER,
   OP_SHAPE, OP_MAXPOOL, OP_AVGPOOL, OP_IDENTITY, OP_POW, OP_SQRT, OP_HARDSIGMOID,
-  OP_COUNT
+  OP_UPSAMPLE,  // nearest, integer factors in strides (ink segmentation net)
+  OP_COUNT,
+  OP_MOVE  // load-time only: a Relu folded into its producer, passes the tensor on
 };
 
 enum {
@@ -247,6 +249,7 @@ typedef struct {
   int op, n_in, n_out;
   int in[8], out[4];
   attr a[A_COUNT];
+  int relu;  // a following Relu folded in at load (Conv, Add)
 } node;
 
 typedef struct {
@@ -349,6 +352,39 @@ static int rd_narrow(rd* r, tens* t, int dt) {
 
 AB_EXPORT void abnn_free(model* m);
 
+// A Relu whose input is used by nothing else is done by the Conv or Add that
+// makes it (same values, one pass less); the Relu node then only hands it on.
+static int fuse_relu(model* m) {
+  int* uses = calloc((size_t)m->n_values, sizeof(int));
+  int* prod = malloc((size_t)m->n_values * sizeof(int));
+  if (!uses || !prod) {
+    free(uses);
+    free(prod);
+    return 0;
+  }
+  for (int i = 0; i < m->n_values; i++) prod[i] = -1;
+  uses[m->output]++;
+  for (int k = 0; k < m->n_nodes; k++) {
+    const node* n = &m->nodes[k];
+    for (int i = 0; i < n->n_in; i++)
+      if (n->in[i] >= 0) uses[n->in[i]]++;
+    for (int i = 0; i < n->n_out; i++) prod[n->out[i]] = k;
+  }
+  for (int k = 0; k < m->n_nodes; k++) {
+    node* r = &m->nodes[k];
+    if (r->op != OP_RELU || r->n_in != 1 || r->n_out != 1) continue;
+    const int id = r->in[0];
+    if (id < 0 || uses[id] != 1 || m->inits[id].dtype >= 0 || prod[id] < 0) continue;
+    node* a = &m->nodes[prod[id]];
+    if ((a->op != OP_CONV && a->op != OP_ADD) || a->n_out != 1 || a->relu) continue;
+    a->relu = 1;
+    r->op = OP_MOVE;
+  }
+  free(uses);
+  free(prod);
+  return 1;
+}
+
 AB_EXPORT model* abnn_load(const uint8_t* buf, size_t len) {
   rd r = {buf, len, 0, 0};
   char magic[4];
@@ -423,6 +459,7 @@ AB_EXPORT model* abnn_load(const uint8_t* buf, size_t len) {
   for (int i = 0; i < m->n_inputs; i++)
     if (m->inputs[i] < 0 || m->inputs[i] >= m->n_values) goto fail;
   m->last_use[m->output] = m->n_nodes;
+  if (!fuse_relu(m)) goto fail;
   {
 #if defined(AB_NO_THREADS)
     int cores = 1;
@@ -617,88 +654,256 @@ static int unop(int op, const tens* x, tens* y, const node* n, model* m) {
   return 0;
 }
 
-// Conv2d NCHW, groups, strides, dilations, pads [t, l, b, r].
+// Conv2d NCHW, groups, strides, dilations, pads [t, l, b, r]. Every output
+// adds bias, then input channel by channel, kernel row by row: the same order
+// in every path here, so blocking and threading never change a bit.
 typedef struct {
   const float *X, *Wt, *B;
   float* Y;
   int64_t N, C, H, W, M, CG, KH, KW, G, sh, sw, dh, dw, pt, pl, OH, OW;
+  int relu;
+  float* tmp;  // stride-2 rows split into even / odd columns, per thread slot
 } conv_job;
 
-// 1x1, stride 1, no pad, dense: Y[m] = sum_c W[m][c] X[c], four m at a time.
-static void conv1x1_rows(void* ctx, int lo, int hi) {
+static inline float relu_if(float v, int on) { return on ? (v > 0 ? v : 0) : v; }
+
+// GCC / Clang vector extensions (SSE, NEON, wasm SIMD128); plain loops elsewhere.
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(AB_NO_VEC)
+#define AB_VEC 1
+typedef float v4f __attribute__((vector_size(16)));
+
+typedef int32_t v4i __attribute__((vector_size(16)));
+
+// v > 0 ? v : 0 per lane (NaN and -0 give +0, as the scalar form).
+static inline v4f relu4(v4f v) {
+  const v4f z = {0, 0, 0, 0};
+  return (v4f)((v4i)v & (v4i)(v > z));
+}
+
+static inline void store8(float* y, v4f lo, v4f hi, int relu) {
+  if (relu) lo = relu4(lo), hi = relu4(hi);
+  memcpy(y, &lo, 16);
+  memcpy(y + 4, &hi, 16);
+}
+#endif
+
+// 1x1, stride 1, no pad, dense: the input of a block of pixels is first
+// packed channel after channel (planes are often a power of two apart, which
+// thrashes the cache), then 4 outputs x 8 pixels are summed in registers.
+#define PX_BLOCK 64
+static void conv1x1_px(void* ctx, int lo, int hi) {
   const conv_job* j = ctx;
-  const int64_t HW = j->H * j->W, C = j->C;
-  for (int64_t r = lo; r < hi; r += 4) {
-    int64_t nn = r / j->M, m0 = r % j->M;
-    int64_t cnt = hi - r < 4 ? hi - r : 4;
-    if (m0 + cnt > j->M) cnt = j->M - m0;
-    const float* X = j->X + nn * C * HW;
-    float* y[4];
-    const float* w[4];
-    for (int k = 0; k < cnt; k++) {
-      y[k] = j->Y + (nn * j->M + m0 + k) * HW;
-      w[k] = j->Wt + (m0 + k) * C;
-      float b = j->B ? j->B[m0 + k] : 0.0f;
-      for (int64_t i = 0; i < HW; i++) y[k][i] = b;
-    }
-    if (cnt == 4) {
-      float* y0 = y[0]; float* y1 = y[1]; float* y2 = y[2]; float* y3 = y[3];
-      for (int64_t c = 0; c < C; c++) {
-        const float* xr = X + c * HW;
-        const float a0 = w[0][c], a1 = w[1][c], a2 = w[2][c], a3 = w[3][c];
-        for (int64_t i = 0; i < HW; i++) {
-          const float v = xr[i];
-          y0[i] += a0 * v; y1[i] += a1 * v; y2[i] += a2 * v; y3[i] += a3 * v;
+  const int64_t HW = j->H * j->W, C = j->C, M = j->M;
+  const int64_t nb = (HW + PX_BLOCK - 1) / PX_BLOCK;
+  float* pk = malloc((size_t)C * PX_BLOCK * sizeof(float));
+  if (!pk) return;
+  for (int u = lo; u < hi; u++) {
+    const int64_t nn = u / nb, p0 = (u % nb) * PX_BLOCK;
+    const int64_t np = p0 + PX_BLOCK < HW ? PX_BLOCK : HW - p0;
+    const float* X = j->X + nn * C * HW + p0;
+    float* Y = j->Y + nn * M * HW + p0;
+    for (int64_t c = 0; c < C; c++) memcpy(pk + c * PX_BLOCK, X + c * HW, (size_t)np * sizeof(float));
+    int64_t m = 0;
+    for (; m + 4 <= M; m += 4) {
+      const float* w0 = j->Wt + m * C;
+      const float* w1 = w0 + C;
+      const float* w2 = w1 + C;
+      const float* w3 = w2 + C;
+      const float b0 = j->B ? j->B[m] : 0.0f, b1 = j->B ? j->B[m + 1] : 0.0f;
+      const float b2 = j->B ? j->B[m + 2] : 0.0f, b3 = j->B ? j->B[m + 3] : 0.0f;
+      int64_t p = 0;
+#ifdef AB_VEC
+      // Same sums as below, in 4-wide vector registers (2 per output row).
+      for (; p + 8 <= np; p += 8) {
+        v4f a0l = {b0, b0, b0, b0}, a0h = a0l, a1l = {b1, b1, b1, b1}, a1h = a1l;
+        v4f a2l = {b2, b2, b2, b2}, a2h = a2l, a3l = {b3, b3, b3, b3}, a3h = a3l;
+        const float* xr = pk + p;
+        for (int64_t c = 0; c < C; c++, xr += PX_BLOCK) {
+          v4f xl, xh;
+          memcpy(&xl, xr, 16);
+          memcpy(&xh, xr + 4, 16);
+          const v4f c0 = {w0[c], w0[c], w0[c], w0[c]}, c1 = {w1[c], w1[c], w1[c], w1[c]};
+          const v4f c2 = {w2[c], w2[c], w2[c], w2[c]}, c3 = {w3[c], w3[c], w3[c], w3[c]};
+          a0l += c0 * xl; a0h += c0 * xh; a1l += c1 * xl; a1h += c1 * xh;
+          a2l += c2 * xl; a2h += c2 * xh; a3l += c3 * xl; a3h += c3 * xh;
+        }
+        float* y0 = Y + m * HW + p;
+        store8(y0, a0l, a0h, j->relu);
+        store8(y0 + HW, a1l, a1h, j->relu);
+        store8(y0 + 2 * HW, a2l, a2h, j->relu);
+        store8(y0 + 3 * HW, a3l, a3h, j->relu);
+      }
+#endif
+      for (; p + 8 <= np; p += 8) {
+        float a0[8], a1[8], a2[8], a3[8];
+        for (int i = 0; i < 8; i++) a0[i] = b0, a1[i] = b1, a2[i] = b2, a3[i] = b3;
+        const float* xr = pk + p;
+        for (int64_t c = 0; c < C; c++, xr += PX_BLOCK) {
+          const float c0 = w0[c], c1 = w1[c], c2 = w2[c], c3 = w3[c];
+          for (int i = 0; i < 8; i++) {
+            const float v = xr[i];
+            a0[i] += c0 * v; a1[i] += c1 * v; a2[i] += c2 * v; a3[i] += c3 * v;
+          }
+        }
+        float* y0 = Y + m * HW + p;
+        for (int i = 0; i < 8; i++) {
+          y0[i] = relu_if(a0[i], j->relu);
+          y0[HW + i] = relu_if(a1[i], j->relu);
+          y0[2 * HW + i] = relu_if(a2[i], j->relu);
+          y0[3 * HW + i] = relu_if(a3[i], j->relu);
         }
       }
-    } else {
-      for (int k = 0; k < cnt; k++)
+      for (; p < np; p++) {
+        float a0 = b0, a1 = b1, a2 = b2, a3 = b3;
         for (int64_t c = 0; c < C; c++) {
-          const float* xr = X + c * HW;
-          const float a = w[k][c];
-          for (int64_t i = 0; i < HW; i++) y[k][i] += a * xr[i];
+          const float v = pk[c * PX_BLOCK + p];
+          a0 += w0[c] * v; a1 += w1[c] * v; a2 += w2[c] * v; a3 += w3[c] * v;
         }
+        Y[m * HW + p] = relu_if(a0, j->relu);
+        Y[(m + 1) * HW + p] = relu_if(a1, j->relu);
+        Y[(m + 2) * HW + p] = relu_if(a2, j->relu);
+        Y[(m + 3) * HW + p] = relu_if(a3, j->relu);
+      }
+    }
+    for (; m < M; m++) {
+      const float* w = j->Wt + m * C;
+      const float b = j->B ? j->B[m] : 0.0f;
+      int64_t p = 0;
+      for (; p + 8 <= np; p += 8) {
+        float a[8];
+        for (int i = 0; i < 8; i++) a[i] = b;
+        for (int64_t c = 0; c < C; c++) {
+          const float wc = w[c];
+          for (int i = 0; i < 8; i++) a[i] += wc * pk[c * PX_BLOCK + p + i];
+        }
+        for (int i = 0; i < 8; i++) Y[m * HW + p + i] = relu_if(a[i], j->relu);
+      }
+      for (; p < np; p++) {
+        float a = b;
+        for (int64_t c = 0; c < C; c++) a += w[c] * pk[c * PX_BLOCK + p];
+        Y[m * HW + p] = relu_if(a, j->relu);
+      }
     }
   }
+  free(pk);
+}
+
+// Any other conv, one output row at a time (rows of all channels shared out
+// between threads). Stride 2 reads its input row split into even and odd
+// columns, so every kernel tap is a contiguous run.
+// Valid output columns of one kernel column: 0 <= ow * sw + iw0 < W.
+static inline void tap_range(int64_t iw0, int64_t sw, int64_t W, int64_t OW, int64_t* a, int64_t* b) {
+  *a = iw0 < 0 ? (-iw0 + sw - 1) / sw : 0;
+  *b = iw0 < W ? (W - 1 - iw0) / sw + 1 : 0;
+  if (*b > OW) *b = OW;
 }
 
 static void conv_rows(void* ctx, int lo, int hi) {
   const conv_job* j = ctx;
-  const int64_t MG = j->M / j->G;
-  for (int64_t r = lo; r < hi; r++) {
-    int64_t nn = r / j->M, m = r % j->M, g = m / MG;
-    float* yo = j->Y + ((nn * j->M + m) * j->OH) * j->OW;
-    float bias = j->B ? j->B[m] : 0.0f;
-    for (int64_t i = 0; i < j->OH * j->OW; i++) yo[i] = bias;
+  const int64_t MG = j->M / j->G, OW = j->OW, W = j->W, half = W / 2 + 2;
+  float* ev = NULL;  // per kernel row: even columns, then odd
+  if (j->sw == 2) {
+    ev = malloc((size_t)half * 2 * (j->KH < 3 ? 3 : j->KH) * sizeof(float));
+    if (!ev) return;
+  }
+  const int k33 = j->KH == 3 && j->KW == 3 && (j->sw == 1 || j->sw == 2);
+  for (int r = lo; r < hi; r++) {
+    const int64_t oh = r % j->OH, nm = r / j->OH, nn = nm / j->M, m = nm % j->M, g = m / MG;
+    float* yr = j->Y + (nm * j->OH + oh) * OW;
+    const float bias = j->B ? j->B[m] : 0.0f;
+    for (int64_t i = 0; i < OW; i++) yr[i] = bias;
     for (int64_t c = 0; c < j->CG; c++) {
-      const float* xi = j->X + ((nn * j->C + g * j->CG + c) * j->H) * j->W;
+      const float* xi = j->X + ((nn * j->C + g * j->CG + c) * j->H) * W;
       const float* wk = j->Wt + ((m * j->CG + c) * j->KH) * j->KW;
-      for (int64_t kh = 0; kh < j->KH; kh++)
-        for (int64_t kw = 0; kw < j->KW; kw++) {
-          float wv = wk[kh * j->KW + kw];
-          for (int64_t oh = 0; oh < j->OH; oh++) {
-            int64_t ih = oh * j->sh - j->pt + kh * j->dh;
-            if (ih < 0 || ih >= j->H) continue;
-            const float* row = xi + ih * j->W;
-            float* yr = yo + oh * j->OW;
-            int64_t iw0 = -j->pl + kw * j->dw;
+      const float* rows[8] = {0};
+      int all = j->KH <= 8;
+      for (int64_t kh = 0; kh < j->KH && kh < 8; kh++) {
+        const int64_t ih = oh * j->sh - j->pt + kh * j->dh;
+        if (ih < 0 || ih >= j->H) all = 0;
+        else rows[kh] = xi + ih * W;
+      }
+      if (j->sw == 2)
+        for (int64_t kh = 0; kh < j->KH && kh < 8; kh++) {
+          if (!rows[kh]) continue;
+          float* e = ev + kh * 2 * half;
+          float* o = e + half;
+          for (int64_t i = 0; 2 * i < W; i++) e[i] = rows[kh][2 * i];
+          for (int64_t i = 0; 2 * i + 1 < W; i++) o[i] = rows[kh][2 * i + 1];
+        }
+      if (k33 && all) {
+        // 3x3, all rows inside: the nine taps in one pass where all columns
+        // are inside, tap by tap at the edges; same order either way.
+        const float* q[9];
+        int64_t A = 0, B = OW, ta[3], tb[3];
+        for (int kw = 0; kw < 3; kw++) {
+          const int64_t iw0 = -j->pl + kw * j->dw;
+          tap_range(iw0, j->sw, W, OW, &ta[kw], &tb[kw]);
+          if (ta[kw] > A) A = ta[kw];
+          if (tb[kw] < B) B = tb[kw];
+          for (int kh = 0; kh < 3; kh++) {
             if (j->sw == 1) {
-              int64_t a = iw0 < 0 ? -iw0 : 0, b = j->OW;
-              if (iw0 + b > j->W) b = j->W - iw0;
-              for (int64_t ow = a; ow < b; ow++) yr[ow] += wv * row[iw0 + ow];
+              q[kh * 3 + kw] = rows[kh] + iw0;
             } else {
-              for (int64_t ow = 0; ow < j->OW; ow++) {
-                int64_t iw = ow * j->sw + iw0;
-                if (iw >= 0 && iw < j->W) yr[ow] += wv * row[iw];
-              }
+              const float* e = ev + kh * 2 * half;
+              q[kh * 3 + kw] = ((iw0 & 1) ? e + half : e) + ((iw0 & 1) ? (iw0 - 1) / 2 : iw0 / 2);
             }
           }
         }
+        if (B < A) B = A;
+        const float w0 = wk[0], w1 = wk[1], w2 = wk[2], w3 = wk[3], w4 = wk[4], w5 = wk[5], w6 = wk[6], w7 = wk[7],
+                    w8 = wk[8];
+        const float *q0 = q[0], *q1 = q[1], *q2 = q[2], *q3 = q[3], *q4 = q[4], *q5 = q[5], *q6 = q[6], *q7 = q[7],
+                    *q8 = q[8];
+        for (int64_t ow = A; ow < B; ow++) {
+          float y = yr[ow];
+          y += w0 * q0[ow]; y += w1 * q1[ow]; y += w2 * q2[ow];
+          y += w3 * q3[ow]; y += w4 * q4[ow]; y += w5 * q5[ow];
+          y += w6 * q6[ow]; y += w7 * q7[ow]; y += w8 * q8[ow];
+          yr[ow] = y;
+        }
+        for (int64_t ow = 0; ow < OW; ow++) {
+          if (ow == A) ow = B;
+          if (ow >= OW) break;
+          float y = yr[ow];
+          for (int t = 0; t < 9; t++)
+            if (ow >= ta[t % 3] && ow < tb[t % 3]) y += wk[t] * q[t][ow];
+          yr[ow] = y;
+        }
+        continue;
+      }
+      for (int64_t kh = 0; kh < j->KH; kh++) {
+        const int64_t ih = oh * j->sh - j->pt + kh * j->dh;
+        if (ih < 0 || ih >= j->H) continue;
+        const float* row = xi + ih * W;
+        if (j->sw == 2 && kh >= 8) {
+          for (int64_t i = 0; 2 * i < W; i++) ev[i] = row[2 * i];
+          for (int64_t i = 0; 2 * i + 1 < W; i++) ev[half + i] = row[2 * i + 1];
+        }
+        const float* e = j->sw == 2 ? ev + (kh < 8 ? kh : 0) * 2 * half : NULL;
+        for (int64_t kw = 0; kw < j->KW; kw++) {
+          const float wv = wk[kh * j->KW + kw];
+          const int64_t iw0 = -j->pl + kw * j->dw;
+          int64_t a, b;
+          tap_range(iw0, j->sw, W, OW, &a, &b);
+          if (j->sw == 1) {
+            for (int64_t ow = a; ow < b; ow++) yr[ow] += wv * row[ow + iw0];
+          } else if (j->sw == 2) {
+            // iw = 2 ow + iw0: even columns when iw0 is even, else odd.
+            const float* s = (iw0 & 1) ? e + half : e;
+            const int64_t off = (iw0 & 1) ? (iw0 - 1) / 2 : iw0 / 2;
+            for (int64_t ow = a; ow < b; ow++) yr[ow] += wv * s[ow + off];
+          } else {
+            for (int64_t ow = a; ow < b; ow++) yr[ow] += wv * row[ow * j->sw + iw0];
+          }
+        }
+      }
     }
+    if (j->relu)
+      for (int64_t i = 0; i < OW; i++) yr[i] = yr[i] > 0 ? yr[i] : 0;
   }
+  free(ev);
 }
 
-// Conv2d NCHW, groups, strides, dilations, pads [t, l, b, r].
 static int conv(pool* pl_, const tens* x, const tens* w, const tens* b, const node* n, tens* y) {
   if (x->nd != 4 || w->nd != 4 || x->dtype || w->dtype) return -1;
   conv_job j;
@@ -707,6 +912,8 @@ static int conv(pool* pl_, const tens* x, const tens* w, const tens* b, const no
   j.G = n->a[A_GROUP].has ? n->a[A_GROUP].i : 1;
   j.sh = j.sw = j.dh = j.dw = 1;
   j.pt = j.pl = 0;
+  j.relu = n->relu;
+  j.tmp = NULL;
   int64_t pb = 0, pr = 0;
   if (n->a[A_STRIDES].has) { j.sh = n->a[A_STRIDES].v[0]; j.sw = n->a[A_STRIDES].v[1]; }
   if (n->a[A_DILATIONS].has) { j.dh = n->a[A_DILATIONS].v[0]; j.dw = n->a[A_DILATIONS].v[1]; }
@@ -714,18 +921,22 @@ static int conv(pool* pl_, const tens* x, const tens* w, const tens* b, const no
     j.pt = n->a[A_PADS].v[0]; j.pl = n->a[A_PADS].v[1];
     pb = n->a[A_PADS].v[2]; pr = n->a[A_PADS].v[3];
   }
-  if (j.C != j.CG * j.G || j.M % j.G) return -1;
+  if (j.C != j.CG * j.G || j.M % j.G || j.sh < 1 || j.sw < 1) return -1;
   j.OH = (j.H + j.pt + pb - j.dh * (j.KH - 1) - 1) / j.sh + 1;
   j.OW = (j.W + j.pl + pr - j.dw * (j.KW - 1) - 1) / j.sw + 1;
   int64_t dy[4] = {j.N, j.M, j.OH, j.OW};
   if (j.OH <= 0 || j.OW <= 0 || !alloc_t(y, 0, 4, dy)) return -1;
   j.X = x->p; j.Wt = w->p; j.B = b ? b->p : NULL; j.Y = y->p;
-  int64_t rows = j.N * j.M;
   int dense1 = j.G == 1 && j.KH == 1 && j.KW == 1 && j.sh == 1 && j.sw == 1 &&
                j.pt == 0 && j.pl == 0 && pb == 0 && pr == 0;
-  int64_t work = j.CG * j.KH * j.KW * j.OH * j.OW;
-  int chunk = dense1 ? 4 : (int)(work > 4096 ? 1 : 8);
-  pool_run(pl_, dense1 ? conv1x1_rows : conv_rows, &j, (int)rows, chunk);
+  if (dense1) {
+    const int64_t units = j.N * ((j.H * j.W + PX_BLOCK - 1) / PX_BLOCK);
+    pool_run(pl_, conv1x1_px, &j, (int)units, 16);
+  } else {
+    const int64_t rows = j.N * j.M * j.OH, row_work = j.CG * j.KH * j.KW * j.OW;
+    const int chunk = (int)(row_work >= 8192 ? 1 : 8192 / (row_work > 0 ? row_work : 1));
+    pool_run(pl_, conv_rows, &j, (int)rows, chunk);
+  }
   return 0;
 }
 
@@ -986,16 +1197,26 @@ static int transpose(const tens* x, const node* n, tens* y) {
   return 0;
 }
 
-static int copy_shape(const tens* x, int nd, const int64_t* d, tens* y) {
+// y = x with dims d; takes x's buffer instead of copying when x dies here (own).
+static int copy_shape(const tens* x, int nd, const int64_t* d, tens* y, tens* own) {
   int64_t n = 1;
   for (int i = 0; i < nd; i++) n *= d[i];
   if (n != numel(x)) return -1;
+  if (own && own == x && own->owned) {
+    int64_t dd[MAXD];
+    for (int i = 0; i < nd; i++) dd[i] = d[i];  // d may point into own
+    *y = *own;
+    memset(own, 0, sizeof(*own));
+    y->nd = nd;
+    for (int i = 0; i < nd; i++) y->d[i] = dd[i];
+    return 0;
+  }
   if (!alloc_t(y, x->dtype, nd, d)) return -1;
   memcpy(y->p, x->p, (size_t)n * (x->dtype ? 8 : 4));
   return 0;
 }
 
-static int reshape(const tens* x, const tens* s, tens* y) {
+static int reshape(const tens* x, const tens* s, tens* y, tens* own) {
   int nd = (int)numel(s);
   if (nd > MAXD) return -1;
   int64_t d[MAXD], known = 1;
@@ -1007,10 +1228,10 @@ static int reshape(const tens* x, const tens* s, tens* y) {
     else known *= d[i];
   }
   if (neg >= 0) d[neg] = known ? numel(x) / known : 0;
-  return copy_shape(x, nd, d, y);
+  return copy_shape(x, nd, d, y, own);
 }
 
-static int squeeze(int op, const tens* x, const node* n, model* m, tens* y) {
+static int squeeze(int op, const tens* x, const node* n, model* m, tens* y, tens* own) {
   int64_t axes[MAXD];
   int na;
   if (read_axes(n, m, 1, axes, &na)) return -1;
@@ -1028,7 +1249,7 @@ static int squeeze(int op, const tens* x, const node* n, model* m, tens* y) {
     int j = 0;
     for (int i = 0; i < out_nd; i++) d[nd++] = ins[i] ? 1 : x->d[j++];
   }
-  return copy_shape(x, nd, d, y);
+  return copy_shape(x, nd, d, y, own);
 }
 
 static int slice(const tens* x, const node* n, model* m, tens* y) {
@@ -1138,7 +1359,39 @@ static int gather(const tens* x, const tens* ix, const node* n, tens* y) {
   return 0;
 }
 
-static int run_node(model* m, const node* n) {
+// Nearest-neighbour upsampling of NCHW by integer factors (strides).
+static int upsample(const tens* x, const node* n, tens* y) {
+  if (x->nd != 4 || x->dtype || !n->a[A_STRIDES].has || n->a[A_STRIDES].n != 2) return -1;
+  const int64_t fh = n->a[A_STRIDES].v[0], fw = n->a[A_STRIDES].v[1];
+  if (fh < 1 || fw < 1) return -1;
+  const int64_t H = x->d[2], W = x->d[3], OW = W * fw;
+  int64_t d[4] = {x->d[0], x->d[1], H * fh, OW};
+  if (!alloc_t(y, 0, 4, d)) return -1;
+  const float* X = x->p;
+  float* Y = y->p;
+  for (int64_t r = 0; r < x->d[0] * x->d[1] * H; r++) {
+    const float* xr = X + r * W;
+    float* yr = Y + r * fh * OW;
+    if (fw == 2)
+      for (int64_t i = 0; i < W; i++) yr[2 * i] = yr[2 * i + 1] = xr[i];
+    else
+      for (int64_t i = 0; i < OW; i++) yr[i] = xr[i / fw];
+    for (int64_t k = 1; k < fh; k++) memcpy(yr + k * OW, yr, (size_t)OW * sizeof(float));
+  }
+  return 0;
+}
+
+// Input i's tensor when this node (k) is its last use and nothing else holds
+// it: an op that only relabels dims may take its buffer.
+static tens* dying(model* m, const node* n, int k, int i) {
+  const int id = n->in[i];
+  if (id < 0 || id == m->output || m->inits[id].dtype >= 0 || m->last_use[id] != k) return NULL;
+  for (int j = 0; j < n->n_in; j++)
+    if (j != i && n->in[j] == id) return NULL;
+  return m->vals[id].p ? &m->vals[id] : NULL;
+}
+
+static int run_node(model* m, const node* n, int k) {
   const tens* x = in_t(m, n->in[0]);
   tens* y = &m->vals[n->out[0]];
   free_t(y);
@@ -1147,8 +1400,15 @@ static int run_node(model* m, const node* n) {
     case OP_CONV: return conv(m->pool, x, in_t(m, n->in[1]), n->n_in > 2 ? in_t(m, n->in[2]) : NULL, n, y);
     case OP_ADD: case OP_SUB: case OP_MUL: case OP_DIV: case OP_POW: {
       const tens* b = in_t(m, n->in[1]);
-      return b ? binop(n->op, x, b, y) : -1;
+      if (!b || binop(n->op, x, b, y)) return -1;
+      if (n->relu && !y->dtype) {
+        float* v = y->p;
+        for (int64_t i = 0, len = numel(y); i < len; i++) v[i] = v[i] > 0 ? v[i] : 0;
+      }
+      return 0;
     }
+    case OP_UPSAMPLE: return upsample(x, n, y);
+    case OP_MOVE: return copy_shape(x, x->nd, x->d, y, dying(m, n, k, 0));
     case OP_ERF: case OP_RELU: case OP_SIGMOID: case OP_CLIP: case OP_SQRT: case OP_HARDSIGMOID:
       return unop(n->op, x, y, n, m);
     case OP_SOFTMAX: return softmax(x, n, y);
@@ -1160,10 +1420,10 @@ static int run_node(model* m, const node* n) {
     case OP_TRANSPOSE: return transpose(x, n, y);
     case OP_RESHAPE: {
       const tens* s = in_t(m, n->in[1]);
-      return s ? reshape(x, s, y) : -1;
+      return s ? reshape(x, s, y, dying(m, n, k, 0)) : -1;
     }
     case OP_SLICE: return slice(x, n, m, y);
-    case OP_SQUEEZE: case OP_UNSQUEEZE: return squeeze(n->op, x, n, m, y);
+    case OP_SQUEEZE: case OP_UNSQUEEZE: return squeeze(n->op, x, n, m, y, dying(m, n, k, 0));
     case OP_CONCAT: return concat(n, m, y);
     case OP_GATHER: {
       const tens* ix = in_t(m, n->in[1]);
@@ -1176,7 +1436,7 @@ static int run_node(model* m, const node* n) {
       return 0;
     }
     case OP_MAXPOOL: case OP_AVGPOOL: return pool2d(n->op, x, n, y);
-    case OP_IDENTITY: return copy_shape(x, x->nd, x->d, y);
+    case OP_IDENTITY: return copy_shape(x, x->nd, x->d, y, dying(m, n, k, 0));
   }
   return -1;
 }
@@ -1197,7 +1457,7 @@ AB_EXPORT int abnn_run_n(model* m, int n, const float* const* inputs, const int*
   }
   for (int k = 0; k < m->n_nodes; k++) {
     const node* n = &m->nodes[k];
-    if (run_node(m, n) != 0) return -(k + 2);
+    if (run_node(m, n, k) != 0) return -(k + 2);
     for (int i = 0; i < n->n_in; i++) {
       int id = n->in[i];
       if (id >= 0 && id != m->output && m->last_use[id] == k && m->inits[id].dtype < 0)
@@ -1263,4 +1523,69 @@ AB_EXPORT void abnn_raster(const float* xy, const int32_t* starts, int n_strokes
   for (int ch = 0; ch < 3; ch++)
     for (int i = 0; i < W * H; i++) out[ch * W * H + i] = 1.0f - 2.0f * cov[i];
   free(cov);
+}
+
+// ---- ink segmentation (photo to ink, lib/features/canvas/data/photo_ink) ----
+
+// Runs the ink net on an RGB picture (planes r, g, b of w x h, 0..255) in
+// tiles of 768 with 64 px overlap (each keeps its middle), edges replicated to
+// a multiple of 16. Writes the class of every pixel at twice the size, cls
+// (2w x 2h: 0 paper, 1 ink, 2 highlighter), from the net's 12 outputs
+// (class c, sub-pixel dy dx in channel 4c + 2dy + dx); a model with 4 more
+// also marks the pen lines' centres, as bit 4. Returns 0 on success.
+AB_EXPORT int abnn_inkseg(model* m, const float* r, const float* g, const float* b, int w, int h,
+                          uint8_t* cls) {
+  enum { P = 16, T = 768, OV = 64 };
+  if (!m || w < 1 || h < 1) return -1;
+  const int W2 = (w + P - 1) / P * P, H2 = (h + P - 1) / P * P;
+  const int th = H2 < T ? H2 : T, tw = W2 < T ? W2 : T;
+  float* in = malloc((size_t)3 * th * tw * sizeof(float));
+  if (!in) return -1;
+  const float* planes[3] = {r, g, b};
+  int rc = 0;
+  for (int y0 = 0; y0 < (H2 > T ? H2 - 2 * OV : 1); y0 += T - 2 * OV) {
+    for (int x0 = 0; x0 < (W2 > T ? W2 - 2 * OV : 1); x0 += T - 2 * OV) {
+      const int yc = y0 < H2 - th ? y0 : H2 - th, xc = x0 < W2 - tw ? x0 : W2 - tw;
+      for (int ch = 0; ch < 3; ch++)
+        for (int yy = 0; yy < th; yy++) {
+          const int sy = yc + yy < h ? yc + yy : h - 1;
+          const float* src = planes[ch] + (size_t)sy * w;
+          float* dst = in + ((size_t)ch * th + yy) * tw;
+          for (int xx = 0; xx < tw; xx++) {
+            const int sx = xc + xx < w ? xc + xx : w - 1;
+            dst[xx] = (src[sx] / 255.0f - 0.5f) / 0.25f;
+          }
+        }
+      const int64_t dims[4] = {1, 3, th, tw};
+      const float* out;
+      int nd;
+      int64_t od[MAXD];
+      if (abnn_run(m, in, 4, dims, &out, &nd, od) != 0 || nd != 4 || (od[1] != 12 && od[1] != 16) || od[2] != th ||
+          od[3] != tw) {
+        rc = -2;
+        goto done;
+      }
+      const int a0 = yc == 0 ? 0 : OV, a1 = yc + th >= H2 ? th : th - OV;
+      const int b0 = xc == 0 ? 0 : OV, b1 = xc + tw >= W2 ? tw : tw - OV;
+      const size_t pl = (size_t)th * tw;
+      for (int yy = a0; yy < a1; yy++)
+        for (int xx = b0; xx < b1; xx++) {
+          const size_t i = (size_t)yy * tw + xx;
+          for (int s = 0; s < 4; s++) {
+            const int Y = 2 * (yc + yy) + (s >> 1), X = 2 * (xc + xx) + (s & 1);
+            if (Y >= 2 * h || X >= 2 * w) continue;
+            const float p0 = out[s * pl + i], p1 = out[(4 + s) * pl + i], p2 = out[(8 + s) * pl + i];
+            int c = 0;
+            float best = p0;
+            if (p1 > best) c = 1, best = p1;
+            if (p2 > best) c = 2;
+            if (od[1] == 16 && out[(12 + s) * pl + i] > 0) c |= 4;  // a pen line's centre
+            cls[(size_t)Y * 2 * w + X] = (uint8_t)c;
+          }
+        }
+    }
+  }
+done:
+  free(in);
+  return rc;
 }

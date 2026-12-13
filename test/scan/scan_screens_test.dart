@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:abelnotes/features/canvas/data/photo_ink/ink_net.dart';
 import 'package:abelnotes/features/scan/data/scan_frame.dart';
 import 'package:abelnotes/features/scan/data/scan_worker.dart';
 import 'package:abelnotes/features/scan/presentation/scan_camera.dart';
@@ -59,7 +60,7 @@ class _FakeCamera implements ScanCamera {
 /// Looks on the test's own thread, never busy.
 class _InlineWorker implements ScanWorker {
   @override
-  Future<FrameLook?> look(FramePlanes frame) async => lookAtPlanes(frame, kLiveSide);
+  Future<FrameLook?> look(FramePlanes frame) async => lookAtPlanes(frame, kLiveSide, LiveSheet(null));
   @override
   void dispose() {}
 }

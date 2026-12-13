@@ -246,10 +246,16 @@ void _fillEnclosed(Uint8List m, int w, int h) {
 /// Sheet corners in an RGBA image (image pixels, clockwise from top left),
 /// found on a copy at most [side] px long; null when the sheet fills the
 /// frame or no clean four-sided shape is found. A board is found as the
-/// sheet once its polarity is read ([surface] skips that).
-List<(double, double)>? findSheet(Uint8List rgba, int w, int h, {int side = 512, PhotoSurface? surface}) {
+/// sheet once its polarity is read ([surface] skips that). On paper the
+/// net's [sheet] comes first.
+List<(double, double)>? findSheet(Uint8List rgba, int w, int h, {int side = 512, PhotoSurface? surface, SheetRegion? sheet}) {
   var small = _rgbSmall(rgba, w, h, side);
-  if ((surface ?? _surface(small)) == PhotoSurface.board) small = _boardToPaper(small);
+  if ((surface ?? _surface(small)) == PhotoSurface.board) {
+    small = _boardToPaper(small);
+  } else {
+    final q = sheet?.quad(w, h);
+    if (q != null) return q;
+  }
   final q = _findPage(small, side: side) ?? _edgeQuad(small, minArea: 0.2);
   if (q == null) return null;
   final sx = w / small.w, sy = h / small.h;
@@ -257,14 +263,16 @@ List<(double, double)>? findSheet(Uint8List rgba, int w, int h, {int side = 512,
 }
 
 /// Sheet, surface and capture hints of a small live frame (RGBA, already
-/// at working size: about 256-384 px long).
-SheetLook lookAtFrame(Uint8List rgba, int w, int h) {
+/// at working size: about 256-384 px long). On paper the net's [sheet]
+/// comes first.
+SheetLook lookAtFrame(Uint8List rgba, int w, int h, {SheetRegion? sheet}) {
   final im = _Rgb.fromRgba(rgba, w, h);
   final surface = _surface(im);
   final work = surface == PhotoSurface.board ? _boardToPaper(im) : im;
   // Live, a tenth of the view is enough: the outline shows the sheet is
   // seen while the user comes closer (stills keep a fifth).
-  var quad = _findPage(work, side: math.max(w, h), minArea: 0.1) ?? _edgeQuad(work);
+  var quad = (surface == PhotoSurface.board ? null : sheet?.quad(w, h)) ??
+      _findPage(work, side: math.max(w, h), minArea: 0.1) ?? _edgeQuad(work);
   // A board filling the view: the whole frame, so the outline still shows it is seen.
   if (quad == null && surface == PhotoSurface.board) {
     final mx = 0.02 * w, my = 0.02 * h;

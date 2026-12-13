@@ -9,24 +9,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
 import 'support/editor_harness.dart';
+import 'support/soft_pen.dart';
 
-/// A white picture with a few handwriting-like loops and bars in blue.
+/// A white picture with a few joined-up words in blue.
 Uint8List _notesPng() {
   final im = img.Image(width: 800, height: 400);
   img.fill(im, color: img.ColorRgb8(248, 248, 245));
   final ink = img.ColorRgb8(30, 50, 150);
-  for (var k = 0; k < 8; k++) {
-    final cx = 80.0 + k * 85, cy = 200.0;
-    if (k.isEven) {
-      for (var t = 0; t < 36; t++) {
-        final a0 = t / 36 * 2 * math.pi, a1 = (t + 1) / 36 * 2 * math.pi;
-        img.drawLine(im,
-            x1: (cx + 25 * math.cos(a0)).round(), y1: (cy + 25 * math.sin(a0)).round(),
-            x2: (cx + 25 * math.cos(a1)).round(), y2: (cy + 25 * math.sin(a1)).round(),
-            color: ink, thickness: 5, antialias: true);
-      }
-    } else {
-      img.drawLine(im, x1: cx.round(), y1: 140, x2: cx.round(), y2: 230, color: ink, thickness: 5, antialias: true);
+  // Two lines of joined-up waves, a few words each.
+  for (var line = 0; line < 2; line++) {
+    for (var word = 0; word < 4; word++) {
+      final turns = 4 + (word + line) % 3;
+      softPen(im, (t) {
+        final a = t * turns * 2 * math.pi;
+        return (
+          70 + word * 180 + 22 * turns * t + 6 * math.sin(a),
+          140 + line * 120 + (16 + 7 * math.sin(a / 3 + word)) * math.cos(a) + 5 * t
+        );
+      }, (_) => 4, ink);
     }
   }
   return img.encodePng(im);
@@ -46,7 +46,7 @@ void main() {
     await h.tester.tap(find.text('Convert to ink'));
     await h.tester.pump(const Duration(milliseconds: 100));
     // Decoding and tracing run outside the fake clock.
-    for (var i = 0; i < 100 && h.strokeCount == 0; i++) {
+    for (var i = 0; i < 600 && h.strokeCount == 0; i++) {
       await h.tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await h.tester.pump();
     }

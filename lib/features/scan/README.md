@@ -14,7 +14,7 @@ it the scan look, and inserts it as a picture or converts it to ink
   small upright RGBA copy. Each output pixel averages up to 3x3 source
   pixels so thin ink keeps some contrast; the turn comes from the sensor.
 - `../canvas/data/photo_ink/photo_scan.dart` (part of photo_ink, it shares
-  its filters): polarity, board to paper, `findSheet`, `lookAtFrame`,
+  its filters): the sheet net, polarity, board to paper, `findSheet`, `lookAtFrame`,
   `straightenRgba`, `scanLook`.
 - `data/scan_tracker.dart`: frames over time, hints and the countdown.
 - `data/scan_worker*.dart`: one isolate on native platforms; a frame that

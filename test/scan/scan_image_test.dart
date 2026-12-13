@@ -220,7 +220,7 @@ void main() {
 
   test('a still is analysed and rendered in both looks, turned', () {
     final (im, q) = paperOnDesk(w: 600, h: 800);
-    final s = analyseStill((rgbaOf(im), 600, 800));
+    final s = analyseStill((rgbaOf(im), 600, 800, null));
     expect(s.surface, PhotoSurface.paper);
     expect(s.quad, isNotNull);
     final (a, aw, ah) = renderScan(ScanRender(s, s.quad!, ScanLook.scan, 0));

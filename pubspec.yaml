@@ -166,6 +166,13 @@ flutter:
     # Region router (text / formula / circuit / drawing), see lib/features/search/README.md.
     - assets/licenses/region_router_NOTICE.txt
     - assets/models/region_router.abnn
+    # Photo to ink (ink / highlighter per pixel), see lib/features/canvas/data/photo_ink/README.md.
+    - assets/licenses/photo_ink_NOTICE.txt
+    - assets/models/photo_ink.abnn
+    # Printed / handwriting regions of a photo (same notice and README).
+    - assets/models/photo_print.abnn
+    # The sheet in a photo (same notice and README).
+    - assets/models/photo_sheet.abnn
     # OFL-1.1 text for the bundled Instrument Sans, registered in LicenseRegistry.
     - assets/fonts/InstrumentSans-OFL.txt
     - assets/fonts/NotoSansJP-OFL.txt

@@ -94,6 +94,17 @@ registered in the in-app licenses page.
 Pen pressure on Linux is read directly from the kernel evdev interface
 (`/dev/input`) — no external library involved.
 
+## Photo to ink
+
+| Component | License | Notes |
+|---|---|---|
+| [PenGPT](https://github.com/greydanus/pengpt) (Sam Greydanus) | Apache-2.0 | Generated some of the handwriting used to make the photo to ink models; see `lib/features/canvas/data/photo_ink/README.md`. Its weights and data are not included. |
+
+The photo to ink models (`assets/models/photo_ink.abnn`, `photo_print.abnn`,
+`photo_sheet.abnn`) are licensed AGPL-3.0. Notice shipped at
+`assets/licenses/photo_ink_NOTICE.txt` and registered in the in-app licenses
+page.
+
 ## Third-party marks
 
 Shown on the onboarding screen so the two sync choices are recognisable

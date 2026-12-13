@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/image_circuit.dart' show decodeRgba;
+import 'package:abelnotes/features/canvas/data/photo_ink/ink_net.dart' show sheetInPhoto;
+import 'package:abelnotes/features/canvas/data/photo_ink/photo_ink_strokes.dart' show photoSheetModel;
 import 'package:abelnotes/features/scan/data/jpeg_encode.dart';
 import 'package:abelnotes/features/scan/data/scan_process.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
@@ -72,7 +74,8 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
     }
     // On the web this runs on the UI thread: the spinner paints first.
     await Future<void>.delayed(const Duration(milliseconds: 30));
-    final still = await compute(analyseStill, px);
+    final still = await compute(
+        analyseStill, (px.$1, px.$2, px.$3, await sheetInPhoto(px.$1, px.$2, px.$3, await photoSheetModel())));
     final photo = await _image(still.rgba, still.width, still.height);
     if (!mounted) return;
     final hint = widget.quadHint;

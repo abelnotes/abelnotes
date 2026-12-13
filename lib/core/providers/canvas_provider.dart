@@ -2414,10 +2414,11 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   }
 
   /// Swaps the elements [removedIds] on page [fileName] for [added], over
-  /// [image] (a new picture, PNG) if any, in one undo step. A recogniser runs
-  /// for a while: if the page no longer holds any of them, nothing changes.
+  /// [image] (a new picture, PNG) and [pictures] (printed parts of a photo)
+  /// if any, in one undo step. A recogniser runs for a while: if the page no
+  /// longer holds any of them, nothing changes.
   void replaceStrokesWithDrawing(String fileName, Set<String> removedIds, List<StrokeData> added,
-      {({Uint8List png, ImageData data})? image}) {
+      {({Uint8List png, ImageData data})? image, List<({Uint8List png, ImageData data})> pictures = const []}) {
     final s = state;
     final page = s?.pages[fileName];
     if (s == null || page == null) return;
@@ -2425,21 +2426,30 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
         (e is StrokeElement || e is ShapeElement || e is ImageElement) && removedIds.contains(e.id);
     if (!page.layers.content.any(replaced)) return;
     var z = nextZIndex(page);
-    final dupId = image == null ? null : findIdenticalAsset(image.png, s.assetBytes);
-    final assetId = image == null ? null : dupId ?? '${const Uuid().v4()}_circuit_rest.png';
+    final images = [
+      if (image != null) (image, '_circuit_rest.png'),
+      for (final p in pictures) (p, '_print.png'),
+    ];
+    var assetBytes = s.assetBytes;
+    final placed = <ContentElement>[];
+    final refs = <String>[];
+    for (final (im, suffix) in images) {
+      final dupId = findIdenticalAsset(im.png, assetBytes);
+      final assetId = dupId ?? '${const Uuid().v4()}$suffix';
+      placed.add(ContentElement.image(id: const Uuid().v4(), zIndex: z++, data: im.data.copyWith(assetPath: assetId)));
+      refs.add(assetId);
+      if (dupId == null) {
+        assetBytes = {...assetBytes, assetId: im.png};
+        (_assetsByLength[im.png.length] ??= []).add(assetId);
+        _assets.decodeAndCache(assetId, im.png);
+        markAssetDirty(assetId);
+      }
+    }
     final updatedPage = pageWithContent(page, [
       ...page.layers.content.where((e) => !replaced(e)),
-      if (image != null)
-        ContentElement.image(id: const Uuid().v4(), zIndex: z++, data: image.data.copyWith(assetPath: assetId!)),
+      ...placed,
       for (final data in added) ContentElement.stroke(id: const Uuid().v4(), zIndex: z++, data: data),
-    ], assetReferences: [...page.assetReferences, if (assetId != null) assetId]);
-    var assetBytes = s.assetBytes;
-    if (image != null && dupId == null) {
-      assetBytes = {...s.assetBytes, assetId!: image.png};
-      (_assetsByLength[image.png.length] ??= []).add(assetId);
-      _assets.decodeAndCache(assetId, image.png);
-      markAssetDirty(assetId);
-    }
+    ], assetReferences: [...page.assetReferences, ...refs]);
     commitPageEdit(s, fileName, updatedPage,
         undoOf: page,
         alsoState: (n) => n.copyWith(

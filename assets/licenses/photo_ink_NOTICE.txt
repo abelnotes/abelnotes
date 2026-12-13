@@ -1,0 +1,15 @@
+Photo to ink finds the handwriting in a picture of paper notes with a small
+segmentation model bundled in the app (assets/models/photo_ink.abnn), and
+keeps printed text as a clean picture with a second small model that tells
+printed from handwritten ink (assets/models/photo_print.abnn). Both run
+entirely on your device: nothing is sent to any server or third party.
+
+License: AGPL-3.0.
+
+The models are small convolutional networks trained from scratch for
+AbelNotes. They are run by the app's own engine (packages/circuit_engine/src/abnn.c).
+
+Some of the handwriting used to make them was generated with PenGPT
+by Sam Greydanus (https://github.com/greydanus/pengpt), licensed under the
+Apache License 2.0. Neither PenGPT's weights nor its training data are
+included in AbelNotes.
