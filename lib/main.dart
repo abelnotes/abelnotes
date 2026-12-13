@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:abelnotes/core/config/japanese_font.dart';
 import 'package:abelnotes/core/platform/io.dart';
+import 'package:abelnotes/ui/services/snackbar_route_observer.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -161,7 +162,11 @@ class AbelNotesApp extends ConsumerWidget {
     return MaterialApp(
       title: 'AbelNotes',
       navigatorKey: syncNavigatorKey,
-      navigatorObservers: [TrayRouteObserver()],
+      scaffoldMessengerKey: appMessengerKey,
+      navigatorObservers: [
+        TrayRouteObserver(),
+        SnackBarRouteObserver(appMessengerKey),
+      ],
       debugShowCheckedModeBanner: false,
       // Locale di sistema (o override da Impostazioni > Lingua);
       // fallback inglese se non supportata.

@@ -1915,7 +1915,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onbLicenseNote =>
-      'By opening the app you accept the AGPL-3.0 license. \"AbelNotes\" is a trademark of the project.';
+      'Free and open-source software (AGPL-3.0). \"AbelNotes\" is a trademark of the project.';
 
   @override
   String logConnectionError(String error) {
@@ -4463,7 +4463,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onbSubtitle =>
-      'Write by hand. Find everything. Your notes stay yours.';
+      'Formulas into clean LaTeX, circuits into schematics.';
 
   @override
   String get onbStartWriting => 'Start writing';
@@ -4528,4 +4528,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get supportThanks => 'Thank you for supporting AbelNotes!';
+
+  @override
+  String get qcStylusSwitched =>
+      'Pen detected: the pen writes, your finger now moves the page.';
+
+  @override
+  String get qcStylusKeepFinger => 'Draw with finger';
+
+  @override
+  String get qcRecognizeHint =>
+      'Circle a formula or circuit with the lasso, then tap Recognize.';
+
+  @override
+  String get csRecognizeNothingFound => 'Nothing recognized in the selection.';
+
+  @override
+  String get syncLocalOnlyExplain =>
+      'Saved on this device only. Connect a cloud in Settings to sync it.';
+
+  @override
+  String get syncKeptLocalExplain =>
+      'Kept on this device only: sync is off for this notebook.';
+
+  @override
+  String get libNewNotebookSub => 'Pages, like a paper notebook';
+
+  @override
+  String get libNewSketchSub => 'One endless canvas';
 }

@@ -64,7 +64,3 @@ class ImportInviteNotifier extends StateNotifier<bool> {
     await prefs.setBool(_key, true);
   }
 }
-
-/// Set by the welcome screen's "Start writing": the library then creates the
-/// first notebook and opens it, so the first screen after is a page.
-final startWritingRequestProvider = StateProvider<bool>((ref) => false);

@@ -1853,7 +1853,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onbDriveUnavailable => '此构建中不可用';
 
   @override
-  String get onbLicenseNote => '打开本应用即表示你接受 AGPL-3.0 许可证。“AbelNotes”是本项目的商标。';
+  String get onbLicenseNote => '自由开源软件（AGPL-3.0）。“AbelNotes”是本项目的商标。';
 
   @override
   String logConnectionError(String error) {
@@ -4289,7 +4289,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chromeFingerWritesTooltip => '手指书写';
 
   @override
-  String get onbSubtitle => '手写记录，随时找回，笔记始终属于你。';
+  String get onbSubtitle => '手写公式变成整洁的 LaTeX，电路变成电路图。';
 
   @override
   String get onbStartWriting => '开始书写';
@@ -4351,4 +4351,28 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get supportThanks => '感谢你支持 AbelNotes！';
+
+  @override
+  String get qcStylusSwitched => '已检测到手写笔：用笔书写，现在用手指移动页面。';
+
+  @override
+  String get qcStylusKeepFinger => '用手指书写';
+
+  @override
+  String get qcRecognizeHint => '用套索圈出公式或电路，然后点按“识别”。';
+
+  @override
+  String get csRecognizeNothingFound => '所选内容中未识别出任何内容。';
+
+  @override
+  String get syncLocalOnlyExplain => '仅保存在这台设备上。在设置中连接云端即可同步。';
+
+  @override
+  String get syncKeptLocalExplain => '只保留在这台设备上：此笔记本的同步已关闭。';
+
+  @override
+  String get libNewNotebookSub => '分页，就像纸质笔记本';
+
+  @override
+  String get libNewSketchSub => '一张无限画布';
 }

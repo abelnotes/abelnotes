@@ -557,7 +557,7 @@
   "syncNotOnDeviceTooltip": "Auf dem Remote-Speicher, nicht auf diesem Gerät",
   "onbDriveShort": "Google Drive",
   "onbDriveUnavailable": "In diesem Build nicht verfügbar",
-  "onbLicenseNote": "Mit dem Öffnen der App akzeptierst du die AGPL-3.0-Lizenz. „AbelNotes“ ist eine Marke des Projekts.",
+  "onbLicenseNote": "Freie Open-Source-Software (AGPL-3.0). „AbelNotes“ ist eine Marke des Projekts.",
   "logConnectionError": "Verbindungsfehler: {error}",
   "logCertificateChanged": "Das Zertifikat des Servers hat sich seit der letzten Verbindung geändert. Wenn das von dir kam (z. B. Zertifikatserneuerung), bestätige den neuen Fingerabdruck unter Einstellungen > Synchronisierung.",
   "logCertConfirmTitle": "Identität des Servers prüfen",
@@ -1220,7 +1220,7 @@
   "libDefaultNotebookTitle": "Notizbuch {n}",
   "chromeFingerMovesTooltip": "Der Finger bewegt die Seite",
   "chromeFingerWritesTooltip": "Der Finger schreibt",
-  "onbSubtitle": "Schreibe von Hand. Finde alles wieder. Deine Notizen bleiben deine.",
+  "onbSubtitle": "Formeln werden LaTeX, Schaltungen Schaltpläne.",
   "onbStartWriting": "Losschreiben",
   "onbHaveCloud": "Schon Notizen in der Cloud?",
   "onbNextcloudPill": "Nextcloud",
@@ -1240,5 +1240,13 @@
   "supportFactNoAds": "Keine Werbung",
   "supportNudgeBody": "Kostenlos, und das bleibt so. Ein unabhängiges Projekt, in der Freizeit entwickelt: ein kleiner Beitrag hält es am Laufen und hilft, es aufs iPad zu bringen.",
   "supportAboutBody": "Kostenlos, und das bleibt so. Ein unabhängiges Projekt, in der Freizeit entwickelt: ein kleiner Beitrag hält es am Laufen.",
-  "supportThanks": "Danke, dass du AbelNotes unterstützt!"
+  "supportThanks": "Danke, dass du AbelNotes unterstützt!",
+  "qcStylusSwitched": "Stift erkannt: Der Stift schreibt, der Finger verschiebt jetzt die Seite.",
+  "qcStylusKeepFinger": "Mit Finger zeichnen",
+  "qcRecognizeHint": "Kreise eine Formel oder Schaltung mit dem Lasso ein und tippe dann auf Erkennen.",
+  "csRecognizeNothingFound": "In der Auswahl wurde nichts erkannt.",
+  "syncLocalOnlyExplain": "Nur auf diesem Gerät gespeichert. Verbinde in den Einstellungen eine Cloud, um es zu synchronisieren.",
+  "syncKeptLocalExplain": "Nur auf diesem Gerät behalten: Die Synchronisierung ist für dieses Notizbuch aus.",
+  "libNewNotebookSub": "Seiten, wie ein Notizbuch aus Papier",
+  "libNewSketchSub": "Eine endlose Fläche"
 }

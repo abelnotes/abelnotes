@@ -557,7 +557,7 @@
   "syncNotOnDeviceTooltip": "On the remote, not on this device",
   "onbDriveShort": "Google Drive",
   "onbDriveUnavailable": "Not available in this build",
-  "onbLicenseNote": "By opening the app you accept the AGPL-3.0 license. \"AbelNotes\" is a trademark of the project.",
+  "onbLicenseNote": "Free and open-source software (AGPL-3.0). \"AbelNotes\" is a trademark of the project.",
   "logCertificateChanged": "The server's certificate changed since the last connection. If that was you (e.g. certificate renewal), go to Settings > Sync to confirm the new fingerprint.",
   "logCertConfirmTitle": "Verify server identity",
   "logCertConfirmBody": "First connection to this server. Compare this fingerprint with your server's (e.g. from the command line) before continuing:",
@@ -1220,7 +1220,7 @@
   "libDefaultNotebookTitle": "Notebook {n}",
   "chromeFingerMovesTooltip": "Finger moves the page",
   "chromeFingerWritesTooltip": "Finger writes",
-  "onbSubtitle": "Write by hand. Find everything. Your notes stay yours.",
+  "onbSubtitle": "Formulas into clean LaTeX, circuits into schematics.",
   "onbStartWriting": "Start writing",
   "onbHaveCloud": "Already have notes in the cloud?",
   "onbNextcloudPill": "Nextcloud",
@@ -1244,5 +1244,13 @@
   "@supportAboutBody": {},
   "supportThanks": "Thank you for supporting AbelNotes!",
   "@supportThanks": {},
-  "@supportUseServers": {}
+  "@supportUseServers": {},
+  "qcStylusSwitched": "Pen detected: the pen writes, your finger now moves the page.",
+  "qcStylusKeepFinger": "Draw with finger",
+  "qcRecognizeHint": "Circle a formula or circuit with the lasso, then tap Recognize.",
+  "csRecognizeNothingFound": "Nothing recognized in the selection.",
+  "syncLocalOnlyExplain": "Saved on this device only. Connect a cloud in Settings to sync it.",
+  "syncKeptLocalExplain": "Kept on this device only: sync is off for this notebook.",
+  "libNewNotebookSub": "Pages, like a paper notebook",
+  "libNewSketchSub": "One endless canvas"
 }

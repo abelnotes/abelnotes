@@ -557,7 +557,7 @@
   "syncNotOnDeviceTooltip": "En el remoto, no en este dispositivo",
   "onbDriveShort": "Google Drive",
   "onbDriveUnavailable": "No disponible en esta compilación",
-  "onbLicenseNote": "Al abrir la aplicación aceptas la licencia AGPL-3.0. \"AbelNotes\" es una marca del proyecto.",
+  "onbLicenseNote": "Software libre y de código abierto (AGPL-3.0). \"AbelNotes\" es una marca del proyecto.",
   "logCertificateChanged": "El certificado del servidor ha cambiado desde la última conexión. Si has sido tú (p. ej. renovación del certificado), ve a Ajustes > Sincronización para confirmar la nueva huella.",
   "logCertConfirmTitle": "Verificar identidad del servidor",
   "logCertConfirmBody": "Primera conexión a este servidor. Compara esta huella con la de tu servidor (p. ej. desde la línea de comandos) antes de continuar:",
@@ -1220,7 +1220,7 @@
   "libDefaultNotebookTitle": "Cuaderno {n}",
   "chromeFingerMovesTooltip": "El dedo mueve la página",
   "chromeFingerWritesTooltip": "El dedo escribe",
-  "onbSubtitle": "Escribe a mano. Encuéntralo todo. Tus apuntes siguen siendo tuyos.",
+  "onbSubtitle": "Fórmulas en LaTeX limpio, circuitos en esquemas.",
   "onbStartWriting": "Empezar a escribir",
   "onbHaveCloud": "¿Ya tienes apuntes en la nube?",
   "onbNextcloudPill": "Nextcloud",
@@ -1240,5 +1240,13 @@
   "supportFactNoAds": "Sin anuncios",
   "supportNudgeBody": "Es gratis y lo seguirá siendo. Un proyecto independiente, hecho en el tiempo libre: una pequeña aportación ayuda a seguir y a llevarlo al iPad.",
   "supportAboutBody": "Es gratis y lo seguirá siendo. Un proyecto independiente, hecho en el tiempo libre: una pequeña aportación ayuda a seguir.",
-  "supportThanks": "¡Gracias por apoyar AbelNotes!"
+  "supportThanks": "¡Gracias por apoyar AbelNotes!",
+  "qcStylusSwitched": "Lápiz detectado: el lápiz escribe y ahora el dedo mueve la página.",
+  "qcStylusKeepFinger": "Dibujar con el dedo",
+  "qcRecognizeHint": "Rodea una fórmula o un circuito con el lazo y toca Reconocer.",
+  "csRecognizeNothingFound": "No se reconoció nada en la selección.",
+  "syncLocalOnlyExplain": "Guardado solo en este dispositivo. Conecta una nube en Ajustes para sincronizarlo.",
+  "syncKeptLocalExplain": "Guardado solo en este dispositivo: la sincronización está desactivada para este cuaderno.",
+  "libNewNotebookSub": "Páginas, como un cuaderno de papel",
+  "libNewSketchSub": "Un lienzo sin límites"
 }

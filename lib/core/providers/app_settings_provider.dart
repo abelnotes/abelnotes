@@ -166,12 +166,20 @@ class AppSettings {
   /// the pen/touch draw. Toggled from the editor's top-right control.
   final bool mouseDraws;
 
-  /// Whether touch (finger) input is ignored for drawing tools, treating it
-  /// as pan/scroll instead — only stylus/pen draws. Null means off: a finger
-  /// draws whatever tool is armed, and the pan tool is how the user says
-  /// "don't draw". Stylus owners turn it on from Settings → Stylus & Input
-  /// to get palm rejection.
+  /// The user's explicit finger mode (top-bar switch or Settings): true, a
+  /// finger moves the page and only the pen draws. Null: no choice yet, and
+  /// [stylusSeen] decides. See [fingerPans].
   final bool? stylusOnlyDrawing;
+
+  /// A real stylus has touched this device's editor once.
+  final bool stylusSeen;
+
+  /// Whether a finger pans instead of drawing: the user's choice, else
+  /// fingers draw until a stylus shows up.
+  bool get fingerPans => stylusOnlyDrawing ?? stylusSeen;
+
+  /// The one-time "lasso, then Recognize" hint was shown, or Recognize used.
+  final bool recognizeHintSeen;
 
   /// Stylus pressure sets the stroke width. Off, every pen stroke has the
   /// width a pressure-less device gets.
@@ -225,8 +233,7 @@ class AppSettings {
   final String? syncBackend;
 
   /// Tool the editor arms when a notebook is opened, by [CanvasTool.name].
-  /// Null until the user picks one: the editor then starts in navigate mode
-  /// (pan) on phones and with the pen on desktop.
+  /// Null until the user picks one: the editor then starts with the pen.
   final String? lastTool;
 
   /// Whether the bottom page-strip (chapter label + page thumbnails) is
@@ -259,6 +266,8 @@ class AppSettings {
     this.toolDock = const ToolDockConfig(),
     this.mouseDraws = false,
     this.stylusOnlyDrawing,
+    this.stylusSeen = false,
+    this.recognizeHintSeen = false,
     this.pressureWidth = true,
     this.speedWidth = true,
     this.strokeContinuation = true,
@@ -313,6 +322,8 @@ class AppSettings {
     ToolDockConfig? toolDock,
     bool? mouseDraws,
     bool? stylusOnlyDrawing,
+    bool? stylusSeen,
+    bool? recognizeHintSeen,
     bool? pressureWidth,
     bool? speedWidth,
     bool? strokeContinuation,
@@ -354,6 +365,8 @@ class AppSettings {
         toolDock: toolDock ?? this.toolDock,
         mouseDraws: mouseDraws ?? this.mouseDraws,
         stylusOnlyDrawing: stylusOnlyDrawing ?? this.stylusOnlyDrawing,
+        stylusSeen: stylusSeen ?? this.stylusSeen,
+        recognizeHintSeen: recognizeHintSeen ?? this.recognizeHintSeen,
         pressureWidth: pressureWidth ?? this.pressureWidth,
         speedWidth: speedWidth ?? this.speedWidth,
         strokeContinuation: strokeContinuation ?? this.strokeContinuation,
@@ -476,6 +489,8 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         toolDock: dock,
         mouseDraws: map['mouse_draws'] as bool? ?? false,
         stylusOnlyDrawing: map['stylus_only_drawing'] as bool?,
+        stylusSeen: map['stylus_seen'] as bool? ?? false,
+        recognizeHintSeen: map['recognize_hint_seen'] as bool? ?? false,
         pressureWidth: map['pressure_width'] as bool? ?? true,
         speedWidth: map['speed_width'] as bool? ?? true,
         strokeContinuation: map['stroke_continuation'] as bool? ?? true,
@@ -532,6 +547,8 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         'mouse_draws': state.mouseDraws,
         if (state.stylusOnlyDrawing != null)
           'stylus_only_drawing': state.stylusOnlyDrawing,
+        if (state.stylusSeen) 'stylus_seen': true,
+        if (state.recognizeHintSeen) 'recognize_hint_seen': true,
         'pressure_width': state.pressureWidth,
         'speed_width': state.speedWidth,
         'stroke_continuation': state.strokeContinuation,
@@ -626,8 +643,25 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     _persist();
   }
 
+  /// An explicit choice: auto switching never touches it again.
   void setStylusOnlyDrawing(bool v) {
     state = state.copyWith(stylusOnlyDrawing: v);
+    _persist();
+  }
+
+  /// A stylus event in the editor. True when this flipped fingers from
+  /// drawing to panning (first stylus, no explicit choice).
+  bool noteStylusSeen() {
+    if (state.stylusSeen) return false;
+    final switched = state.stylusOnlyDrawing == null;
+    state = state.copyWith(stylusSeen: true);
+    _persist();
+    return switched;
+  }
+
+  void setRecognizeHintSeen() {
+    if (state.recognizeHintSeen) return;
+    state = state.copyWith(recognizeHintSeen: true);
     _persist();
   }
 

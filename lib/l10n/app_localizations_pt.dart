@@ -1923,7 +1923,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get onbLicenseNote =>
-      'Ao abrir o app você aceita a licença AGPL-3.0. \"AbelNotes\" é uma marca do projeto.';
+      'Software livre e de código aberto (AGPL-3.0). \"AbelNotes\" é uma marca do projeto.';
 
   @override
   String logConnectionError(String error) {
@@ -4486,8 +4486,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get chromeFingerWritesTooltip => 'O dedo escreve';
 
   @override
-  String get onbSubtitle =>
-      'Escreva à mão. Encontre tudo. As suas notas continuam a ser suas.';
+  String get onbSubtitle => 'Fórmulas em LaTeX limpo, circuitos em esquemas.';
 
   @override
   String get onbStartWriting => 'Começar a escrever';
@@ -4552,4 +4551,32 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get supportThanks => 'Obrigado por apoiar o AbelNotes!';
+
+  @override
+  String get qcStylusSwitched =>
+      'Caneta detectada: a caneta escreve e agora o dedo move a página.';
+
+  @override
+  String get qcStylusKeepFinger => 'Desenhar com o dedo';
+
+  @override
+  String get qcRecognizeHint =>
+      'Circule uma fórmula ou um circuito com o laço e toque em Reconhecer.';
+
+  @override
+  String get csRecognizeNothingFound => 'Nada foi reconhecido na seleção.';
+
+  @override
+  String get syncLocalOnlyExplain =>
+      'Guardado somente neste dispositivo. Conecte uma nuvem em Configurações para sincronizar.';
+
+  @override
+  String get syncKeptLocalExplain =>
+      'Mantido somente neste dispositivo: a sincronização está desativada para este caderno.';
+
+  @override
+  String get libNewNotebookSub => 'Páginas, como um caderno de papel';
+
+  @override
+  String get libNewSketchSub => 'Uma tela sem fim';
 }

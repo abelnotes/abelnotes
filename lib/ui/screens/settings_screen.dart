@@ -650,12 +650,9 @@ class _InputSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final override =
-        ref.watch(appSettingsProvider.select((s) => s.stylusOnlyDrawing));
-    // Off by default everywhere: a finger draws the armed tool, and the
-    // editor's pan tool is the "don't draw" state. This switch is the
-    // palm-rejection opt-in for people who write with a stylus.
-    final stylusOnly = override ?? false;
+    // Fingers draw until a stylus shows up; flipping it is a choice for good.
+    final stylusOnly =
+        ref.watch(appSettingsProvider.select((s) => s.fingerPans));
     final pressure =
         ref.watch(appSettingsProvider.select((s) => s.pressureWidth));
     final speed = ref.watch(appSettingsProvider.select((s) => s.speedWidth));

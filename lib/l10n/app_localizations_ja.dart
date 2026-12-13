@@ -1860,7 +1860,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onbLicenseNote =>
-      'アプリを開くとAGPL-3.0ライセンスに同意したものとみなされます。「AbelNotes」はプロジェクトの商標です。';
+      '自由なオープンソースソフトウェア（AGPL-3.0）。「AbelNotes」はプロジェクトの商標です。';
 
   @override
   String logConnectionError(String error) {
@@ -4330,7 +4330,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chromeFingerWritesTooltip => '指で書く';
 
   @override
-  String get onbSubtitle => '手で書く。すぐ見つかる。ノートはずっとあなたのもの。';
+  String get onbSubtitle => '数式はきれいなLaTeXに、回路は回路図に。';
 
   @override
   String get onbStartWriting => '書き始める';
@@ -4393,4 +4393,28 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get supportThanks => 'AbelNotes を支援いただきありがとうございます！';
+
+  @override
+  String get qcStylusSwitched => 'ペンを検出しました。ペンで書き、指でページを動かします。';
+
+  @override
+  String get qcStylusKeepFinger => '指でも書く';
+
+  @override
+  String get qcRecognizeHint => 'なげなわで数式や回路を囲んで、「認識」をタップしてください。';
+
+  @override
+  String get csRecognizeNothingFound => '選択範囲から何も認識できませんでした。';
+
+  @override
+  String get syncLocalOnlyExplain => 'この端末にのみ保存されています。同期するには設定でクラウドに接続してください。';
+
+  @override
+  String get syncKeptLocalExplain => 'この端末にのみ保存されます。このノートブックの同期はオフです。';
+
+  @override
+  String get libNewNotebookSub => '紙のノートのようなページ';
+
+  @override
+  String get libNewSketchSub => '果てしなく広がるキャンバス';
 }

@@ -4,17 +4,39 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/core/providers/app_mode_provider.dart';
 import 'package:abelnotes/features/sync/drive_connect.dart';
 import 'package:abelnotes/features/auth/login_screen.dart';
+import 'package:abelnotes/features/onboarding/start_writing.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 
-/// First-run screen: one big button that starts writing (the library then
-/// creates the first notebook and opens it), and a quiet row for people who
-/// already keep notes in a cloud, shown by the services' own marks.
-class OnboardingScreen extends ConsumerWidget {
-  const OnboardingScreen({super.key});
+/// First-run screen: one big button that starts writing (see
+/// [startWriting]), and a quiet row for people who already keep notes in a
+/// cloud, shown by the services' own marks.
+class OnboardingScreen extends ConsumerStatefulWidget {
+  const OnboardingScreen({super.key, this.onStartWriting = startWriting});
+
+  /// What Start writing runs; tests swap it.
+  final Future<void> Function(BuildContext context, WidgetRef ref)
+      onStartWriting;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+  bool _starting = false;
+
+  Future<void> _start() async {
+    if (_starting) return;
+    setState(() => _starting = true);
+    try {
+      await widget.onStartWriting(context, ref);
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final p = HwThemeScope.of(context);
     final l10n = AppLocalizations.of(context);
     return Scaffold(
@@ -60,11 +82,8 @@ class OnboardingScreen extends ConsumerWidget {
                   const SizedBox(height: 36),
                   _StartButton(
                     label: l10n.onbStartWriting,
-                    onTap: () async {
-                      ref.read(startWritingRequestProvider.notifier).state =
-                          true;
-                      await ref.read(localModeProvider.notifier).enable();
-                    },
+                    busy: _starting,
+                    onTap: _start,
                   ),
                   const SizedBox(height: 40),
                   Text(
@@ -136,7 +155,11 @@ class _StartButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
-  const _StartButton({required this.label, required this.onTap});
+  /// The first notebook is being made: a spinner, and taps are ignored.
+  final bool busy;
+
+  const _StartButton(
+      {required this.label, required this.onTap, this.busy = false});
 
   @override
   Widget build(BuildContext context) {
@@ -146,19 +169,26 @@ class _StartButton extends StatelessWidget {
       borderRadius: BorderRadius.circular(HwTheme.rLg),
       child: InkWell(
         borderRadius: BorderRadius.circular(HwTheme.rLg),
-        onTap: onTap,
+        onTap: busy ? null : onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 18),
           child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: HwTheme.fontSans,
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                color: p.onAccent,
-              ),
-            ),
+            child: busy
+                ? SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2.4, color: p.onAccent),
+                  )
+                : Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: HwTheme.fontSans,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: p.onAccent,
+                    ),
+                  ),
           ),
         ),
       ),

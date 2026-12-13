@@ -24,6 +24,9 @@ class HwEditorTopBar extends StatelessWidget {
   final bool canUndo;
   final bool canRedo;
   final HwSyncState syncState;
+
+  /// Tap on the sync badge (explains a notebook kept on this device).
+  final VoidCallback? onSyncTap;
   final VoidCallback? onBack;
   final VoidCallback? onUndo;
   final VoidCallback? onRedo;
@@ -60,6 +63,7 @@ class HwEditorTopBar extends StatelessWidget {
     required this.canUndo,
     required this.canRedo,
     required this.syncState,
+    this.onSyncTap,
     this.onBack,
     this.onUndo,
     this.onRedo,
@@ -167,7 +171,7 @@ class HwEditorTopBar extends StatelessWidget {
                 ),
               ),
             const SizedBox(width: 6),
-            SyncBadge(state: syncState),
+            SyncBadge(state: syncState, onTap: onSyncTap),
             // Reserve constant space for the "Non salvato" pill so the
             // toolbar to the right (undo/redo/pages/etc.) doesn't shift
             // every time the dirty flag flips. Visibility.maintainSize

@@ -557,7 +557,7 @@
   "syncNotOnDeviceTooltip": "同期先に保存済み・この端末には未ダウンロード",
   "onbDriveShort": "Google Drive",
   "onbDriveUnavailable": "このビルドでは使用できません",
-  "onbLicenseNote": "アプリを開くとAGPL-3.0ライセンスに同意したものとみなされます。「AbelNotes」はプロジェクトの商標です。",
+  "onbLicenseNote": "自由なオープンソースソフトウェア（AGPL-3.0）。「AbelNotes」はプロジェクトの商標です。",
   "logConnectionError": "接続エラー：{error}",
   "logCertificateChanged": "前回の接続後にサーバー証明書が変更されています。ご自身で更新した場合は、「設定」>「同期」で新しいフィンガープリントを確認し、承認してください。",
   "logCertConfirmTitle": "サーバーの接続先を確認",
@@ -1220,7 +1220,7 @@
   "libDefaultNotebookTitle": "ノートブック {n}",
   "chromeFingerMovesTooltip": "指でページを動かす",
   "chromeFingerWritesTooltip": "指で書く",
-  "onbSubtitle": "手で書く。すぐ見つかる。ノートはずっとあなたのもの。",
+  "onbSubtitle": "数式はきれいなLaTeXに、回路は回路図に。",
   "onbStartWriting": "書き始める",
   "onbHaveCloud": "クラウドにすでにノートがありますか？",
   "onbNextcloudPill": "Nextcloud",
@@ -1240,5 +1240,13 @@
   "supportFactNoAds": "広告なし",
   "supportNudgeBody": "無料で、これからも無料です。空き時間に開発している独立したプロジェクトです。少しのご支援が開発の継続と iPad 版の実現につながります。",
   "supportAboutBody": "無料で、これからも無料です。空き時間に開発している独立したプロジェクトです。少しのご支援が開発の継続につながります。",
-  "supportThanks": "AbelNotes を支援いただきありがとうございます！"
+  "supportThanks": "AbelNotes を支援いただきありがとうございます！",
+  "qcStylusSwitched": "ペンを検出しました。ペンで書き、指でページを動かします。",
+  "qcStylusKeepFinger": "指でも書く",
+  "qcRecognizeHint": "なげなわで数式や回路を囲んで、「認識」をタップしてください。",
+  "csRecognizeNothingFound": "選択範囲から何も認識できませんでした。",
+  "syncLocalOnlyExplain": "この端末にのみ保存されています。同期するには設定でクラウドに接続してください。",
+  "syncKeptLocalExplain": "この端末にのみ保存されます。このノートブックの同期はオフです。",
+  "libNewNotebookSub": "紙のノートのようなページ",
+  "libNewSketchSub": "果てしなく広がるキャンバス"
 }

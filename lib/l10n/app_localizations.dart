@@ -3163,7 +3163,7 @@ abstract class AppLocalizations {
   /// No description provided for @onbLicenseNote.
   ///
   /// In it, this message translates to:
-  /// **'Aprendo l\'app accetti la licenza AGPL-3.0. \"AbelNotes\" è un marchio del progetto.'**
+  /// **'Software libero e open source (AGPL-3.0). \"AbelNotes\" è un marchio del progetto.'**
   String get onbLicenseNote;
 
   /// No description provided for @logConnectionError.
@@ -7045,7 +7045,7 @@ abstract class AppLocalizations {
   /// No description provided for @onbSubtitle.
   ///
   /// In it, this message translates to:
-  /// **'Scrivi a mano. Ritrova tutto. I tuoi appunti restano tuoi.'**
+  /// **'Formule in LaTeX pulito, circuiti in schemi ordinati.'**
   String get onbSubtitle;
 
   /// No description provided for @onbStartWriting.
@@ -7167,6 +7167,54 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Grazie per il tuo sostegno ad AbelNotes!'**
   String get supportThanks;
+
+  /// No description provided for @qcStylusSwitched.
+  ///
+  /// In it, this message translates to:
+  /// **'Penna rilevata: ora scrivi con la penna e col dito sposti la pagina.'**
+  String get qcStylusSwitched;
+
+  /// No description provided for @qcStylusKeepFinger.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrivi col dito'**
+  String get qcStylusKeepFinger;
+
+  /// No description provided for @qcRecognizeHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Cerchia una formula o un circuito con il lazo, poi tocca Riconosci.'**
+  String get qcRecognizeHint;
+
+  /// No description provided for @csRecognizeNothingFound.
+  ///
+  /// In it, this message translates to:
+  /// **'Niente da riconoscere nella selezione.'**
+  String get csRecognizeNothingFound;
+
+  /// No description provided for @syncLocalOnlyExplain.
+  ///
+  /// In it, this message translates to:
+  /// **'Salvato solo su questo dispositivo. Collega un cloud nelle Impostazioni per sincronizzarlo.'**
+  String get syncLocalOnlyExplain;
+
+  /// No description provided for @syncKeptLocalExplain.
+  ///
+  /// In it, this message translates to:
+  /// **'Tenuto solo su questo dispositivo: la sincronizzazione è spenta per questo taccuino.'**
+  String get syncKeptLocalExplain;
+
+  /// No description provided for @libNewNotebookSub.
+  ///
+  /// In it, this message translates to:
+  /// **'Pagine, come un quaderno'**
+  String get libNewNotebookSub;
+
+  /// No description provided for @libNewSketchSub.
+  ///
+  /// In it, this message translates to:
+  /// **'Un foglio senza fine'**
+  String get libNewSketchSub;
 }
 
 class _AppLocalizationsDelegate

@@ -100,7 +100,12 @@ class EditorHarness {
     databaseFactory = databaseFactoryFfi;
     FileDropZone.debugEnabled = false;
     LinuxPenPressure.debugEnabled = false;
-    SharedPreferences.setMockInitialValues({...prefs});
+    // Fingers draw, as before a pen ever showed up; no first-stylus notice
+    // over the snackbars these scenarios read.
+    SharedPreferences.setMockInitialValues({
+      'app_settings_v1': '{"stylus_only_drawing":false}',
+      ...prefs,
+    });
     final tmp = await tester.runAsync(() => Directory.systemTemp.createTemp('editor_e2e'));
     PathProviderPlatform.instance = _TempPaths(tmp!.path);
     final files = FileService();

@@ -73,6 +73,7 @@ import 'package:abelnotes/ui/theme/hw_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/back_to_content_pill.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/clipboard_flow.dart';
+import 'package:abelnotes/features/canvas/presentation/editor/recognize_feedback.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/dock_controller.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/element_hit_test.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/element_handles.dart';
@@ -208,9 +209,10 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     if (current != CanvasTool.laser) {
       ref.read(canvasProvider.notifier).setTool(CanvasTool.laser);
     }
-    // SystemChrome.setEnabledSystemUIMode (already active since initState)
-    // only hides the mobile status/nav bars — real desktop fullscreen goes
-    // through our own runner channel (see DesktopWindow for why not a plugin).
+    // Mobile bars hide only here: immersive while writing made Android ask
+    // "Viewing full screen" on a first stroke. Desktop goes through our own
+    // runner channel (see DesktopWindow for why not a plugin).
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     DesktopWindow.setFullScreen(true);
   }
 
@@ -223,6 +225,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     if (restore != null) {
       ref.read(canvasProvider.notifier).setTool(restore);
     }
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
+        overlays: SystemUiOverlay.values);
     DesktopWindow.setFullScreen(false);
   }
 
@@ -258,6 +262,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     tryOpenLinkAt: _tryOpenLinkAt,
     maybeHintMouseDraw: _maybeHintMouseDraw,
     hintHandDrag: _hintHandDrag,
+    onStylusSwitch: _onStylusSwitch,
   );
 
   // Cached Listenable.merge for the CustomPaint.repaintNotifier — avoids
@@ -425,6 +430,88 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       ));
   }
 
+  /// The first stylus switched fingers to moving the page: say so once,
+  /// with a way back to finger drawing (an explicit choice from then on).
+  void _onStylusSwitch() {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = _hintMessenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(l10n.qcStylusSwitched),
+        persist: false,
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(
+          label: l10n.qcStylusKeepFinger,
+          onPressed: () => ref
+              .read(appSettingsProvider.notifier)
+              .setStylusOnlyDrawing(false),
+        ),
+      ));
+  }
+
+  // ── One-time Recognize hint (rules in RecognizeHintRule) ──
+  int _sessionStrokes = 0;
+  final Stopwatch _openWatch = Stopwatch()..start();
+  Timer? _recognizeHintTimer;
+  int _recognizeHintRetries = 0;
+  ProviderSubscription<int>? _strokeSub;
+
+  void _onContentGrew() {
+    if (ref.read(appSettingsProvider).recognizeHintSeen) return;
+    _sessionStrokes++;
+    _recognizeHintTimer?.cancel();
+    _recognizeHintTimer = Timer(RecognizeHintRule.idle, _maybeHintRecognize);
+  }
+
+  void _maybeHintRecognize() {
+    if (!mounted || _presentationMode) return;
+    final live = ref.read(canvasProvider);
+    if (live == null ||
+        ref.read(canvasProvider.notifier).isPreview ||
+        live.currentTool == CanvasTool.lasso) {
+      return;
+    }
+    final writing = _ptr.stylusDown || _ptr.activeStroke.isActive;
+    final seen = ref.read(appSettingsProvider).recognizeHintSeen;
+    // Reading the slots also starts loading the recognizers' models.
+    final ready = RecognizerSlots.read(ref).any;
+    final show = RecognizeHintRule.shouldShow(
+      seen: seen,
+      recognizerReady: ready,
+      strokes: _sessionStrokes,
+      sinceOpen: _openWatch.elapsed,
+      writing: writing,
+    );
+    if (!show) {
+      // Enough ink but mid-stroke, too early or models still loading: look
+      // again shortly (a bounded number of times).
+      if (!seen &&
+          _sessionStrokes >= RecognizeHintRule.minStrokes &&
+          _recognizeHintRetries++ < 30) {
+        _recognizeHintTimer =
+            Timer(RecognizeHintRule.idle, _maybeHintRecognize);
+      }
+      return;
+    }
+    ref.read(appSettingsProvider.notifier).setRecognizeHintSeen();
+    final l10n = AppLocalizations.of(context);
+    final messenger = _hintMessenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(l10n.qcRecognizeHint),
+        persist: false,
+        showCloseIcon: true,
+        duration: const Duration(seconds: 12),
+        action: SnackBarAction(
+          label: l10n.csToolLasso,
+          onPressed: () => _pickTool(CanvasTool.lasso),
+        ),
+      ));
+  }
+
   /// A dock button was tapped by [kind]. The dock is part of the canvas as
   /// far as "which device is in the user's hand" goes: without this, hovering
   /// the mouse and then tapping the dock with the pen kept `mouseDraws`
@@ -518,7 +605,6 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     _mirrorSub = AppWindows.saved.listen(_onOtherWindowSaved);
     webTouchDevice.addListener(_onWebTouchDeviceChanged);
     PaintingBinding.instance.systemFonts.addListener(_onSystemFonts);
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     WidgetsBinding.instance.addObserver(this);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_ptr.onGlobalPointerEvent);
     _startAutoSave();
@@ -573,6 +659,10 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       _sessionCounted = true;
       ref.read(appSettingsProvider.notifier).noteContentSession();
     });
+    _strokeSub = ref.listenManual<int>(
+        canvasProvider.select((s) => s?.undoStack.length ?? 0), (prev, next) {
+      if (next > (prev ?? 0)) _onContentGrew();
+    });
     _pendingFindNotebookSub = ref.listenManual<String?>(
         canvasProvider.select((s) => s?.metadata.id),
         (_, __) => _takePendingFind());
@@ -585,9 +675,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   ProviderSubscription<Object?>? _pendingFindNotebookSub;
 
   /// Tool the editor arms when a notebook opens: the one the user last
-  /// picked, or — the first time — pan on a phone/tablet and the pen on
-  /// desktop. Starting a touch device in navigate mode means a resting hand
-  /// can't scribble on the page, and arming the pen is one tap in the dock.
+  /// picked, else the pen. Palms are handled by [AppSettings.fingerPans]:
+  /// fingers draw on a tablet without a stylus, and pan once one shows up.
   CanvasTool _startupTool() {
     final saved = ref.read(appSettingsProvider).lastTool;
     if (saved != null) {
@@ -595,7 +684,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         if (t.name == saved) return t;
       }
     }
-    return _isMobilePlatform ? CanvasTool.pan : CanvasTool.pen;
+    return CanvasTool.pen;
   }
 
   /// Applied once, on the first build that has a loaded notebook —
@@ -1019,7 +1108,10 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     _pendingFindSub?.close();
     _pendingFindNotebookSub?.close();
     _contentSub?.close();
+    _strokeSub?.close();
+    _recognizeHintTimer?.cancel();
     _fingerTaps.dispose();
+    _recognizing.dispose();
     _ocr.dispose();
     _focusNode.dispose();
     try {
@@ -2043,7 +2135,12 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         onKeyEvent: _keyboard.handle,
         child: Scaffold(
           backgroundColor: palette.paper1,
-          body: LayoutBuilder(builder: (context, constraints) {
+          // System bars stay visible while writing (immersive only when
+          // presenting): their strips take the top bar's paper.
+          body: ColoredBox(
+            color: palette.paper0,
+            child: SafeArea(
+              child: LayoutBuilder(builder: (context, constraints) {
             _onBodyLayout(constraints.biggest);
             EditorDock buildDock(Key? key, DockPosition position) => EditorDock(
                   key: key,
@@ -2149,6 +2246,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
               ],
             );
           }),
+            ),
+          ),
         ),
       ),
     );
@@ -2273,6 +2372,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
                       onWidth: _showSelectionWidthPicker,
                       onMore: _showSelectionMoreMenu,
                       onRecognize: _recognizeSelection,
+                      recognizing: _recognizing,
                     ),
                   ),
                 ),
@@ -2688,9 +2788,28 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   /// Recognize: the region router picks the recognizer for the selection;
   /// unsure, the user picks. The chosen module action then runs as usual.
   Future<void> _recognizeSelection() async {
+    if (_recognizing.value) return;
+    ref.read(appSettingsProvider.notifier).setRecognizeHintSeen();
+    _recognizing.value = true;
+    try {
+      await _recognizeSelectionBusy();
+    } catch (e, st) {
+      CrashLogger.append('[recognize] failed: $e\n$st');
+      if (mounted) _toast(AppLocalizations.of(context).csRecognizeError);
+    } finally {
+      _recognizing.value = false;
+      _endBusy();
+    }
+  }
+
+  /// Recognize is running: the selection bar's button spins meanwhile.
+  final ValueNotifier<bool> _recognizing = ValueNotifier(false);
+
+  Future<void> _recognizeSelectionBusy() async {
     final notifier = ref.read(canvasProvider.notifier);
     notifier.applySelectionTransform();
     final slots = RecognizerSlots.read(ref);
+    _busy(AppLocalizations.of(context).csRecognizeBusy);
     RegionClassifier? classify;
     try {
       classify = await ref.read(regionClassifierProvider.future);
@@ -2703,8 +2822,12 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     CrashLogger.append('[recognize] $probs');
     var step = decideRecognize(probs, slots);
     if (step is AskRecognizer) {
+      // The user is choosing, nothing runs: no spinner under the sheet.
+      _endBusy();
+      _recognizing.value = false;
       final kind = await _askRecognizer();
       if (kind == null || !mounted) return;
+      _recognizing.value = true;
       step = recognizeAs(kind, slots);
     }
     await _applyRecognizeStep(step);
@@ -2722,9 +2845,12 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         if (ids == null || s == null || !mounted) return;
         // Change undoes exactly this step, so only while it is still the last one.
         final page = s.currentPageFileName, top = s.undoStack.lastOrNull;
-        if (top == null || identical(top, before)) return;
-        final messenger = ScaffoldMessenger.of(context);
-        messenger.hideCurrentSnackBar();
+        if (top == null || identical(top, before)) {
+          _note(recognizeNoteText(l10n, RecognizeNote.nothingRecognized));
+          return;
+        }
+        _busySnack = null;
+        final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
         messenger.showSnackBar(SnackBar(
           content: Text(kind == RegionKind.formula
               ? l10n.csRecognizedAsFormula
@@ -2748,13 +2874,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
           ),
         ));
       case NoteRecognizer(:final note):
-        _toast(switch (note) {
-          RecognizeNote.textNotConverted => l10n.csRecognizeTextNotConverted,
-          RecognizeNote.nothingToRecognize => l10n.csRecognizeDrawing,
-          RecognizeNote.formulaOff => l10n.csRecognizeModuleOff(l10n.modMathInkName),
-          RecognizeNote.circuitOff => l10n.csRecognizeModuleOff(l10n.modCircuitsName),
-          RecognizeNote.unavailable => l10n.csRecognizeModelMissing,
-        });
+        _note(recognizeNoteText(l10n, note));
       case AskRecognizer():
         break;
     }
@@ -2807,7 +2927,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     if (s == null || page == null) return null;
     final fileName = s.currentPageFileName;
 
-    _toast(action.busyLabel(l10n));
+    _busy(action.busyLabel(l10n));
     SelectionOutcome outcome;
     try {
       outcome = await action.run(SelectionRequest(
@@ -2823,7 +2943,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     switch (outcome) {
       case ActionFailed(:final debug, :final reason):
         CrashLogger.append('[module] ${action.id} failed (${reason.name}): $debug');
-        _toast(switch (reason) {
+        _note(switch (reason) {
           ActionFailReason.notRecognized => action.failedLabel(l10n),
           ActionFailReason.modelMissing => l10n.csRecognizeModelMissing,
           ActionFailReason.noInk => l10n.csRecognizeNoInk,
@@ -2831,11 +2951,11 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         });
         return null;
       case ReplaceInk(:final removedIds, :final added):
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        _endBusy();
         notifier.replaceStrokesWithDrawing(fileName, removedIds, added);
         return removedIds;
       case InsertMath(:final removedIds, :final latex):
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        _endBusy();
         await notifier.replaceInkWithMath(fileName, removedIds, latex);
         return removedIds;
     }
@@ -2863,15 +2983,15 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       return;
     }
     final fileName = s!.currentPageFileName;
-    _toast(l10n.csRecognizeBusy);
+    _busy(l10n.csRecognizeBusy);
     final (circuit, why) = await imageCircuitStrokes(recognizer, bytes, image.data);
     CrashLogger.append('[circuit] image $elementId: $why');
     if (!mounted) return;
     if (circuit == null) {
-      _toast(l10n.csRecognizeCircuitFailed);
+      _note(l10n.csRecognizeCircuitFailed);
       return;
     }
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    _endBusy();
     final notifier = ref.read(canvasProvider.notifier);
     notifier.deselectElement();
     notifier.replaceStrokesWithDrawing(fileName, {elementId}, circuit.strokes, image: circuit.rest);
@@ -2889,17 +3009,17 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       return;
     }
     final fileName = s!.currentPageFileName;
-    _toast(l10n.csPhotoInkBusy);
+    _busy(l10n.csPhotoInkBusy);
     // On the web the trace runs on this thread: the toast paints first.
     await Future<void>.delayed(const Duration(milliseconds: 50));
     final (strokes, why) = await photoInkStrokes(bytes, image.data);
     CrashLogger.append('[photo-ink] image $elementId: $why');
     if (!mounted) return;
     if (strokes == null) {
-      _toast(l10n.csPhotoInkFailed);
+      _note(l10n.csPhotoInkFailed);
       return;
     }
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    _endBusy();
     final notifier = ref.read(canvasProvider.notifier);
     notifier.deselectElement();
     notifier.replaceStrokesWithDrawing(fileName, {elementId}, strokes);
@@ -3230,17 +3350,45 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     // The cross-notebook clipboard is consumed by _restoreLastPosition.
   }
 
-  void _toast(String message) {
+  void _toast(String message,
+      {Duration duration = const Duration(milliseconds: 1400)}) {
     if (!mounted) return;
+    _busySnack = null;
+    // Clear, not hide: a queued busy line would show after this result.
     final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
+    messenger.clearSnackBars();
     messenger.showSnackBar(
       SnackBar(
         content: Text(message),
-        duration: const Duration(milliseconds: 1400),
+        duration: duration,
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  /// A result worth reading (why nothing changed): stays a little longer.
+  void _note(String message) =>
+      _toast(message, duration: const Duration(seconds: 4));
+
+  /// The busy line of a running recognizer, until [_endBusy] or a toast.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _busySnack;
+
+  void _busy(String message) {
+    // One busy line per run: replacing it queued the next behind its exit.
+    if (!mounted || _busySnack != null) return;
+    final messenger = ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..removeCurrentSnackBar();
+    final c = _busySnack = messenger.showSnackBar(busySnackBar(context, message));
+    c.closed.then((_) {
+      if (identical(_busySnack, c)) _busySnack = null;
+    });
+  }
+
+  void _endBusy() {
+    if (_busySnack == null || !mounted) return;
+    _busySnack = null;
+    ScaffoldMessenger.of(context).clearSnackBars();
   }
 
   String _currentChapterLabel(CanvasState state) {

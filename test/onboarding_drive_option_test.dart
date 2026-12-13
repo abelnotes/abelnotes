@@ -7,6 +7,7 @@
 // the user tap to find out which was which. Starting without sync stays a
 // button, not a footnote.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -90,19 +91,44 @@ void main() {
     expect(find.text(l10n.onbNextcloudPill), findsOneWidget);
   });
 
-  testWidgets('Start writing asks the library for a first notebook', (tester) async {
+  testWidgets('Start writing opens the editor before leaving the welcome',
+      (tester) async {
+    // The library used to show for ~2 s while it created the notebook; now
+    // the welcome screen stays, busy, until the editor covers it.
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-
-    final l10n = await _pumpOnboarding(tester);
+    SharedPreferences.setMockInitialValues({});
+    final opening = Completer<void>();
+    var calls = 0;
+    late AppLocalizations l10n;
+    await tester.pumpWidget(ProviderScope(
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(builder: (context) {
+          l10n = AppLocalizations.of(context);
+          return OnboardingScreen(onStartWriting: (_, __) {
+            calls++;
+            return opening.future;
+          });
+        }),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
     final container =
         ProviderScope.containerOf(tester.element(find.byType(OnboardingScreen)));
-    expect(container.read(startWritingRequestProvider), isFalse);
     await tester.tap(find.text(l10n.onbStartWriting));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(container.read(startWritingRequestProvider), isTrue);
-    expect(container.read(localModeProvider), isTrue);
+    await tester.pump();
+    expect(calls, 1);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(container.read(localModeProvider), isFalse,
+        reason: 'the library must not replace the welcome before the editor');
+    await tester.tap(find.byType(CircularProgressIndicator));
+    expect(calls, 1, reason: 'a second tap while busy is ignored');
+    opening.complete();
+    await tester.pump();
+    expect(find.text(l10n.onbStartWriting), findsOneWidget);
   });
 
   testWidgets('a build with no Google credentials says so instead of failing',

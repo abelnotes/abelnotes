@@ -1973,7 +1973,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get onbLicenseNote =>
-      'Открывая приложение, вы принимаете условия лицензии AGPL-3.0. «AbelNotes» — товарный знак проекта.';
+      'Свободное ПО с открытым исходным кодом (AGPL-3.0). «AbelNotes» является товарным знаком проекта.';
 
   @override
   String logConnectionError(String error) {
@@ -4631,8 +4631,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chromeFingerWritesTooltip => 'Палец пишет';
 
   @override
-  String get onbSubtitle =>
-      'Пишите от руки. Находите всё. Ваши заметки остаются вашими.';
+  String get onbSubtitle => 'Формулы в чистый LaTeX, схемы в чертежи.';
 
   @override
   String get onbStartWriting => 'Начать писать';
@@ -4697,4 +4696,32 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get supportThanks => 'Спасибо, что поддерживаете AbelNotes!';
+
+  @override
+  String get qcStylusSwitched =>
+      'Обнаружено перо: пишет перо, а пальцем теперь можно двигать страницу.';
+
+  @override
+  String get qcStylusKeepFinger => 'Рисовать пальцем';
+
+  @override
+  String get qcRecognizeHint =>
+      'Обведите формулу или схему лассо и нажмите «Распознать».';
+
+  @override
+  String get csRecognizeNothingFound => 'В выделении ничего не распознано.';
+
+  @override
+  String get syncLocalOnlyExplain =>
+      'Сохранено только на этом устройстве. Подключите облако в настройках, чтобы синхронизировать.';
+
+  @override
+  String get syncKeptLocalExplain =>
+      'Хранится только на этом устройстве: синхронизация этого блокнота выключена.';
+
+  @override
+  String get libNewNotebookSub => 'Страницы, как в бумажном блокноте';
+
+  @override
+  String get libNewSketchSub => 'Бесконечный холст';
 }

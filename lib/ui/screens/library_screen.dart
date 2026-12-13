@@ -69,6 +69,7 @@ import 'package:abelnotes/ui/primitives/hw_glass.dart';
 import 'package:abelnotes/ui/primitives/hw_motion_widgets.dart';
 import 'package:abelnotes/ui/primitives/scrollable_sheet.dart';
 import 'package:abelnotes/ui/primitives/sync_badge.dart';
+import 'package:abelnotes/ui/screens/local_only_explainer.dart';
 import 'package:uuid/uuid.dart';
 
 /// HandWriter library screen, "warm paper" redesign.
@@ -110,12 +111,6 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     ref.listenManual<SharedImport?>(shareReceiverProvider, (_, next) {
       if (next != null && next.files.isNotEmpty) _importSharedFiles(next);
     }, fireImmediately: true);
-    if (ref.read(startWritingRequestProvider)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(startWritingRequestProvider.notifier).state = false;
-        _createStarterNotebook();
-      });
-    }
     Future.microtask(() async {
       ref.read(notebookListProvider.notifier).loadDeletedElsewhere();
       ref.read(notebookListProvider.notifier).refresh();
@@ -1480,18 +1475,6 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     await _createFrom(res, folderId, chapterTitle);
   }
 
-  /// The first notebook after "Start writing": lined A4, default cover, named
-  /// for the user, opened at once.
-  Future<void> _createStarterNotebook() async {
-    final l10n = AppLocalizations.of(context);
-    await _createFrom(
-      _NewNotebookResult(l10n.libStarterNotebookTitle, HwTheme.cover1,
-          CoverStyle.auto, 'lined', pageSizePresetSize(PageSizePreset.a4)),
-      _selectedFolderId,
-      l10n.quDefaultChapter,
-    );
-  }
-
   Future<void> _createFrom(
       _NewNotebookResult res, String? folderId, String chapterTitle) async {
     try {
@@ -2702,13 +2685,29 @@ class _TopBar extends StatelessWidget {
         Overlay.of(anchor).context.findRenderObject() as RenderBox?;
     if (box == null || overlay == null) return;
     final rect = box.localToGlobal(Offset.zero, ancestor: overlay) & box.size;
-    PopupMenuItem<VoidCallback> item(String icon, String label, VoidCallback run) =>
+    PopupMenuItem<VoidCallback> item(String icon, String label, VoidCallback run,
+            [String? sub]) =>
         PopupMenuItem(
           value: run,
+          // Room for the subtitle that tells notebook from sketch.
+          height: sub == null ? kMinInteractiveDimension : 56,
           child: Row(children: [
             HwIcon(icon, size: 16),
             const SizedBox(width: 12),
-            Text(label),
+            if (sub == null)
+              Text(label)
+            else
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label),
+                  Text(sub,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: HwThemeScope.of(anchor).ink2)),
+                ],
+              ),
           ]),
         );
     final run = await showMenu<VoidCallback>(
@@ -2718,8 +2717,8 @@ class _TopBar extends StatelessWidget {
           Offset.zero & overlay.size),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       items: [
-        item('pages', l10n.libNewNotebook, onNewNotebook),
-        item('pen', l10n.libNewSketch, onNewSketch),
+        item('pages', l10n.libNewNotebook, onNewNotebook, l10n.libNewNotebookSub),
+        item('pen', l10n.libNewSketch, onNewSketch, l10n.libNewSketchSub),
         const PopupMenuDivider(),
         item('export', l10n.libImportNcnoteMenu, onImportTap),
       ],
@@ -3548,7 +3547,10 @@ class _SketchTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 11, color: p.ink2)),
                     ),
-                    SyncBadge(state: _syncStateOf(entry), size: 13),
+                    SyncBadge(
+                        state: _syncStateOf(entry),
+                        size: 13,
+                        onTap: _syncTap(context, entry)),
                   ],
                 ),
               ],
@@ -3922,7 +3924,9 @@ class _CoverTile extends StatelessWidget {
                             style: TextStyle(fontSize: 12, color: p.ink2),
                           ),
                         ),
-                        SyncBadge(state: _syncStateOf(entry)),
+                        SyncBadge(
+                            state: _syncStateOf(entry),
+                            onTap: _syncTap(context, entry)),
                       ],
                     ),
                   ],
@@ -4009,7 +4013,9 @@ class _ListRow extends StatelessWidget {
                         entry.metadata.modifiedAt),
                     style: TextStyle(fontSize: 12, color: p.ink2)),
               ),
-              SyncBadge(state: _syncStateOf(entry)),
+              SyncBadge(
+                state: _syncStateOf(entry),
+                onTap: _syncTap(context, entry)),
               if (favorite) ...[
                 const SizedBox(width: 8),
                 HwIcon('star-filled', size: 14, color: p.accent),
@@ -4410,6 +4416,12 @@ class _LoadingState extends StatelessWidget {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────
+/// Only "kept on this device" explains itself on tap.
+VoidCallback? _syncTap(BuildContext context, NotebookEntry e) =>
+    _syncStateOf(e) == HwSyncState.localOnly
+        ? () => explainLocalOnly(context, serverless: e.serverless)
+        : null;
+
 HwSyncState _syncStateOf(NotebookEntry e) {
   // Kept here on purpose: not syncing is the desired state, not a failure.
   if (e.localOnly || e.serverless) return HwSyncState.localOnly;

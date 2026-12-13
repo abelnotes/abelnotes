@@ -116,9 +116,12 @@ class _EditorWithReferenceState extends ConsumerState<EditorWithReference> {
       final editorSize = total - paneSize - _divider;
       final editorBox = MediaQuery(
         data: mq
+            // The editor keeps only the insets on its own sides.
             .removePadding(
               removeLeft: first && wide,
+              removeRight: !first && wide,
               removeTop: first && !wide,
+              removeBottom: !first && !wide,
             )
             .copyWith(
               size: wide
@@ -156,7 +159,8 @@ class _EditorWithReferenceState extends ConsumerState<EditorWithReference> {
       final pane = SafeArea(
         left: !wide || first,
         right: !wide || !first,
-        top: !wide,
+        top: wide || first,
+        bottom: wide || !first,
         child: ReferencePane(notebookId: refId, wide: wide),
       );
       final editorPart = SizedBox(

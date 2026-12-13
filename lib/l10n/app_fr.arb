@@ -557,7 +557,7 @@
   "syncNotOnDeviceTooltip": "Sur le serveur distant, pas sur cet appareil",
   "onbDriveShort": "Google Drive",
   "onbDriveUnavailable": "Indisponible dans cette version",
-  "onbLicenseNote": "En ouvrant l'application, vous acceptez la licence AGPL-3.0. « AbelNotes » est une marque du projet.",
+  "onbLicenseNote": "Logiciel libre et open source (AGPL-3.0). « AbelNotes » est une marque du projet.",
   "logConnectionError": "Erreur de connexion : {error}",
   "logCertificateChanged": "Le certificat du serveur a changé depuis la dernière connexion. Si cela vient de vous (par ex. renouvellement du certificat), allez dans Réglages > Synchronisation pour confirmer la nouvelle empreinte.",
   "logCertConfirmTitle": "Vérifier l'identité du serveur",
@@ -1220,7 +1220,7 @@
   "libDefaultNotebookTitle": "Carnet {n}",
   "chromeFingerMovesTooltip": "Le doigt déplace la page",
   "chromeFingerWritesTooltip": "Le doigt écrit",
-  "onbSubtitle": "Écrivez à la main. Retrouvez tout. Vos notes restent à vous.",
+  "onbSubtitle": "Formules en LaTeX propre, circuits en schémas.",
   "onbStartWriting": "Commencer à écrire",
   "onbHaveCloud": "Déjà des notes dans le cloud ?",
   "onbNextcloudPill": "Nextcloud",
@@ -1240,5 +1240,13 @@
   "supportFactNoAds": "Sans pub",
   "supportNudgeBody": "C'est gratuit et ça le restera. Un projet indépendant, développé sur le temps libre : une petite contribution aide à continuer et à le porter sur iPad.",
   "supportAboutBody": "C'est gratuit et ça le restera. Un projet indépendant, développé sur le temps libre : une petite contribution aide à continuer.",
-  "supportThanks": "Merci de soutenir AbelNotes !"
+  "supportThanks": "Merci de soutenir AbelNotes !",
+  "qcStylusSwitched": "Stylet détecté : le stylet écrit, le doigt déplace maintenant la page.",
+  "qcStylusKeepFinger": "Dessiner au doigt",
+  "qcRecognizeHint": "Entourez une formule ou un circuit avec le lasso, puis touchez Reconnaître.",
+  "csRecognizeNothingFound": "Rien n'a été reconnu dans la sélection.",
+  "syncLocalOnlyExplain": "Enregistré uniquement sur cet appareil. Connectez un cloud dans Réglages pour le synchroniser.",
+  "syncKeptLocalExplain": "Gardé uniquement sur cet appareil : la synchronisation est désactivée pour ce carnet.",
+  "libNewNotebookSub": "Des pages, comme un carnet papier",
+  "libNewSketchSub": "Une toile sans fin"
 }

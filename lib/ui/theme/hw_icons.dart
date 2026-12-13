@@ -259,6 +259,14 @@ class _HwIconPainter extends CustomPainter {
         p('M6 14h9a3 3 0 0 0 .5-6 4.5 4.5 0 0 0-8.7-1A3.5 3.5 0 0 0 6 14z');
         p('M3 3l14 14');
         break;
+      case 'device':
+        // Saved on this device: a tablet with a check.
+        canvas.drawRRect(
+            RRect.fromLTRBR(5, 2.5, 15, 17.5, const Radius.circular(2)),
+            stroke);
+        p('M9 15h2');
+        p('M7.6 8.9l1.7 1.7 3.1-3.2');
+        break;
       case 'cloud-download':
         p('M6 14h9a3 3 0 0 0 .5-6 4.5 4.5 0 0 0-8.7-1A3.5 3.5 0 0 0 6 14z');
         p('M10.5 8.5v4');

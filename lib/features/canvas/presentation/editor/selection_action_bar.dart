@@ -1,6 +1,7 @@
 // Floating action bar of a lasso selection: recognize, copy, cut, duplicate,
 // colour, thickness, paste, delete, more and close.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
@@ -31,6 +32,7 @@ class SelectionActionBar extends ConsumerWidget {
     required this.onWidth,
     required this.onMore,
     required this.onRecognize,
+    required this.recognizing,
   });
 
   final CanvasState state;
@@ -50,6 +52,9 @@ class SelectionActionBar extends ConsumerWidget {
 
   /// Recognize (region router), shown for ink when a recognizer module is ready.
   final VoidCallback onRecognize;
+
+  /// True while Recognize runs: its button spins and ignores taps.
+  final ValueListenable<bool> recognizing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -116,8 +121,14 @@ class SelectionActionBar extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (recognize)
-                FloatingActionBtn(Icons.auto_fix_high_rounded, AppLocalizations.of(context).csRecognize,
-                    onRecognize),
+                ValueListenableBuilder<bool>(
+                  valueListenable: recognizing,
+                  builder: (_, busy, __) => FloatingActionBtn(
+                      Icons.auto_fix_high_rounded,
+                      AppLocalizations.of(context).csRecognize,
+                      onRecognize,
+                      busy: busy),
+                ),
               FloatingActionBtn(Icons.copy_rounded, AppLocalizations.of(context).csCopy, () {
                 ref.read(canvasProvider.notifier).copySelection();
                 // If the selection is a single image, also push its PNG

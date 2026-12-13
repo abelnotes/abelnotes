@@ -8,6 +8,8 @@ import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/ui/editor/hw_editor_chrome.dart';
 import 'package:abelnotes/ui/primitives/sync_badge.dart';
+import 'package:abelnotes/ui/screens/local_only_explainer.dart';
+import 'package:abelnotes/core/providers/notebook_provider.dart';
 
 class EditorTopBar extends ConsumerWidget {
   const EditorTopBar({
@@ -57,8 +59,7 @@ class EditorTopBar extends ConsumerWidget {
     final handArmed = ref.watch(
         canvasProvider.select((s) => s?.shownTool == CanvasTool.pan));
     final touchDraws = !handArmed &&
-        !(ref.watch(appSettingsProvider.select((s) => s.stylusOnlyDrawing)) ??
-            false);
+        !ref.watch(appSettingsProvider.select((s) => s.fingerPans));
     if (s == null) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -89,6 +90,11 @@ class EditorTopBar extends ConsumerWidget {
           canUndo: s.canUndo,
           canRedo: s.canRedo,
           syncState: syncState,
+          onSyncTap: syncState == HwSyncState.localOnly && !notifier.isPreview
+              ? () => explainLocalOnly(context,
+                  serverless:
+                      ref.read(syncServiceProvider)?.isOffline ?? true)
+              : null,
           onBack: onBack,
           onUndo: () => notifier.undo(),
           onRedo: () => notifier.redo(),

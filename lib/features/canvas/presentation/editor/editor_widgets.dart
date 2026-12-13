@@ -11,18 +11,30 @@ class FloatingActionBtn extends StatelessWidget {
   final VoidCallback onTap;
   final Color? color;
 
-  const FloatingActionBtn(this.icon, this.label, this.onTap, {this.color, super.key});
+  /// Working: a spinner stands in for the icon and taps are ignored.
+  final bool busy;
+
+  const FloatingActionBtn(this.icon, this.label, this.onTap,
+      {this.color, this.busy = false, super.key});
 
   @override
   Widget build(BuildContext context) {
     final p = HwThemeScope.of(context);
     final c = color ?? p.ink1;
-    final iconWidget = Icon(icon, size: 20, color: c);
+    final iconWidget = busy
+        ? SizedBox(
+            width: 20,
+            height: 20,
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: CircularProgressIndicator(strokeWidth: 2, color: p.accent),
+            ))
+        : Icon(icon, size: 20, color: c);
     return Material(
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
+        onTap: busy ? null : onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Column(

@@ -1930,7 +1930,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get onbLicenseNote =>
-      'Mit dem Öffnen der App akzeptierst du die AGPL-3.0-Lizenz. „AbelNotes“ ist eine Marke des Projekts.';
+      'Freie Open-Source-Software (AGPL-3.0). „AbelNotes“ ist eine Marke des Projekts.';
 
   @override
   String logConnectionError(String error) {
@@ -4503,8 +4503,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chromeFingerWritesTooltip => 'Der Finger schreibt';
 
   @override
-  String get onbSubtitle =>
-      'Schreibe von Hand. Finde alles wieder. Deine Notizen bleiben deine.';
+  String get onbSubtitle => 'Formeln werden LaTeX, Schaltungen Schaltpläne.';
 
   @override
   String get onbStartWriting => 'Losschreiben';
@@ -4569,4 +4568,32 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get supportThanks => 'Danke, dass du AbelNotes unterstützt!';
+
+  @override
+  String get qcStylusSwitched =>
+      'Stift erkannt: Der Stift schreibt, der Finger verschiebt jetzt die Seite.';
+
+  @override
+  String get qcStylusKeepFinger => 'Mit Finger zeichnen';
+
+  @override
+  String get qcRecognizeHint =>
+      'Kreise eine Formel oder Schaltung mit dem Lasso ein und tippe dann auf Erkennen.';
+
+  @override
+  String get csRecognizeNothingFound => 'In der Auswahl wurde nichts erkannt.';
+
+  @override
+  String get syncLocalOnlyExplain =>
+      'Nur auf diesem Gerät gespeichert. Verbinde in den Einstellungen eine Cloud, um es zu synchronisieren.';
+
+  @override
+  String get syncKeptLocalExplain =>
+      'Nur auf diesem Gerät behalten: Die Synchronisierung ist für dieses Notizbuch aus.';
+
+  @override
+  String get libNewNotebookSub => 'Seiten, wie ein Notizbuch aus Papier';
+
+  @override
+  String get libNewSketchSub => 'Eine endlose Fläche';
 }

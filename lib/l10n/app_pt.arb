@@ -538,7 +538,7 @@
   "syncNotOnDeviceTooltip": "No destino remoto, não neste dispositivo",
   "onbDriveShort": "Google Drive",
   "onbDriveUnavailable": "Não disponível nesta build",
-  "onbLicenseNote": "Ao abrir o app você aceita a licença AGPL-3.0. \"AbelNotes\" é uma marca do projeto.",
+  "onbLicenseNote": "Software livre e de código aberto (AGPL-3.0). \"AbelNotes\" é uma marca do projeto.",
   "logCertificateChanged": "O certificado do servidor mudou desde a última conexão. Se foi você (ex.: renovação do certificado), vá em Configurações > Sincronização para confirmar a nova impressão digital.",
   "logCertConfirmTitle": "Verificar a identidade do servidor",
   "logCertConfirmBody": "Primeira conexão com este servidor. Compare esta impressão digital com a do seu servidor (ex.: pela linha de comando) antes de continuar:",
@@ -1185,7 +1185,7 @@
   "libDefaultNotebookTitle": "Caderno {n}",
   "chromeFingerMovesTooltip": "O dedo move a página",
   "chromeFingerWritesTooltip": "O dedo escreve",
-  "onbSubtitle": "Escreva à mão. Encontre tudo. As suas notas continuam a ser suas.",
+  "onbSubtitle": "Fórmulas em LaTeX limpo, circuitos em esquemas.",
   "onbStartWriting": "Começar a escrever",
   "onbHaveCloud": "Já tem notas na nuvem?",
   "onbNextcloudPill": "Nextcloud",
@@ -1205,5 +1205,13 @@
   "supportFactNoAds": "Sem anúncios",
   "supportNudgeBody": "É grátis e vai continuar a ser. Um projeto independente, feito no tempo livre: uma pequena contribuição ajuda a continuar e a levá-lo ao iPad.",
   "supportAboutBody": "É grátis e vai continuar a ser. Um projeto independente, feito no tempo livre: uma pequena contribuição ajuda a continuar.",
-  "supportThanks": "Obrigado por apoiar o AbelNotes!"
+  "supportThanks": "Obrigado por apoiar o AbelNotes!",
+  "qcStylusSwitched": "Caneta detectada: a caneta escreve e agora o dedo move a página.",
+  "qcStylusKeepFinger": "Desenhar com o dedo",
+  "qcRecognizeHint": "Circule uma fórmula ou um circuito com o laço e toque em Reconhecer.",
+  "csRecognizeNothingFound": "Nada foi reconhecido na seleção.",
+  "syncLocalOnlyExplain": "Guardado somente neste dispositivo. Conecte uma nuvem em Configurações para sincronizar.",
+  "syncKeptLocalExplain": "Mantido somente neste dispositivo: a sincronização está desativada para este caderno.",
+  "libNewNotebookSub": "Páginas, como um caderno de papel",
+  "libNewSketchSub": "Uma tela sem fim"
 }

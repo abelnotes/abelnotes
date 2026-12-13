@@ -538,7 +538,7 @@
   "syncNotOnDeviceTooltip": "在远端，不在这台设备上",
   "onbDriveShort": "Google Drive",
   "onbDriveUnavailable": "此构建中不可用",
-  "onbLicenseNote": "打开本应用即表示你接受 AGPL-3.0 许可证。“AbelNotes”是本项目的商标。",
+  "onbLicenseNote": "自由开源软件（AGPL-3.0）。“AbelNotes”是本项目的商标。",
   "logCertificateChanged": "服务器证书自上次连接以来发生了变化。如果是你自己改的（例如更新证书），请到“设置 > 同步”确认新的指纹。",
   "logCertConfirmTitle": "验证服务器身份",
   "logCertConfirmBody": "这是第一次连接此服务器。在继续之前，请把这个指纹与你服务器上的（例如通过命令行获取）进行比对：",
@@ -1185,7 +1185,7 @@
   "libDefaultNotebookTitle": "笔记本 {n}",
   "chromeFingerMovesTooltip": "手指移动页面",
   "chromeFingerWritesTooltip": "手指书写",
-  "onbSubtitle": "手写记录，随时找回，笔记始终属于你。",
+  "onbSubtitle": "手写公式变成整洁的 LaTeX，电路变成电路图。",
   "onbStartWriting": "开始书写",
   "onbHaveCloud": "云端已有笔记？",
   "onbNextcloudPill": "Nextcloud",
@@ -1205,5 +1205,13 @@
   "supportFactNoAds": "无广告",
   "supportNudgeBody": "免费，并将一直免费。这是一个利用业余时间开发的独立项目：一点支持就能让它继续下去，并帮助它登上 iPad。",
   "supportAboutBody": "免费，并将一直免费。这是一个利用业余时间开发的独立项目：一点支持就能让它继续下去。",
-  "supportThanks": "感谢你支持 AbelNotes！"
+  "supportThanks": "感谢你支持 AbelNotes！",
+  "qcStylusSwitched": "已检测到手写笔：用笔书写，现在用手指移动页面。",
+  "qcStylusKeepFinger": "用手指书写",
+  "qcRecognizeHint": "用套索圈出公式或电路，然后点按“识别”。",
+  "csRecognizeNothingFound": "所选内容中未识别出任何内容。",
+  "syncLocalOnlyExplain": "仅保存在这台设备上。在设置中连接云端即可同步。",
+  "syncKeptLocalExplain": "只保留在这台设备上：此笔记本的同步已关闭。",
+  "libNewNotebookSub": "分页，就像纸质笔记本",
+  "libNewSketchSub": "一张无限画布"
 }

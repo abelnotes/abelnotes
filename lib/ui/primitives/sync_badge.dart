@@ -13,11 +13,15 @@ import 'hw_glass.dart';
 /// the notebook is safe on the remote and this device chose not to hold it.
 enum HwSyncState { ok, pending, offline, conflict, localOnly, notOnDevice }
 
-/// Cloud icon colored by sync state.
+/// Cloud icon colored by sync state; a device for notebooks kept here.
 class SyncBadge extends StatelessWidget {
   final HwSyncState state;
   final double size;
-  const SyncBadge({super.key, required this.state, this.size = 14});
+
+  /// Explains the state on tap (tooltip still on hover / long press).
+  final VoidCallback? onTap;
+  const SyncBadge(
+      {super.key, required this.state, this.size = 14, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -32,14 +36,22 @@ class SyncBadge extends StatelessWidget {
         ('cloud-off', HwTheme.syncPending, l10n.syncOfflineTooltip),
       HwSyncState.conflict =>
         ('cloud-conflict', HwTheme.syncConflict, l10n.syncConflictTooltip),
+      // Not a crossed cloud: that read as "not saved".
       HwSyncState.localOnly =>
-        ('cloud-off', p.ink2, l10n.syncLocalOnlyTooltip),
+        ('device', p.ink2, l10n.syncLocalOnlyTooltip),
       HwSyncState.notOnDevice =>
         ('cloud-download', p.ink2, l10n.syncNotOnDeviceTooltip),
     };
-    return Tooltip(
+    final badge = Tooltip(
       message: tooltip,
       child: HwIcon(icon, size: size, color: color),
+    );
+    if (onTap == null) return badge;
+    // A finger-sized target without moving the glyph.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(padding: const EdgeInsets.all(6), child: badge),
     );
   }
 }

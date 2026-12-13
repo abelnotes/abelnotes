@@ -1928,7 +1928,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get onbLicenseNote =>
-      'En ouvrant l\'application, vous acceptez la licence AGPL-3.0. « AbelNotes » est une marque du projet.';
+      'Logiciel libre et open source (AGPL-3.0). « AbelNotes » est une marque du projet.';
 
   @override
   String logConnectionError(String error) {
@@ -4504,8 +4504,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chromeFingerWritesTooltip => 'Le doigt écrit';
 
   @override
-  String get onbSubtitle =>
-      'Écrivez à la main. Retrouvez tout. Vos notes restent à vous.';
+  String get onbSubtitle => 'Formules en LaTeX propre, circuits en schémas.';
 
   @override
   String get onbStartWriting => 'Commencer à écrire';
@@ -4571,4 +4570,33 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get supportThanks => 'Merci de soutenir AbelNotes !';
+
+  @override
+  String get qcStylusSwitched =>
+      'Stylet détecté : le stylet écrit, le doigt déplace maintenant la page.';
+
+  @override
+  String get qcStylusKeepFinger => 'Dessiner au doigt';
+
+  @override
+  String get qcRecognizeHint =>
+      'Entourez une formule ou un circuit avec le lasso, puis touchez Reconnaître.';
+
+  @override
+  String get csRecognizeNothingFound =>
+      'Rien n\'a été reconnu dans la sélection.';
+
+  @override
+  String get syncLocalOnlyExplain =>
+      'Enregistré uniquement sur cet appareil. Connectez un cloud dans Réglages pour le synchroniser.';
+
+  @override
+  String get syncKeptLocalExplain =>
+      'Gardé uniquement sur cet appareil : la synchronisation est désactivée pour ce carnet.';
+
+  @override
+  String get libNewNotebookSub => 'Des pages, comme un carnet papier';
+
+  @override
+  String get libNewSketchSub => 'Une toile sans fin';
 }

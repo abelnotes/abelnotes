@@ -65,7 +65,15 @@ class RecognizerSlots {
 }
 
 /// Why Recognize changed nothing.
-enum RecognizeNote { textNotConverted, nothingToRecognize, formulaOff, circuitOff, unavailable }
+enum RecognizeNote {
+  textNotConverted,
+  nothingToRecognize,
+  /// The recognizer ran and found nothing to replace.
+  nothingRecognized,
+  formulaOff,
+  circuitOff,
+  unavailable,
+}
 
 sealed class RecognizeStep {
   const RecognizeStep();

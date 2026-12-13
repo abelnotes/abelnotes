@@ -97,6 +97,7 @@ Future<void> openNotebookAndNavigate(
   NotebookEntry entry, {
   Rect? origin,
   ({int pageIndex, String? chapterId})? startAt,
+  void Function(Route<Object?> editor)? onEditorPushed,
 }) async {
   final token = _openGate.begin();
   if (token == null) return;
@@ -112,7 +113,8 @@ Future<void> openNotebookAndNavigate(
     try {
       if (startAt != null) await _saveStartPosition(id, startAt);
       if (!context.mounted) return;
-      await _openNotebookAndNavigate(context, ref, entry, origin, token);
+      await _openNotebookAndNavigate(
+          context, ref, entry, origin, token, onEditorPushed);
     } finally {
       // The editor has closed, or never opened.
       unawaited(AppWindows.release(id));
@@ -191,6 +193,7 @@ Future<void> _openNotebookAndNavigate(
   NotebookEntry entry,
   Rect? origin,
   int token,
+  void Function(Route<Object?> editor)? onEditorPushed,
 ) async {
   final l10n = AppLocalizations.of(context);
   // A download from an unreachable server can take minutes: the user may
@@ -246,7 +249,9 @@ Future<void> _openNotebookAndNavigate(
   /// it lets the next open start at once, queued behind that save.
   var left = false;
   Future<void> untilClosed(Route<Object?> editor) async {
-    final result = await Navigator.of(context).push(editor);
+    final pushed = Navigator.of(context).push(editor);
+    onEditorPushed?.call(editor);
+    final result = await pushed;
     left = true;
     if (result is EditorExit) {
       _openGate.left(token, result.save);

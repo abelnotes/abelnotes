@@ -45,6 +45,7 @@ class EditorPointerController {
     required this.tryOpenLinkAt,
     required this.maybeHintMouseDraw,
     required this.hintHandDrag,
+    this.onStylusSwitch,
   });
 
   final WidgetRef ref;
@@ -68,6 +69,9 @@ class EditorPointerController {
 
   /// A finger dragged the page in the Hand tool (once per drag).
   final VoidCallback hintHandDrag;
+
+  /// The first stylus flipped fingers from drawing to moving the page.
+  final VoidCallback? onStylusSwitch;
 
   /// Flushes the deferred stylus commit as the editor closes, so a partial
   /// stroke is not lost. Clearing the notifiers happens in [dispose].
@@ -813,12 +817,22 @@ class EditorPointerController {
         tool == CanvasTool.laser;
   }
 
-  /// Whether touch should be treated as pan-only (true) or as a drawing
-  /// device on par with the stylus (false). Off unless the user turns on
-  /// Settings → Stylus & Input → stylus only: a finger draws whatever tool
-  /// is armed, and the dock's pan tool is how the user says "don't draw".
-  bool effectiveStylusOnly() {
-    return ref.read(appSettingsProvider).stylusOnlyDrawing ?? false;
+  /// Whether touch pans (true) or draws like the stylus (false); see
+  /// [AppSettings.fingerPans].
+  bool effectiveStylusOnly() => ref.read(appSettingsProvider).fingerPans;
+
+  /// A stylus event on a phone/tablet: the first one ever switches fingers
+  /// to moving the page, unless the user already chose.
+  void noteStylus(PointerEvent e) {
+    if (!isTouchPlatform ||
+        (e.kind != PointerDeviceKind.stylus &&
+            e.kind != PointerDeviceKind.invertedStylus) ||
+        ref.read(appSettingsProvider).stylusSeen) {
+      return;
+    }
+    if (ref.read(appSettingsProvider.notifier).noteStylusSeen()) {
+      onStylusSwitch?.call();
+    }
   }
 
   bool _shouldTouchPan(PointerDeviceKind kind, CanvasTool tool) {
@@ -838,6 +852,7 @@ class EditorPointerController {
   }
 
   void updatePenHover(PointerEvent event, CanvasState? state) {
+    noteStylus(event);
     // Tip down (a barrel press may have been the pointer-down) or another
     // device: no hover hint.
     if (!_isPenHoverSample(event)) {
@@ -983,6 +998,7 @@ class EditorPointerController {
 
   void onPointerDown(PointerEvent event, CanvasState state, Size canvasSize) {
     clearPenHover();
+    noteStylus(event);
     state = _handToolAdjust(event, state);
     // Gaomon driverless: barrel-held + tip-contact arrives as a
     // synth mouse event in parallel with the suppressed pen stream.
