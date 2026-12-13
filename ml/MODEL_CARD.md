@@ -5,53 +5,37 @@ recognition, Beta).
 
 | | |
 |---|---|
-| sha256 | `5d6895c8d37604383bc801be2e6c0842c5cb06acc5e45a3351baa458941a9cb2` |
+| sha256 | `8fd9a03d81dff644f4fcc1284bc270b05266e68b396d54c0b4e78ad9a256160a` |
 | Size | 7,909,632 bytes |
 | Architecture | Transformer encoder-decoder, 4 + 4 layers, d_model 256, 8 heads, 7.77M parameters, 228 LaTeX tokens |
 | Input | pen strokes as point features (`ml/src/features.py`), no image |
-| Weights | int8 storage (one scale per output channel), float32 inference; `ml/src/export_dart.py` then `ml/quantize.py` |
+| Weights | int8 storage (one scale per output channel), float32 inference; `ml/quantize.py` |
 | Licence | CC BY-SA 4.0 |
 
 ## Origin
 
-Trained from scratch in two stages, both on this repository's code
-(`ml/src/`, see `README.md`):
+Trained from scratch on synthetic expressions and real handwriting, some of
+it formulas that volunteers wrote and gave for training the models. Thank you
+to everyone who took part.
 
-1. Base: 8 epochs on 291,446 synthetic expressions (`synth_expr.py`).
-2. Fine-tune: 8 epochs at lr 1e-4 on real handwriting, each expression
-   repeated 6 times, mixed with 16,000 of the synthetic ones so the model
-   keeps its breadth.
+Third-party sources:
 
-## Training data
+| Source | Terms |
+|---|---|
+| HWRT, handwritten symbols | ODbL 1.0, Martin Thoma, [zenodo.org/records/50022](https://zenodo.org/records/50022) |
+| MathWriting, LaTeX labels only | CC BY-SA 4.0 |
 
-| Source | Expressions | Terms |
-|---|---|---|
-| Synthetic expressions: HWRT symbols laid out along LaTeX labels | 291,446 | HWRT: ODbL 1.0, Martin Thoma, [zenodo.org/records/50022](https://zenodo.org/records/50022). Labels: MathWriting's LaTeX labels, CC BY-SA 4.0 |
-| The author's own handwriting, from their notebooks | 2,153 | own work, not redistributed |
-| Handwritten lecture notes | 548 | used with their authors' permission, not redistributed |
-
-Only MathWriting's LaTeX labels were used: its ink is licensed for
-non-commercial use only and never went into this model, nor did CROHME (same
-licence). Symbols HWRT lacks (brackets, `=`, punctuation, primes) are drawn
-procedurally by `synth_expr.py`.
+MathWriting's ink is licensed for non-commercial use only and never went
+into this model, nor did CROHME (same licence). The handwriting was used with
+its authors' permission, volunteers' included, and is not redistributed.
 
 ## Results
 
-Greedy decoding, ExpRate = whole expression exactly right:
-
-| Test set | ExpRate | CER |
-|---|---|---|
-| Author's handwriting, a notebook held out of training (412) | 55.6% | 11.4% |
-| Lecture notes, two lectures held out of training (23) | 17.4% | 50.7% |
-
-Both test sets are small and in hands present in training, so read them as
-optimistic for those hands and pessimistic for a new one. Long expressions
-(20+ tokens) fail more often than not. Typical errors: letter case,
-`k`/`K`, `0`/`O`, subscripts. That is why the result is editable LaTeX and
-one undo brings the ink back.
+Short formulas are usually read right. Long expressions are the weak spot,
+and handwriting unlike the one it has seen does worse. The app shows the
+result next to the original, and one undo brings the ink back.
 
 ## Limits
 
 One expression per selection, up to about 190 tokens, maths only (no prose
-around it). More handwriting from more people is what
-improves it; synthetic data alone reaches 11% on the author's test set.
+around it).

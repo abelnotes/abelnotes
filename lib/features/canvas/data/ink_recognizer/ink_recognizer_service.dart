@@ -30,7 +30,7 @@ const String kBundledInkModelAsset = 'assets/models/$kInkModelFileName';
 
 /// sha256 of the bundled model; test/ink_model_asset_test.dart pins it.
 const String kBundledInkModelSha256 =
-    '5d6895c8d37604383bc801be2e6c0842c5cb06acc5e45a3351baa458941a9cb2';
+    '8fd9a03d81dff644f4fcc1284bc270b05266e68b396d54c0b4e78ad9a256160a';
 
 /// The recognizer, or null when this build carries no model. Auto-disposed:
 /// a module switched off in Settings frees its isolate.
