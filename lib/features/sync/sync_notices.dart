@@ -112,10 +112,7 @@ class ReauthBannerHost extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final show = ref.watch(needsReauthProvider);
     final creds = ref.watch(credentialsProvider);
-    final onDrive = driveOffered &&
-        useNativeGoogleSignIn &&
-        ref.watch(appSettingsProvider.select((s) => s.syncBackend)) ==
-            SyncBackend.drive;
+    final onDrive = _onNativeDrive(ref);
     final l10n = AppLocalizations.of(context);
     // The banner slot is always there so the Navigator below keeps its place
     // in the tree (and its routes) when the banner comes and goes.
@@ -154,6 +151,32 @@ class ReauthBannerHost extends ConsumerWidget {
         Expanded(child: child),
       ],
     );
+  }
+}
+
+bool _onNativeDrive(WidgetRef ref) =>
+    driveOffered &&
+    useNativeGoogleSignIn &&
+    ref.watch(appSettingsProvider.select((s) => s.syncBackend)) ==
+        SyncBackend.drive;
+
+/// Builds [builder] with true while [ReauthBannerHost] asks to sign in again,
+/// so notices that only restate it (syncing, unreachable, pending) hide.
+class ReauthGate extends ConsumerWidget {
+  final Widget Function(BuildContext context, bool signInNeeded) builder;
+  const ReauthGate({super.key, required this.builder});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (_onNativeDrive(ref)) {
+      return ValueListenableBuilder<bool>(
+        valueListenable: ref.watch(nativeGoogleAuthProvider).needsSignIn,
+        builder: (context, needs, _) => builder(context, needs),
+      );
+    }
+    final needs = ref.watch(needsReauthProvider) &&
+        ref.watch(credentialsProvider) != null;
+    return builder(context, needs);
   }
 }
 

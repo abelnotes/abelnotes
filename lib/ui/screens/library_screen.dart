@@ -373,17 +373,27 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
               ),
             // Sync and storage notices; each collapses to nothing when idle.
             SliverToBoxAdapter(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                _SyncBanner(notifier: notebookNotifier),
-                const BackupNudge(),
-                const SupportNudge(),
-                const DeletedElsewhereNotice(),
-                const E2eLockedNotice(),
-                _StorageFullNotice(notifier: notebookNotifier),
-                _ServerUnreachableNotice(notifier: notebookNotifier),
-                _PendingUploadsNotice(entries: notebooks),
-                _PendingRemoteDeletesNotice(notifier: notebookNotifier),
-              ]),
+              child: ReauthGate(
+                builder: (context, signInNeeded) =>
+                    Column(mainAxisSize: MainAxisSize.min, children: [
+                  // The sign-in banner on top already says the changes wait
+                  // here: no spinner, "unreachable" or pending list under it.
+                  if (!signInNeeded) _SyncBanner(notifier: notebookNotifier),
+                  const BackupNudge(),
+                  const SupportNudge(),
+                  const DeletedElsewhereNotice(),
+                  const E2eLockedNotice(),
+                  _StorageFullNotice(notifier: notebookNotifier),
+                  if (!signInNeeded)
+                    _ServerUnreachableNotice(notifier: notebookNotifier),
+                  if (!signInNeeded)
+                    _UnlessUnreachable(
+                      notifier: notebookNotifier,
+                      child: _PendingUploadsNotice(entries: notebooks),
+                    ),
+                  _PendingRemoteDeletesNotice(notifier: notebookNotifier),
+                ]),
+              ),
             ),
           ];
           final body = asyncList.when(
@@ -4330,6 +4340,20 @@ class _ServerUnreachableNotice extends StatelessWidget {
       },
     );
   }
+}
+
+/// Hides [child] while the server is unreachable: that notice already says
+/// the changes stay on this device until it is back.
+class _UnlessUnreachable extends StatelessWidget {
+  final NotebookListNotifier notifier;
+  final Widget child;
+  const _UnlessUnreachable({required this.notifier, required this.child});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: notifier.serverUnreachable,
+        builder: (_, down, __) => down ? const SizedBox.shrink() : child,
+      );
 }
 
 class _SyncBanner extends StatelessWidget {
