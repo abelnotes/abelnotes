@@ -9,7 +9,13 @@ import 'package:abelnotes/core/services/remote_store.dart';
 /// abstraction is genuinely backend-neutral and a Drive implementation has a
 /// shape to fit into.
 class FakeRemoteStore implements RemoteStore {
-  FakeRemoteStore({this.basePath = '/AbelNotes/', this.identity = 'fake'});
+  FakeRemoteStore(
+      {this.basePath = '/AbelNotes/', this.identity = 'fake', this.hrefPrefix = ''});
+
+  /// Put in front of every listed path, as a WebDAV PROPFIND reports full
+  /// hrefs (`/remote.php/dav/files/<user>`): code must build paths from
+  /// names, not reuse [RemoteItem.path].
+  final String hrefPrefix;
 
   /// What [baselineIdentity] answers: a different value is another server.
   String? identity;
@@ -49,12 +55,12 @@ class FakeRemoteStore implements RemoteStore {
     for (final dir in directories) {
       if (dir == remotePath) continue;
       if (_parentOf(dir) != remotePath) continue;
-      out.add(RemoteItem(path: dir, name: _nameOf(dir), isDirectory: true));
+      out.add(RemoteItem(path: '$hrefPrefix$dir', name: _nameOf(dir), isDirectory: true));
     }
     for (final entry in files.entries) {
       if (_parentOf(entry.key) != remotePath) continue;
       out.add(RemoteItem(
-        path: entry.key,
+        path: '$hrefPrefix${entry.key}',
         name: _nameOf(entry.key),
         isDirectory: false,
         contentLength: entry.value.length,
@@ -154,7 +160,10 @@ class FakeRemoteStore implements RemoteStore {
   }
 
   @override
-  void forgetCached(String remotePath) {}
+  void forgetCached(String remotePath) => forgotten.add(remotePath);
+
+  /// Paths passed to [forgetCached].
+  final List<String> forgotten = [];
 
   @override
   Future<void> createDirectory(String remotePath) async {

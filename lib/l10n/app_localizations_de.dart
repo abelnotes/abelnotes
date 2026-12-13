@@ -4631,4 +4631,166 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get libNewSketchSub => 'Eine endlose Fläche';
+
+  @override
+  String get e2eTitle => 'Ende-zu-Ende-Verschlüsselung';
+
+  @override
+  String get e2eOffDesc =>
+      'Aus. Wer deinen Server betreibt, kann deine Notizen lesen.';
+
+  @override
+  String get e2eOnDesc =>
+      'An. Notizen werden vor dem Hochladen auf deinen Geräten verschlüsselt: nur Geräte mit deiner Passphrase können sie lesen.';
+
+  @override
+  String get e2eCheckingDesc => 'Server wird geprüft…';
+
+  @override
+  String get e2eLockedDesc =>
+      'Diese Bibliothek ist verschlüsselt. Entsperre sie auf diesem Gerät, um zu synchronisieren.';
+
+  @override
+  String e2eMigratingDesc(int done, int total) {
+    return 'Bibliothek wird verschlüsselt: $done von $total Dateien';
+  }
+
+  @override
+  String e2eDisablingDesc(int done, int total) {
+    return 'Verschlüsselung wird entfernt: $done von $total Dateien';
+  }
+
+  @override
+  String get e2ePendingDesc => 'Bibliothek wird verschlüsselt…';
+
+  @override
+  String get e2eTurnOn => 'Einschalten';
+
+  @override
+  String get e2eUnlock => 'Entsperren';
+
+  @override
+  String get e2eChangePassphrase => 'Passphrase ändern';
+
+  @override
+  String get e2eNewRecovery => 'Neuer Wiederherstellungsschlüssel';
+
+  @override
+  String get e2eTurnOff => 'Ausschalten';
+
+  @override
+  String get e2eForget => 'Auf diesem Gerät vergessen';
+
+  @override
+  String get e2eIntroTitle => 'Bibliothek verschlüsseln?';
+
+  @override
+  String get e2eIntroBody =>
+      'Notizbücher, Bilder, PDFs und Ordnernamen werden auf deinen Geräten verschlüsselt. Der Server speichert nur Dateien, die er nicht lesen kann.\n\nAktualisiere zuerst AbelNotes auf allen Geräten: ältere Versionen können eine verschlüsselte Bibliothek nicht öffnen.\n\nWenn du Passphrase und Wiederherstellungsschlüssel verlierst, kann niemand deine Notizen vom Server zurückholen.';
+
+  @override
+  String get e2eContinue => 'Weiter';
+
+  @override
+  String get e2ePassphraseTitle => 'Passphrase wählen';
+
+  @override
+  String get e2ePassphraseHint =>
+      'Mindestens 10 Zeichen. Ein paar unzusammenhängende Wörter funktionieren gut.';
+
+  @override
+  String get e2ePassphrase => 'Passphrase';
+
+  @override
+  String get e2ePassphraseRepeat => 'Passphrase wiederholen';
+
+  @override
+  String get e2ePassphraseShort => 'Mindestens 10 Zeichen.';
+
+  @override
+  String get e2ePassphraseMismatch =>
+      'Die beiden Passphrasen sind verschieden.';
+
+  @override
+  String get e2eRecoveryTitle => 'Dein Wiederherstellungsschlüssel';
+
+  @override
+  String get e2eRecoveryBody =>
+      'Bewahre ihn sicher auf, nicht auf diesem Gerät. Er öffnet deine Bibliothek, wenn du die Passphrase vergisst. Er wird nur jetzt angezeigt.';
+
+  @override
+  String get e2eCopy => 'Kopieren';
+
+  @override
+  String get e2eCopied => 'Kopiert';
+
+  @override
+  String get e2eRecoveryConfirm =>
+      'Gib die letzten 4 Zeichen ein, um zu bestätigen, dass du ihn gespeichert hast';
+
+  @override
+  String get e2eRecoveryWrong => 'Das sind nicht die letzten 4 Zeichen.';
+
+  @override
+  String get e2eStart => 'Verschlüsseln';
+
+  @override
+  String get e2eUnlockTitle => 'Verschlüsselte Bibliothek entsperren';
+
+  @override
+  String get e2eUnlockBody =>
+      'Gib die Passphrase oder den Wiederherstellungsschlüssel ein, die beim Einschalten der Verschlüsselung festgelegt wurden.';
+
+  @override
+  String get e2eUseRecovery => 'Wiederherstellungsschlüssel verwenden';
+
+  @override
+  String get e2eUsePassphrase => 'Passphrase verwenden';
+
+  @override
+  String get e2eRecoveryKey => 'Wiederherstellungsschlüssel';
+
+  @override
+  String get e2eWrongSecret =>
+      'Damit lässt sich diese Bibliothek nicht öffnen.';
+
+  @override
+  String get e2eTurnOffTitle => 'Verschlüsselung ausschalten?';
+
+  @override
+  String get e2eTurnOffBody =>
+      'Alle Dateien auf dem Server werden wieder lesbar geschrieben, und dein Server kann deine Notizen lesen.';
+
+  @override
+  String get e2eForgetTitle => 'Schlüssel auf diesem Gerät vergessen?';
+
+  @override
+  String get e2eForgetBody =>
+      'Dieses Gerät synchronisiert nicht mehr, bis du es wieder entsperrst. Die Bibliothek bleibt verschlüsselt.';
+
+  @override
+  String get e2eNewPassphraseTitle => 'Neue Passphrase';
+
+  @override
+  String get e2eDone => 'Fertig';
+
+  @override
+  String get e2eLockedBanner =>
+      'Diese Bibliothek ist verschlüsselt: entsperre sie zum Synchronisieren.';
+
+  @override
+  String get e2eElsewhereMigratingDesc =>
+      'Die Verschlüsselung wird auf einem anderen Gerät eingeschaltet. Die Synchronisierung pausiert bis zum Abschluss; danach dieses Gerät entsperren.';
+
+  @override
+  String get e2eElsewhereDisablingDesc =>
+      'Die Verschlüsselung wird auf einem anderen Gerät ausgeschaltet. Die Synchronisierung pausiert bis zum Abschluss.';
+
+  @override
+  String get e2eDisablingPendingDesc => 'Verschlüsselung wird entfernt…';
+
+  @override
+  String e2eFailed(String error) {
+    return 'Konnte nicht abgeschlossen werden: $error';
+  }
 }

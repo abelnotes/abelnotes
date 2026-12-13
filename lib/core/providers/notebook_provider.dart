@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/providers/folder_sync_provider.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart';
+import 'package:abelnotes/core/e2e/e2e_controller.dart';
+import 'package:abelnotes/core/e2e/e2e_keys.dart' show e2eKeyFileName;
 import 'package:abelnotes/core/providers/canvas_provider.dart'
     show CanvasNotifier, canvasProvider;
 import 'package:abelnotes/core/providers/offline_providers.dart';
@@ -303,13 +305,24 @@ class NotebookListNotifier
     // ── Step 2: Sync with server in background ──
     if (showProgress) isSyncing.value = true;
     try {
+      // Encryption turned on or off elsewhere switches the store first.
+      final e2e = _ref.read(e2eControllerProvider);
+      if (_ref.read(backendStoreProvider) != null) {
+        await e2e.recheck();
+        unawaited(e2e.adoptStrays().then((moved) {
+          if (moved && mounted) unawaited(refresh(showProgress: false));
+        }, onError: (Object e) {
+          debugPrint('[E2E] adopting plain files failed: $e');
+        }));
+      }
+      final e2eGen = e2e.generation;
       final syncService = _ref.read(syncServiceProvider);
       final webdav = _ref.read(remoteStoreProvider);
       if (syncService == null || webdav == null) return;
       // One window syncs the library; the others read the shared database.
       if (!await AppWindows.isLeader()) return;
 
-      await _syncWithServer(syncService, webdav, fileService);
+      await _syncWithServer(syncService, webdav, fileService, e2eGen);
       if (mounted) serverUnreachable.value = false;
       unawaited(prefetchPending());
     } on RemoteStorageFullException catch (e) {
@@ -395,9 +408,18 @@ class NotebookListNotifier
     SyncService syncService,
     RemoteStore remote,
     FileService fileService,
+    int e2eGen,
   ) async {
     final settled = {..._deleteSettled};
     final root = await syncService.listRemoteRoot();
+    final e2e = _ref.read(e2eControllerProvider);
+    if (e2e.value.mode == E2eMode.off &&
+        root.any((i) => !i.isDirectory && i.name == e2eKeyFileName)) {
+      // A plain listing holding a key file: encryption is coming on.
+      debugPrint('[Library] Key file appeared: sync paused, rechecking');
+      unawaited(e2e.recheck(force: true));
+      return;
+    }
     unawaited(_ref.read(folderSyncProvider).sync(root: root));
     final remoteFiles = SyncService.notebooksIn(root);
     debugPrint('[Library] PROPFIND returned ${remoteFiles.length} notebooks');
@@ -416,7 +438,8 @@ class NotebookListNotifier
     // Track which remote paths we've seen (to detect deletions)
     final seenRemotePaths = <String>{};
 
-    // A root renamed on the server is the same notebook: its id is in the
+    // A root renamed on the server (an encrypted library drops titles from
+    // names, lib/core/e2e/README.md) is the same notebook: its id is in the
     // name. Follow it here instead of taking it for a new one and the old
     // name for a deletion.
     for (final file in remoteFiles) {
@@ -686,7 +709,22 @@ class NotebookListNotifier
     //
     // Also: never touch a notebook that's currently open in the canvas.
     // Deleting its files out from under the user mid-edit is catastrophic.
-    for (final row in localRows) {
+    //
+    // Encryption turned on or off since this pass began moves the whole
+    // library: the listing is stale, nothing is gone.
+    final gone = localRows.where((row) {
+      final rp = row['remote_path'] as String? ?? '';
+      return rp.isNotEmpty &&
+          row['sync_status'] == 'synced' &&
+          (row['local_only'] as int? ?? 0) != 1 &&
+          !seenRemotePaths.contains(AppConfig.notebookStem(rp));
+    }).toList();
+    if (gone.isNotEmpty && await e2e.changedSince(e2eGen)) {
+      debugPrint('[Library] Encryption changed during sync: '
+          '${gone.length} missing notebooks kept, nothing trashed');
+      return;
+    }
+    for (final row in gone) {
       final rp = row['remote_path'] as String? ?? '';
       final syncStatus = row['sync_status'] as String? ?? '';
       final id = row['id'] as String;
@@ -1225,13 +1263,7 @@ class NotebookListNotifier
       modifiedAt: now,
     );
 
-    // Sanitizza il nome file
-    final safeName = title
-        .replaceAll(RegExp(r'[^\w\s\-]'), '')
-        .replaceAll(RegExp(r'\s+'), '_')
-        .toLowerCase();
-    final remotePath =
-        '${AppConfig.defaultRemotePath}${safeName}_$notebookId${AppConfig.storageExtension}';
+    final remotePath = AppConfig.remoteNotebookPath(title, notebookId);
 
     // Always save locally first
     if (syncService != null) {
@@ -1367,12 +1399,7 @@ class NotebookListNotifier
         e.key: e.value.copyWith(pageId: pageIds[e.value.pageId] ?? e.value.pageId),
     };
 
-    final safeName = title
-        .replaceAll(RegExp(r'[^\w\s\-]'), '')
-        .replaceAll(RegExp(r'\s+'), '_')
-        .toLowerCase();
-    final remotePath =
-        '${AppConfig.defaultRemotePath}${safeName}_$newId${AppConfig.storageExtension}';
+    final remotePath = AppConfig.remoteNotebookPath(title, newId);
 
     final package = syncService.createNotebookPackage(
       metadata: metadata,
@@ -2028,9 +2055,13 @@ class NotebookListNotifier
     final wasOnServer = row['etag'] != null ||
         (await SyncBaselines.read(t.dir, id, t.identity)).metaEtag != null;
     if (!wasOnServer) return false;
+    final e2e = _ref.read(e2eControllerProvider);
+    final gen = e2e.generation;
     if (await syncService.deltaFolderExists(id, fresh: true)) return false;
     final root = row['remote_path'] as String? ?? '';
-    return root.isEmpty || await syncService.notebookRootAbsent(root);
+    final absent = root.isEmpty || await syncService.notebookRootAbsent(root);
+    // Encryption turned on or off moved the library, not deleted it.
+    return absent && !await e2e.changedSince(gen);
   }
 
   Future<void> _keepAfterRemoteDelete(FileService fileService, String id) async {

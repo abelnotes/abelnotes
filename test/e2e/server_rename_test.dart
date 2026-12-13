@@ -1,5 +1,5 @@
-// A notebook root renamed on the server (title dropped from the name)
-// stays the same notebook on every device: no duplicate, no
+// A notebook root renamed on the server (title dropped, as the encrypted
+// library does) stays the same notebook on every device: no duplicate, no
 // deletion, no re-upload under the old name.
 
 @Timeout(Duration(minutes: 3))
@@ -11,8 +11,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/sync/stroke_ops.dart';
 
-import 'support/fake_remote_store.dart';
-import 'support/sync_devices.dart';
+import '../support/fake_remote_store.dart';
+import '../support/sync_devices.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -9,6 +9,8 @@ import 'package:abelnotes/core/providers/canvas/pdf_sources.dart';
 import 'package:abelnotes/core/providers/canvas/sync_pull.dart';
 import 'package:abelnotes/core/providers/canvas/sync_session.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
+import 'package:abelnotes/core/providers/remote_store_provider.dart'
+    show e2eControllerProvider;
 import 'package:abelnotes/core/providers/offline_providers.dart'
     show fileServiceProvider;
 import 'package:abelnotes/core/providers/notebook_provider.dart'
@@ -504,11 +506,15 @@ class SyncPush {
     final st = state;
     if (st == null || !await _wasOnServer(st.metadata.id)) return false;
     try {
+      final e2e = _core.ref.read(e2eControllerProvider);
+      final gen = e2e.generation;
       if (await sync.deltaFolderExists(st.metadata.id, fresh: true)) {
         return false;
       }
       final root = st.remotePath;
-      return root.isEmpty || await sync.notebookRootAbsent(root);
+      final absent = root.isEmpty || await sync.notebookRootAbsent(root);
+      // Encryption turned on or off moved the library, not deleted it.
+      return absent && !await e2e.changedSince(gen);
     } catch (_) {
       return false;
     }

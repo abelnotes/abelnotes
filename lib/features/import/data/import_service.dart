@@ -23,13 +23,8 @@ class ImportService {
 
   /// Remote path a freshly imported notebook will sync to. Same sanitising
   /// rules the .abelnote import has always used.
-  static String remotePathFor(String title, String id) {
-    final safeName = title
-        .replaceAll(RegExp(r'[^\w\s\-]'), '')
-        .replaceAll(RegExp(r'\s+'), '_')
-        .toLowerCase();
-    return '${AppConfig.defaultRemotePath}${safeName}_$id${AppConfig.storageExtension}';
-  }
+  static String remotePathFor(String title, String id) =>
+      AppConfig.remoteNotebookPath(title, id);
 
   /// Zip-encodes the notebook off the UI thread, writes it to local storage
   /// and registers the library row with `syncStatus: 'modified'` so the next

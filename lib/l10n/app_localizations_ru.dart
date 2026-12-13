@@ -4758,4 +4758,164 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get libNewSketchSub => 'Бесконечный холст';
+
+  @override
+  String get e2eTitle => 'Сквозное шифрование';
+
+  @override
+  String get e2eOffDesc =>
+      'Выключено. Тот, кто управляет сервером, может читать ваши заметки.';
+
+  @override
+  String get e2eOnDesc =>
+      'Включено. Заметки шифруются на ваших устройствах до отправки: прочитать их могут только устройства с вашей парольной фразой.';
+
+  @override
+  String get e2eCheckingDesc => 'Проверка сервера…';
+
+  @override
+  String get e2eLockedDesc =>
+      'Эта библиотека зашифрована. Разблокируйте её на этом устройстве для синхронизации.';
+
+  @override
+  String e2eMigratingDesc(int done, int total) {
+    return 'Шифрование библиотеки: $done из $total файлов';
+  }
+
+  @override
+  String e2eDisablingDesc(int done, int total) {
+    return 'Снятие шифрования: $done из $total файлов';
+  }
+
+  @override
+  String get e2ePendingDesc => 'Шифрование библиотеки…';
+
+  @override
+  String get e2eTurnOn => 'Включить';
+
+  @override
+  String get e2eUnlock => 'Разблокировать';
+
+  @override
+  String get e2eChangePassphrase => 'Сменить парольную фразу';
+
+  @override
+  String get e2eNewRecovery => 'Новый ключ восстановления';
+
+  @override
+  String get e2eTurnOff => 'Выключить';
+
+  @override
+  String get e2eForget => 'Забыть на этом устройстве';
+
+  @override
+  String get e2eIntroTitle => 'Зашифровать библиотеку?';
+
+  @override
+  String get e2eIntroBody =>
+      'Блокноты, изображения, PDF и названия папок шифруются на ваших устройствах. Сервер хранит только файлы, которые не может прочитать.\n\nСначала обновите AbelNotes на всех устройствах: старые версии не открывают зашифрованную библиотеку.\n\nЕсли вы потеряете и парольную фразу, и ключ восстановления, никто не сможет вернуть ваши заметки с сервера.';
+
+  @override
+  String get e2eContinue => 'Продолжить';
+
+  @override
+  String get e2ePassphraseTitle => 'Выберите парольную фразу';
+
+  @override
+  String get e2ePassphraseHint =>
+      'Не менее 10 символов. Хорошо подходят несколько несвязанных слов.';
+
+  @override
+  String get e2ePassphrase => 'Парольная фраза';
+
+  @override
+  String get e2ePassphraseRepeat => 'Повторите парольную фразу';
+
+  @override
+  String get e2ePassphraseShort => 'Не менее 10 символов.';
+
+  @override
+  String get e2ePassphraseMismatch => 'Парольные фразы не совпадают.';
+
+  @override
+  String get e2eRecoveryTitle => 'Ваш ключ восстановления';
+
+  @override
+  String get e2eRecoveryBody =>
+      'Храните его в надёжном месте, не на этом устройстве. Он открывает библиотеку, если вы забудете парольную фразу. Он показывается только сейчас.';
+
+  @override
+  String get e2eCopy => 'Копировать';
+
+  @override
+  String get e2eCopied => 'Скопировано';
+
+  @override
+  String get e2eRecoveryConfirm =>
+      'Введите последние 4 символа, чтобы подтвердить, что сохранили его';
+
+  @override
+  String get e2eRecoveryWrong => 'Это не последние 4 символа.';
+
+  @override
+  String get e2eStart => 'Зашифровать';
+
+  @override
+  String get e2eUnlockTitle => 'Разблокировать зашифрованную библиотеку';
+
+  @override
+  String get e2eUnlockBody =>
+      'Введите парольную фразу или ключ восстановления, заданные при включении шифрования.';
+
+  @override
+  String get e2eUseRecovery => 'Использовать ключ восстановления';
+
+  @override
+  String get e2eUsePassphrase => 'Использовать парольную фразу';
+
+  @override
+  String get e2eRecoveryKey => 'Ключ восстановления';
+
+  @override
+  String get e2eWrongSecret => 'Это не открывает данную библиотеку.';
+
+  @override
+  String get e2eTurnOffTitle => 'Выключить шифрование?';
+
+  @override
+  String get e2eTurnOffBody =>
+      'Все файлы на сервере будут перезаписаны в открытом виде, и сервер сможет читать ваши заметки.';
+
+  @override
+  String get e2eForgetTitle => 'Забыть ключ на этом устройстве?';
+
+  @override
+  String get e2eForgetBody =>
+      'Это устройство перестанет синхронизироваться, пока вы снова его не разблокируете. Библиотека останется зашифрованной.';
+
+  @override
+  String get e2eNewPassphraseTitle => 'Новая парольная фраза';
+
+  @override
+  String get e2eDone => 'Готово';
+
+  @override
+  String get e2eLockedBanner =>
+      'Библиотека зашифрована: разблокируйте её для синхронизации.';
+
+  @override
+  String get e2eElsewhereMigratingDesc =>
+      'Шифрование включается на другом устройстве. Синхронизация приостановлена до завершения; затем разблокируйте это устройство.';
+
+  @override
+  String get e2eElsewhereDisablingDesc =>
+      'Шифрование отключается на другом устройстве. Синхронизация приостановлена до завершения.';
+
+  @override
+  String get e2eDisablingPendingDesc => 'Снятие шифрования…';
+
+  @override
+  String e2eFailed(String error) {
+    return 'Не удалось завершить: $error';
+  }
 }

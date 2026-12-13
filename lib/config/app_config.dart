@@ -100,6 +100,22 @@ class AppConfig {
           ? path.substring(0, path.length - storageExtension.length)
           : path;
 
+  /// True while the library is end-to-end encrypted: new notebooks get a
+  /// server name that is their id alone, so titles never reach the server.
+  /// Set by remoteStoreProvider (lib/core/e2e/README.md).
+  static bool opaqueRemoteNames = false;
+
+  /// Server path a new notebook syncs to: `<title>_<id>` as always, or
+  /// just `<id>` in an encrypted library.
+  static String remoteNotebookPath(String title, String id) {
+    if (opaqueRemoteNames) return '$defaultRemotePath$id$storageExtension';
+    final safeName = title
+        .replaceAll(RegExp(r'[^\w\s\-]'), '')
+        .replaceAll(RegExp(r'\s+'), '_')
+        .toLowerCase();
+    return '$defaultRemotePath${safeName}_$id$storageExtension';
+  }
+
   /// Whether [path] names a notebook archive.
   static bool isNotebookPath(String path) =>
       path.toLowerCase().endsWith(fileExtension);

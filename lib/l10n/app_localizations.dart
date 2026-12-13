@@ -7275,6 +7275,288 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Un foglio senza fine'**
   String get libNewSketchSub;
+
+  /// No description provided for @e2eTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Crittografia end-to-end'**
+  String get e2eTitle;
+
+  /// No description provided for @e2eOffDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'Disattivata. Chi gestisce il server può leggere i tuoi appunti.'**
+  String get e2eOffDesc;
+
+  /// No description provided for @e2eOnDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'Attiva. Gli appunti vengono cifrati sui tuoi dispositivi prima dell\'invio: solo chi ha la passphrase può leggerli.'**
+  String get e2eOnDesc;
+
+  /// No description provided for @e2eCheckingDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'Controllo del server…'**
+  String get e2eCheckingDesc;
+
+  /// No description provided for @e2eLockedDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'Questa libreria è cifrata. Sbloccala su questo dispositivo per sincronizzare.'**
+  String get e2eLockedDesc;
+
+  /// No description provided for @e2eMigratingDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'Cifratura della libreria: {done} di {total} file'**
+  String e2eMigratingDesc(int done, int total);
+
+  /// No description provided for @e2eDisablingDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'Rimozione della cifratura: {done} di {total} file'**
+  String e2eDisablingDesc(int done, int total);
+
+  /// No description provided for @e2ePendingDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'Cifratura della libreria…'**
+  String get e2ePendingDesc;
+
+  /// No description provided for @e2eTurnOn.
+  ///
+  /// In it, this message translates to:
+  /// **'Attiva'**
+  String get e2eTurnOn;
+
+  /// No description provided for @e2eUnlock.
+  ///
+  /// In it, this message translates to:
+  /// **'Sblocca'**
+  String get e2eUnlock;
+
+  /// No description provided for @e2eChangePassphrase.
+  ///
+  /// In it, this message translates to:
+  /// **'Cambia passphrase'**
+  String get e2eChangePassphrase;
+
+  /// No description provided for @e2eNewRecovery.
+  ///
+  /// In it, this message translates to:
+  /// **'Nuova chiave di recupero'**
+  String get e2eNewRecovery;
+
+  /// No description provided for @e2eTurnOff.
+  ///
+  /// In it, this message translates to:
+  /// **'Disattiva'**
+  String get e2eTurnOff;
+
+  /// No description provided for @e2eForget.
+  ///
+  /// In it, this message translates to:
+  /// **'Dimentica su questo dispositivo'**
+  String get e2eForget;
+
+  /// No description provided for @e2eIntroTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Cifrare la libreria?'**
+  String get e2eIntroTitle;
+
+  /// No description provided for @e2eIntroBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Quaderni, immagini, PDF e nomi delle cartelle vengono cifrati sui tuoi dispositivi. Il server conserva solo file che non può leggere.\n\nPrima aggiorna AbelNotes su tutti i dispositivi che usi: le versioni precedenti non aprono una libreria cifrata.\n\nSe perdi sia la passphrase sia la chiave di recupero, nessuno potrà recuperare i tuoi appunti dal server.'**
+  String get e2eIntroBody;
+
+  /// No description provided for @e2eContinue.
+  ///
+  /// In it, this message translates to:
+  /// **'Continua'**
+  String get e2eContinue;
+
+  /// No description provided for @e2ePassphraseTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Scegli una passphrase'**
+  String get e2ePassphraseTitle;
+
+  /// No description provided for @e2ePassphraseHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Almeno 10 caratteri. Qualche parola scollegata funziona bene.'**
+  String get e2ePassphraseHint;
+
+  /// No description provided for @e2ePassphrase.
+  ///
+  /// In it, this message translates to:
+  /// **'Passphrase'**
+  String get e2ePassphrase;
+
+  /// No description provided for @e2ePassphraseRepeat.
+  ///
+  /// In it, this message translates to:
+  /// **'Ripeti la passphrase'**
+  String get e2ePassphraseRepeat;
+
+  /// No description provided for @e2ePassphraseShort.
+  ///
+  /// In it, this message translates to:
+  /// **'Almeno 10 caratteri.'**
+  String get e2ePassphraseShort;
+
+  /// No description provided for @e2ePassphraseMismatch.
+  ///
+  /// In it, this message translates to:
+  /// **'Le due passphrase sono diverse.'**
+  String get e2ePassphraseMismatch;
+
+  /// No description provided for @e2eRecoveryTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'La tua chiave di recupero'**
+  String get e2eRecoveryTitle;
+
+  /// No description provided for @e2eRecoveryBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Conservala in un posto sicuro, lontano da questo dispositivo. Apre la libreria se dimentichi la passphrase. Viene mostrata solo ora.'**
+  String get e2eRecoveryBody;
+
+  /// No description provided for @e2eCopy.
+  ///
+  /// In it, this message translates to:
+  /// **'Copia'**
+  String get e2eCopy;
+
+  /// No description provided for @e2eCopied.
+  ///
+  /// In it, this message translates to:
+  /// **'Copiata'**
+  String get e2eCopied;
+
+  /// No description provided for @e2eRecoveryConfirm.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrivi gli ultimi 4 caratteri per confermare che l\'hai salvata'**
+  String get e2eRecoveryConfirm;
+
+  /// No description provided for @e2eRecoveryWrong.
+  ///
+  /// In it, this message translates to:
+  /// **'Non sono gli ultimi 4 caratteri.'**
+  String get e2eRecoveryWrong;
+
+  /// No description provided for @e2eStart.
+  ///
+  /// In it, this message translates to:
+  /// **'Cifra'**
+  String get e2eStart;
+
+  /// No description provided for @e2eUnlockTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Sblocca la libreria cifrata'**
+  String get e2eUnlockTitle;
+
+  /// No description provided for @e2eUnlockBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Inserisci la passphrase, o la chiave di recupero, scelta quando è stata attivata la cifratura.'**
+  String get e2eUnlockBody;
+
+  /// No description provided for @e2eUseRecovery.
+  ///
+  /// In it, this message translates to:
+  /// **'Usa la chiave di recupero'**
+  String get e2eUseRecovery;
+
+  /// No description provided for @e2eUsePassphrase.
+  ///
+  /// In it, this message translates to:
+  /// **'Usa la passphrase'**
+  String get e2eUsePassphrase;
+
+  /// No description provided for @e2eRecoveryKey.
+  ///
+  /// In it, this message translates to:
+  /// **'Chiave di recupero'**
+  String get e2eRecoveryKey;
+
+  /// No description provided for @e2eWrongSecret.
+  ///
+  /// In it, this message translates to:
+  /// **'Non apre questa libreria.'**
+  String get e2eWrongSecret;
+
+  /// No description provided for @e2eTurnOffTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Disattivare la cifratura?'**
+  String get e2eTurnOffTitle;
+
+  /// No description provided for @e2eTurnOffBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Ogni file sul server viene riscritto in chiaro e il server potrà di nuovo leggere i tuoi appunti.'**
+  String get e2eTurnOffBody;
+
+  /// No description provided for @e2eForgetTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Dimenticare la chiave su questo dispositivo?'**
+  String get e2eForgetTitle;
+
+  /// No description provided for @e2eForgetBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Questo dispositivo smette di sincronizzare finché non lo sblocchi di nuovo. La libreria resta cifrata.'**
+  String get e2eForgetBody;
+
+  /// No description provided for @e2eNewPassphraseTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Nuova passphrase'**
+  String get e2eNewPassphraseTitle;
+
+  /// No description provided for @e2eDone.
+  ///
+  /// In it, this message translates to:
+  /// **'Fatto'**
+  String get e2eDone;
+
+  /// No description provided for @e2eLockedBanner.
+  ///
+  /// In it, this message translates to:
+  /// **'Questa libreria è cifrata: sbloccala per sincronizzare.'**
+  String get e2eLockedBanner;
+
+  /// No description provided for @e2eElsewhereMigratingDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'La crittografia viene attivata da un altro dispositivo. La sincronizzazione è in pausa finché non termina, poi sblocca questo dispositivo.'**
+  String get e2eElsewhereMigratingDesc;
+
+  /// No description provided for @e2eElsewhereDisablingDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'La crittografia viene disattivata da un altro dispositivo. La sincronizzazione è in pausa finché non termina.'**
+  String get e2eElsewhereDisablingDesc;
+
+  /// No description provided for @e2eDisablingPendingDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'Rimozione della crittografia…'**
+  String get e2eDisablingPendingDesc;
+
+  /// No description provided for @e2eFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Impossibile completare: {error}'**
+  String e2eFailed(String error);
 }
 
 class _AppLocalizationsDelegate

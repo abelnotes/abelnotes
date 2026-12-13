@@ -4634,4 +4634,164 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get libNewSketchSub => 'Une toile sans fin';
+
+  @override
+  String get e2eTitle => 'Chiffrement de bout en bout';
+
+  @override
+  String get e2eOffDesc =>
+      'Désactivé. Qui gère ton serveur peut lire tes notes.';
+
+  @override
+  String get e2eOnDesc =>
+      'Activé. Les notes sont chiffrées sur tes appareils avant l\'envoi : seuls les appareils qui ont ta phrase secrète peuvent les lire.';
+
+  @override
+  String get e2eCheckingDesc => 'Vérification du serveur…';
+
+  @override
+  String get e2eLockedDesc =>
+      'Cette bibliothèque est chiffrée. Déverrouille-la sur cet appareil pour synchroniser.';
+
+  @override
+  String e2eMigratingDesc(int done, int total) {
+    return 'Chiffrement de la bibliothèque : $done sur $total fichiers';
+  }
+
+  @override
+  String e2eDisablingDesc(int done, int total) {
+    return 'Suppression du chiffrement : $done sur $total fichiers';
+  }
+
+  @override
+  String get e2ePendingDesc => 'Chiffrement de la bibliothèque…';
+
+  @override
+  String get e2eTurnOn => 'Activer';
+
+  @override
+  String get e2eUnlock => 'Déverrouiller';
+
+  @override
+  String get e2eChangePassphrase => 'Changer la phrase secrète';
+
+  @override
+  String get e2eNewRecovery => 'Nouvelle clé de récupération';
+
+  @override
+  String get e2eTurnOff => 'Désactiver';
+
+  @override
+  String get e2eForget => 'Oublier sur cet appareil';
+
+  @override
+  String get e2eIntroTitle => 'Chiffrer ta bibliothèque ?';
+
+  @override
+  String get e2eIntroBody =>
+      'Les carnets, images, PDF et noms de dossiers sont chiffrés sur tes appareils. Le serveur ne garde que des fichiers qu\'il ne peut pas lire.\n\nMets d\'abord AbelNotes à jour sur tous tes appareils : les anciennes versions ne peuvent pas ouvrir une bibliothèque chiffrée.\n\nSi tu perds la phrase secrète et la clé de récupération, personne ne pourra récupérer tes notes depuis le serveur.';
+
+  @override
+  String get e2eContinue => 'Continuer';
+
+  @override
+  String get e2ePassphraseTitle => 'Choisis une phrase secrète';
+
+  @override
+  String get e2ePassphraseHint =>
+      'Au moins 10 caractères. Quelques mots sans rapport conviennent bien.';
+
+  @override
+  String get e2ePassphrase => 'Phrase secrète';
+
+  @override
+  String get e2ePassphraseRepeat => 'Répète la phrase secrète';
+
+  @override
+  String get e2ePassphraseShort => 'Au moins 10 caractères.';
+
+  @override
+  String get e2ePassphraseMismatch => 'Les deux phrases sont différentes.';
+
+  @override
+  String get e2eRecoveryTitle => 'Ta clé de récupération';
+
+  @override
+  String get e2eRecoveryBody =>
+      'Garde-la en lieu sûr, loin de cet appareil. Elle ouvre ta bibliothèque si tu oublies la phrase secrète. Elle n\'est affichée que maintenant.';
+
+  @override
+  String get e2eCopy => 'Copier';
+
+  @override
+  String get e2eCopied => 'Copiée';
+
+  @override
+  String get e2eRecoveryConfirm =>
+      'Saisis les 4 derniers caractères pour confirmer que tu l\'as enregistrée';
+
+  @override
+  String get e2eRecoveryWrong => 'Ce ne sont pas les 4 derniers caractères.';
+
+  @override
+  String get e2eStart => 'Chiffrer';
+
+  @override
+  String get e2eUnlockTitle => 'Déverrouiller la bibliothèque chiffrée';
+
+  @override
+  String get e2eUnlockBody =>
+      'Saisis la phrase secrète, ou la clé de récupération, choisie à l\'activation du chiffrement.';
+
+  @override
+  String get e2eUseRecovery => 'Utiliser la clé de récupération';
+
+  @override
+  String get e2eUsePassphrase => 'Utiliser la phrase secrète';
+
+  @override
+  String get e2eRecoveryKey => 'Clé de récupération';
+
+  @override
+  String get e2eWrongSecret => 'Cela n\'ouvre pas cette bibliothèque.';
+
+  @override
+  String get e2eTurnOffTitle => 'Désactiver le chiffrement ?';
+
+  @override
+  String get e2eTurnOffBody =>
+      'Tous les fichiers du serveur sont réécrits en clair et ton serveur pourra lire tes notes.';
+
+  @override
+  String get e2eForgetTitle => 'Oublier la clé sur cet appareil ?';
+
+  @override
+  String get e2eForgetBody =>
+      'Cet appareil arrête de synchroniser jusqu\'à ce que tu le déverrouilles. La bibliothèque reste chiffrée.';
+
+  @override
+  String get e2eNewPassphraseTitle => 'Nouvelle phrase secrète';
+
+  @override
+  String get e2eDone => 'Terminé';
+
+  @override
+  String get e2eLockedBanner =>
+      'Cette bibliothèque est chiffrée : déverrouille-la pour synchroniser.';
+
+  @override
+  String get e2eElsewhereMigratingDesc =>
+      'Le chiffrement est en cours d\'activation depuis un autre appareil. La synchronisation est en pause jusqu\'à la fin ; déverrouillez ensuite cet appareil.';
+
+  @override
+  String get e2eElsewhereDisablingDesc =>
+      'Le chiffrement est en cours de désactivation depuis un autre appareil. La synchronisation est en pause jusqu\'à la fin.';
+
+  @override
+  String get e2eDisablingPendingDesc => 'Suppression du chiffrement…';
+
+  @override
+  String e2eFailed(String error) {
+    return 'Impossible de terminer : $error';
+  }
 }

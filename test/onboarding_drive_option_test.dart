@@ -20,10 +20,13 @@ import 'package:abelnotes/features/onboarding/onboarding_screen.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/screens/settings_screen.dart';
 
+import 'support/e2e_off.dart';
+
 Future<AppLocalizations> _pumpOnboarding(WidgetTester tester) async {
   SharedPreferences.setMockInitialValues({});
   late AppLocalizations l10n;
   await tester.pumpWidget(ProviderScope(
+    overrides: [e2eOffOverride],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -168,6 +171,7 @@ void _settingsTests() {
 
     late AppLocalizations l10n;
     await tester.pumpWidget(ProviderScope(
+      overrides: [e2eOffOverride],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -198,6 +202,7 @@ void _settingsTests() {
 
     late AppLocalizations l10n;
     await tester.pumpWidget(ProviderScope(
+      overrides: [e2eOffOverride],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,

@@ -4590,4 +4590,162 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libNewSketchSub => 'One endless canvas';
+
+  @override
+  String get e2eTitle => 'End-to-end encryption';
+
+  @override
+  String get e2eOffDesc => 'Off. Whoever runs your server can read your notes.';
+
+  @override
+  String get e2eOnDesc =>
+      'On. Notes are encrypted on your devices before upload: only devices with your passphrase can read them.';
+
+  @override
+  String get e2eCheckingDesc => 'Checking the server…';
+
+  @override
+  String get e2eLockedDesc =>
+      'This library is encrypted. Unlock it on this device to sync.';
+
+  @override
+  String e2eMigratingDesc(int done, int total) {
+    return 'Encrypting your library: $done of $total files';
+  }
+
+  @override
+  String e2eDisablingDesc(int done, int total) {
+    return 'Removing encryption: $done of $total files';
+  }
+
+  @override
+  String get e2ePendingDesc => 'Encrypting your library…';
+
+  @override
+  String get e2eTurnOn => 'Turn on';
+
+  @override
+  String get e2eUnlock => 'Unlock';
+
+  @override
+  String get e2eChangePassphrase => 'Change passphrase';
+
+  @override
+  String get e2eNewRecovery => 'New recovery key';
+
+  @override
+  String get e2eTurnOff => 'Turn off';
+
+  @override
+  String get e2eForget => 'Forget on this device';
+
+  @override
+  String get e2eIntroTitle => 'Encrypt your library?';
+
+  @override
+  String get e2eIntroBody =>
+      'Notebooks, pictures, PDFs and folder names are encrypted on your devices. The server only keeps files it cannot read.\n\nFirst update AbelNotes on every device you use: older versions cannot open an encrypted library.\n\nIf you lose both the passphrase and the recovery key, nobody can get your notes back from the server.';
+
+  @override
+  String get e2eContinue => 'Continue';
+
+  @override
+  String get e2ePassphraseTitle => 'Choose a passphrase';
+
+  @override
+  String get e2ePassphraseHint =>
+      'At least 10 characters. A few unrelated words work well.';
+
+  @override
+  String get e2ePassphrase => 'Passphrase';
+
+  @override
+  String get e2ePassphraseRepeat => 'Repeat passphrase';
+
+  @override
+  String get e2ePassphraseShort => 'At least 10 characters.';
+
+  @override
+  String get e2ePassphraseMismatch => 'The two passphrases differ.';
+
+  @override
+  String get e2eRecoveryTitle => 'Your recovery key';
+
+  @override
+  String get e2eRecoveryBody =>
+      'Keep it somewhere safe, away from this device. It opens your library if you forget the passphrase. It is shown only now.';
+
+  @override
+  String get e2eCopy => 'Copy';
+
+  @override
+  String get e2eCopied => 'Copied';
+
+  @override
+  String get e2eRecoveryConfirm =>
+      'Type its last 4 characters to confirm you saved it';
+
+  @override
+  String get e2eRecoveryWrong => 'Those are not its last 4 characters.';
+
+  @override
+  String get e2eStart => 'Encrypt';
+
+  @override
+  String get e2eUnlockTitle => 'Unlock the encrypted library';
+
+  @override
+  String get e2eUnlockBody =>
+      'Enter the passphrase, or the recovery key, chosen when encryption was turned on.';
+
+  @override
+  String get e2eUseRecovery => 'Use the recovery key';
+
+  @override
+  String get e2eUsePassphrase => 'Use the passphrase';
+
+  @override
+  String get e2eRecoveryKey => 'Recovery key';
+
+  @override
+  String get e2eWrongSecret => 'That does not open this library.';
+
+  @override
+  String get e2eTurnOffTitle => 'Turn off encryption?';
+
+  @override
+  String get e2eTurnOffBody =>
+      'Every file on the server is rewritten readable again, and your server will be able to read your notes.';
+
+  @override
+  String get e2eForgetTitle => 'Forget the key on this device?';
+
+  @override
+  String get e2eForgetBody =>
+      'This device stops syncing until you unlock it again. The library stays encrypted.';
+
+  @override
+  String get e2eNewPassphraseTitle => 'New passphrase';
+
+  @override
+  String get e2eDone => 'Done';
+
+  @override
+  String get e2eLockedBanner => 'This library is encrypted: unlock it to sync.';
+
+  @override
+  String get e2eElsewhereMigratingDesc =>
+      'Encryption is being turned on from another device. Sync is paused until it finishes; then unlock this device.';
+
+  @override
+  String get e2eElsewhereDisablingDesc =>
+      'Encryption is being turned off from another device. Sync is paused until it finishes.';
+
+  @override
+  String get e2eDisablingPendingDesc => 'Removing encryption…';
+
+  @override
+  String e2eFailed(String error) {
+    return 'Could not finish: $error';
+  }
 }

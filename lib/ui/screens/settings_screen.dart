@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:abelnotes/features/e2e/e2e_ui.dart';
 import 'package:abelnotes/core/services/pen_key_channel.dart';
 import 'package:abelnotes/core/services/honor_swipe_settings.dart';
 import 'package:abelnotes/core/platform/io.dart';
@@ -1188,6 +1189,7 @@ class _SyncSection extends ConsumerWidget {
           Text(l10n.setSyncOneBackendNote,
               style: TextStyle(fontSize: 12, color: p.ink3, height: 1.5)),
         ],
+        const E2eSettingsBlock(),
       ],
     );
   }

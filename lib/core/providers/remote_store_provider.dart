@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:abelnotes/core/platform/io.dart' as io;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:abelnotes/config/app_config.dart';
+import 'package:abelnotes/core/e2e/e2e_controller.dart';
+import 'package:abelnotes/core/e2e/e2e_keys.dart';
+import 'package:abelnotes/core/e2e/encrypted_remote_store.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/auth_provider.dart';
 import 'package:abelnotes/core/services/google_drive_store.dart';
@@ -81,7 +87,7 @@ final googleDriveSignedInProvider = FutureProvider<bool>((ref) async =>
 /// One backend at a time, chosen by the user: their own server or their
 /// Google Drive. Everything downstream sees a [RemoteStore] and neither
 /// knows nor cares which one it got.
-final remoteStoreProvider = Provider<RemoteStore?>((ref) {
+final backendStoreProvider = Provider<RemoteStore?>((ref) {
   final backend = ref.watch(appSettingsProvider.select((s) => s.syncBackend));
   switch (backend) {
     case SyncBackend.drive:
@@ -95,5 +101,39 @@ final remoteStoreProvider = Provider<RemoteStore?>((ref) {
       // unless credentials were saved. Keeps installs made before this
       // setting existed syncing exactly as they did.
       return ref.watch(webdavServiceProvider);
+  }
+});
+
+/// Encryption status of the current account; checks the key file as soon as
+/// the backend is known. Design: lib/core/e2e/README.md.
+final e2eControllerProvider = ChangeNotifierProvider<E2eController>((ref) {
+  final c = E2eController(ref.watch(backendStoreProvider));
+  unawaited(c.check().catchError((Object e) {
+    debugPrint('[E2E] key file check failed: $e');
+  }));
+  return c;
+});
+
+/// The remote the sync engine talks to, or null in local-only mode: the
+/// backend itself while encryption is off, else the encrypting wrapper,
+/// which refuses everything while this device has no key (or the key file
+/// has not been read yet).
+final remoteStoreProvider = Provider<RemoteStore?>((ref) {
+  final backend = ref.watch(backendStoreProvider);
+  if (backend == null) {
+    AppConfig.opaqueRemoteNames = false;
+    return null;
+  }
+  final status = ref.watch(e2eControllerProvider.select((c) => c.value));
+  AppConfig.opaqueRemoteNames = status.mode == E2eMode.unlocked;
+  switch (status.mode) {
+    case E2eMode.off:
+      return backend;
+    case E2eMode.checking:
+    case E2eMode.locked:
+      return EncryptedRemoteStore(backend, null, state: E2eState.on);
+    case E2eMode.unlocked:
+      return EncryptedRemoteStore(backend, status.key, state: status.state)
+        ..onPlaintext = ref.read(e2eControllerProvider).queueSeal;
   }
 });

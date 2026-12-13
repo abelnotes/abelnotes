@@ -4405,4 +4405,152 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get libNewSketchSub => '一张无限画布';
+
+  @override
+  String get e2eTitle => '端到端加密';
+
+  @override
+  String get e2eOffDesc => '已关闭。服务器的管理者可以读取你的笔记。';
+
+  @override
+  String get e2eOnDesc => '已开启。笔记在上传前已在你的设备上加密：只有知道口令的设备才能读取。';
+
+  @override
+  String get e2eCheckingDesc => '正在检查服务器…';
+
+  @override
+  String get e2eLockedDesc => '此资料库已加密。在此设备上解锁后即可同步。';
+
+  @override
+  String e2eMigratingDesc(int done, int total) {
+    return '正在加密资料库：$done/$total 个文件';
+  }
+
+  @override
+  String e2eDisablingDesc(int done, int total) {
+    return '正在移除加密：$done/$total 个文件';
+  }
+
+  @override
+  String get e2ePendingDesc => '正在加密资料库…';
+
+  @override
+  String get e2eTurnOn => '开启';
+
+  @override
+  String get e2eUnlock => '解锁';
+
+  @override
+  String get e2eChangePassphrase => '更改口令';
+
+  @override
+  String get e2eNewRecovery => '新的恢复密钥';
+
+  @override
+  String get e2eTurnOff => '关闭';
+
+  @override
+  String get e2eForget => '在此设备上忘记';
+
+  @override
+  String get e2eIntroTitle => '加密你的资料库？';
+
+  @override
+  String get e2eIntroBody =>
+      '笔记本、图片、PDF 和文件夹名称都会在你的设备上加密。服务器只保存它无法读取的文件。\n\n请先在你使用的所有设备上更新 AbelNotes：旧版本无法打开加密的资料库。\n\n如果口令和恢复密钥都丢失，任何人都无法从服务器找回你的笔记。';
+
+  @override
+  String get e2eContinue => '继续';
+
+  @override
+  String get e2ePassphraseTitle => '设置口令';
+
+  @override
+  String get e2ePassphraseHint => '至少 10 个字符。几个互不相关的词就很好。';
+
+  @override
+  String get e2ePassphrase => '口令';
+
+  @override
+  String get e2ePassphraseRepeat => '再次输入口令';
+
+  @override
+  String get e2ePassphraseShort => '至少 10 个字符。';
+
+  @override
+  String get e2ePassphraseMismatch => '两次输入的口令不同。';
+
+  @override
+  String get e2eRecoveryTitle => '你的恢复密钥';
+
+  @override
+  String get e2eRecoveryBody => '请把它保存在安全的地方，不要存放在此设备上。忘记口令时可用它打开资料库。它只会显示这一次。';
+
+  @override
+  String get e2eCopy => '复制';
+
+  @override
+  String get e2eCopied => '已复制';
+
+  @override
+  String get e2eRecoveryConfirm => '输入最后 4 个字符，确认你已保存';
+
+  @override
+  String get e2eRecoveryWrong => '这不是最后 4 个字符。';
+
+  @override
+  String get e2eStart => '加密';
+
+  @override
+  String get e2eUnlockTitle => '解锁加密的资料库';
+
+  @override
+  String get e2eUnlockBody => '输入开启加密时设置的口令或恢复密钥。';
+
+  @override
+  String get e2eUseRecovery => '使用恢复密钥';
+
+  @override
+  String get e2eUsePassphrase => '使用口令';
+
+  @override
+  String get e2eRecoveryKey => '恢复密钥';
+
+  @override
+  String get e2eWrongSecret => '无法用它打开此资料库。';
+
+  @override
+  String get e2eTurnOffTitle => '关闭加密？';
+
+  @override
+  String get e2eTurnOffBody => '服务器上的所有文件都会重新以明文写入，服务器将能读取你的笔记。';
+
+  @override
+  String get e2eForgetTitle => '在此设备上忘记密钥？';
+
+  @override
+  String get e2eForgetBody => '在你再次解锁之前，此设备将停止同步。资料库仍保持加密。';
+
+  @override
+  String get e2eNewPassphraseTitle => '新口令';
+
+  @override
+  String get e2eDone => '完成';
+
+  @override
+  String get e2eLockedBanner => '此资料库已加密：解锁后即可同步。';
+
+  @override
+  String get e2eElsewhereMigratingDesc => '正在另一台设备上开启加密。完成前同步已暂停，完成后请解锁这台设备。';
+
+  @override
+  String get e2eElsewhereDisablingDesc => '正在另一台设备上关闭加密。完成前同步已暂停。';
+
+  @override
+  String get e2eDisablingPendingDesc => '正在移除加密…';
+
+  @override
+  String e2eFailed(String error) {
+    return '无法完成：$error';
+  }
 }

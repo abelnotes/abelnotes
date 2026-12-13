@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/core/platform/storage_health.dart'
     if (dart.library.js_interop) 'package:abelnotes/core/platform/storage_health_web.dart';
+import 'package:abelnotes/core/e2e/encrypted_remote_store.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/auth_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
@@ -30,6 +31,8 @@ String syncErrorText(AppLocalizations l10n, Object e) {
   if (e is RemoteStoreException && e.statusCode == 429) {
     return l10n.qsLoginThrottled;
   }
+  if (e is E2eLockedException) return l10n.e2eLockedBanner;
+  if (e is E2eDecryptException) return l10n.e2eFailed(e.message);
   return e.toString();
 }
 

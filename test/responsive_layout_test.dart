@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'support/e2e_off.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,7 +40,7 @@ void collect(WidgetTester tester, String name, double w, double s) {
 
 Widget _app(double s, Widget home, {List<Override> overrides = const []}) {
   return ProviderScope(
-    overrides: overrides,
+    overrides: [e2eOffOverride, ...overrides],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -94,8 +95,8 @@ void main() {
           tester.view.devicePixelRatio = 1.0;
 
           Future<void> pump(String name, Widget child) async {
-            await tester.pumpWidget(
-                _app(s, Scaffold(body: Column(children: [child]))));
+            await tester
+                .pumpWidget(_app(s, Scaffold(body: Column(children: [child]))));
             collect(tester, name, w, s);
           }
 
@@ -363,8 +364,11 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 300));
     // The notebook list, not the sidebar's.
-    final list = find.descendant(
-        of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first;
+    final list = find
+        .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable))
+        .first;
     await tester.drag(list, const Offset(0, -120));
     await tester.pump(const Duration(seconds: 1));
     double scrolled() => tester.state<ScrollableState>(list).position.pixels;
@@ -400,6 +404,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         notebookListProvider.overrideWith((ref) => _FakeLibrary(ref)),
+        e2eOffOverride,
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,

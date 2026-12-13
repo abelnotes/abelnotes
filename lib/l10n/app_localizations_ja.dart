@@ -4449,4 +4449,154 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get libNewSketchSub => '果てしなく広がるキャンバス';
+
+  @override
+  String get e2eTitle => 'エンドツーエンド暗号化';
+
+  @override
+  String get e2eOffDesc => 'オフ。サーバーの管理者はノートを読めます。';
+
+  @override
+  String get e2eOnDesc => 'オン。ノートはアップロード前に端末上で暗号化されます。パスフレーズを知る端末だけが読めます。';
+
+  @override
+  String get e2eCheckingDesc => 'サーバーを確認中…';
+
+  @override
+  String get e2eLockedDesc => 'このライブラリは暗号化されています。同期するにはこの端末でロックを解除してください。';
+
+  @override
+  String e2eMigratingDesc(int done, int total) {
+    return 'ライブラリを暗号化中: $done / $total ファイル';
+  }
+
+  @override
+  String e2eDisablingDesc(int done, int total) {
+    return '暗号化を解除中: $done / $total ファイル';
+  }
+
+  @override
+  String get e2ePendingDesc => 'ライブラリを暗号化中…';
+
+  @override
+  String get e2eTurnOn => 'オンにする';
+
+  @override
+  String get e2eUnlock => 'ロック解除';
+
+  @override
+  String get e2eChangePassphrase => 'パスフレーズを変更';
+
+  @override
+  String get e2eNewRecovery => '新しい回復キー';
+
+  @override
+  String get e2eTurnOff => 'オフにする';
+
+  @override
+  String get e2eForget => 'この端末で忘れる';
+
+  @override
+  String get e2eIntroTitle => 'ライブラリを暗号化しますか？';
+
+  @override
+  String get e2eIntroBody =>
+      'ノートブック、画像、PDF、フォルダ名は端末上で暗号化されます。サーバーには読めないファイルだけが保存されます。\n\nまず、使っているすべての端末で AbelNotes を更新してください。古いバージョンは暗号化されたライブラリを開けません。\n\nパスフレーズと回復キーの両方をなくすと、誰もサーバーからノートを取り戻せません。';
+
+  @override
+  String get e2eContinue => '続ける';
+
+  @override
+  String get e2ePassphraseTitle => 'パスフレーズを決める';
+
+  @override
+  String get e2ePassphraseHint => '10 文字以上。関係のない単語をいくつか並べるのがおすすめです。';
+
+  @override
+  String get e2ePassphrase => 'パスフレーズ';
+
+  @override
+  String get e2ePassphraseRepeat => 'パスフレーズを再入力';
+
+  @override
+  String get e2ePassphraseShort => '10 文字以上必要です。';
+
+  @override
+  String get e2ePassphraseMismatch => '2 つのパスフレーズが一致しません。';
+
+  @override
+  String get e2eRecoveryTitle => '回復キー';
+
+  @override
+  String get e2eRecoveryBody =>
+      'この端末以外の安全な場所に保管してください。パスフレーズを忘れたときにライブラリを開けます。表示されるのは今だけです。';
+
+  @override
+  String get e2eCopy => 'コピー';
+
+  @override
+  String get e2eCopied => 'コピーしました';
+
+  @override
+  String get e2eRecoveryConfirm => '保存したことを確認するため、最後の 4 文字を入力してください';
+
+  @override
+  String get e2eRecoveryWrong => '最後の 4 文字ではありません。';
+
+  @override
+  String get e2eStart => '暗号化する';
+
+  @override
+  String get e2eUnlockTitle => '暗号化されたライブラリのロックを解除';
+
+  @override
+  String get e2eUnlockBody => '暗号化をオンにしたときに決めたパスフレーズ、または回復キーを入力してください。';
+
+  @override
+  String get e2eUseRecovery => '回復キーを使う';
+
+  @override
+  String get e2eUsePassphrase => 'パスフレーズを使う';
+
+  @override
+  String get e2eRecoveryKey => '回復キー';
+
+  @override
+  String get e2eWrongSecret => 'これではこのライブラリを開けません。';
+
+  @override
+  String get e2eTurnOffTitle => '暗号化をオフにしますか？';
+
+  @override
+  String get e2eTurnOffBody => 'サーバー上のすべてのファイルが読める形に書き戻され、サーバーがノートを読めるようになります。';
+
+  @override
+  String get e2eForgetTitle => 'この端末で鍵を忘れますか？';
+
+  @override
+  String get e2eForgetBody => '再びロックを解除するまで、この端末は同期しません。ライブラリは暗号化されたままです。';
+
+  @override
+  String get e2eNewPassphraseTitle => '新しいパスフレーズ';
+
+  @override
+  String get e2eDone => '完了';
+
+  @override
+  String get e2eLockedBanner => 'このライブラリは暗号化されています。同期するにはロックを解除してください。';
+
+  @override
+  String get e2eElsewhereMigratingDesc =>
+      '別の端末で暗号化を有効にしています。完了するまで同期は一時停止します。完了後、この端末のロックを解除してください。';
+
+  @override
+  String get e2eElsewhereDisablingDesc => '別の端末で暗号化を無効にしています。完了するまで同期は一時停止します。';
+
+  @override
+  String get e2eDisablingPendingDesc => '暗号化を解除しています…';
+
+  @override
+  String e2eFailed(String error) {
+    return '完了できませんでした: $error';
+  }
 }

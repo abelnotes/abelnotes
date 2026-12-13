@@ -87,9 +87,21 @@
   "csUnsavedLocalBody": "Le ultime modifiche non sono salvate su questo dispositivo. Se esci ora le perdi.",
   "@csUnsavedLocalBody": {},
   "csPreviewBanner": "Anteprima di «{name}»: non è nella tua libreria e niente viene salvato.",
-  "@csPreviewBanner": {"placeholders": {"name": {"type": "String"}}},
+  "@csPreviewBanner": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "csPreviewBannerOwned": "Anteprima di «{name}»: ne hai già una copia in libreria, qui non viene salvato niente.",
-  "@csPreviewBannerOwned": {"placeholders": {"name": {"type": "String"}}},
+  "@csPreviewBannerOwned": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "csPreviewAdd": "Aggiungi alla libreria",
   "@csPreviewAdd": {},
   "csPreviewAddCopy": "Aggiungi come copia",
@@ -97,7 +109,13 @@
   "csPreviewOpenMine": "Apri la mia copia",
   "@csPreviewOpenMine": {},
   "libOpenAfterClose": "Chiudi il quaderno aperto per vedere «{name}».",
-  "@libOpenAfterClose": {"placeholders": {"name": {"type": "String"}}},
+  "@libOpenAfterClose": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "csRetrySave": "Riprova",
   "@csRetrySave": {},
   "csDiscard": "Scarta",
@@ -1652,7 +1670,13 @@
   "chromeHoldForOptions": "Tieni premuto o clic destro per le opzioni",
   "@chromeHoldForOptions": {},
   "chromeQuickPen": "Penna rapida {n}",
-  "@chromeQuickPen": {"placeholders": {"n": {"type": "int"}}},
+  "@chromeQuickPen": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "chromeAutoShape": "Auto-forma",
   "@chromeAutoShape": {},
   "chromeLabelPen": "Penna",
@@ -3057,9 +3081,24 @@
   "modStatusDisabled": "Disattivato",
   "@modStatusDisabled": {},
   "modMeta": "Versione {version} · licenza {license}",
-  "@modMeta": {"placeholders": {"version": {"type": "String"}, "license": {"type": "String"}}},
+  "@modMeta": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "license": {
+        "type": "String"
+      }
+    }
+  },
   "modAssetLicense": "Modello: {license}",
-  "@modAssetLicense": {"placeholders": {"license": {"type": "String"}}},
+  "@modAssetLicense": {
+    "placeholders": {
+      "license": {
+        "type": "String"
+      }
+    }
+  },
   "modBeta": "Beta",
   "@modBeta": {},
   "modBetaHint": "Gratis finché è in prova",
@@ -3131,9 +3170,21 @@
   "csPhotoInkFailed": "Nessuna scrittura trovata nell'immagine",
   "@csPhotoInkFailed": {},
   "shareImportTitle": "Importa {name}",
-  "@shareImportTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@shareImportTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "shareImportTitleMany": "Importa {count} file",
-  "@shareImportTitleMany": {"placeholders": {"count": {"type": "int"}}},
+  "@shareImportTitleMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shareImportNewNotebookHint": "Ogni pagina del PDF diventa una pagina",
   "@shareImportNewNotebookHint": {},
   "shareImportAddTo": "Aggiungi a un taccuino",
@@ -3141,9 +3192,21 @@
   "shareImportDefaultTitle": "Importato",
   "@shareImportDefaultTitle": {},
   "shareImportWhere": "Dove in «{notebook}»?",
-  "@shareImportWhere": {"placeholders": {"notebook": {"type": "String"}}},
+  "@shareImportWhere": {
+    "placeholders": {
+      "notebook": {
+        "type": "String"
+      }
+    }
+  },
   "shareImportEndOf": "In fondo a «{chapter}»",
-  "@shareImportEndOf": {"placeholders": {"chapter": {"type": "String"}}},
+  "@shareImportEndOf": {
+    "placeholders": {
+      "chapter": {
+        "type": "String"
+      }
+    }
+  },
   "shareImportNewChapterHint": "Dopo l'ultimo capitolo",
   "@shareImportNewChapterHint": {},
   "shareImportAtEnd": "In fondo al taccuino",
@@ -3165,7 +3228,9 @@
   "refZoomOut": "Riduci",
   "@refZoomOut": {},
   "refSwapSides": "Scambia i lati",
-  "@refSwapSides": {"description": "Open beside: moves the side notebook to the other side of the editor (left/right, or top/bottom when stacked)"},
+  "@refSwapSides": {
+    "description": "Open beside: moves the side notebook to the other side of the editor (left/right, or top/bottom when stacked)"
+  },
   "winMirrorBanner": "Sola lettura: questo taccuino è aperto anche nell'altra finestra. Si aggiorna da solo.",
   "@winMirrorBanner": {},
   "winOpenElsewhere": "Questo taccuino è aperto in un'altra finestra. Chiudilo lì e riprova.",
@@ -3189,29 +3254,80 @@
   "donSentHeader": "Le tue donazioni",
   "@donSentHeader": {},
   "donAcceptedTotal": "Campioni accettati: {count}",
-  "@donAcceptedTotal": {"placeholders": {"count": {"type": "int"}}},
+  "@donAcceptedTotal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "donKeepCode": "Conserva i codici di ricevuta: senza, una donazione non si può trovare, controllare né cancellare.",
   "@donKeepCode": {},
   "donConsentGiven": "Consenso dato il {date}.",
-  "@donConsentGiven": {"placeholders": {"date": {"type": "String"}}},
+  "@donConsentGiven": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "donConsentGivenRepublish": "Consenso dato il {date}, anche alla pubblicazione in un dataset.",
-  "@donConsentGivenRepublish": {"placeholders": {"date": {"type": "String"}}},
+  "@donConsentGivenRepublish": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "donWithdraw": "Revoca",
   "@donWithdraw": {},
   "donWithdrawn": "{count, plural, =0{Consenso revocato.} one{Consenso revocato e 1 donazione cancellata.} other{Consenso revocato e {count} donazioni cancellate.}}",
-  "@donWithdrawn": {"placeholders": {"count": {"type": "int"}}},
+  "@donWithdrawn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "donWithdrawFailed": "{count, plural, one{Consenso revocato, ma 1 donazione non è ancora stata cancellata. Riprova con il suo pulsante Cancella.} other{Consenso revocato, ma {count} donazioni non sono ancora state cancellate. Riprova con i loro pulsanti Cancella.}}",
-  "@donWithdrawFailed": {"placeholders": {"count": {"type": "int"}}},
+  "@donWithdrawFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "donWithdrawTitle": "Revocare il consenso?",
   "@donWithdrawTitle": {},
   "donWithdrawBody": "Ogni donazione elencata qui viene cancellata dall'archivio e dai prossimi addestramenti. Un modello già addestrato con esse resta com'è. Prima del prossimo invio il consenso ti verrà chiesto di nuovo.",
   "@donWithdrawBody": {},
   "donQueueSummary": "Da controllare: {toReview} · Controllati: {reviewed}",
-  "@donQueueSummary": {"placeholders": {"toReview": {"type": "int"}, "reviewed": {"type": "int"}}},
+  "@donQueueSummary": {
+    "placeholders": {
+      "toReview": {
+        "type": "int"
+      },
+      "reviewed": {
+        "type": "int"
+      }
+    }
+  },
   "donSendCount": "Invia ({count})",
-  "@donSendCount": {"placeholders": {"count": {"type": "int"}}},
+  "@donSendCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "donSent": "{count, plural, one{1 campione inviato} other{{count} campioni inviati}}",
-  "@donSent": {"placeholders": {"count": {"type": "int"}}},
+  "@donSent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "donDeleteTitle": "Cancellare questa donazione?",
   "@donDeleteTitle": {},
   "donDeleteBody": "I suoi campioni vengono tolti dall'archivio e dai prossimi addestramenti. Un modello già addestrato con essi resta com'è.",
@@ -3221,19 +3337,37 @@
   "donDeleted": "Donazione cancellata",
   "@donDeleted": {},
   "donParts": "{count, plural, one{1 componente} other{{count} componenti}}",
-  "@donParts": {"placeholders": {"count": {"type": "int"}}},
+  "@donParts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "donReviewed": "Controllato",
   "@donReviewed": {},
   "donToReviewShort": "Da controllare",
   "@donToReviewShort": {},
   "donStatusAccepted": "{count} accettati",
-  "@donStatusAccepted": {"placeholders": {"count": {"type": "int"}}},
+  "@donStatusAccepted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "donStatusRejected": "non accettata",
   "@donStatusRejected": {},
   "donStatusInReview": "in revisione",
   "@donStatusInReview": {},
   "donSamples": "{count, plural, one{1 campione} other{{count} campioni}}",
-  "@donSamples": {"placeholders": {"count": {"type": "int"}}},
+  "@donSamples": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "donCopyCode": "Copia codice",
   "@donCopyCode": {},
   "donCodeCopied": "Codice copiato",
@@ -3369,7 +3503,13 @@
   "donGuidedNext": "Avanti",
   "@donGuidedNext": {},
   "donGuidedReview": "Rivedi e invia ({count})",
-  "@donGuidedReview": {"placeholders": {"count": {"type": "int"}}},
+  "@donGuidedReview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "donGuidedFull": "La coda è piena: invia o scarta qualche campione prima.",
   "@donGuidedFull": {},
   "donGuidedTabTitle": "Contribuisci · AbelNotes",
@@ -3377,15 +3517,39 @@
   "srchSection": "Nelle tue note",
   "@srchSection": {},
   "srchHitsCount": "{count, plural, one{{count} risultato nelle note} other{{count} risultati nelle note}}",
-  "@srchHitsCount": {"placeholders": {"count": {"type": "int"}}},
+  "@srchHitsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "srchPageN": "Pagina {page}",
-  "@srchPageN": {"placeholders": {"page": {"type": "int"}}},
+  "@srchPageN": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
   "srchShowMore": "Mostra altri {count}",
-  "@srchShowMore": {"placeholders": {"count": {"type": "int"}}},
+  "@srchShowMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "srchIndexing": "Indicizzazione delle note…",
   "@srchIndexing": {},
   "srchNoMatch": "Nessuna nota contiene “{query}”.",
-  "@srchNoMatch": {"placeholders": {"query": {"type": "String"}}},
+  "@srchNoMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "findHint": "Trova nel taccuino…",
   "@findHint": {},
   "findInNotebook": "Trova nel taccuino",
@@ -3393,7 +3557,16 @@
   "findInNotebookSub": "Testo, formule e PDF",
   "@findInNotebookSub": {},
   "findCount": "{current} di {total}",
-  "@findCount": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}}},
+  "@findCount": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "findNone": "Nessun risultato",
   "@findNone": {},
   "findPrevious": "Risultato precedente (Maiusc+Invio)",
@@ -3426,11 +3599,17 @@
   "@scanBoard": {},
   "scanAuto": "Scatto automatico",
   "scanAutoShort": "Auto",
-  "@scanAutoShort": {"description": "Word under the auto-capture toggle in the scanner; keep it to one short word"},
+  "@scanAutoShort": {
+    "description": "Word under the auto-capture toggle in the scanner; keep it to one short word"
+  },
   "scanAutoOn": "sì",
-  "@scanAutoOn": {"description": "Auto capture is on"},
+  "@scanAutoOn": {
+    "description": "Auto capture is on"
+  },
   "scanAutoOff": "no",
-  "@scanAutoOff": {"description": "Auto capture is off"},
+  "@scanAutoOff": {
+    "description": "Auto capture is off"
+  },
   "@scanAuto": {},
   "scanTorch": "Luce",
   "@scanTorch": {},
@@ -3479,7 +3658,13 @@
   "qcHandHintAction": "Usa la penna",
   "@qcHandHintAction": {},
   "libDefaultNotebookTitle": "Taccuino {n}",
-  "@libDefaultNotebookTitle": {"placeholders": {"n": {"type": "int"}}},
+  "@libDefaultNotebookTitle": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "chromeFingerMovesTooltip": "Il dito sposta la pagina",
   "@chromeFingerMovesTooltip": {},
   "chromeFingerWritesTooltip": "Il dito scrive",
@@ -3551,5 +3736,82 @@
   "libNewNotebookSub": "Pagine, come un quaderno",
   "@libNewNotebookSub": {},
   "libNewSketchSub": "Un foglio senza fine",
-  "@libNewSketchSub": {}
+  "@libNewSketchSub": {},
+  "e2eTitle": "Crittografia end-to-end",
+  "e2eOffDesc": "Disattivata. Chi gestisce il server può leggere i tuoi appunti.",
+  "e2eOnDesc": "Attiva. Gli appunti vengono cifrati sui tuoi dispositivi prima dell'invio: solo chi ha la passphrase può leggerli.",
+  "e2eCheckingDesc": "Controllo del server…",
+  "e2eLockedDesc": "Questa libreria è cifrata. Sbloccala su questo dispositivo per sincronizzare.",
+  "e2eMigratingDesc": "Cifratura della libreria: {done} di {total} file",
+  "@e2eMigratingDesc": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "e2eDisablingDesc": "Rimozione della cifratura: {done} di {total} file",
+  "@e2eDisablingDesc": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "e2ePendingDesc": "Cifratura della libreria…",
+  "e2eTurnOn": "Attiva",
+  "e2eUnlock": "Sblocca",
+  "e2eChangePassphrase": "Cambia passphrase",
+  "e2eNewRecovery": "Nuova chiave di recupero",
+  "e2eTurnOff": "Disattiva",
+  "e2eForget": "Dimentica su questo dispositivo",
+  "e2eIntroTitle": "Cifrare la libreria?",
+  "e2eIntroBody": "Quaderni, immagini, PDF e nomi delle cartelle vengono cifrati sui tuoi dispositivi. Il server conserva solo file che non può leggere.\n\nPrima aggiorna AbelNotes su tutti i dispositivi che usi: le versioni precedenti non aprono una libreria cifrata.\n\nSe perdi sia la passphrase sia la chiave di recupero, nessuno potrà recuperare i tuoi appunti dal server.",
+  "e2eContinue": "Continua",
+  "e2ePassphraseTitle": "Scegli una passphrase",
+  "e2ePassphraseHint": "Almeno 10 caratteri. Qualche parola scollegata funziona bene.",
+  "e2ePassphrase": "Passphrase",
+  "e2ePassphraseRepeat": "Ripeti la passphrase",
+  "e2ePassphraseShort": "Almeno 10 caratteri.",
+  "e2ePassphraseMismatch": "Le due passphrase sono diverse.",
+  "e2eRecoveryTitle": "La tua chiave di recupero",
+  "e2eRecoveryBody": "Conservala in un posto sicuro, lontano da questo dispositivo. Apre la libreria se dimentichi la passphrase. Viene mostrata solo ora.",
+  "e2eCopy": "Copia",
+  "e2eCopied": "Copiata",
+  "e2eRecoveryConfirm": "Scrivi gli ultimi 4 caratteri per confermare che l'hai salvata",
+  "e2eRecoveryWrong": "Non sono gli ultimi 4 caratteri.",
+  "e2eStart": "Cifra",
+  "e2eUnlockTitle": "Sblocca la libreria cifrata",
+  "e2eUnlockBody": "Inserisci la passphrase, o la chiave di recupero, scelta quando è stata attivata la cifratura.",
+  "e2eUseRecovery": "Usa la chiave di recupero",
+  "e2eUsePassphrase": "Usa la passphrase",
+  "e2eRecoveryKey": "Chiave di recupero",
+  "e2eWrongSecret": "Non apre questa libreria.",
+  "e2eTurnOffTitle": "Disattivare la cifratura?",
+  "e2eTurnOffBody": "Ogni file sul server viene riscritto in chiaro e il server potrà di nuovo leggere i tuoi appunti.",
+  "e2eForgetTitle": "Dimenticare la chiave su questo dispositivo?",
+  "e2eForgetBody": "Questo dispositivo smette di sincronizzare finché non lo sblocchi di nuovo. La libreria resta cifrata.",
+  "e2eNewPassphraseTitle": "Nuova passphrase",
+  "e2eDone": "Fatto",
+  "e2eLockedBanner": "Questa libreria è cifrata: sbloccala per sincronizzare.",
+  "e2eElsewhereMigratingDesc": "La crittografia viene attivata da un altro dispositivo. La sincronizzazione è in pausa finché non termina, poi sblocca questo dispositivo.",
+  "@e2eElsewhereMigratingDesc": {},
+  "e2eElsewhereDisablingDesc": "La crittografia viene disattivata da un altro dispositivo. La sincronizzazione è in pausa finché non termina.",
+  "@e2eElsewhereDisablingDesc": {},
+  "e2eDisablingPendingDesc": "Rimozione della crittografia…",
+  "@e2eDisablingPendingDesc": {},
+  "e2eFailed": "Impossibile completare: {error}",
+  "@e2eFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }

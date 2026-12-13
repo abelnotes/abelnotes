@@ -4617,4 +4617,164 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get libNewSketchSub => 'Un lienzo sin límites';
+
+  @override
+  String get e2eTitle => 'Cifrado de extremo a extremo';
+
+  @override
+  String get e2eOffDesc =>
+      'Desactivado. Quien gestiona tu servidor puede leer tus notas.';
+
+  @override
+  String get e2eOnDesc =>
+      'Activado. Las notas se cifran en tus dispositivos antes de subirlas: solo los dispositivos con tu frase de contraseña pueden leerlas.';
+
+  @override
+  String get e2eCheckingDesc => 'Comprobando el servidor…';
+
+  @override
+  String get e2eLockedDesc =>
+      'Esta biblioteca está cifrada. Desbloquéala en este dispositivo para sincronizar.';
+
+  @override
+  String e2eMigratingDesc(int done, int total) {
+    return 'Cifrando la biblioteca: $done de $total archivos';
+  }
+
+  @override
+  String e2eDisablingDesc(int done, int total) {
+    return 'Quitando el cifrado: $done de $total archivos';
+  }
+
+  @override
+  String get e2ePendingDesc => 'Cifrando la biblioteca…';
+
+  @override
+  String get e2eTurnOn => 'Activar';
+
+  @override
+  String get e2eUnlock => 'Desbloquear';
+
+  @override
+  String get e2eChangePassphrase => 'Cambiar frase de contraseña';
+
+  @override
+  String get e2eNewRecovery => 'Nueva clave de recuperación';
+
+  @override
+  String get e2eTurnOff => 'Desactivar';
+
+  @override
+  String get e2eForget => 'Olvidar en este dispositivo';
+
+  @override
+  String get e2eIntroTitle => '¿Cifrar tu biblioteca?';
+
+  @override
+  String get e2eIntroBody =>
+      'Los cuadernos, imágenes, PDF y nombres de carpetas se cifran en tus dispositivos. El servidor solo guarda archivos que no puede leer.\n\nPrimero actualiza AbelNotes en todos tus dispositivos: las versiones anteriores no pueden abrir una biblioteca cifrada.\n\nSi pierdes la frase de contraseña y la clave de recuperación, nadie podrá recuperar tus notas del servidor.';
+
+  @override
+  String get e2eContinue => 'Continuar';
+
+  @override
+  String get e2ePassphraseTitle => 'Elige una frase de contraseña';
+
+  @override
+  String get e2ePassphraseHint =>
+      'Al menos 10 caracteres. Unas palabras sin relación funcionan bien.';
+
+  @override
+  String get e2ePassphrase => 'Frase de contraseña';
+
+  @override
+  String get e2ePassphraseRepeat => 'Repite la frase de contraseña';
+
+  @override
+  String get e2ePassphraseShort => 'Al menos 10 caracteres.';
+
+  @override
+  String get e2ePassphraseMismatch => 'Las dos frases son distintas.';
+
+  @override
+  String get e2eRecoveryTitle => 'Tu clave de recuperación';
+
+  @override
+  String get e2eRecoveryBody =>
+      'Guárdala en un lugar seguro, lejos de este dispositivo. Abre tu biblioteca si olvidas la frase de contraseña. Solo se muestra ahora.';
+
+  @override
+  String get e2eCopy => 'Copiar';
+
+  @override
+  String get e2eCopied => 'Copiada';
+
+  @override
+  String get e2eRecoveryConfirm =>
+      'Escribe los últimos 4 caracteres para confirmar que la guardaste';
+
+  @override
+  String get e2eRecoveryWrong => 'No son los últimos 4 caracteres.';
+
+  @override
+  String get e2eStart => 'Cifrar';
+
+  @override
+  String get e2eUnlockTitle => 'Desbloquear la biblioteca cifrada';
+
+  @override
+  String get e2eUnlockBody =>
+      'Introduce la frase de contraseña, o la clave de recuperación, elegida al activar el cifrado.';
+
+  @override
+  String get e2eUseRecovery => 'Usar la clave de recuperación';
+
+  @override
+  String get e2eUsePassphrase => 'Usar la frase de contraseña';
+
+  @override
+  String get e2eRecoveryKey => 'Clave de recuperación';
+
+  @override
+  String get e2eWrongSecret => 'Eso no abre esta biblioteca.';
+
+  @override
+  String get e2eTurnOffTitle => '¿Desactivar el cifrado?';
+
+  @override
+  String get e2eTurnOffBody =>
+      'Todos los archivos del servidor se vuelven a escribir legibles y tu servidor podrá leer tus notas.';
+
+  @override
+  String get e2eForgetTitle => '¿Olvidar la clave en este dispositivo?';
+
+  @override
+  String get e2eForgetBody =>
+      'Este dispositivo deja de sincronizar hasta que lo desbloquees de nuevo. La biblioteca sigue cifrada.';
+
+  @override
+  String get e2eNewPassphraseTitle => 'Nueva frase de contraseña';
+
+  @override
+  String get e2eDone => 'Listo';
+
+  @override
+  String get e2eLockedBanner =>
+      'Esta biblioteca está cifrada: desbloquéala para sincronizar.';
+
+  @override
+  String get e2eElsewhereMigratingDesc =>
+      'El cifrado se está activando desde otro dispositivo. La sincronización está en pausa hasta que termine; después, desbloquea este dispositivo.';
+
+  @override
+  String get e2eElsewhereDisablingDesc =>
+      'El cifrado se está desactivando desde otro dispositivo. La sincronización está en pausa hasta que termine.';
+
+  @override
+  String get e2eDisablingPendingDesc => 'Quitando el cifrado…';
+
+  @override
+  String e2eFailed(String error) {
+    return 'No se pudo completar: $error';
+  }
 }

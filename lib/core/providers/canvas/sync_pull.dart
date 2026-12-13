@@ -8,6 +8,8 @@ import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas/pdf_sources.dart';
 import 'package:abelnotes/core/providers/canvas/sync_session.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
+import 'package:abelnotes/core/providers/remote_store_provider.dart'
+    show backendStoreProvider, e2eControllerProvider;
 import 'package:abelnotes/core/providers/notebook_provider.dart'
     show syncServiceProvider;
 import 'package:abelnotes/core/services/crash_logger.dart';
@@ -171,6 +173,12 @@ class SyncPull {
     // saves. Only the slow path (getRemoteChangeState + page downloads)
     // needs the lock, and save() doesn't touch `_sync.remoteMetaEtag`, so
     // reading it without the lock is safe.
+    // Encryption turned on or off elsewhere switches the store (throttled).
+    if (_core.ref.read(backendStoreProvider) != null) {
+      await _core.ref.read(e2eControllerProvider).recheck();
+      _alive();
+      if (_state == null) return null;
+    }
     final syncService = _core.ref.read(syncServiceProvider);
     // syncServiceProvider always returns a non-null instance now (see its
     // doc comment) — local-only mode is signaled by isOffline, not null.

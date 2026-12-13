@@ -8,6 +8,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:abelnotes/features/e2e/e2e_ui.dart';
+import 'package:abelnotes/core/e2e/e2e_controller.dart';
+import 'package:abelnotes/core/e2e/e2e_keys.dart';
 import 'package:abelnotes/ui/screens/backup_nudge.dart';
 import 'package:abelnotes/ui/screens/support_nudge.dart';
 import 'package:abelnotes/ui/screens/default_notebook_title.dart';
@@ -135,8 +138,17 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
 
   void _scheduleBackgroundSync() {
     _bgSyncTimer?.cancel();
-    final interval =
-        SyncThrift.thrifty ? _bgSyncThriftyInterval : _bgSyncInterval;
+    // Encryption being switched elsewhere pauses sync: look again sooner,
+    // a key-file version probe is all a paused tick costs.
+    final e2e = ref.read(e2eControllerProvider).value;
+    final paused = e2e.mode == E2eMode.locked ||
+        e2e.mode == E2eMode.checking ||
+        (e2e.mode == E2eMode.unlocked && e2e.state != E2eState.on);
+    final interval = paused
+        ? E2eController.recheckEvery
+        : SyncThrift.thrifty
+            ? _bgSyncThriftyInterval
+            : _bgSyncInterval;
     _bgSyncTimer = Timer(interval, () async {
       await SyncThrift.refresh();
       await _backgroundSync();
@@ -366,6 +378,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
                 const BackupNudge(),
                 const SupportNudge(),
                 const DeletedElsewhereNotice(),
+                const E2eLockedNotice(),
                 _StorageFullNotice(notifier: notebookNotifier),
                 _ServerUnreachableNotice(notifier: notebookNotifier),
                 _PendingUploadsNotice(entries: notebooks),
