@@ -1,0 +1,12 @@
+name: pdfium_dart
+description: pdfium_dart 0.2.5 (MIT, espresso3389/pdfrx) with a build hook that takes PDFium from a local build instead of downloading it. See ../README.md.
+version: 0.2.5
+publish_to: 'none'
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  code_assets: any
+  ffi: any
+  hooks: any

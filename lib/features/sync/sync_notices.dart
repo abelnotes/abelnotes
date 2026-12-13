@@ -7,6 +7,7 @@ import 'package:abelnotes/core/providers/auth_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
+import 'package:abelnotes/core/services/session_health.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/features/auth/login_screen.dart';
 import 'package:abelnotes/features/sync/drive_connect.dart';
@@ -21,6 +22,7 @@ final syncNavigatorKey = GlobalKey<NavigatorState>();
 /// User-facing text for an error raised by a sync operation; anything not
 /// recognised falls back to its technical description.
 String syncErrorText(AppLocalizations l10n, Object e) {
+  SessionHealth.markTrouble();
   if (e is NoRemoteException) return l10n.qsNoServerConnected;
   if (e is RemoteStoreException && e.statusCode == 401) {
     return l10n.qsLoginWrongCredentials;
@@ -107,7 +109,8 @@ class ReauthBannerHost extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final show = ref.watch(needsReauthProvider);
     final creds = ref.watch(credentialsProvider);
-    final onDrive = useNativeGoogleSignIn &&
+    final onDrive = driveOffered &&
+        useNativeGoogleSignIn &&
         ref.watch(appSettingsProvider.select((s) => s.syncBackend)) ==
             SyncBackend.drive;
     final l10n = AppLocalizations.of(context);

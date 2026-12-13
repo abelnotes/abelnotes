@@ -1,0 +1,31 @@
+AbelNotes is a handwriting notes app for people who write math and draw circuits, with your notes synced to a place you control.
+
+It reads your math and your circuits (Beta)
+• Lasso a handwritten formula and it becomes editable LaTeX.
+• Lasso a hand-drawn circuit, or a photo of one, and it is redrawn with clean symbols and straight wires.
+• Both run on your device and nothing is uploaded. Free while in testing.
+• Paste LaTeX or Markdown and it becomes typeset math you can move and annotate.
+
+Your notes, your server, every device
+• Sync through your own Nextcloud or WebDAV server. No AbelNotes account and no server of ours in between.
+• Windows, Android, Linux and the web share the same notebooks.
+• Works offline, and two devices writing on the same page keep each other's strokes.
+• Keep any notebook on this device only, or free up space without leaving your account.
+
+Bring your notes with you
+• Import Samsung Notes files, PDFs with selectable text, and Markdown from Notion or Obsidian. OneNote import is in the desktop app.
+• On a fresh install the library offers it in one tap, and the originals stay untouched.
+
+Draw it once, reuse it everywhere
+• Freehand lines, circles and arrows straighten into clean shapes.
+• Save anything you drew as a symbol and drop it onto any page.
+• Pens with pressure, quick pens, a highlighter whose strokes read as one mark, lasso select, palm rejection and stylus-only mode.
+
+A sketchbook and a bookshelf
+• Infinite canvases for thinking, paged notebooks with chapters for keeping things in order.
+• 8 paper types, including Cornell, isometric and music staff.
+
+Private and open
+• No analytics, no ads, no tracking.
+• Your server password stays in the device's secure keystore.
+• Open source under the AGPL-3.0 license: github.com/abelnotes/abelnotes

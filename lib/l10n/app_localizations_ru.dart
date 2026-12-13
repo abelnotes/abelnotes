@@ -4714,6 +4714,27 @@ class AppLocalizationsRu extends AppLocalizations {
   String get supportThanks => 'Спасибо, что поддерживаете AbelNotes!';
 
   @override
+  String get setRateOnPlay => 'Оценить в Google Play';
+
+  @override
+  String get setRateOnPlaySub => 'Отзыв помогает другим найти AbelNotes.';
+
+  @override
+  String get setRateOnPlayAction => 'Оценить';
+
+  @override
+  String get setAboutOfflineFoss =>
+      'Работает без интернета; синхронизация с Nextcloud или WebDAV необязательна.';
+
+  @override
+  String get backupNudgeTitleFoss =>
+      'Сохраните заметки: подключите Nextcloud или WebDAV';
+
+  @override
+  String get qlAdvancedLocalOnlyFoss =>
+      'Эти средства восстановления доступны только при подключённом сервере.';
+
+  @override
   String get qcStylusSwitched =>
       'Обнаружено перо: пишет перо, а пальцем теперь можно двигать страницу.';
 

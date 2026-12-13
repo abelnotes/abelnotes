@@ -4,6 +4,7 @@ import 'package:abelnotes/core/platform/io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/platform/app_dirs.dart';
+import 'package:abelnotes/core/services/session_health.dart';
 
 /// File-backed crash / error logger for environments where a native crash
 /// reporter isn't available (iPad sideloaded builds that don't produce
@@ -93,6 +94,7 @@ class CrashLogger {
     final previousOnError = FlutterError.onError;
     FlutterError.onError = (details) {
       previousOnError?.call(details);
+      SessionHealth.markTrouble();
       append(
         'FlutterError: ${details.exceptionAsString()}\n'
         '${details.stack ?? "(no stack)"}',
@@ -102,6 +104,7 @@ class CrashLogger {
     // Errors coming from the platform dispatcher (e.g. async errors that
     // escape the framework).
     PlatformDispatcher.instance.onError = (error, stack) {
+      SessionHealth.markTrouble();
       append('PlatformDispatcher: $error\n$stack');
       return false; // not handled — let default behaviour continue
     };

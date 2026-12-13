@@ -101,23 +101,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     spacing: 10,
                     runSpacing: 8,
                     children: [
-                      _CloudPill(
-                        logo: 'assets/branding/google-drive.png',
-                        label: l10n.onbDriveShort,
-                        tooltip:
-                            driveSignInSupported ? null : l10n.onbDriveUnavailable,
-                        onTap: driveSignInSupported
-                            ? () async {
-                                if (await connectDrive(context, ref)) {
-                                  // The gate also accepts a Drive account on
-                                  // its own; this answers the first question.
-                                  await ref
-                                      .read(localModeProvider.notifier)
-                                      .enable();
+                      if (driveOffered)
+                        _CloudPill(
+                          logo: 'assets/branding/google-drive.png',
+                          label: l10n.onbDriveShort,
+                          tooltip: driveSignInSupported
+                              ? null
+                              : l10n.onbDriveUnavailable,
+                          onTap: driveSignInSupported
+                              ? () async {
+                                  if (await connectDrive(context, ref)) {
+                                    // The gate also accepts a Drive account on
+                                    // its own; this answers the first question.
+                                    await ref
+                                        .read(localModeProvider.notifier)
+                                        .enable();
+                                  }
                                 }
-                              }
-                            : null,
-                      ),
+                              : null,
+                        ),
                       _CloudPill(
                         logo: 'assets/branding/nextcloud.png',
                         label: l10n.onbNextcloudPill,

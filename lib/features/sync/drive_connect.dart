@@ -14,12 +14,17 @@ import 'package:abelnotes/core/services/native_google_auth.dart';
 import 'package:abelnotes/core/services/secure_google_token_storage.dart';
 import 'package:abelnotes/core/services/sync_baselines.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
+import 'package:abelnotes/config/app_config.dart';
 
 /// Whether this platform can run the Drive sign-in.
 ///
 /// Mobile uses the platform account sheet, desktop a loopback redirect, the
 /// web Google's popup, which needs a web client id built in.
 bool get driveSignInSupported => !kIsWeb || googleWebClientId.isNotEmpty;
+
+/// False in the FOSS build, which ships without Google sign-in: Drive is not
+/// shown at all there rather than as a dead option.
+const bool driveOffered = !AppConfig.isFossBuild;
 
 /// Signs in to Google and points sync at Drive. Returns true on success.
 ///

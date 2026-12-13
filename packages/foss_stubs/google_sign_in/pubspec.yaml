@@ -1,0 +1,7 @@
+name: google_sign_in
+description: FOSS stand-in for google_sign_in. Same Dart surface, no Google Play Services. See ../README.md.
+version: 7.2.0
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'

@@ -51,6 +51,7 @@ dependencies:
   # Native Google account sheet on Android and iOS. Not a nicety: Google
   # switched off browser redirects for new Android OAuth clients, so this is
   # the sign-in that still works there.
+  # FOSS builds swap it for packages/foss_stubs/google_sign_in.
   google_sign_in: ^7.2.0
 
   # SHA-256 for TLS certificate pinning (trust-on-first-use on the WebDAV
@@ -110,6 +111,10 @@ dependencies:
   csv: ^8.0.0
   sqflite_common_ffi_web: ^1.2.0
   web: ^1.1.1
+
+  # Play In-App Review, called only in ABEL_DIST=play builds; the FOSS
+  # build swaps it for packages/foss_stubs/in_app_review.
+  in_app_review: ^2.0.12
 
 dev_dependencies:
   flutter_test:

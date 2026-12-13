@@ -1,0 +1,31 @@
+AbelNotes es una app de apuntes a mano para quienes escriben fórmulas y dibujan circuitos, con tus notas sincronizadas en un lugar que controlas tú.
+
+Lee tus matemáticas y tus circuitos (Beta)
+• Rodea con el lazo una fórmula escrita a mano y se convierte en LaTeX editable.
+• Rodea un circuito dibujado a mano, o una foto de uno, y se vuelve a dibujar con símbolos limpios y cables rectos.
+• Ambos funcionan en tu dispositivo y no se sube nada. Gratis durante la fase de prueba.
+• Pega LaTeX o Markdown y se convierte en matemáticas compuestas que puedes mover y anotar.
+
+Tus notas, tu servidor, cada dispositivo
+• Sincroniza con tu propio servidor Nextcloud o WebDAV. Sin cuenta de AbelNotes y sin ningún servidor nuestro en medio.
+• Windows, Android, Linux y la web comparten los mismos cuadernos.
+• Funciona sin conexión, y dos dispositivos que escriben en la misma página conservan los trazos del otro.
+• Deja un cuaderno solo en este dispositivo, o libera espacio sin salir de tu cuenta.
+
+Trae tus notas contigo
+• Importa archivos de Samsung Notes, PDF con texto seleccionable y Markdown de Notion u Obsidian. La importación de OneNote está en la app de escritorio.
+• En una instalación nueva, la biblioteca te lo ofrece con un toque, y los originales quedan intactos.
+
+Dibuja una vez, reutiliza siempre
+• Las líneas, círculos y flechas a mano alzada se convierten en formas limpias.
+• Guarda cualquier dibujo como símbolo y colócalo en cualquier página.
+• Plumas con presión, plumas rápidas, un resaltador cuyos trazos parecen uno solo, lazo, rechazo de la palma y modo solo lápiz.
+
+Un cuaderno de bocetos y una estantería
+• Lienzos infinitos para pensar, cuadernos con páginas y capítulos para mantener el orden.
+• 8 tipos de papel, entre ellos Cornell, isométrico y pentagrama.
+
+Privada y abierta
+• Sin analíticas, sin anuncios, sin rastreo.
+• La contraseña del servidor se queda en el almacén seguro del dispositivo.
+• Código abierto con licencia AGPL-3.0: github.com/abelnotes/abelnotes

@@ -9,6 +9,7 @@ import 'package:abelnotes/ui/primitives/hw_button.dart';
 import 'package:abelnotes/ui/screens/settings_screen.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
+import 'package:abelnotes/features/sync/drive_connect.dart';
 
 /// Sessions that added content before the nudge shows, and how long a
 /// dismissal keeps it away.
@@ -74,7 +75,8 @@ class BackupNudge extends ConsumerWidget {
           HwIcon('cloud', size: 16, color: p.ink2),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(l10n.backupNudgeTitle,
+            child: Text(
+                driveOffered ? l10n.backupNudgeTitle : l10n.backupNudgeTitleFoss,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

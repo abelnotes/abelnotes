@@ -1,0 +1,31 @@
+AbelNotes è un'app di appunti a mano per chi scrive formule e disegna circuiti, con gli appunti sincronizzati in un posto che controlli tu.
+
+Legge la tua matematica e i tuoi circuiti (Beta)
+• Cerchia una formula scritta a mano con il lazo e diventa LaTeX modificabile.
+• Cerchia un circuito disegnato a mano, o la foto di uno, e viene ridisegnato con simboli puliti e fili dritti.
+• Entrambi funzionano sul tuo dispositivo e non viene caricato nulla. Gratis durante la fase di test.
+• Incolla LaTeX o Markdown e diventa matematica impaginata da spostare e annotare.
+
+I tuoi appunti, il tuo server, ogni dispositivo
+• Sincronizza con il tuo server Nextcloud o WebDAV. Nessun account AbelNotes e nessun nostro server in mezzo.
+• Windows, Android, Linux e web condividono gli stessi quaderni.
+• Funziona offline, e due dispositivi che scrivono sulla stessa pagina mantengono i tratti di entrambi.
+• Tieni un quaderno solo su questo dispositivo, oppure libera spazio senza uscire dall'account.
+
+Porta con te i tuoi appunti
+• Importa file di Samsung Notes, PDF con testo selezionabile e Markdown da Notion o Obsidian. L'import da OneNote è nell'app desktop.
+• Alla prima installazione la libreria te lo propone con un tocco, e gli originali restano intatti.
+
+Disegni una volta, riusi sempre
+• Linee, cerchi e frecce a mano libera diventano forme pulite.
+• Salva qualsiasi cosa disegnata come simbolo e mettila su qualsiasi pagina.
+• Penne sensibili alla pressione, penne rapide, un evidenziatore i cui tratti sembrano uno solo, lazo, esclusione del palmo e modalità solo pennino.
+
+Un album da disegno e una libreria
+• Fogli infiniti per ragionare, quaderni a pagine con capitoli per tenere tutto in ordine.
+• 8 tipi di carta, tra cui Cornell, isometrica e pentagramma.
+
+Privato e aperto
+• Nessuna analisi, nessuna pubblicità, nessun tracciamento.
+• La password del server resta nell'archivio sicuro del dispositivo.
+• Open source con licenza AGPL-3.0: github.com/abelnotes/abelnotes

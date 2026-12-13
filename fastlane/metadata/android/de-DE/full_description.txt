@@ -1,0 +1,31 @@
+AbelNotes ist eine App für handschriftliche Notizen für alle, die Formeln schreiben und Schaltungen zeichnen, synchronisiert an einen Ort, den du kontrollierst.
+
+Es liest deine Mathe und deine Schaltungen (Beta)
+• Umkreise eine handgeschriebene Formel mit dem Lasso und sie wird zu bearbeitbarem LaTeX.
+• Umkreise eine handgezeichnete Schaltung oder ein Foto davon, und sie wird mit sauberen Symbolen und geraden Leitungen neu gezeichnet.
+• Beides läuft auf deinem Gerät, nichts wird hochgeladen. Kostenlos während der Testphase.
+• Füge LaTeX oder Markdown ein und es wird zu gesetzter Mathematik, die du verschieben und beschriften kannst.
+
+Deine Notizen, dein Server, jedes Gerät
+• Synchronisiere über deinen eigenen Nextcloud- oder WebDAV-Server. Kein AbelNotes-Konto und kein Server von uns dazwischen.
+• Windows, Android, Linux und das Web teilen dieselben Notizbücher.
+• Funktioniert offline, und zwei Geräte, die auf derselben Seite schreiben, behalten die Striche des anderen.
+• Behalte ein Notizbuch nur auf diesem Gerät oder schaffe Platz, ohne dein Konto zu verlassen.
+
+Nimm deine Notizen mit
+• Importiere Samsung-Notes-Dateien, PDFs mit auswählbarem Text und Markdown aus Notion oder Obsidian. Der OneNote-Import ist in der Desktop-App.
+• Bei einer neuen Installation bietet die Bibliothek das mit einem Tipp an, und die Originale bleiben unverändert.
+
+Einmal zeichnen, überall verwenden
+• Freihändige Linien, Kreise und Pfeile werden zu sauberen Formen.
+• Speichere alles, was du gezeichnet hast, als Symbol und setze es auf jede Seite.
+• Stifte mit Druckempfindlichkeit, Schnellstifte, ein Textmarker, dessen Striche wie einer wirken, Lasso, Handballenerkennung und Nur-Stift-Modus.
+
+Skizzenbuch und Bücherregal
+• Unendliche Leinwände zum Nachdenken, Notizbücher mit Seiten und Kapiteln für Ordnung.
+• 8 Papierarten, darunter Cornell, isometrisch und Notenlinien.
+
+Privat und offen
+• Keine Analyse, keine Werbung, kein Tracking.
+• Dein Server-Passwort bleibt im sicheren Schlüsselspeicher des Geräts.
+• Open Source unter der AGPL-3.0-Lizenz: github.com/abelnotes/abelnotes

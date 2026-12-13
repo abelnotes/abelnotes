@@ -27,6 +27,16 @@ class AppConfig {
     return raw.length > 7 ? raw.substring(0, 7) : raw;
   }
 
+  /// Distribution channel from `--dart-define=ABEL_DIST=play|foss`; empty for
+  /// direct and desktop builds. Read only here, see tool/foss/README.md.
+  static const String dist = String.fromEnvironment('ABEL_DIST');
+
+  /// Google Play build: in-app review and the store listing link.
+  static const bool isPlayBuild = dist == 'play';
+
+  /// F-Droid / IzzyOnDroid build: no Google services, so no Drive.
+  static const bool isFossBuild = dist == 'foss';
+
   // ── WebDAV / Nextcloud ──
   /// The app was renamed HandWriter → AbelNotes; this used to be
   /// '/HandWriter/'. Existing installs' locally-stored `remote_path` rows

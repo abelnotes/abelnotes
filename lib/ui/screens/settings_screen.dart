@@ -48,6 +48,7 @@ import 'package:abelnotes/ui/services/browser_download_stub.dart'
     as browser;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:abelnotes/ui/primitives/hw_progress.dart';
+import 'package:in_app_review/in_app_review.dart';
 
 /// Redesigned settings screen — left rail of sections + content panel.
 class SettingsScreenV2 extends ConsumerStatefulWidget {
@@ -1180,11 +1181,13 @@ class _SyncSection extends ConsumerWidget {
             ),
           ),
         ],
-        const SizedBox(height: 16),
-        _DriveCard(),
-        const SizedBox(height: 8),
-        Text(l10n.setSyncOneBackendNote,
-            style: TextStyle(fontSize: 12, color: p.ink3, height: 1.5)),
+        if (driveOffered) ...[
+          const SizedBox(height: 16),
+          _DriveCard(),
+          const SizedBox(height: 8),
+          Text(l10n.setSyncOneBackendNote,
+              style: TextStyle(fontSize: 12, color: p.ink3, height: 1.5)),
+        ],
       ],
     );
   }
@@ -1689,7 +1692,9 @@ class _AdvancedSection extends ConsumerWidget {
         children: [
           _SectionHeader(l10n.setSectionAdvanced),
           Text(
-            l10n.qlAdvancedLocalOnly,
+            driveOffered
+                ? l10n.qlAdvancedLocalOnly
+                : l10n.qlAdvancedLocalOnlyFoss,
             style: TextStyle(fontSize: 14, color: p.ink2, height: 1.5),
           ),
         ],
@@ -1883,7 +1888,7 @@ class _AboutSection extends StatelessWidget {
         Text(l10n.setAboutTagline,
             style: TextStyle(fontSize: 14, color: p.ink1, height: 1.7)),
         const SizedBox(height: 4),
-        Text(l10n.setAboutOffline,
+        Text(driveOffered ? l10n.setAboutOffline : l10n.setAboutOfflineFoss,
             style: TextStyle(fontSize: 14, color: p.ink1, height: 1.7)),
         const SizedBox(height: 12),
         Text(l10n.setAboutVersion(AppConfig.fullVersion, AppConfig.gitCommit),
@@ -1912,6 +1917,16 @@ class _AboutSection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 32),
+        ],
+        if (AppConfig.isPlayBuild) ...[
+          _Row(
+              title: l10n.setRateOnPlay,
+              sub: l10n.setRateOnPlaySub,
+              control: HwButton(
+                  label: l10n.setRateOnPlayAction,
+                  style: HwButtonStyle.solid,
+                  onPressed: () => InAppReview.instance.openStoreListing())),
+          const SizedBox(height: 16),
         ],
         _Row(
             title: l10n.setReportProblem,

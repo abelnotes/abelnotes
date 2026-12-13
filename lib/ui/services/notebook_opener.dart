@@ -19,6 +19,7 @@ import 'package:abelnotes/features/canvas/presentation/notebook_preview.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:uuid/uuid.dart';
 import 'package:abelnotes/ui/primitives/hw_progress.dart';
+import 'package:abelnotes/features/review/review_prompt.dart';
 
 /// True while an open is between "loader shown" and "CanvasScreen pushed".
 ///
@@ -250,6 +251,8 @@ Future<void> _openNotebookAndNavigate(
   /// it lets the next open start at once, queued behind that save.
   var left = false;
   Future<void> untilClosed(Route<Object?> editor) async {
+    final canvas = ref.read(canvasProvider.notifier);
+    final strokesBefore = canvas.strokesCommitted;
     final pushed = Navigator.of(context).push(editor);
     onEditorPushed?.call(editor);
     final result = await pushed;
@@ -258,6 +261,9 @@ Future<void> _openNotebookAndNavigate(
       _openGate.left(token, result.save);
       await result.save;
     }
+    // Back in the library: the one calm moment for the Play review sheet.
+    unawaited(ReviewPrompter.app
+        ?.onEditorClosed(drewStrokes: canvas.strokesCommitted > strokesBefore));
   }
 
   try {

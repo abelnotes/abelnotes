@@ -1,0 +1,31 @@
+AbelNotes est une application de notes manuscrites pour celles et ceux qui écrivent des formules et dessinent des circuits, synchronisées là où vous le décidez.
+
+Elle lit vos maths et vos circuits (Bêta)
+• Entourez une formule manuscrite au lasso et elle devient du LaTeX modifiable.
+• Entourez un circuit dessiné à la main, ou une photo, et il est redessiné avec des symboles nets et des fils droits.
+• Les deux fonctionnent sur votre appareil et rien n'est envoyé. Gratuit pendant la phase de test.
+• Collez du LaTeX ou du Markdown et il devient des maths mises en forme, à déplacer et annoter.
+
+Vos notes, votre serveur, tous vos appareils
+• Synchronisez via votre propre serveur Nextcloud ou WebDAV. Pas de compte AbelNotes, aucun serveur à nous entre les deux.
+• Windows, Android, Linux et le web partagent les mêmes cahiers.
+• Fonctionne hors ligne, et deux appareils qui écrivent sur la même page gardent les traits de l'autre.
+• Gardez un cahier uniquement sur cet appareil, ou libérez de l'espace sans quitter votre compte.
+
+Apportez vos notes
+• Importez des fichiers Samsung Notes, des PDF au texte sélectionnable et du Markdown depuis Notion ou Obsidian. L'import OneNote est dans l'app de bureau.
+• Après une nouvelle installation, la bibliothèque le propose en un geste, et les originaux restent intacts.
+
+Dessinez une fois, réutilisez partout
+• Les lignes, cercles et flèches à main levée deviennent des formes nettes.
+• Enregistrez n'importe quel dessin comme symbole et posez-le sur n'importe quelle page.
+• Stylos sensibles à la pression, stylos rapides, un surligneur dont les traits se fondent en un seul, lasso, rejet de la paume et mode stylet seul.
+
+Un carnet de croquis et une bibliothèque
+• Des toiles infinies pour réfléchir, des cahiers à pages avec chapitres pour garder l'ordre.
+• 8 types de papier, dont Cornell, isométrique et portée musicale.
+
+Privée et ouverte
+• Aucune analyse, aucune publicité, aucun pistage.
+• Le mot de passe du serveur reste dans le coffre sécurisé de l'appareil.
+• Open source sous licence AGPL-3.0 : github.com/abelnotes/abelnotes

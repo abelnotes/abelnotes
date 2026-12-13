@@ -4588,6 +4588,28 @@ class AppLocalizationsFr extends AppLocalizations {
   String get supportThanks => 'Merci de soutenir AbelNotes !';
 
   @override
+  String get setRateOnPlay => 'Noter sur Google Play';
+
+  @override
+  String get setRateOnPlaySub =>
+      'Un avis aide d\'autres personnes à découvrir AbelNotes.';
+
+  @override
+  String get setRateOnPlayAction => 'Noter';
+
+  @override
+  String get setAboutOfflineFoss =>
+      'Fonctionne hors ligne ; la synchronisation avec Nextcloud ou WebDAV est facultative.';
+
+  @override
+  String get backupNudgeTitleFoss =>
+      'Mettez vos notes à l\'abri : connectez Nextcloud ou WebDAV';
+
+  @override
+  String get qlAdvancedLocalOnlyFoss =>
+      'Ces outils de récupération ne s\'appliquent que lorsqu\'un serveur est connecté.';
+
+  @override
   String get qcStylusSwitched =>
       'Stylet détecté : le stylet écrit, le doigt déplace maintenant la page.';
 

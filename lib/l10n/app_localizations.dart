@@ -70,7 +70,7 @@ import 'app_localizations_zh.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -93,11 +93,11 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -109,7 +109,7 @@ abstract class AppLocalizations {
     Locale('ja'),
     Locale('pt'),
     Locale('ru'),
-    Locale('zh')
+    Locale('zh'),
   ];
 
   /// No description provided for @csPdfTextCopied.
@@ -7198,6 +7198,42 @@ abstract class AppLocalizations {
   /// **'Grazie per il tuo sostegno ad AbelNotes!'**
   String get supportThanks;
 
+  /// No description provided for @setRateOnPlay.
+  ///
+  /// In it, this message translates to:
+  /// **'Valuta su Google Play'**
+  String get setRateOnPlay;
+
+  /// No description provided for @setRateOnPlaySub.
+  ///
+  /// In it, this message translates to:
+  /// **'Una recensione aiuta altre persone a trovare AbelNotes.'**
+  String get setRateOnPlaySub;
+
+  /// No description provided for @setRateOnPlayAction.
+  ///
+  /// In it, this message translates to:
+  /// **'Valuta'**
+  String get setRateOnPlayAction;
+
+  /// No description provided for @setAboutOfflineFoss.
+  ///
+  /// In it, this message translates to:
+  /// **'Funziona offline; la sincronia con Nextcloud o WebDAV è facoltativa.'**
+  String get setAboutOfflineFoss;
+
+  /// No description provided for @backupNudgeTitleFoss.
+  ///
+  /// In it, this message translates to:
+  /// **'Metti al sicuro i tuoi appunti: collega Nextcloud o WebDAV'**
+  String get backupNudgeTitleFoss;
+
+  /// No description provided for @qlAdvancedLocalOnlyFoss.
+  ///
+  /// In it, this message translates to:
+  /// **'Questi strumenti di recupero servono solo quando è collegato un server.'**
+  String get qlAdvancedLocalOnlyFoss;
+
   /// No description provided for @qcStylusSwitched.
   ///
   /// In it, this message translates to:
@@ -7258,16 +7294,16 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) => <String>[
-        'de',
-        'en',
-        'es',
-        'fr',
-        'it',
-        'ja',
-        'pt',
-        'ru',
-        'zh'
-      ].contains(locale.languageCode);
+    'de',
+    'en',
+    'es',
+    'fr',
+    'it',
+    'ja',
+    'pt',
+    'ru',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -7297,8 +7333,9 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }

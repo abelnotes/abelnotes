@@ -20,6 +20,8 @@ import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/auth_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
+import 'package:abelnotes/core/services/session_health.dart';
+import 'package:abelnotes/features/review/review_prompt.dart';
 import 'package:abelnotes/core/services/file_open_receiver.dart';
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/thumbnail_service.dart';
@@ -116,6 +118,7 @@ void main(List<String> args) async {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }
+    unawaited(ReviewPrompter.app?.recordLaunch());
     final fileService = FileService();
     await fileService.init();
 
@@ -135,6 +138,7 @@ void main(List<String> args) async {
       child: const AbelNotesApp(),
     ));
   }, (error, stack) {
+    SessionHealth.markTrouble();
     CrashLogger.append('ZoneError: $error\n$stack');
   });
 }

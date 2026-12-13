@@ -1,0 +1,5 @@
+End-to-end encryption: turn it on in Settings > Sync and the server can no longer read your notes. Live scanner for paper notes and blackboards. Photos of handwritten notes become ink. Better formula recognition.
+
+E-ink display mode for e-ink tablets. Two devices writing the same page merge instead of conflicting, and undo leaves the other device's changes alone. A notebook renamed on another device is followed.
+
+Smoother first notebook and page moves.

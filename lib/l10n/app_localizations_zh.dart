@@ -4368,6 +4368,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get supportThanks => '感谢你支持 AbelNotes！';
 
   @override
+  String get setRateOnPlay => '在 Google Play 上评分';
+
+  @override
+  String get setRateOnPlaySub => '一条评价能帮助更多人发现 AbelNotes。';
+
+  @override
+  String get setRateOnPlayAction => '评分';
+
+  @override
+  String get setAboutOfflineFoss => '可离线使用；与 Nextcloud 或 WebDAV 同步是可选的。';
+
+  @override
+  String get backupNudgeTitleFoss => '保护好你的笔记：连接 Nextcloud 或 WebDAV';
+
+  @override
+  String get qlAdvancedLocalOnlyFoss => '这些恢复工具仅在连接了服务器时适用。';
+
+  @override
   String get qcStylusSwitched => '已检测到手写笔：用笔书写，现在用手指移动页面。';
 
   @override

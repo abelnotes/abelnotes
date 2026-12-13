@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
+import 'package:abelnotes/core/services/session_health.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/cross_notebook_clipboard_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
@@ -1435,6 +1436,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
         _sync.pendingMetaCommitBytes != null ||
         _sync.pullUnreachable ||
         _sync.consecutiveFailedPulls >= SyncPull.failedPullsShown;
+    if (next) SessionHealth.markTrouble();
     if (hasSyncFailure.value != next) hasSyncFailure.value = next;
   }
 
@@ -2181,7 +2183,11 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     state = state!.copyWith(activeStroke: []);
   }
 
+  /// Strokes committed since launch; the review prompt diffs it per session.
+  int strokesCommitted = 0;
+
   void _addStrokeElement(CanvasState s) {
+    strokesCommitted++;
     final page = s.currentPage!;
     final fileName = s.currentPageFileName;
 

@@ -4411,6 +4411,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get supportThanks => 'AbelNotes を支援いただきありがとうございます！';
 
   @override
+  String get setRateOnPlay => 'Google Play で評価';
+
+  @override
+  String get setRateOnPlaySub => 'レビューは他の人が AbelNotes を見つける助けになります。';
+
+  @override
+  String get setRateOnPlayAction => '評価する';
+
+  @override
+  String get setAboutOfflineFoss =>
+      'オフラインでも動作します。Nextcloud や WebDAV との同期はオプションです。';
+
+  @override
+  String get backupNudgeTitleFoss => 'ノートを守りましょう：Nextcloud か WebDAV に接続';
+
+  @override
+  String get qlAdvancedLocalOnlyFoss => 'これらの回復ツールは、サーバーが接続されている場合にのみ適用されます。';
+
+  @override
   String get qcStylusSwitched => 'ペンを検出しました。ペンで書き、指でページを動かします。';
 
   @override

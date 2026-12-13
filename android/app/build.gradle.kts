@@ -1,5 +1,6 @@
 import java.util.Properties
 import java.io.FileInputStream
+import java.util.Base64
 
 plugins {
     id("com.android.application")
@@ -36,6 +37,13 @@ val keystorePassword: String? = if (hasKeystoreProperties) {
     secretToolLookup("service", "abelnotes-keystore", "key", "upload")
         ?: (keystoreProperties["storePassword"] as String?)
 } else null
+
+// Flutter passes --dart-define values as base64 in the dart-defines property.
+val abelDist: String? = (project.findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.map { String(Base64.getDecoder().decode(it)) }
+    ?.firstOrNull { it.startsWith("ABEL_DIST=") }
+    ?.substringAfter("=")
 
 android {
     namespace = "app.abelnotes.notes"
@@ -77,6 +85,9 @@ android {
         release {
             signingConfig = if (hasKeystoreProperties && keystorePassword != null) {
                 signingConfigs.getByName("release")
+            } else if (abelDist == "foss") {
+                // Unsigned: F-Droid signs with its own key.
+                null
             } else {
                 // No keystore on this machine — fall back to debug signing
                 // so local `flutter build`/`flutter run --release` still
@@ -87,6 +98,11 @@ android {
             }
         }
     }
+}
+
+// FOSS manifest overlay (tool/foss/README.md).
+if (abelDist == "foss") {
+    android.sourceSets.getByName("release").manifest.srcFile("src/foss/AndroidManifest.xml")
 }
 
 flutter {

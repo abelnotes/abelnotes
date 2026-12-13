@@ -1,3 +1,5 @@
+import java.util.Base64
+
 allprojects {
     repositories {
         google()
@@ -40,6 +42,25 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(":app")
+}
+
+// FOSS builds: plugins without an ndkVersion get the app's (Flutter's) NDK
+// instead of AGP's default, so the F-Droid build server needs one NDK only.
+val abelDist: String? = (findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.map { String(Base64.getDecoder().decode(it)) }
+    ?.firstOrNull { it.startsWith("ABEL_DIST=") }
+    ?.substringAfter("=")
+if (abelDist == "foss") {
+    subprojects {
+        if (name != "app") {
+            afterEvaluate {
+                extensions.findByType<com.android.build.gradle.BaseExtension>()?.ndkVersion =
+                    project(":app").extensions
+                        .getByType<com.android.build.gradle.BaseExtension>().ndkVersion
+            }
+        }
+    }
 }
 
 tasks.register<Delete>("clean") {

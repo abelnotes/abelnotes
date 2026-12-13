@@ -1,0 +1,5 @@
+Crittografia end-to-end: attivala in Impostazioni > Sincronia e il server non può più leggere le tue note. Scanner dal vivo per appunti su carta e lavagne. Le foto di appunti a mano diventano inchiostro. Formule riconosciute meglio.
+
+Modalità e-ink per tablet e-ink. Due dispositivi sulla stessa pagina si uniscono senza conflitti e annulla non tocca le modifiche dell'altro. Un taccuino rinominato altrove viene seguito.
+
+Primo taccuino e spostamento pagine più fluidi.
