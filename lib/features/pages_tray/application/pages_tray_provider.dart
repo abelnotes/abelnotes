@@ -322,9 +322,50 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
 
   // ── capture, cancel ──
 
+  /// The notebook may still be loading its pages (big notebooks open on a
+  /// snapshot first): wait for that, then take the newest state.
+  Future<CanvasState> _settled(CanvasState s) async {
+    final canvas = _ref.read(canvasProvider.notifier);
+    final loading = canvas.pagesLoading;
+    if (!loading.value) return s;
+    final done = Completer<void>();
+    void l() {
+      if (!loading.value && !done.isCompleted) done.complete();
+    }
+    loading.addListener(l);
+    try {
+      await done.future.timeout(const Duration(seconds: 30), onTimeout: () {});
+    } finally {
+      loading.removeListener(l);
+    }
+    final now = _ref.read(canvasProvider);
+    return now != null && now.metadata.id == s.metadata.id ? now : s;
+  }
+
+  /// An asset a page uses whose bytes are not in memory: pictures and PDFs
+  /// load on demand, and a page just added elsewhere arrives before its
+  /// files. The device's own copy first, else the server.
+  Future<Uint8List?> _fetchAsset(String notebookId, String assetId) async {
+    final local = await _ref
+        .read(fileServiceProvider)
+        .readStoreAsset(notebookId, assetId);
+    if (local != null) return local;
+    final sync = _ref.read(syncServiceProvider);
+    if (sync == null) return null;
+    try {
+      return await sync
+          .downloadDeltaAsset(notebookId, assetId)
+          .timeout(const Duration(seconds: 30));
+    } catch (e) {
+      debugPrint('[PagesTray] asset $assetId unavailable: $e');
+      return null;
+    }
+  }
+
   /// Puts the pages at [docIndices] of the open notebook in the tray.
   Future<CaptureResult> capture(
       TrayMode mode, CanvasState s, Set<int> docIndices) async {
+    s = await _settled(s);
     final sorted = docIndices
         .where((i) => i >= 0 && i < s.document.pages.length)
         .toList()
@@ -340,7 +381,7 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
       var complete = tp != null;
       if (tp != null) {
         for (final a in tp.assetIds) {
-          final b = s.assetBytes[a];
+          final b = s.assetBytes[a] ?? await _fetchAsset(s.metadata.id, a);
           if (b == null) {
             complete = false;
             break;

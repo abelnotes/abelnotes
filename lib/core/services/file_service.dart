@@ -508,6 +508,17 @@ class FileService {
   String notebookStoreDir(String notebookId) =>
       p.join(_notebooksDir, notebookId);
 
+  /// One asset's bytes from the notebook's loose store, null if absent.
+  Future<Uint8List?> readStoreAsset(String notebookId, String assetId) async {
+    if (assetId.contains('/') || assetId.contains('..')) return null;
+    final f = File(p.join(notebookStoreDir(notebookId), AppConfig.assetsDir, assetId));
+    try {
+      return await f.exists() ? await f.readAsBytes() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Parent of every loose store.
   String get notebooksDir => _notebooksDir;
 
@@ -1057,6 +1068,16 @@ class FileService {
     await _db.update(
       'notebooks',
       {'local_only': localOnly ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  /// Points [id] at the server name it now has (renamed elsewhere).
+  Future<void> setNotebookRemotePath(String id, String remotePath) async {
+    await _db.update(
+      'notebooks',
+      {'remote_path': remotePath},
       where: 'id = ?',
       whereArgs: [id],
     );

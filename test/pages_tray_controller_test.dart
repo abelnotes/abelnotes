@@ -260,10 +260,40 @@ void main() {
       expect(hasFile('A', 'page_x1.json'), isTrue);
     });
 
-    test('pages that are not loaded or lack an asset are skipped, counted',
+    test('an asset not in memory is read from the notebook on disk',
         () async {
       await seedAll();
       open('A');
+      final s = canvas.state!;
+      final lazy = s.copyWith(assetBytes: <String, Uint8List>{});
+      final r = await tray.capture(TrayMode.copy, lazy, {0, 1, 2});
+      expect(r, CaptureResult.ok);
+      expect(tray.state.tray!.pages.map((e) => e.pageId), ['x1', 'x2', 'x3']);
+      expect(tray.state.tray!.assetIds, {'img-A'});
+      expect(tray.state.toast, isNull);
+    });
+
+    test('pages still loading are waited for, then taken', () async {
+      await seedAll();
+      open('A');
+      final full = canvas.state!;
+      final snapshot = full.copyWith(
+          pages: Map.of(full.pages)..remove('page_x1.json'));
+      canvas.state = snapshot;
+      canvas.pagesLoading.value = true;
+      final taking = tray.capture(TrayMode.copy, snapshot, {0, 1, 2});
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      canvas.state = full;
+      canvas.pagesLoading.value = false;
+      expect(await taking, CaptureResult.ok);
+      expect(tray.state.tray!.pages.map((e) => e.pageId), ['x1', 'x2', 'x3']);
+    });
+
+    test('pages not loaded, or whose asset exists nowhere, are skipped, counted',
+        () async {
+      await seedAll();
+      open('A');
+      File(p.join(fs.notebookStoreDir('A'), 'assets', 'img-A')).deleteSync();
       final s = canvas.state!;
       final broken = s.copyWith(
           pages: Map.of(s.pages)..remove('page_x1.json'),

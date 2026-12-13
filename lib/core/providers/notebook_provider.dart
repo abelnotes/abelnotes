@@ -407,13 +407,43 @@ class NotebookListNotifier
     // extension: a rename half-done by another device must still match.
     final localRows = await fileService.getAllNotebookMeta();
     final localByPath = <String, Map<String, dynamic>>{};
+    final localById = <String, Map<String, dynamic>>{};
     for (final row in localRows) {
       final rp = row['remote_path'] as String? ?? '';
       if (rp.isNotEmpty) localByPath[AppConfig.notebookStem(rp)] = row;
+      localById[row['id'] as String] = row;
     }
 
     // Track which remote paths we've seen (to detect deletions)
     final seenRemotePaths = <String>{};
+
+    // A root renamed on the server is the same notebook: its id is in the
+    // name. Follow it here instead of taking it for a new one and the old
+    // name for a deletion.
+    for (final file in remoteFiles) {
+      final remotePath = '${AppConfig.defaultRemotePath}${file.name}';
+      final stem = AppConfig.notebookStem(remotePath);
+      if (localByPath.containsKey(stem)) continue;
+      final id = _rootIdRe.firstMatch(file.name)?.group(1);
+      final row = id == null ? null : localById[id];
+      if (row == null) continue;
+      final oldPath = row['remote_path'] as String? ?? '';
+      if (oldPath.isNotEmpty &&
+          remoteFiles.any((f) =>
+              AppConfig.notebookStem('${AppConfig.defaultRemotePath}${f.name}') ==
+              AppConfig.notebookStem(oldPath))) {
+        continue; // both names on the server: leave it to the twin rules
+      }
+      await fileService.setNotebookRemotePath(id!, remotePath);
+      final moved = {...row, 'remote_path': remotePath};
+      if (oldPath.isNotEmpty) {
+        localByPath.remove(AppConfig.notebookStem(oldPath));
+        // The cleanup below walks rows by their old name: not a deletion.
+        seenRemotePaths.add(AppConfig.notebookStem(oldPath));
+      }
+      localByPath[stem] = moved;
+      unawaited(CrashLogger.append('[Library] $id renamed on server: $oldPath -> $remotePath'));
+    }
     var changed = false;
     final skipped = <String>[];
 
