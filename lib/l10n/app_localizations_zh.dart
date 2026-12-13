@@ -4450,6 +4450,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get e2ePassWaiting => '已暂停：部分文件尚未复制。应用会自动重试，不会丢失任何内容。';
 
   @override
+  String get e2eTrashTitle => '资料库已加密，还剩一步需要你完成。';
+
+  @override
+  String get e2eTrashBody =>
+      '旧的可读副本可能仍在服务器的回收站中（Nextcloud 默认保留 30 天）。请先在另一台设备上打开几个笔记本，再清空服务器的回收站：此操作无法撤销。';
+
+  @override
+  String get e2eTrashDone => '已完成，隐藏';
+
+  @override
   String get e2eTurnOn => '开启';
 
   @override
@@ -4472,7 +4482,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get e2eIntroBody =>
-      '笔记本、图片、PDF 和文件夹名称都会在你的设备上加密。服务器只保存它无法读取的文件。\n\n请先在你使用的所有设备上更新 AbelNotes：旧版本无法打开加密的资料库。\n\n如果口令和恢复密钥都丢失，任何人都无法从服务器找回你的笔记。';
+      '笔记本、图片、PDF 和文件夹名称都会在你的设备上加密。服务器只保存它无法读取的文件。\n\n请先在你使用的所有设备上更新 AbelNotes：旧版本无法打开加密的资料库。\n\n如果口令和恢复密钥都丢失，任何人都无法从服务器找回你的笔记。\n\n加密期间服务器会同时保存两份副本，因此需要大约与整个资料库相同的可用空间。';
 
   @override
   String get e2eContinue => '继续';

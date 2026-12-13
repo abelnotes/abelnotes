@@ -215,7 +215,7 @@ class WebDavService implements RemoteStore {
         ..idleTimeout = _idleTimeout
         ..connectionTimeout = _connectTimeout
         ..autoUncompress = true
-        ..badCertificateCallback = _badCertificateCallback;
+        ..badCertificateCallback = acceptsCertificate;
       _client = _GuardedClient(http_io.IOClient(_innerHttpClient!), this);
     }
     _lastClientBuildAt = DateTime.now();
@@ -340,7 +340,7 @@ class WebDavService implements RemoteStore {
   /// very first connection specifically, and every later mismatch (a real
   /// MITM, or the server's cert legitimately changing) surfaces as a
   /// connection failure instead of silently succeeding.
-  bool _badCertificateCallback(io.X509Certificate cert, String host, int port) {
+  bool acceptsCertificate(io.X509Certificate cert, String host, int port) {
     final configured = Uri.parse(serverUrl);
     if (host != configured.host || configured.scheme != 'https') return false;
 

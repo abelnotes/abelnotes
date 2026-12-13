@@ -105,6 +105,10 @@ class AppConfig {
   /// Set by remoteStoreProvider (lib/core/e2e/README.md).
   static bool opaqueRemoteNames = false;
 
+  /// Folder of PDFs the user shared with a public link: readable by design,
+  /// so encryption leaves it alone (moving a file breaks its link).
+  static const String sharedDirName = 'shared';
+
   /// Server path a new notebook syncs to: `<title>_<id>` as always, or
   /// just `<id>` in an encrypted library.
   static String remoteNotebookPath(String title, String id) {

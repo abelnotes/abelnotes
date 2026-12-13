@@ -210,7 +210,7 @@ class E2eLockedNotice extends ConsumerWidget {
     final state = c.value.state;
     if (mode != E2eMode.locked &&
         !(mode == E2eMode.unlocked && state != E2eState.on)) {
-      return const SizedBox.shrink();
+      return const _TrashNote();
     }
     final l10n = AppLocalizations.of(context);
     final paused = switch (state) {
@@ -279,6 +279,52 @@ class E2eLockedNotice extends ConsumerWidget {
               onPressed: () => showE2eUnlockDialog(context, ref)),
         ],
       ]),
+    );
+  }
+}
+
+/// The last step is the user's: the server's trash still holds the readable
+/// originals.
+class _TrashNote extends ConsumerWidget {
+  const _TrashNote();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ref.watch(e2eControllerProvider);
+    final l10n = AppLocalizations.of(context);
+    final p = HwThemeScope.of(context);
+    return ValueListenableBuilder<bool>(
+      valueListenable: c.trashNote,
+      builder: (context, on, _) => !on
+          ? const SizedBox.shrink()
+          : Container(
+              width: double.infinity,
+              color: p.paper2,
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    HwIcon('lock', size: 14, color: p.ink2),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(l10n.e2eTrashTitle,
+                          style: TextStyle(fontSize: 13, color: p.ink1)),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(l10n.e2eTrashBody,
+                      style:
+                          TextStyle(fontSize: 12, color: p.ink2, height: 1.4)),
+                  const SizedBox(height: 8),
+                  HwButton(
+                      label: l10n.e2eTrashDone,
+                      style: HwButtonStyle.solid,
+                      dense: true,
+                      onPressed: c.dismissTrashNote),
+                ],
+              ),
+            ),
     );
   }
 }

@@ -53,6 +53,7 @@ class E2eMigrator {
 
   String get _base => backend.basePath;
   String get _tree => '$_base$e2eTreeName/';
+  String get _shared => '$_base${AppConfig.sharedDirName}/';
   String get _keyFile => '$_base$e2eKeyFileName';
 
   /// The app drops its connections when it comes back to the front, and Wi-Fi
@@ -146,7 +147,8 @@ class E2eMigrator {
     final broken = <String>{};
 
     for (var round = 0;; round++) {
-      final src = await _walk(from, skipTree: toEncrypted);
+      final src = await _walk(from,
+          skipTree: toEncrypted, skipShared: toEncrypted);
       seen
         ..clear()
         ..addAll(src.files.keys)
@@ -299,6 +301,11 @@ class E2eMigrator {
   /// The whole of an original listed as [size] bytes. The original is
   /// removed later, so a body cut short must never pass for it.
   Future<Uint8List> _read(String path, int? size) => _again(() async {
+        // The store takes an empty body for a failed download, rightly for a
+        // page; here some files are empty (the mark of a deleted source).
+        if (size == 0 && await backend.getContentLength(path) == 0) {
+          return Uint8List(0);
+        }
         // With a listed size there is no need to ask the server for it again.
         final data =
             await backend.downloadFile(path,
@@ -374,7 +381,7 @@ class E2eMigrator {
   /// path the store accepts back.
   Future<({Map<String, RemoteItem> files, List<String> dirs})> _walk(
       String root,
-      {required bool skipTree}) async {
+      {required bool skipTree, bool skipShared = false}) async {
     final files = <String, RemoteItem>{};
     final dirs = <String>[];
     var level = [root];
@@ -388,7 +395,9 @@ class E2eMigrator {
           if (name.isEmpty || '$dir$name/' == dir) continue;
           if (i.isDirectory) {
             final sub = '$dir$name/';
-            if (skipTree && sub == _tree) continue;
+            if (skipTree && sub == _tree || skipShared && sub == _shared) {
+              continue;
+            }
             next.add(sub);
             continue;
           }

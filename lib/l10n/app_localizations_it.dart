@@ -4671,6 +4671,17 @@ class AppLocalizationsIt extends AppLocalizations {
       'In pausa: alcuni file non sono ancora stati copiati. Riprova da sola, non si perde niente.';
 
   @override
+  String get e2eTrashTitle =>
+      'La libreria è cifrata. Manca un passo, tocca a te.';
+
+  @override
+  String get e2eTrashBody =>
+      'Le vecchie copie leggibili possono essere ancora nel cestino del server (Nextcloud lo conserva 30 giorni, se non cambiato). Prima apri qualche quaderno su un altro dispositivo, poi svuota il cestino sul server: non si può annullare.';
+
+  @override
+  String get e2eTrashDone => 'Fatto, nascondi';
+
+  @override
   String get e2eTurnOn => 'Attiva';
 
   @override
@@ -4693,7 +4704,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get e2eIntroBody =>
-      'Quaderni, immagini, PDF e nomi delle cartelle vengono cifrati sui tuoi dispositivi. Il server conserva solo file che non può leggere.\n\nPrima aggiorna AbelNotes su tutti i dispositivi che usi: le versioni precedenti non aprono una libreria cifrata.\n\nSe perdi sia la passphrase sia la chiave di recupero, nessuno potrà recuperare i tuoi appunti dal server.';
+      'Quaderni, immagini, PDF e nomi delle cartelle vengono cifrati sui tuoi dispositivi. Il server conserva solo file che non può leggere.\n\nPrima aggiorna AbelNotes su tutti i dispositivi che usi: le versioni precedenti non aprono una libreria cifrata.\n\nSe perdi sia la passphrase sia la chiave di recupero, nessuno potrà recuperare i tuoi appunti dal server.\n\nDurante la cifratura il server tiene entrambe le copie: serve spazio libero pari a circa tutta la libreria.';
 
   @override
   String get e2eContinue => 'Continua';

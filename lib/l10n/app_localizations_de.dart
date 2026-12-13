@@ -4681,6 +4681,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Pausiert: Einige Dateien konnten noch nicht kopiert werden. Es wird automatisch erneut versucht, nichts geht verloren.';
 
   @override
+  String get e2eTrashTitle =>
+      'Die Bibliothek ist verschlüsselt. Ein Schritt bleibt dir.';
+
+  @override
+  String get e2eTrashBody =>
+      'Die alten lesbaren Kopien können noch im Papierkorb des Servers liegen (Nextcloud behält ihn standardmäßig 30 Tage). Öffne zuerst ein paar Notizbücher auf einem anderen Gerät und leere dann den Papierkorb auf dem Server: Das lässt sich nicht rückgängig machen.';
+
+  @override
+  String get e2eTrashDone => 'Erledigt, ausblenden';
+
+  @override
   String get e2eTurnOn => 'Einschalten';
 
   @override
@@ -4703,7 +4714,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get e2eIntroBody =>
-      'Notizbücher, Bilder, PDFs und Ordnernamen werden auf deinen Geräten verschlüsselt. Der Server speichert nur Dateien, die er nicht lesen kann.\n\nAktualisiere zuerst AbelNotes auf allen Geräten: ältere Versionen können eine verschlüsselte Bibliothek nicht öffnen.\n\nWenn du Passphrase und Wiederherstellungsschlüssel verlierst, kann niemand deine Notizen vom Server zurückholen.';
+      'Notizbücher, Bilder, PDFs und Ordnernamen werden auf deinen Geräten verschlüsselt. Der Server speichert nur Dateien, die er nicht lesen kann.\n\nAktualisiere zuerst AbelNotes auf allen Geräten: ältere Versionen können eine verschlüsselte Bibliothek nicht öffnen.\n\nWenn du Passphrase und Wiederherstellungsschlüssel verlierst, kann niemand deine Notizen vom Server zurückholen.\n\nWährenddessen liegen beide Kopien auf dem Server: Er braucht noch einmal etwa so viel freien Platz wie die ganze Bibliothek.';
 
   @override
   String get e2eContinue => 'Weiter';

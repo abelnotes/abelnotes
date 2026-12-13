@@ -4684,6 +4684,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'En pause : certains fichiers n\'ont pas encore pu être copiés. Nouvelle tentative automatique, rien n\'est perdu.';
 
   @override
+  String get e2eTrashTitle =>
+      'La bibliothèque est chiffrée. Il vous reste une étape.';
+
+  @override
+  String get e2eTrashBody =>
+      'Les anciennes copies lisibles peuvent encore se trouver dans la corbeille du serveur (Nextcloud la conserve 30 jours par défaut). Ouvrez d\'abord quelques carnets sur un autre appareil, puis videz la corbeille du serveur : c\'est irréversible.';
+
+  @override
+  String get e2eTrashDone => 'C\'est fait, masquer';
+
+  @override
   String get e2eTurnOn => 'Activer';
 
   @override
@@ -4706,7 +4717,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get e2eIntroBody =>
-      'Les carnets, images, PDF et noms de dossiers sont chiffrés sur tes appareils. Le serveur ne garde que des fichiers qu\'il ne peut pas lire.\n\nMets d\'abord AbelNotes à jour sur tous tes appareils : les anciennes versions ne peuvent pas ouvrir une bibliothèque chiffrée.\n\nSi tu perds la phrase secrète et la clé de récupération, personne ne pourra récupérer tes notes depuis le serveur.';
+      'Les carnets, images, PDF et noms de dossiers sont chiffrés sur tes appareils. Le serveur ne garde que des fichiers qu\'il ne peut pas lire.\n\nMets d\'abord AbelNotes à jour sur tous tes appareils : les anciennes versions ne peuvent pas ouvrir une bibliothèque chiffrée.\n\nSi tu perds la phrase secrète et la clé de récupération, personne ne pourra récupérer tes notes depuis le serveur.\n\nPendant l\'opération, le serveur garde les deux copies : il faut un espace libre d\'environ la taille de la bibliothèque.';
 
   @override
   String get e2eContinue => 'Continuer';

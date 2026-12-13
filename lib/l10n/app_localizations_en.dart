@@ -4639,6 +4639,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Paused: some files could not be copied yet. It tries again by itself; nothing is lost.';
 
   @override
+  String get e2eTrashTitle =>
+      'The library is encrypted. One step is left for you.';
+
+  @override
+  String get e2eTrashBody =>
+      'The old readable copies may still be in your server\'s trash (Nextcloud keeps it for 30 days by default). Open a few notebooks on another device first, then empty the trash on the server: that cannot be undone.';
+
+  @override
+  String get e2eTrashDone => 'Done, hide this';
+
+  @override
   String get e2eTurnOn => 'Turn on';
 
   @override
@@ -4661,7 +4672,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get e2eIntroBody =>
-      'Notebooks, pictures, PDFs and folder names are encrypted on your devices. The server only keeps files it cannot read.\n\nFirst update AbelNotes on every device you use: older versions cannot open an encrypted library.\n\nIf you lose both the passphrase and the recovery key, nobody can get your notes back from the server.';
+      'Notebooks, pictures, PDFs and folder names are encrypted on your devices. The server only keeps files it cannot read.\n\nFirst update AbelNotes on every device you use: older versions cannot open an encrypted library.\n\nIf you lose both the passphrase and the recovery key, nobody can get your notes back from the server.\n\nWhile it runs the server holds both copies, so it needs free space for about the whole library once more.';
 
   @override
   String get e2eContinue => 'Continue';

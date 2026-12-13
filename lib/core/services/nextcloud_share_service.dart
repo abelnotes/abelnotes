@@ -43,7 +43,7 @@ class NextcloudShareService {
     required this.webdav,
   });
 
-  static const String _shareDir = '${AppConfig.defaultRemotePath}shared/';
+  static const String _shareDir = '${AppConfig.defaultRemotePath}${AppConfig.sharedDirName}/';
 
   String get _serverRoot => serverUrl.replaceAll(RegExp(r'/+$'), '');
 
@@ -52,11 +52,11 @@ class NextcloudShareService {
     return {'Authorization': 'Basic $creds'};
   }
 
-  /// Mirrors WebDavService's self-signed-cert tolerance so a homelab
-  /// Nextcloud behind a private CA still works for the OCS call.
+  /// These calls carry the password too: same certificate rule as WebDAV
+  /// (a self-signed one only if it is the one pinned for this server).
   http.Client _newClient() {
     final inner = HttpClient()
-      ..badCertificateCallback = (cert, host, port) => true;
+      ..badCertificateCallback = webdav.acceptsCertificate;
     return http_io.IOClient(inner);
   }
 

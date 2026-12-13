@@ -331,4 +331,28 @@ void main() {
     expect(seen[3].$1, 4);
     expect(seen[3].$3, lessThan(0.3), reason: 'the big one is still to come');
   });
+
+  test('a PDF shared by public link stays where its link points', () async {
+    final s = await library();
+    await s.createDirectory('/AbelNotes/shared/');
+    await s.uploadFile('/AbelNotes/shared/Lab.pdf', b('%PDF'));
+    expect((await E2eMigrator(s, key).encrypt()).complete, isTrue);
+    expect(utf8.decode(s.files['/AbelNotes/shared/Lab.pdf']!), '%PDF');
+    expect(s.files.keys, isNot(contains('${tree}shared/Lab.pdf')));
+    expect((await E2eMigrator(s, key).decrypt()).complete, isTrue);
+    expect(utf8.decode(s.files['/AbelNotes/shared/Lab.pdf']!), '%PDF');
+  });
+
+  test('an empty file is copied, though the store refuses empty downloads',
+      () async {
+    final s = BusyStore();
+    await s.ensureBaseDirectory();
+    await s.uploadFile('/AbelNotes/a.gone', Uint8List(0));
+    s.fail = (p) => s.files[p]!.isEmpty ? Exception('empty body') : null;
+    final r = await E2eMigrator(s, key).encrypt();
+    expect(r.complete, isTrue, reason: '$r');
+    expect(await sealed(s, 'a.gone'), '');
+    expect((await E2eMigrator(s, key).decrypt()).complete, isTrue);
+    expect(s.files['/AbelNotes/a.gone'], isEmpty);
+  });
 }

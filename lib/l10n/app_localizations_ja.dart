@@ -4496,6 +4496,16 @@ class AppLocalizationsJa extends AppLocalizations {
       '一時停止中: まだコピーできていないファイルがあります。自動的に再試行します。データは失われません。';
 
   @override
+  String get e2eTrashTitle => 'ライブラリは暗号化されました。最後に一つ作業が残っています。';
+
+  @override
+  String get e2eTrashBody =>
+      '以前の読み取り可能なコピーが、サーバーのゴミ箱に残っている場合があります（Nextcloud は標準で30日間保存します）。まず別の端末でノートをいくつか開いて確認し、その後サーバーのゴミ箱を空にしてください。この操作は元に戻せません。';
+
+  @override
+  String get e2eTrashDone => '完了（非表示にする）';
+
+  @override
   String get e2eTurnOn => 'オンにする';
 
   @override
@@ -4518,7 +4528,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get e2eIntroBody =>
-      'ノートブック、画像、PDF、フォルダ名は端末上で暗号化されます。サーバーには読めないファイルだけが保存されます。\n\nまず、使っているすべての端末で AbelNotes を更新してください。古いバージョンは暗号化されたライブラリを開けません。\n\nパスフレーズと回復キーの両方をなくすと、誰もサーバーからノートを取り戻せません。';
+      'ノートブック、画像、PDF、フォルダ名は端末上で暗号化されます。サーバーには読めないファイルだけが保存されます。\n\nまず、使っているすべての端末で AbelNotes を更新してください。古いバージョンは暗号化されたライブラリを開けません。\n\nパスフレーズと回復キーの両方をなくすと、誰もサーバーからノートを取り戻せません。\n\n処理中はサーバーに両方のコピーが保存されるため、ライブラリ全体とほぼ同じ空き容量がもう一つ分必要です。';
 
   @override
   String get e2eContinue => '続ける';

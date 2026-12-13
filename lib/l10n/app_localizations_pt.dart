@@ -4664,6 +4664,17 @@ class AppLocalizationsPt extends AppLocalizations {
       'Em pausa: alguns arquivos ainda não puderam ser copiados. Uma nova tentativa é automática; nada se perde.';
 
   @override
+  String get e2eTrashTitle =>
+      'A biblioteca está criptografada. Falta um passo seu.';
+
+  @override
+  String get e2eTrashBody =>
+      'As cópias antigas legíveis ainda podem estar na lixeira do servidor (o Nextcloud a mantém por 30 dias por padrão). Primeiro abra alguns cadernos em outro dispositivo e depois esvazie a lixeira do servidor: não dá para desfazer.';
+
+  @override
+  String get e2eTrashDone => 'Feito, ocultar';
+
+  @override
   String get e2eTurnOn => 'Ativar';
 
   @override
@@ -4686,7 +4697,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get e2eIntroBody =>
-      'Cadernos, imagens, PDFs e nomes de pastas são criptografados nos seus dispositivos. O servidor só guarda arquivos que não consegue ler.\n\nAntes, atualize o AbelNotes em todos os seus dispositivos: versões antigas não abrem uma biblioteca criptografada.\n\nSe você perder a frase-senha e a chave de recuperação, ninguém poderá recuperar suas notas do servidor.';
+      'Cadernos, imagens, PDFs e nomes de pastas são criptografados nos seus dispositivos. O servidor só guarda arquivos que não consegue ler.\n\nAntes, atualize o AbelNotes em todos os seus dispositivos: versões antigas não abrem uma biblioteca criptografada.\n\nSe você perder a frase-senha e a chave de recuperação, ninguém poderá recuperar suas notas do servidor.\n\nDurante o processo o servidor guarda as duas cópias: precisa de espaço livre para cerca de toda a biblioteca de novo.';
 
   @override
   String get e2eContinue => 'Continuar';

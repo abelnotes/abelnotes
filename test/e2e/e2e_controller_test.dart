@@ -261,4 +261,35 @@ void main() {
     expect(fake.files.keys, isNot(contains('/AbelNotes/folders.json')));
     a.dispose();
   });
+
+  test('says once that the trash holds the originals; a PDF shared later is '
+      'no stray', () async {
+    final fake = FakeRemoteStore();
+    await fake.ensureBaseDirectory();
+    await fake.uploadFile(
+        '/AbelNotes/folders.json', Uint8List.fromList(utf8.encode('{}')));
+    final vault = MemoryVault();
+    final a = E2eController(fake, vault: vault);
+    await a.check();
+    expect(a.trashNote.value, isFalse);
+    await a.enable('correct horse battery');
+    await a.migrate();
+    expect(a.trashNote.value, isTrue);
+    final again = E2eController(fake, vault: vault);
+    await again.check();
+    expect(again.trashNote.value, isTrue, reason: 'kept across a restart');
+    await again.dismissTrashNote();
+    final last = E2eController(fake, vault: vault);
+    await last.check();
+    expect(last.trashNote.value, isFalse);
+
+    await fake.createDirectory('/AbelNotes/shared/');
+    await fake.uploadFile('/AbelNotes/shared/Lab.pdf', Uint8List(4));
+    final saved = E2eController.strayQuiet;
+    addTearDown(() => E2eController.strayQuiet = saved);
+    E2eController.strayQuiet = Duration.zero;
+    await last.adoptStrays();
+    expect(await last.adoptStrays(), isFalse);
+    expect(fake.files.keys, contains('/AbelNotes/shared/Lab.pdf'));
+  });
 }

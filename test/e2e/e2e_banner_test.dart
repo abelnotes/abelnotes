@@ -48,6 +48,10 @@ void main() {
       c.progress.value = null;
       await t.pump();
       expect(find.text(l10n.e2ePassWaiting), findsOneWidget);
+      await t.runAsync(() => c.setState(E2eState.on));
+      c.trashNote.value = true;
+      await t.pump();
+      expect(find.text(l10n.e2eTrashBody), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

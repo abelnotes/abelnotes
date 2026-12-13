@@ -3,9 +3,11 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/e2e/e2e_keys.dart';
 import 'package:abelnotes/core/e2e/e2e_migrator.dart';
 import 'package:abelnotes/core/e2e/encrypted_remote_store.dart';
+import 'package:abelnotes/core/services/google_drive_store.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -267,6 +269,9 @@ class E2eController extends ValueNotifier<E2eStatus> {
     final account = await _account();
     final prefs = await SharedPreferences.getInstance();
     if (account == null) return _checkWithoutAccount(r);
+    if (!_disposed) {
+      trashNote.value = prefs.getBool(_trashName(account)) ?? false;
+    }
     if (value.mode == E2eMode.checking) {
       // What this device knew last time, so a plain library syncs at once
       // instead of waiting for the key file round trip.
@@ -441,6 +446,22 @@ class E2eController extends ValueNotifier<E2eStatus> {
   /// Done / total files and share of the work done, of the pass running now, null when none runs.
   final ValueNotifier<(int, int, double)?> progress = ValueNotifier(null);
 
+  /// The readable originals went to the server's trash (Nextcloud keeps it
+  /// 30 days by default), where only the user should empty it: it is also
+  /// their way back. True until they say they know. Drive deletes for good.
+  final ValueNotifier<bool> trashNote = ValueNotifier(false);
+  static String _trashName(String account) => 'e2e_trash_note_$account';
+
+  Future<void> _setTrashNote(bool on) async {
+    final account = await _account();
+    if (account == null) return;
+    await (await SharedPreferences.getInstance())
+        .setBool(_trashName(account), on);
+    if (!_disposed) trashNote.value = on;
+  }
+
+  Future<void> dismissTrashNote() => _setTrashNote(false);
+
   /// Rewrites every plaintext file encrypted, then marks the library `on`.
   /// One pass at a time; a partial pass leaves the state `migrating` and the
   /// next check resumes it.
@@ -504,7 +525,10 @@ class E2eController extends ValueNotifier<E2eStatus> {
             ? i.name.substring(0, i.name.length - 1)
             : i.name;
         if (name.isEmpty || '$dir$name/' == dir) continue;
-        if (dir == base && (name == e2eTreeName || name == e2eKeyFileName)) {
+        if (dir == base &&
+            (name == e2eTreeName ||
+                name == e2eKeyFileName ||
+                name == AppConfig.sharedDirName)) {
           continue;
         }
         if (i.isDirectory) {
@@ -554,9 +578,16 @@ class E2eController extends ValueNotifier<E2eStatus> {
         r = await m.decrypt(progress: tick);
       }
       debugPrint('[E2E] ${encrypt ? 'encrypt' : 'decrypt'} pass: $r');
+      for (final p in r.pending.take(5)) {
+        debugPrint('[E2E] not copied: $p');
+      }
       progressed = r.copied + r.refreshed > 0;
       if (!r.complete) return r;
+      if (encrypt && r.removed > 0 && remote is! GoogleDriveStore) {
+        await _setTrashNote(true);
+      }
       if (!encrypt) {
+        await _setTrashNote(false);
         await remote!.delete(_keyPath);
         final account = await _account();
         if (account != null) {
@@ -606,6 +637,7 @@ class E2eController extends ValueNotifier<E2eStatus> {
     _sealTimer?.cancel();
     _retryTimer?.cancel();
     progress.dispose();
+    trashNote.dispose();
     super.dispose();
   }
 

@@ -22,6 +22,13 @@ delete files, keep serving an old copy of a file (rollback) or swap two whole
 encrypted files of the same library. Rollback and deletion are outside what
 encryption can prevent; the swap is accepted for now (see "Not done yet").
 
+- What it already had: a delete over WebDAV goes to the server's trash, so
+  the readable originals stay there (Nextcloud: 30 days by default) and in
+  the server's own backups. The app says so when the pass ends and leaves
+  emptying it to the user. Google Drive deletes for good.
+- PDFs shared with a public link (`<base>/shared/`): readable by design, and
+  moving one would break its link.
+
 ## Design
 
 ### Layer
@@ -129,7 +136,7 @@ device" notice. They cannot touch the encrypted library.
    copy left by an earlier pass counts only if it is clearly younger than its
    original; otherwise the two are compared by content.
 5. Sets `"state": "on"`, then removes the plaintext library (all but the key
-   file and `.e2e/`). What a removal cut short leaves behind is taken in like
+   file, `.e2e/` and `shared/`). What a removal cut short leaves behind is taken in like
    any file an older build adds there: a sealed copy always wins over it.
 
 Notebooks stay usable meanwhile: edits are saved on the device and synced
