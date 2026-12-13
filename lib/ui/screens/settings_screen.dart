@@ -656,7 +656,7 @@ class _GeneralSection extends ConsumerWidget {
         ),
       ),
     );
-    if (picked != null) {
+    if (picked != null && context.mounted) {
       ref.read(appSettingsProvider.notifier).setLocaleCode(picked);
     }
   }
@@ -1088,13 +1088,20 @@ class _SyncSection extends ConsumerWidget {
     final driveIsActive =
         ref.watch(appSettingsProvider.select((s) => s.syncBackend)) ==
             SyncBackend.drive;
+    // Syncing to Drive is not local-only, server or no server.
+    final driveSyncing = driveIsActive &&
+        (ref.watch(googleDriveSignedInProvider).valueOrNull ?? false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _SectionHeader(l10n.setSectionSync),
         Text(
-          connected ? l10n.setSyncConnectedDesc : l10n.setSyncLocalOnlyDesc,
+          driveSyncing
+              ? l10n.setSyncDriveDesc
+              : connected
+                  ? l10n.setSyncConnectedDesc
+                  : l10n.setSyncLocalOnlyDesc,
           style: TextStyle(fontSize: 14, color: p.ink2, height: 1.5),
         ),
         if (connected)
@@ -1132,7 +1139,10 @@ class _SyncSection extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(connected ? l10n.setSyncWebdav : l10n.setSyncLocalOnly,
+                    Text(
+                        connected || driveSyncing
+                            ? l10n.setSyncWebdav
+                            : l10n.setSyncLocalOnly,
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -1276,15 +1286,19 @@ class _SyncSection extends ConsumerWidget {
     // DB records which server a row belongs to, so rows left as `synced`
     // would be hard-deleted by the library's remote-deletion cleanup the
     // moment a different account is connected. See markAllNotebooksLocal.
+    // Read up front: leaving the page mid-way must not stop the disconnect.
     final files = ref.read(fileServiceProvider);
+    final remote = ref.read(remoteStoreProvider);
+    final credentials = ref.read(credentialsProvider.notifier);
+    final localMode = ref.read(localModeProvider.notifier);
     await files.markAllNotebooksLocal();
     await RemoteBaselines.forgetAll(
         notebooksRoot: files.notebooksDir,
-        leaving: await SyncBaselines.identityOf(ref.read(remoteStoreProvider)));
+        leaving: await SyncBaselines.identityOf(remote));
     // Logout, then stay in the app in local-only mode instead of bouncing
     // to onboarding (the user still has their local notebooks).
-    await ref.read(credentialsProvider.notifier).logout();
-    await ref.read(localModeProvider.notifier).enable();
+    await credentials.logout();
+    await localMode.enable();
   }
 }
 

@@ -378,6 +378,7 @@
   "setPenGestureThicker": "Линия толще",
   "setPenGestureThinner": "Линия тоньше",
   "setSyncConnectedDesc": "Подключён сервер WebDAV. Блокноты синхронизируются между устройствами.",
+  "setSyncDriveDesc": "Подключено к Google Drive. Блокноты синхронизируются на всех ваших устройствах.",
   "setSyncLocalOnlyDesc": "Локальный режим: блокноты хранятся на устройстве. Подключите WebDAV для доступа с других устройств.",
   "setSyncWebdav": "WebDAV",
   "setSyncLocalOnly": "Только локально",

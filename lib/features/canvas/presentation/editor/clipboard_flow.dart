@@ -91,6 +91,7 @@ class ClipboardFlow {
     }
 
     final sysImg = await _readSystemImageRaw();
+    if (!context.mounted) return;
     final cs = ref.read(canvasProvider);
     final hasInternal = cs != null && cs.clipboard != null;
 
@@ -124,8 +125,9 @@ class ClipboardFlow {
         bytes = transcoded;
         fileName = 'clipboard_image.png';
       }
+      if (!context.mounted) return;
       final s = ref.read(canvasProvider);
-      if (s == null || !context.mounted) return;
+      if (s == null) return;
       insertImage(bytes, fileName, at ?? visibleCenterPagePos(s));
       return;
     }
@@ -140,8 +142,9 @@ class ClipboardFlow {
     final systemTextIsNew =
         sysText != null && _textSig(sysText.plain) != _seenSystemTextSig;
     if (sysText != null && (systemTextIsNew || !hasInternal)) {
+      if (!context.mounted) return;
       final s = ref.read(canvasProvider);
-      if (s == null || !context.mounted) return;
+      if (s == null) return;
       final anchor = at ?? visibleCenterPagePos(s);
 
       // Interpret Markdown + LaTeX in the PLAIN text FIRST. A copied "$$…$$"

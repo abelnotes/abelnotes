@@ -2380,6 +2380,12 @@ abstract class AppLocalizations {
   /// **'Connesso a un server WebDAV. I taccuini si sincronizzano su tutti i tuoi dispositivi.'**
   String get setSyncConnectedDesc;
 
+  /// No description provided for @setSyncDriveDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'Connesso a Google Drive. I taccuini si sincronizzano su tutti i tuoi dispositivi.'**
+  String get setSyncDriveDesc;
+
   /// No description provided for @setSyncLocalOnlyDesc.
   ///
   /// In it, this message translates to:

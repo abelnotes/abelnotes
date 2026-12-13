@@ -50,31 +50,40 @@ Future<bool> connectDrive(BuildContext context, WidgetRef ref) async {
   // consent screen: their notebooks move to Drive, and the copies left on
   // the old remote stop updating. Discovering that three months later, with
   // a stale server copy they thought was a backup, is how trust is lost.
+  // Read up front: leaving the screen mid-way must not half-switch.
+  final remote = ref.read(remoteStoreProvider);
+  final files = ref.read(fileServiceProvider);
+  final settings = ref.read(appSettingsProvider.notifier);
+  final nativeAuth =
+      useNativeGoogleSignIn ? ref.read(nativeGoogleAuthProvider) : null;
+  final desktopAuth =
+      useNativeGoogleSignIn ? null : ref.read(desktopGoogleAuthProvider);
+  final oauthClient =
+      useNativeGoogleSignIn ? null : ref.read(googleOAuthClientProvider);
   if (!await _confirmSwitch(context, ref)) return false;
   // The remote being left, named while its client is still the active one.
-  final leaving =
-      await SyncBaselines.identityOf(ref.read(remoteStoreProvider));
+  final leaving = await SyncBaselines.identityOf(remote);
 
   try {
     if (useNativeGoogleSignIn) {
       // The account sheet appears over the app and the platform keeps the
       // tokens; nothing to store on our side.
-      await ref.read(nativeGoogleAuthProvider).signIn();
+      await nativeAuth!.signIn();
     } else {
       final tokens = await DesktopGoogleSignIn(
-        ref.read(googleOAuthClientProvider),
+        oauthClient!,
         openUrl: (url) async {
           if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
             throw GoogleReauthRequired('could not open a browser');
           }
         },
       ).signIn();
-      await ref.read(desktopGoogleAuthProvider).adopt(tokens);
+      await desktopAuth!.adopt(tokens);
     }
 
     await applySyncBackend(
-      files: ref.read(fileServiceProvider),
-      settings: ref.read(appSettingsProvider.notifier),
+      files: files,
+      settings: settings,
       backend: SyncBackend.drive,
       leaving: leaving,
     );
@@ -128,16 +137,17 @@ Future<bool> _confirmSwitch(BuildContext context, WidgetRef ref) async {
 /// they unlinked an account would be indefensible.
 Future<void> disconnectDrive(WidgetRef ref) async {
   // Before sign-out: afterwards the folder id can't be looked up.
+  final files = ref.read(fileServiceProvider);
+  final settings = ref.read(appSettingsProvider.notifier);
+  final Future<void> Function() signOut = useNativeGoogleSignIn
+      ? ref.read(nativeGoogleAuthProvider).signOut
+      : ref.read(desktopGoogleAuthProvider).signOut;
   final leaving =
       await SyncBaselines.identityOf(ref.read(remoteStoreProvider));
-  if (useNativeGoogleSignIn) {
-    await ref.read(nativeGoogleAuthProvider).signOut();
-  } else {
-    await ref.read(desktopGoogleAuthProvider).signOut();
-  }
+  await signOut();
   await applySyncBackend(
-    files: ref.read(fileServiceProvider),
-    settings: ref.read(appSettingsProvider.notifier),
+    files: files,
+    settings: settings,
     backend: null,
     leaving: leaving,
   );

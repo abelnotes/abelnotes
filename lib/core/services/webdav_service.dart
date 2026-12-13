@@ -919,7 +919,10 @@ class WebDavService implements RemoteStore {
     final tmp = '$remotePath$atomicUploadMarker'
         '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
     try {
-      final putEtag = await _put(tmp, data, timeoutSeconds: timeoutSeconds);
+      // Size-checked at any length: the MOVE makes this body the page, and
+      // re-PUTting a temp file bumps no ETag another device watches.
+      final putEtag = await _put(tmp, data,
+          timeoutSeconds: timeoutSeconds, criticalVerify: true);
       if (ifMatchVersion != null && !_preconditionHeader) {
         String? now;
         try {

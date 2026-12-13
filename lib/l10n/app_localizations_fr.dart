@@ -1420,6 +1420,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Connecté à un serveur WebDAV. Les carnets se synchronisent sur tous vos appareils.';
 
   @override
+  String get setSyncDriveDesc =>
+      'Connecté à Google Drive. Les carnets se synchronisent sur tous vos appareils.';
+
+  @override
   String get setSyncLocalOnlyDesc =>
       'Mode local uniquement : les carnets restent sur cet appareil. Connectez un serveur WebDAV pour y accéder depuis plusieurs appareils.';
 

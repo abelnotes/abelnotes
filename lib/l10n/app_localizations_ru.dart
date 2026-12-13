@@ -1454,6 +1454,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Подключён сервер WebDAV. Блокноты синхронизируются между устройствами.';
 
   @override
+  String get setSyncDriveDesc =>
+      'Подключено к Google Drive. Блокноты синхронизируются на всех ваших устройствах.';
+
+  @override
   String get setSyncLocalOnlyDesc =>
       'Локальный режим: блокноты хранятся на устройстве. Подключите WebDAV для доступа с других устройств.';
 

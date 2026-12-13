@@ -100,8 +100,7 @@ void main() {
           }, isDirty: true);
           a.draw('latex', y: 70);
           await a.canvas.save();
-          await a.waitFor(
-              () => !a.state!.isDirty && !a.canvas.remoteSaveInFlight.value);
+          expect(await a.settle(), isTrue);
         });
         await a.run(() async {
           await a.waitFor(() => a.state!.pendingConflicts.isNotEmpty,

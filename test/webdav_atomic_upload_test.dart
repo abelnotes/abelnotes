@@ -20,6 +20,8 @@ void main() {
   var failPutsTo = '';
   // Nextcloud answers 404, not 412, when the If header names a missing file.
   var missingIfTarget404 = false;
+  // Temp-file PUTs the server keeps cut short, as a stalled link left them.
+  var truncateTmpPuts = 0;
 
   setUp(() async {
     store.clear();
@@ -28,6 +30,7 @@ void main() {
     counter = 0;
     failPutsTo = '';
     missingIfTarget404 = false;
+    truncateTmpPuts = 0;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((req) async {
       final body = await req.fold<List<int>>([], (a, b) => a..addAll(b));
@@ -40,7 +43,10 @@ void main() {
             break;
           }
           final etag = 'e${++counter}';
-          store[path] = (body: body, etag: etag);
+          final cut = truncateTmpPuts > 0 && path.contains(atomicUploadMarker);
+          if (cut) truncateTmpPuts--;
+          store[path] =
+              (body: cut ? body.sublist(0, body.length ~/ 2) : body, etag: etag);
           req.response.statusCode = 201;
           req.response.headers.set('etag', '"$etag"');
         case 'MOVE':
@@ -77,7 +83,9 @@ void main() {
           req.response.statusCode = 207;
           req.response.write('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">'
               '<d:response><d:href>$path</d:href><d:propstat><d:prop>'
-              '<d:getetag>"${cur.etag}"</d:getetag></d:prop>'
+              '<d:getetag>"${cur.etag}"</d:getetag>'
+              '<d:getcontentlength>${cur.body.length}</d:getcontentlength>'
+              '</d:prop>'
               '<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
               '</d:multistatus>');
         default:
@@ -150,6 +158,21 @@ void main() {
     );
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(at('/new.json'), 'first');
+    expect(tmpLeft(), isFalse);
+  });
+
+  test('a small page cut short on the way up is sent again before the move',
+      () async {
+    final d = dav();
+    final v1 = await seed(d);
+    truncateTmpPuts = 1;
+
+    await d.uploadFileAtomic('/p.json', bytes('a short page'),
+        ifMatchVersion: v1);
+
+    expect(at('/p.json'), 'a short page');
+    expect(log.where((l) => l.startsWith('PUT') && l.contains(atomicUploadMarker)),
+        hasLength(2));
     expect(tmpLeft(), isFalse);
   });
 

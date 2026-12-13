@@ -63,7 +63,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
         ],
       ),
     );
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
     await ref.read(notebookListProvider.notifier).purgeTrashEntry(entry.trashId);
     await _load();
   }
@@ -86,7 +86,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
         ],
       ),
     );
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
     await ref.read(notebookListProvider.notifier).emptyTrash();
     await _load();
   }

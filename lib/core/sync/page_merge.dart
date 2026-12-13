@@ -1,5 +1,7 @@
 // Pure 3-way merge and structure-diff helpers used when a pull meets local edits.
 
+import 'dart:convert';
+
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 bool _listEqStr(List<String> a, List<String> b) {
@@ -431,4 +433,22 @@ List<PageEntry> placeByLocalOrder(
     out.insert(at, e);
   }
   return out;
+}
+
+/// Same ink and objects on both pages, whatever the element order or save
+/// time: two devices that folded the same strokes wrote the same page.
+bool samePageContent(PageData a, PageData b) => _canon(a) == _canon(b);
+
+String _canon(PageData p) => jsonEncode(_byId(
+    jsonDecode(jsonEncode(p.copyWith(modifiedAt: null).toJson()))));
+
+Object? _byId(Object? o) {
+  if (o is Map) return {for (final e in o.entries) e.key: _byId(e.value)};
+  if (o is! List) return o;
+  final items = [for (final v in o) _byId(v)];
+  if (items.isNotEmpty && items.every((v) => v is Map && v['id'] is String)) {
+    items.sort((x, y) =>
+        ((x as Map)['id'] as String).compareTo((y as Map)['id'] as String));
+  }
+  return items;
 }

@@ -378,6 +378,7 @@
   "setPenGestureThicker": "Dickerer Strich",
   "setPenGestureThinner": "Dünnerer Strich",
   "setSyncConnectedDesc": "Mit einem WebDAV-Server verbunden. Notizbücher werden auf allen deinen Geräten synchronisiert.",
+  "setSyncDriveDesc": "Mit Google Drive verbunden. Notizbücher werden auf all deinen Geräten synchronisiert.",
   "setSyncLocalOnlyDesc": "Nur-lokal-Modus: Notizbücher bleiben auf diesem Gerät. Verbinde einen WebDAV-Server, um von mehreren Geräten darauf zuzugreifen.",
   "setSyncWebdav": "WebDAV",
   "setSyncLocalOnly": "Nur lokal",

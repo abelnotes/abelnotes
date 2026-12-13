@@ -378,6 +378,7 @@
   "setPenGestureThicker": "線を太く",
   "setPenGestureThinner": "線を細く",
   "setSyncConnectedDesc": "WebDAVサーバーに接続しています。ノートブックを各端末で同期できます。",
+  "setSyncDriveDesc": "Google ドライブに接続済み。ノートブックはすべての端末で同期されます。",
   "setSyncLocalOnlyDesc": "ノートブックはこの端末だけに保存されます。WebDAVサーバーに接続すると、ほかの端末でも使えます。",
   "setSyncWebdav": "WebDAV",
   "setSyncLocalOnly": "この端末のみ",

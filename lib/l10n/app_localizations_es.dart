@@ -1420,6 +1420,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Conectado a un servidor WebDAV. Los cuadernos se sincronizan en todos tus dispositivos.';
 
   @override
+  String get setSyncDriveDesc =>
+      'Conectado a Google Drive. Los cuadernos se sincronizan en todos tus dispositivos.';
+
+  @override
   String get setSyncLocalOnlyDesc =>
       'Modo solo local: los cuadernos permanecen en este dispositivo. Conecta un servidor WebDAV para acceder a ellos desde varios dispositivos.';
 

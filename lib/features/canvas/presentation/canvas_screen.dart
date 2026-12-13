@@ -994,6 +994,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
           continue;
         }
         final bytes = await file.readAsBytes();
+        if (!mounted) break;
         final name = path.split(io.Platform.pathSeparator).last;
         final state = ref.read(canvasProvider);
         final pg = state?.currentPage;
@@ -1324,8 +1325,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       // whose data isn't in memory — a pull is now healing that). Tell
       // the user the truth so they don't think their work was saved when
       // it's still pending.
+      if (!mounted) return;
       final stillDirty = ref.read(canvasProvider)?.isDirty ?? false;
-      if (mounted && !silent) {
+      if (!silent) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(stillDirty
@@ -2422,7 +2424,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         ],
       )),
     );
-    if (result != null) {
+    if (result != null && mounted) {
       ref.read(canvasProvider.notifier).setImageComment(elementId, result.isEmpty ? null : result);
     }
   }
@@ -2793,8 +2795,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         final notifier = ref.read(canvasProvider.notifier);
         final before = ref.read(canvasProvider)?.undoStack.lastOrNull;
         final ids = await _runSelectionAction(action);
+        if (ids == null || !mounted) return;
         final s = ref.read(canvasProvider);
-        if (ids == null || s == null || !mounted) return;
+        if (s == null) return;
         // Change undoes exactly this step, so only while it is still the last one.
         final page = s.currentPageFileName, top = s.undoStack.lastOrNull;
         if (top == null || identical(top, before)) {
@@ -2984,8 +2987,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   /// review chose ink, converts it: undo brings the picture back.
   Future<void> _scanNotes(Offset pagePos) async {
     final out = await scanNotes(context);
+    if (out == null || !mounted) return;
     final page = ref.read(canvasProvider)?.currentPage;
-    if (out == null || page == null || !mounted) return;
+    if (page == null) return;
     final iw = out.width.toDouble(), ih = out.height.toDouble();
     final f = min(0.9 * page.width / iw, 0.9 * page.height / ih);
     final name = 'scan-${DateTime.now().millisecondsSinceEpoch}.jpg';
@@ -3153,7 +3157,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         ],
       ),
     );
-    if (confirm == true) ref.read(canvasProvider.notifier).clearPage();
+    if (confirm == true && mounted) {
+      ref.read(canvasProvider.notifier).clearPage();
+    }
   }
 
   void _promptCreateSymbolFromSelection() async {
@@ -3203,7 +3209,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         ),
       )),
     );
-    if (result != null && result.$1.isNotEmpty) {
+    if (result != null && result.$1.isNotEmpty && mounted) {
       ref.read(canvasProvider.notifier).createSymbolFromSelection(result.$1,
           targetLibId: result.$2,
           defaultLibraryName: l10n.chromeSymbols);
@@ -3260,7 +3266,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         ),
       )),
     );
-    if (result != null && result.$1.isNotEmpty) {
+    if (result != null && result.$1.isNotEmpty && mounted) {
       ref.read(canvasProvider.notifier).createSymbolFromElement(elementId, result.$1,
           defaultLibraryName: l10n.chromeSymbols);
       if (mounted) {

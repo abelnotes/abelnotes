@@ -378,6 +378,7 @@
   "setPenGestureThicker": "Trait plus épais",
   "setPenGestureThinner": "Trait plus fin",
   "setSyncConnectedDesc": "Connecté à un serveur WebDAV. Les carnets se synchronisent sur tous vos appareils.",
+  "setSyncDriveDesc": "Connecté à Google Drive. Les carnets se synchronisent sur tous vos appareils.",
   "setSyncLocalOnlyDesc": "Mode local uniquement : les carnets restent sur cet appareil. Connectez un serveur WebDAV pour y accéder depuis plusieurs appareils.",
   "setSyncWebdav": "WebDAV",
   "setSyncLocalOnly": "Local uniquement",

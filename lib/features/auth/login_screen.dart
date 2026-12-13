@@ -124,8 +124,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         return;
       }
 
+      // Read up front: leaving the screen mid-way must not half-connect.
+      final credentials = ref.read(credentialsProvider.notifier);
+      final localMode = ref.read(localModeProvider.notifier);
       await webdav.ensureBaseDirectory();
-      await ref.read(credentialsProvider.notifier).login(
+      await credentials.login(
             NextcloudCredentials(
               serverUrl: creds.serverUrl,
               username: creds.username,
@@ -135,7 +138,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           );
       // Connecting a server supersedes local-only mode.
-      await ref.read(localModeProvider.notifier).disable();
+      await localMode.disable();
 
       if (!mounted) return;
       // Pop back to whatever pushed us (onboarding / settings). The auth

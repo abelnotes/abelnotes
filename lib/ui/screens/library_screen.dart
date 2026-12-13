@@ -536,14 +536,14 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
 
   Future<void> _createFolder() async {
     final name = await _newFolderDialog(context);
-    if (name != null && name.isNotEmpty) {
+    if (name != null && name.isNotEmpty && mounted) {
       ref.read(appSettingsProvider.notifier).createFolder(name);
     }
   }
 
   Future<void> _renameFolder(NotebookFolder folder) async {
     final name = await _newFolderDialog(context, initial: folder.name);
-    if (name != null && name.isNotEmpty) {
+    if (name != null && name.isNotEmpty && mounted) {
       ref.read(appSettingsProvider.notifier).renameFolder(folder.id, name);
     }
   }
@@ -943,9 +943,10 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     showImportProgressDialog(context, controller);
     final ctx = context;
     try {
+      final listed = ref.read(notebookListProvider).valueOrNull ?? const [];
       final parsed = await compute(parseSamsungNotes, (bytes, stem));
       final existingTitles =
-          (ref.read(notebookListProvider).valueOrNull ?? const [])
+          listed
               .map((e) => e.metadata.title.toLowerCase())
               .toSet();
       var title = parsed.title;
@@ -1258,10 +1259,10 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     final Uint8List bytes;
     final ({NotebookMetadata metadata, DocumentStructure document}) parsed;
     final NotebookContents contents;
+    final syncService = ref.read(syncServiceProvider);
     try {
       bytes = await File(path).readAsBytes();
       SyncService.validateNotebookArchive(bytes, context: 'preview $name');
-      final syncService = ref.read(syncServiceProvider);
       if (syncService == null) throw StateError('no sync service');
       parsed = syncService.parseNotebookMetadata(bytes);
       contents = syncService.extractNotebookContents(bytes);
@@ -1573,11 +1574,13 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final files = ref.read(fileServiceProvider);
+    final canvas = ref.read(canvasProvider.notifier);
+    final list = ref.read(notebookListProvider.notifier);
 
     if (entry.localOnly) {
       final notifier = ref.read(notebookListProvider.notifier);
       final uploaded = await notifier.resumeSync(entry);
-      ref.read(canvasProvider.notifier).forgetLocalOnly(entry.metadata.id);
+      canvas.forgetLocalOnly(entry.metadata.id);
       await notifier.refresh(showProgress: false);
       messenger.showSnackBar(SnackBar(
           content: Text(uploaded
@@ -1624,17 +1627,15 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     if (confirmed != true) return;
 
     await files.setNotebookLocalOnly(entry.metadata.id, true);
-    ref.read(canvasProvider.notifier).forgetLocalOnly(entry.metadata.id);
+    canvas.forgetLocalOnly(entry.metadata.id);
     if (removeRemote) {
       // Best effort: the local setting is what the user asked for and must
       // stick even if the remote is unreachable right now.
       try {
-        await ref
-            .read(notebookListProvider.notifier)
-            .deleteRemoteCopy(entry);
+        await list.deleteRemoteCopy(entry);
       } catch (_) {}
     }
-    await ref.read(notebookListProvider.notifier).refresh(showProgress: false);
+    await list.refresh(showProgress: false);
     messenger.showSnackBar(SnackBar(content: Text(l10n.libLocalOnlyDone)));
   }
 
@@ -1666,6 +1667,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
       messenger.showSnackBar(SnackBar(content: Text(l10n.winOpenElsewhere)));
       return;
     }
+    if (!mounted) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1815,7 +1817,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
           break;
         case 'rename':
           final t = await _renameDialog(entry.metadata.title);
-          if (t != null && t.isNotEmpty) {
+          if (t != null && t.isNotEmpty && mounted) {
             await ref
                 .read(notebookListProvider.notifier)
                 .renameNotebook(entry, t);
@@ -1826,7 +1828,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
               .read(notebookListProvider.notifier)
               .duplicateNotebook(
                   entry, l10n.qlDuplicateTitle(entry.metadata.title));
-          if (copy != null) {
+          if (copy != null && mounted) {
             final folderId = ref
                 .read(appSettingsProvider)
                 .notebookFolderId[entry.metadata.id];
@@ -1846,7 +1848,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
           break;
         case 'cover':
           final picked = await _pickCover(entry);
-          if (picked != null) {
+          if (picked != null && mounted) {
             final c = picked.color;
             final argb = (c.a * 255).round() << 24 |
                 (c.r * 255).round() << 16 |
@@ -1862,6 +1864,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
             _toast(l10n.winOpenElsewhere);
             break;
           }
+          if (!mounted) return;
           // No copy left on this device and nobody to ask for one: there is
           // nothing to put in the trash, so the dialog must not promise it.
           final orphan = ref.read(remoteStoreProvider) == null &&

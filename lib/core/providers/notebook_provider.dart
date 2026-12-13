@@ -28,6 +28,7 @@ import 'package:abelnotes/features/search/region_route.dart' show regionRouterAs
 import 'package:abelnotes/core/services/sync_baselines.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/core/services/unpushed_guard.dart';
+import 'package:abelnotes/core/sync/page_merge.dart' show documentStructurallyDiffers, samePageContent;
 import 'package:abelnotes/features/pages_tray/application/pages_tray_provider.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
 
@@ -1916,6 +1917,9 @@ class NotebookListNotifier
     final serverMoved = remote != known;
     if (serverMoved && !await _serverMoveIsDisjoint(
         syncService, prefs, id, keys, local, base.pageEtags)) {
+      if (await _adoptIfServerHasIt(syncService, fileService, prefs, id, keys, local)) {
+        return;
+      }
       needsOpenToUpload.value = {...needsOpenToUpload.value, id};
       unawaited(CrashLogger.append(
           '[Unpushed] $id left for the editor (server moved)'));
@@ -1963,6 +1967,9 @@ class NotebookListNotifier
       // Another device edited the same pages: only the editor can merge.
       await SyncBaselines.write(t.dir, id, t.identity,
           pushedPages: e.uploadedEtags);
+      if (await _adoptIfServerHasIt(syncService, fileService, prefs, id, keys, local)) {
+        return;
+      }
       needsOpenToUpload.value = {...needsOpenToUpload.value, id};
       unawaited(CrashLogger.append(
           '[Unpushed] $id left for the editor (${e.fileNames.length} pages '
@@ -1994,6 +2001,69 @@ class NotebookListNotifier
     storageFull.value = false; // the server just took a write
     unawaited(CrashLogger.append(
         '[Unpushed] $id pushed ${pages.length} pages, ${assets.length} assets'));
+  }
+
+  /// The server moved, but to exactly what this device still has to send
+  /// (two devices closed after folding the same strokes): take its versions
+  /// as ours instead of flagging a conflict. Any doubt answers false.
+  Future<bool> _adoptIfServerHasIt(
+      SyncService syncService,
+      FileService fileService,
+      SharedPreferences prefs,
+      String id,
+      Set<String> keys,
+      LooseStoreContents local) async {
+    if ((prefs.getStringList('pending_page_deletes_$id') ?? const []).isNotEmpty ||
+        (prefs.getStringList('pending_asset_deletes_$id') ?? const []).isNotEmpty) {
+      return false;
+    }
+    try {
+      final pageKeys = <String>[];
+      final remote = await syncService.downloadDeltaMeta(id);
+      for (final k in keys) {
+        if (k == 'doc') {
+          if (documentStructurallyDiffers(remote.document, local.document)) {
+            return false;
+          }
+        } else if (k == 'meta') {
+          final r = remote.metadata;
+          final m = local.metadata;
+          if (r.title != m.title ||
+              r.coverColor != m.coverColor ||
+              r.coverStyle != m.coverStyle ||
+              !listEquals(r.tags, m.tags)) {
+            return false;
+          }
+        } else if (k.startsWith('asset:') || !local.pages.containsKey(k)) {
+          return false;
+        } else {
+          pageKeys.add(k);
+        }
+      }
+      final versions = await syncService.getRemotePageEtags(id);
+      for (final k in pageKeys) {
+        if (versions[k] == null) return false;
+        final server = await syncService.downloadDeltaPage(id, k);
+        if (!samePageContent(server, local.pages[k]!)) return false;
+      }
+      final t = await _baselineTarget(fileService, id);
+      // Meta etag kept: other changes of the server still get pulled.
+      await SyncBaselines.write(t.dir, id, t.identity, pushedPages: {
+        for (final k in pageKeys) k: versions[k]!,
+      });
+      await fileService.clearDirtyPages(id);
+      await prefs.remove('unpushed_base_doc_$id');
+      await prefs.remove('unpushed_base_meta_$id');
+      if (mounted) {
+        needsOpenToUpload.value = ({...needsOpenToUpload.value}..remove(id));
+      }
+      unawaited(CrashLogger.append('[Unpushed] $id already on the server '
+          '(${pageKeys.length} pages, same content): nothing to merge'));
+      return true;
+    } catch (e) {
+      debugPrint('[Library] Cannot compare $id with the server: $e');
+      return false;
+    }
   }
 
   Future<bool> _serverMoveIsDisjoint(

@@ -378,6 +378,7 @@
   "setPenGestureThicker": "加粗笔画",
   "setPenGestureThinner": "变细笔画",
   "setSyncConnectedDesc": "已连接到 WebDAV 服务器。笔记本会在你的所有设备之间同步。",
+  "setSyncDriveDesc": "已连接 Google 云端硬盘。笔记本会在你的所有设备间同步。",
   "setSyncLocalOnlyDesc": "仅本地模式：笔记本只保存在这台设备上。连接 WebDAV 服务器即可在多台设备上使用。",
   "setSyncWebdav": "WebDAV",
   "setSyncLocalOnly": "仅本地",

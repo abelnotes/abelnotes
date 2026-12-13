@@ -321,6 +321,30 @@ class SyncDevice {
     }
     return cond();
   }
+
+  /// Saves on every dirty edge, as the editor's autosave does, until the
+  /// notebook stays clean with nothing in flight for [quiet]: a merge
+  /// before a push leaves it clean for a moment before the retry.
+  Future<bool> settle(
+      {Duration timeout = const Duration(seconds: 20),
+      Duration quiet = const Duration(milliseconds: 1500)}) async {
+    final end = DateTime.now().add(timeout);
+    DateTime? cleanSince;
+    while (DateTime.now().isBefore(end)) {
+      final s = state;
+      if (s == null) return false;
+      final busy = canvas.remoteSaveInFlight.value;
+      if (!s.isDirty && !busy) {
+        cleanSince ??= DateTime.now();
+        if (DateTime.now().difference(cleanSince) >= quiet) return true;
+      } else {
+        cleanSince = null;
+        if (s.isDirty && !busy) await canvas.save();
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    return false;
+  }
 }
 
 final syncDevices = <SyncDevice>[];

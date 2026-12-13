@@ -378,6 +378,7 @@
   "setPenGestureThicker": "Thicker stroke",
   "setPenGestureThinner": "Thinner stroke",
   "setSyncConnectedDesc": "Connected to a WebDAV server. Notebooks sync across all your devices.",
+  "setSyncDriveDesc": "Connected to Google Drive. Notebooks sync across all your devices.",
   "setSyncLocalOnlyDesc": "Local-only mode: notebooks stay on this device. Connect a WebDAV server to access them from multiple devices.",
   "setSyncWebdav": "WebDAV",
   "setSyncLocalOnly": "Local only",

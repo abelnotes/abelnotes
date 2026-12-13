@@ -1421,6 +1421,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Mit einem WebDAV-Server verbunden. Notizbücher werden auf allen deinen Geräten synchronisiert.';
 
   @override
+  String get setSyncDriveDesc =>
+      'Mit Google Drive verbunden. Notizbücher werden auf all deinen Geräten synchronisiert.';
+
+  @override
   String get setSyncLocalOnlyDesc =>
       'Nur-lokal-Modus: Notizbücher bleiben auf diesem Gerät. Verbinde einen WebDAV-Server, um von mehreren Geräten darauf zuzugreifen.';
 

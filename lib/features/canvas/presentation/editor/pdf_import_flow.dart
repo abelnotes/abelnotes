@@ -99,7 +99,12 @@ class PdfImportFlow {
     // raster, which tears the library out from under pdfrx (whose init is
     // one-time) and segfaults. One engine ⇒ one global PDFium state ⇒ no
     // conflict, and the raster + text come from the exact same page geometry.
+    if (!context.mounted) {
+      await doc.dispose();
+      return;
+    }
     final notifier = ref.read(canvasProvider.notifier);
+    final startPage = ref.read(canvasProvider)?.currentPage;
     bool bulkStarted = false;
     try {
       // Adaptive DPI: big PDFs render at lower resolution so the raw pixel
@@ -115,7 +120,6 @@ class PdfImportFlow {
       bulkStarted = true;
       int processed = 0;
       final keptPages = <(String, int)>[];
-      final startPage = ref.read(canvasProvider)?.currentPage;
       final startPageW = startPage?.width ?? 595.0;
       final startPageH = startPage?.height ?? 842.0;
 
@@ -270,6 +274,7 @@ class PdfImportFlow {
       pdfrx.PdfDocument doc, List<(String, int)> kept) async {
     final sharpener = getSharpener();
     if (sharpener == null || kept.isEmpty) return;
+    final notifier = ref.read(canvasProvider.notifier);
     try {
       final sourcePages = <int>[];
       final pages = <String, int>{};
@@ -290,7 +295,7 @@ class PdfImportFlow {
               pages: pages,
               createdMs: DateTime.now().millisecondsSinceEpoch),
           bytes);
-      ref.read(canvasProvider.notifier).notePdfSourcesChanged();
+      notifier.notePdfSourcesChanged();
       await reloadPdfSources();
     } catch (e) {
       debugPrint('[Canvas] keeping the source PDF failed: $e');

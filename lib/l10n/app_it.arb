@@ -1160,6 +1160,8 @@
   "@setPenGestureThinner": {},
   "setSyncConnectedDesc": "Connesso a un server WebDAV. I taccuini si sincronizzano su tutti i tuoi dispositivi.",
   "@setSyncConnectedDesc": {},
+  "setSyncDriveDesc": "Connesso a Google Drive. I taccuini si sincronizzano su tutti i tuoi dispositivi.",
+  "@setSyncDriveDesc": {},
   "setSyncLocalOnlyDesc": "Modalità solo-locale: i taccuini restano su questo dispositivo. Connetti un server WebDAV per accedervi da più dispositivi.",
   "@setSyncLocalOnlyDesc": {},
   "setSyncWebdav": "WebDAV",

@@ -93,7 +93,9 @@ final backendStoreProvider = Provider<RemoteStore?>((ref) {
     case SyncBackend.drive:
       // The store is cheap to build and holds only a path->id cache; the
       // credentials live in GoogleDriveAuth, which outlives it.
-      return GoogleDriveStore(ref.watch(googleDriveAuthProvider));
+      final store = GoogleDriveStore(ref.watch(googleDriveAuthProvider));
+      ref.onDispose(store.dispose);
+      return store;
     case SyncBackend.webdav:
       return ref.watch(webdavServiceProvider);
     default:

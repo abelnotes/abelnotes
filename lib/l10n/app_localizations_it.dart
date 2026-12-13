@@ -1419,6 +1419,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'Connesso a un server WebDAV. I taccuini si sincronizzano su tutti i tuoi dispositivi.';
 
   @override
+  String get setSyncDriveDesc =>
+      'Connesso a Google Drive. I taccuini si sincronizzano su tutti i tuoi dispositivi.';
+
+  @override
   String get setSyncLocalOnlyDesc =>
       'Modalità solo-locale: i taccuini restano su questo dispositivo. Connetti un server WebDAV per accedervi da più dispositivi.';
 

@@ -167,7 +167,7 @@ class _SymbolLibraryPanelState extends ConsumerState<SymbolLibraryPanel> {
     final l10n = AppLocalizations.of(context);
     final name = await _promptName(
         context, l10n.symNewLibraryTitle, l10n.symNewLibraryHint);
-    if (name == null || name.trim().isEmpty) return;
+    if (!mounted || name == null || name.trim().isEmpty) return;
     ref.read(canvasProvider.notifier).createSymbolLibrary(name.trim());
     final libs = ref.read(canvasProvider)?.symbolLibraries ?? [];
     if (libs.isNotEmpty && mounted) setState(() => _selectedLibId = libs.last.id);
@@ -178,7 +178,7 @@ class _SymbolLibraryPanelState extends ConsumerState<SymbolLibraryPanel> {
     final name = await _promptName(
         context, l10n.symRenameLibraryTitle, l10n.symNewNameHint,
         initial: lib.name);
-    if (name == null || name.trim().isEmpty) return;
+    if (!mounted || name == null || name.trim().isEmpty) return;
     ref.read(canvasProvider.notifier).renameSymbolLibrary(lib.id, name.trim());
   }
 
@@ -201,7 +201,7 @@ class _SymbolLibraryPanelState extends ConsumerState<SymbolLibraryPanel> {
         ],
       ),
     );
-    if (ok != true) return;
+    if (!mounted || ok != true) return;
     ref.read(canvasProvider.notifier).deleteSymbolLibrary(lib.id);
     if (mounted) setState(() => _selectedLibId = null);
   }
@@ -216,7 +216,7 @@ class _SymbolLibraryPanelState extends ConsumerState<SymbolLibraryPanel> {
     final name = await _promptName(
         context, l10n.symRenameSymbolTitle, l10n.symNewNameHint,
         initial: sym.name);
-    if (name == null || name.trim().isEmpty) return;
+    if (!mounted || name == null || name.trim().isEmpty) return;
     ref.read(canvasProvider.notifier).renameSymbol(libId, sym.id, name.trim());
   }
 

@@ -89,7 +89,15 @@ class GoogleDriveStore implements RemoteStore {
     this._auth, {
     http.Client? client,
     this.basePath = AppConfig.defaultRemotePath,
-  }) : _client = client ?? http.Client();
+  })  : _client = client ?? http.Client(),
+        _ownsClient = client == null;
+
+  final bool _ownsClient;
+
+  /// Closes the HTTP client this store made; a client passed in stays open.
+  void dispose() {
+    if (_ownsClient) _client.close();
+  }
 
   // ── RemoteStore ───────────────────────────────────────────────────────
 

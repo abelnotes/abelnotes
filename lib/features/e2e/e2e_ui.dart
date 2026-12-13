@@ -148,11 +148,12 @@ class E2eSettingsBlock extends ConsumerWidget {
 
   Future<void> _forget(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
+    final c = ref.read(e2eControllerProvider);
     if (!await _confirm(context, l10n.e2eForgetTitle, l10n.e2eForgetBody,
         l10n.e2eForget)) {
       return;
     }
-    await ref.read(e2eControllerProvider).forgetKeyOnThisDevice();
+    await c.forgetKeyOnThisDevice();
   }
 
   Future<void> _turnOff(BuildContext context, WidgetRef ref) async {
@@ -239,6 +240,7 @@ Future<void> showE2eEnableFlow(BuildContext context, WidgetRef ref) async {
   final pass = await _askNewPassphrase(context, l10n.e2ePassphraseTitle);
   if (pass == null || !context.mounted) return;
   final c = ref.read(e2eControllerProvider);
+  final list = ref.read(notebookListProvider.notifier);
   E2ePrepared? made;
   await _busy(context, () async => made = await c.prepare(pass));
   if (made == null || !context.mounted) return;
@@ -253,7 +255,7 @@ Future<void> showE2eEnableFlow(BuildContext context, WidgetRef ref) async {
   }
   try {
     final r = await c.migrate();
-    if (r.complete) ref.read(notebookListProvider.notifier).syncNow();
+    if (r.complete) list.syncNow();
   } catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(l10n.e2eFailed('$e'))));
   }
@@ -261,11 +263,12 @@ Future<void> showE2eEnableFlow(BuildContext context, WidgetRef ref) async {
 
 /// Passphrase, or recovery key, for a library encrypted elsewhere.
 Future<void> showE2eUnlockDialog(BuildContext context, WidgetRef ref) async {
+  final list = ref.read(notebookListProvider.notifier);
   final ok = await showDialog<bool>(
     context: context,
     builder: (_) => const _UnlockDialog(),
   );
-  if (ok == true) ref.read(notebookListProvider.notifier).syncNow();
+  if (ok == true) list.syncNow();
 }
 
 class _UnlockDialog extends ConsumerStatefulWidget {

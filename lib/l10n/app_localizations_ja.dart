@@ -1375,6 +1375,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setSyncConnectedDesc => 'WebDAVサーバーに接続しています。ノートブックを各端末で同期できます。';
 
   @override
+  String get setSyncDriveDesc => 'Google ドライブに接続済み。ノートブックはすべての端末で同期されます。';
+
+  @override
   String get setSyncLocalOnlyDesc =>
       'ノートブックはこの端末だけに保存されます。WebDAVサーバーに接続すると、ほかの端末でも使えます。';
 

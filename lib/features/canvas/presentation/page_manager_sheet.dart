@@ -967,7 +967,7 @@ class _PageManagerSheetState extends ConsumerState<PageManagerSheet> {
             duration: const Duration(seconds: 5),
             action: SnackBarAction(
               label: l10n.pmUndo,
-              onPressed: () => ref.read(canvasProvider.notifier).undo(),
+              onPressed: () => notifier.undo(),
             ),
           ),
         );

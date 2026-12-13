@@ -1375,6 +1375,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setSyncConnectedDesc => '已连接到 WebDAV 服务器。笔记本会在你的所有设备之间同步。';
 
   @override
+  String get setSyncDriveDesc => '已连接 Google 云端硬盘。笔记本会在你的所有设备间同步。';
+
+  @override
   String get setSyncLocalOnlyDesc =>
       '仅本地模式：笔记本只保存在这台设备上。连接 WebDAV 服务器即可在多台设备上使用。';
 

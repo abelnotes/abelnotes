@@ -1413,6 +1413,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Connected to a WebDAV server. Notebooks sync across all your devices.';
 
   @override
+  String get setSyncDriveDesc =>
+      'Connected to Google Drive. Notebooks sync across all your devices.';
+
+  @override
   String get setSyncLocalOnlyDesc =>
       'Local-only mode: notebooks stay on this device. Connect a WebDAV server to access them from multiple devices.';
 

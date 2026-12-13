@@ -378,6 +378,7 @@
   "setPenGestureThicker": "Trazo más grueso",
   "setPenGestureThinner": "Trazo más fino",
   "setSyncConnectedDesc": "Conectado a un servidor WebDAV. Los cuadernos se sincronizan en todos tus dispositivos.",
+  "setSyncDriveDesc": "Conectado a Google Drive. Los cuadernos se sincronizan en todos tus dispositivos.",
   "setSyncLocalOnlyDesc": "Modo solo local: los cuadernos permanecen en este dispositivo. Conecta un servidor WebDAV para acceder a ellos desde varios dispositivos.",
   "setSyncWebdav": "WebDAV",
   "setSyncLocalOnly": "Solo local",

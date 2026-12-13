@@ -110,12 +110,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                               : l10n.onbDriveUnavailable,
                           onTap: driveSignInSupported
                               ? () async {
+                                  final localMode =
+                                      ref.read(localModeProvider.notifier);
                                   if (await connectDrive(context, ref)) {
                                     // The gate also accepts a Drive account on
                                     // its own; this answers the first question.
-                                    await ref
-                                        .read(localModeProvider.notifier)
-                                        .enable();
+                                    await localMode.enable();
                                   }
                                 }
                               : null,
