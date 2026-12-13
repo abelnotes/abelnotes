@@ -102,7 +102,7 @@ class NotebookCover extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: color,
                   borderRadius: radius,
-                  boxShadow: hwShadow2(p.brightness),
+                  boxShadow: hwShadow2(p),
                 ),
               ),
               // Spine, with a hairline of light where it meets the board.

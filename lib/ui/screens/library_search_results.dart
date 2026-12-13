@@ -117,7 +117,7 @@ class _HitRow extends StatelessWidget {
                     topRight: Radius.circular(4),
                     bottomRight: Radius.circular(4),
                   ),
-                  boxShadow: hwShadow1(p.brightness),
+                  boxShadow: hwShadow1(p),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: entry == null

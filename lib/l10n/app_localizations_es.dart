@@ -1265,6 +1265,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get setThemeDark => 'Oscuro';
 
   @override
+  String get setEink => 'Pantalla de tinta electrónica';
+
+  @override
+  String get setEinkSub =>
+      'Blanco y negro, sin animaciones, sombras ni desenfoque. Auto lo activa en tabletas de tinta electrónica.';
+
+  @override
+  String get setEinkAuto => 'Auto';
+
+  @override
+  String get setEinkOn => 'Sí';
+
+  @override
+  String get setEinkOff => 'No';
+
+  @override
   String get setLanguage => 'Idioma';
 
   @override

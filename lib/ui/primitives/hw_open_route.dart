@@ -32,6 +32,7 @@ class HwOpenRoute<T> extends PageRouteBuilder<T> {
           reverseTransitionDuration: const Duration(milliseconds: 480),
           pageBuilder: (context, _, __) => builder(context),
           transitionsBuilder: (context, animation, _, child) {
+            if (HwThemeScope.of(context).eink) return child;
             if (hwReduceMotion(context)) {
               return FadeTransition(opacity: animation, child: child);
             }

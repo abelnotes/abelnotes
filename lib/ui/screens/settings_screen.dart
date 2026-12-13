@@ -47,6 +47,7 @@ import 'package:abelnotes/ui/services/browser_download_stub.dart'
     if (dart.library.js_interop) 'package:abelnotes/ui/services/browser_download_web.dart'
     as browser;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:abelnotes/ui/primitives/hw_progress.dart';
 
 /// Redesigned settings screen — left rail of sections + content panel.
 class SettingsScreenV2 extends ConsumerStatefulWidget {
@@ -545,6 +546,19 @@ class _GeneralSection extends ConsumerWidget {
           ),
         ),
         _Row(
+            title: l10n.setEink,
+            sub: l10n.setEinkSub,
+            control: HwSegmented<EinkSetting>(
+              segments: [
+                HwSegment(EinkSetting.auto, l10n.setEinkAuto),
+                HwSegment(EinkSetting.on, l10n.setEinkOn),
+                HwSegment(EinkSetting.off, l10n.setEinkOff),
+              ],
+              selected: settings.einkSetting,
+              onChanged: (v) =>
+                  ref.read(appSettingsProvider.notifier).setEinkSetting(v),
+            )),
+        _Row(
             title: l10n.setLanguage,
             sub: l10n.setLanguageSub,
             control: HwButton(
@@ -611,8 +625,8 @@ class _GeneralSection extends ConsumerWidget {
     final picked = await showScrollableSheet<String>(
       context: context,
       backgroundColor: p.paper0,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      shape: hwEinkShape(context, const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)))),
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -800,8 +814,8 @@ class _PenGestureRowsState extends ConsumerState<_PenGestureRows> {
     final picked = await showScrollableSheet<PenGestureAction>(
       context: context,
       backgroundColor: p.paper0,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      shape: hwEinkShape(context, const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)))),
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1452,7 +1466,7 @@ class _DriveCardState extends ConsumerState<_DriveCard> {
                 const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2))
+                    child: HwSpinner(strokeWidth: 2))
               else if (linked)
                 HwButton(
                     label: l10n.setDisconnect,
@@ -1574,7 +1588,7 @@ class _StorageSection extends ConsumerWidget {
             children: [
               Text(l10n.setExportLibraryProgress(done, notebooks.length)),
               const SizedBox(height: 12),
-              LinearProgressIndicator(value: done / notebooks.length),
+              HwProgressBar(value: done / notebooks.length),
             ],
           ),
         ),

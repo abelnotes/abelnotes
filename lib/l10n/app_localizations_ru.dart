@@ -1302,6 +1302,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get setThemeDark => 'Тёмная';
 
   @override
+  String get setEink => 'Экран E Ink';
+
+  @override
+  String get setEinkSub =>
+      'Чёрно-белый вид без анимаций, теней и размытия. «Авто» включает его на планшетах E Ink.';
+
+  @override
+  String get setEinkAuto => 'Авто';
+
+  @override
+  String get setEinkOn => 'Вкл.';
+
+  @override
+  String get setEinkOff => 'Выкл.';
+
+  @override
   String get setLanguage => 'Язык';
 
   @override

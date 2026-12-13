@@ -8,6 +8,7 @@ import 'package:abelnotes/features/canvas/data/render_engine.dart' show paintTec
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/shared/models/ncnote_format.dart' show isTechnicalTool;
 import 'package:abelnotes/ui/theme/hw_theme.dart';
+import 'package:abelnotes/ui/primitives/hw_progress.dart';
 
 /// Full-featured symbol library side panel.
 /// Shows libraries in a left column, symbols in a grid on the right.
@@ -529,7 +530,7 @@ class _SymbolTile extends StatelessWidget {
                         filterQuality: FilterQuality.medium)
                     : const Center(child: SizedBox(
                         width: 20, height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 1.5))),
+                        child: HwSpinner(strokeWidth: 1.5))),
               ),
             ),
           ),

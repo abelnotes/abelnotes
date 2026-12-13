@@ -317,15 +317,18 @@ class HwSwitch extends StatelessWidget {
                 child: Container(
                   width: 20,
                   height: 20,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: Colors.white,
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                          color: Color(0x2600202E),
-                          blurRadius: 3,
-                          offset: Offset(0, 1)),
-                    ],
+                    border: hwEinkBorder(p),
+                    boxShadow: p.eink
+                        ? null
+                        : const [
+                            BoxShadow(
+                                color: Color(0x2600202E),
+                                blurRadius: 3,
+                                offset: Offset(0, 1)),
+                          ],
                   ),
                 ),
               ),

@@ -6,6 +6,7 @@ import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 import 'package:abelnotes/ui/primitives/hw_button.dart';
+import 'package:abelnotes/ui/primitives/hw_progress.dart';
 
 /// Lists trashed notebooks (soft-deleted, see [NotebookListNotifier.deleteNotebook])
 /// with restore / delete-forever actions, and an empty-trash action. There is
@@ -140,7 +141,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
             ),
             Expanded(
               child: _loading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const Center(child: HwSpinner())
                   : entries.isEmpty
                       ? Center(
                           child: Text(l10n.setTrashEmptyState,

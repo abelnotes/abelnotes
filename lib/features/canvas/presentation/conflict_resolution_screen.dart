@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:abelnotes/ui/theme/hw_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
@@ -303,9 +304,9 @@ class _ConflictResolutionScreenState
     showModalBottomSheet(
       context: ctx,
       backgroundColor: const Color(0xFF1E293B),
-      shape: const RoundedRectangleBorder(
+      shape: hwEinkShape(ctx, const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      )),
       builder: (_) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

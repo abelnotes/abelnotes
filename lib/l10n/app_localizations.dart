@@ -2104,6 +2104,36 @@ abstract class AppLocalizations {
   /// **'Scuro'**
   String get setThemeDark;
 
+  /// No description provided for @setEink.
+  ///
+  /// In it, this message translates to:
+  /// **'Schermo e-ink'**
+  String get setEink;
+
+  /// No description provided for @setEinkSub.
+  ///
+  /// In it, this message translates to:
+  /// **'Bianco e nero, senza animazioni, ombre o sfocature. Auto lo attiva sui tablet e-ink.'**
+  String get setEinkSub;
+
+  /// No description provided for @setEinkAuto.
+  ///
+  /// In it, this message translates to:
+  /// **'Auto'**
+  String get setEinkAuto;
+
+  /// No description provided for @setEinkOn.
+  ///
+  /// In it, this message translates to:
+  /// **'Sì'**
+  String get setEinkOn;
+
+  /// No description provided for @setEinkOff.
+  ///
+  /// In it, this message translates to:
+  /// **'No'**
+  String get setEinkOff;
+
   /// No description provided for @setLanguage.
   ///
   /// In it, this message translates to:

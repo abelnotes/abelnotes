@@ -71,6 +71,7 @@ import 'package:abelnotes/ui/primitives/scrollable_sheet.dart';
 import 'package:abelnotes/ui/primitives/sync_badge.dart';
 import 'package:abelnotes/ui/screens/local_only_explainer.dart';
 import 'package:uuid/uuid.dart';
+import 'package:abelnotes/ui/primitives/hw_progress.dart';
 
 /// HandWriter library screen, "warm paper" redesign.
 class LibraryScreenV2 extends ConsumerStatefulWidget {
@@ -1369,7 +1370,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const CircularProgressIndicator(),
+                const HwSpinner(),
                 const SizedBox(height: 16),
                 Text(l10n.libImportInProgress),
               ],
@@ -2060,9 +2061,9 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
       context: context,
       isScrollControlled: true,
       backgroundColor: HwThemeScope.of(context).paper0,
-      shape: const RoundedRectangleBorder(
+      shape: hwEinkShape(context, const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      )),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
         final p = HwThemeScope.of(ctx);
         final l10n = AppLocalizations.of(ctx);
@@ -2185,8 +2186,8 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
       final picked = await showScrollableSheet<LibrarySortMode>(
         context: context,
         backgroundColor: p.paper0,
-        shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+        shape: hwEinkShape(context, const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(16)))),
         builder: (ctx) {
           return SafeArea(
             child: Column(
@@ -2715,7 +2716,7 @@ class _TopBar extends StatelessWidget {
       position: RelativeRect.fromRect(
           Rect.fromLTWH(rect.left, rect.bottom + 4, rect.width, 0),
           Offset.zero & overlay.size),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: hwEinkShape(anchor, RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
       items: [
         item('pages', l10n.libNewNotebook, onNewNotebook, l10n.libNewNotebookSub),
         item('pen', l10n.libNewSketch, onNewSketch, l10n.libNewSketchSub),
@@ -2825,6 +2826,16 @@ class _TopBar extends StatelessWidget {
           final y = _scrollY(scroll);
           final edge = (y / 20).clamp(0.0, 1.0);
           if (edge == 0) return child!;
+          // E-ink: solid bar with a hairline, no fade-in.
+          if (p.eink) {
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                color: p.paper1,
+                border: Border(bottom: BorderSide(color: p.ink0)),
+              ),
+              child: child,
+            );
+          }
           // Web: fill only, no blur (see HwGlass).
           if (kIsWeb) {
             return DecoratedBox(
@@ -2874,9 +2885,9 @@ class _TopBar extends StatelessWidget {
       await showScrollableSheet<void>(
         context: context,
         backgroundColor: p.paper0,
-        shape: const RoundedRectangleBorder(
+        shape: hwEinkShape(context, const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(HwTheme.rXl)),
-        ),
+        )),
         builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2966,7 +2977,8 @@ class _ViewToggle extends StatelessWidget {
             decoration: BoxDecoration(
               color: p.isDark ? p.paper3 : p.paper0,
               borderRadius: BorderRadius.circular(HwTheme.rSm),
-              boxShadow: hwShadow1(p.brightness),
+              border: hwEinkBorder(p),
+              boxShadow: hwShadow1(p),
             ),
           ),
         ),
@@ -3978,7 +3990,7 @@ class _ListRow extends StatelessWidget {
                     topRight: Radius.circular(4),
                     bottomRight: Radius.circular(4),
                   ),
-                  boxShadow: hwShadow1(p.brightness),
+                  boxShadow: hwShadow1(p),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: CustomPaint(
@@ -4332,7 +4344,7 @@ class _SyncBanner extends StatelessWidget {
                     SizedBox(
                       width: 14,
                       height: 14,
-                      child: CircularProgressIndicator(
+                      child: HwSpinner(
                         strokeWidth: 2,
                         value: progress.total == 0
                             ? null
@@ -4385,7 +4397,7 @@ class _LoadingState extends StatelessWidget {
                   return SizedBox(
                     width: 40,
                     height: 40,
-                    child: CircularProgressIndicator(
+                    child: HwSpinner(
                       value: progress.total == 0
                           ? null
                           : progress.done / progress.total,
@@ -4880,7 +4892,8 @@ class _MovingBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: p.paper0,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
+        border: hwEinkBorder(p),
+        boxShadow: p.eink ? null : [
           BoxShadow(
               color: p.ink0.withValues(alpha: 0.22),
               blurRadius: 12,

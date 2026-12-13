@@ -1263,6 +1263,22 @@ class AppLocalizationsPt extends AppLocalizations {
   String get setThemeDark => 'Escuro';
 
   @override
+  String get setEink => 'Ecrã e-ink';
+
+  @override
+  String get setEinkSub =>
+      'Preto e branco, sem animações, sombras nem desfocagem. Auto ativa-o em tablets e-ink.';
+
+  @override
+  String get setEinkAuto => 'Auto';
+
+  @override
+  String get setEinkOn => 'Sim';
+
+  @override
+  String get setEinkOff => 'Não';
+
+  @override
   String get setLanguage => 'Idioma';
 
   @override

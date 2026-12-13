@@ -6,6 +6,7 @@ import 'package:abelnotes/core/services/webdav_service.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
+import 'package:abelnotes/ui/primitives/hw_progress.dart';
 
 /// Connect-a-server screen. Pushed from onboarding (or Settings). On a
 /// successful connection it stores credentials, leaves local-only mode,
@@ -497,7 +498,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ? SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(
+                  child: HwSpinner(
                       strokeWidth: 2, color: p.paper0),
                 )
               : Text(

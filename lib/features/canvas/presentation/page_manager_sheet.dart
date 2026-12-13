@@ -1424,7 +1424,8 @@ class _DestCardState extends ConsumerState<_DestCard> {
               decoration: BoxDecoration(
                 color: on ? p.paper0 : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
-                boxShadow: on
+                border: on ? hwEinkBorder(p) : null,
+                boxShadow: on && !p.eink
                     ? [
                         BoxShadow(
                             color: p.ink0.withValues(alpha: 0.18),

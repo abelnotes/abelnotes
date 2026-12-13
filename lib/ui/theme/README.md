@@ -101,3 +101,7 @@ pointer-down directly, so it shows without the gesture arena's tap delay.
 
 Every animation checks `MediaQuery.disableAnimations`: with reduced motion
 springs jump to their target and the notebook transition becomes a fade.
+
+With the e-ink display setting on, a separate black-and-white palette, solid
+materials and no motion replace all of the above: see
+`lib/features/eink/README.md`.

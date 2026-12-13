@@ -1657,7 +1657,7 @@ class _PageThumb extends StatelessWidget {
               width: borderWidth,
             ),
             borderRadius: BorderRadius.circular(3),
-            boxShadow: selected ? hwShadow1(p.brightness) : null,
+            boxShadow: selected ? hwShadow1(p) : null,
           ),
           child: Stack(
             children: [
@@ -2163,7 +2163,7 @@ class _ValueSlider extends StatelessWidget {
                       color: palette.paper0,
                       borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: palette.ink0, width: 1),
-                      boxShadow: hwShadow1(palette.brightness),
+                      boxShadow: hwShadow1(palette),
                     ),
                   ),
                 ),

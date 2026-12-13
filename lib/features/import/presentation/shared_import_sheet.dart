@@ -24,9 +24,9 @@ Future<SharedImportTarget?> showSharedImportSheet(
   return showScrollableSheet<SharedImportTarget>(
     context: context,
     backgroundColor: p.paper0,
-    shape: const RoundedRectangleBorder(
+    shape: hwEinkShape(context, const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    )),
     builder: (ctx) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -120,9 +120,9 @@ Future<SharedImportPlace?> showSharedImportPlaceSheet(
   return showScrollableSheet<SharedImportPlace>(
     context: context,
     backgroundColor: p.paper0,
-    shape: const RoundedRectangleBorder(
+    shape: hwEinkShape(context, const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    )),
     builder: (ctx) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,

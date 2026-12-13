@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
+import 'package:abelnotes/ui/primitives/hw_progress.dart';
 
 enum _Status { checking, downloading, unreachable, gone, noServer }
 
@@ -204,7 +205,7 @@ class _MissingPageViewState extends ConsumerState<MissingPageView> {
                 Text(body, textAlign: TextAlign.center, style: TextStyle(color: p.ink2)),
                 if (_status == _Status.checking || _status == _Status.downloading) ...[
                   const SizedBox(height: 20),
-                  const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
+                  const SizedBox(width: 28, height: 28, child: HwSpinner(strokeWidth: 3)),
                 ],
                 const SizedBox(height: 24),
                 Wrap(

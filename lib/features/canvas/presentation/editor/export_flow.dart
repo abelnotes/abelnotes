@@ -1045,9 +1045,9 @@ class ExportFlow {
     showModalBottomSheet(
       context: context,
       backgroundColor: HwThemeScope.of(context).paper0,
-      shape: const RoundedRectangleBorder(
+      shape: hwEinkShape(context, const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      )),
       builder: (ctx) => SafeArea(
         child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,

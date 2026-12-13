@@ -149,7 +149,7 @@ class _LassoOverlayState extends ConsumerState<LassoOverlay> {
                 color: p.paper0,
                 shape: BoxShape.circle,
                 border: Border.all(color: p.accent, width: 1.5),
-                boxShadow: hwShadow2(p.brightness),
+                boxShadow: hwShadow2(p),
               ),
             ),
           ),
@@ -203,7 +203,7 @@ class _LassoOverlayState extends ConsumerState<LassoOverlay> {
                   decoration: BoxDecoration(
                     color: p.paper0, shape: BoxShape.circle,
                     border: Border.all(color: p.accent, width: 2),
-                    boxShadow: hwShadow2(p.brightness),
+                    boxShadow: hwShadow2(p),
                   ),
                   child: Icon(Icons.rotate_right_rounded, size: 16, color: p.accent),
                 ),

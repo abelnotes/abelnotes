@@ -1267,6 +1267,22 @@ class AppLocalizationsDe extends AppLocalizations {
   String get setThemeDark => 'Dunkel';
 
   @override
+  String get setEink => 'E-Ink-Display';
+
+  @override
+  String get setEinkSub =>
+      'Schwarzweiß, ohne Animationen, Schatten oder Unschärfe. Auto schaltet es auf E-Ink-Tablets ein.';
+
+  @override
+  String get setEinkAuto => 'Auto';
+
+  @override
+  String get setEinkOn => 'An';
+
+  @override
+  String get setEinkOff => 'Aus';
+
+  @override
   String get setLanguage => 'Sprache';
 
   @override

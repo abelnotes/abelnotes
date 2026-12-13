@@ -2,6 +2,7 @@ package app.abelnotes.notes
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.os.Build
 import android.os.PowerManager
 import android.view.KeyEvent
 import io.flutter.embedding.android.FlutterActivity
@@ -36,6 +37,19 @@ open class MainActivity : FlutterActivity() {
         penKeys = PenKeyBridge(flutterEngine.dartExecutor.binaryMessenger)
         honorSwipeSettings = HonorSwipeSettings(this, flutterEngine.dartExecutor.binaryMessenger)
         windows = AppWindowsChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        // Raw Build fields; the e-ink vendor list lives in lib/features/eink.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "abelnotes/device_info")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "build") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                result.success(mapOf(
+                    "manufacturer" to Build.MANUFACTURER,
+                    "brand" to Build.BRAND,
+                    "model" to Build.MODEL,
+                ))
+            }
         // Lets the canvas slow its idle polling on metered data or battery saver.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "abelnotes/sync_thrift")
             .setMethodCallHandler { call, result ->

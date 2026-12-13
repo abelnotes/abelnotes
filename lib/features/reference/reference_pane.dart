@@ -17,6 +17,7 @@ import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/shared/models/ncnote_format.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
+import 'package:abelnotes/ui/primitives/hw_progress.dart';
 
 /// Notebook shown read-only beside the editor, by id. Reset when the editor
 /// route goes away (nothing watches it any more).
@@ -390,7 +391,7 @@ class _ReferencePaneState extends ConsumerState<ReferencePane> {
                 child: SizedBox(
                     width: 22,
                     height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2))),
+                    child: HwSpinner(strokeWidth: 2))),
             error: (e, _) => Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -612,9 +613,9 @@ Future<void> showReferencePicker(
     context: context,
     isScrollControlled: true,
     backgroundColor: p.paper0,
-    shape: const RoundedRectangleBorder(
+    shape: hwEinkShape(context, const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    )),
     builder: (ctx) => SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(

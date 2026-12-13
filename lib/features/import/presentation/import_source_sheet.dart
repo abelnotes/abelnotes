@@ -14,9 +14,9 @@ Future<ImportSourceType?> showImportSourceSheet(BuildContext context) {
   return showScrollableSheet<ImportSourceType>(
     context: context,
     backgroundColor: p.paper0,
-    shape: const RoundedRectangleBorder(
+    shape: hwEinkShape(context, const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    )),
     builder: (ctx) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -287,6 +287,8 @@ class CanvasRenderEngine extends CustomPainter {
   /// fit scale). Set at the top of [paint]/[paintPage]; lets the background
   /// pattern painters skip sub-pixel patterns (thumbnail moiré + cost).
   double _bgPatternScale = 1.0;
+  // paint() (the screen) vs paintPage() (export, OCR).
+  bool _onScreen = false;
 
   /// One device pixel in page units, for the current paint.
   double _devicePixel = 0;
@@ -467,6 +469,7 @@ class CanvasRenderEngine extends CustomPainter {
     );
     canvas.scale(zoom * baseScale);
     _bgPatternScale = zoom * baseScale;
+    _onScreen = true;
     _devicePixel = 1 /
         (zoom *
             baseScale *
@@ -1017,8 +1020,8 @@ class CanvasRenderEngine extends CustomPainter {
     // ~525 k pixel × kernel ops/frame). Three flat fills look almost
     // identical at normal zoom but cost ~100× less per frame.
     // Skipped in infinite/scratch mode — an edgeless whiteboard has no
-    // sheet to cast a shadow or draw a border around.
-    if (!infiniteCanvas) {
+    // sheet to cast a shadow or draw a border around. E-ink: border only.
+    if (!infiniteCanvas && !_einkContrast) {
       final shadowOuter = Paint()..color = const Color(0x14000000);
       final shadowMid = Paint()..color = const Color(0x1F000000);
       final shadowInner = Paint()..color = const Color(0x29000000);
@@ -1202,6 +1205,7 @@ class CanvasRenderEngine extends CustomPainter {
     canvas.scale(scale);
     _bgPatternScale = scale;
     _devicePixel = 1 / scale;
+    _onScreen = false;
 
     // Background
     _paintBackground(canvas, pageData.layers.background);
@@ -1229,10 +1233,21 @@ class CanvasRenderEngine extends CustomPainter {
 
   void _paintPageBorder(Canvas canvas) {
     final borderPaint = Paint()
-      ..color = const Color(0xFFD0D0D0)
+      ..color = _line(0xFFD0D0D0)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
     canvas.drawRect(Rect.fromLTWH(0, 0, pageData.width, pageData.height), borderPaint);
+  }
+
+  /// A paper line's colour; darker grey on an e-ink screen (not in exports).
+  Color _line(int argb) =>
+      _onScreen && _einkContrast ? einkLineColor(Color(argb)) : Color(argb);
+
+  /// Opaque grey at 60 % of the colour's luma: light greys vanish on e-ink.
+  static Color einkLineColor(Color c) {
+    final luma = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    final v = (luma * 0.6 * 255).round().clamp(0, 255);
+    return Color.fromARGB(255, v, v, v);
   }
 
   void _paintBackground(Canvas canvas, BackgroundLayer bg) {
@@ -1253,7 +1268,7 @@ class CanvasRenderEngine extends CustomPainter {
     if (patternSpacing * _bgPatternScale < 3.0) return;
 
     final linePaint = Paint()
-      ..color = Color(bg.lineColor)
+      ..color = _line(bg.lineColor)
       ..strokeWidth = 0.8
       ..style = PaintingStyle.stroke;
 
@@ -1310,7 +1325,7 @@ class CanvasRenderEngine extends CustomPainter {
 
     final spacing = bg.lineSpacing > 0 ? bg.lineSpacing : 25.0;
     final linePaint = Paint()
-      ..color = Color(bg.lineColor)
+      ..color = _line(bg.lineColor)
       // Same anti-alias clamp as the dots: never let a grid/ruled line go
       // below ~0.6 physical px or it flickers with the pixel grid.
       ..strokeWidth = max(0.8, 0.6 / zoom)
@@ -1339,7 +1354,7 @@ class CanvasRenderEngine extends CustomPainter {
         // visible rect would need millions of points): plain paper.
         if (spacing * zoom < 2.5) break;
         final dotPaint = Paint()
-          ..color = Color(bg.lineColor)
+          ..color = _line(bg.lineColor)
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
           ..strokeWidth = dotWidth;
@@ -1450,7 +1465,7 @@ class CanvasRenderEngine extends CustomPainter {
   void _paintLinedBackground(Canvas canvas, double spacing, Paint paint, {required bool showMargin}) {
     if (showMargin) {
       final marginPaint = Paint()
-        ..color = const Color(0xFFE8B4B8)
+        ..color = _line(0xFFE8B4B8)
         ..strokeWidth = 0.8
         ..style = PaintingStyle.stroke;
       canvas.drawLine(const Offset(60, 0), Offset(60, pageData.height), marginPaint);
@@ -1487,7 +1502,7 @@ class CanvasRenderEngine extends CustomPainter {
     // Visual match: a round-capped stroke of width=diameter produces
     // the same dot as a filled circle of radius=diameter/2.
     final dotPaint = Paint()
-      ..color = Color(pageData.layers.background.lineColor)
+      ..color = _line(pageData.layers.background.lineColor)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 3.0; // matches previous radius 1.5
@@ -1515,7 +1530,7 @@ class CanvasRenderEngine extends CustomPainter {
 
     // Vertical cue column line
     final cuePaint = Paint()
-      ..color = const Color(0xFFE8B4B8)
+      ..color = _line(0xFFE8B4B8)
       ..strokeWidth = 1.2
       ..style = PaintingStyle.stroke;
     canvas.drawLine(const Offset(cueWidth, 0), Offset(cueWidth, h - summaryHeight), cuePaint);
@@ -1525,7 +1540,7 @@ class CanvasRenderEngine extends CustomPainter {
 
     // Title area separator at top
     final titlePaint = Paint()
-      ..color = const Color(0xFFB0B0B0)
+      ..color = _line(0xFFB0B0B0)
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
     canvas.drawLine(const Offset(0, 50), Offset(w, 50), titlePaint);
@@ -2631,6 +2646,10 @@ class CanvasRenderEngine extends CustomPainter {
   void _paintLaserTrail(
       Canvas canvas, List<({double x, double y, int t, bool start})> pts) {
     if (pts.isEmpty) return;
+    if (_einkContrast) {
+      _paintLaserTrailSolid(canvas, pts);
+      return;
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     const fadeMs = 1500;
     const buckets = 4;
@@ -2701,6 +2720,28 @@ class CanvasRenderEngine extends CustomPainter {
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
       );
     }
+  }
+
+  /// E-ink laser: one solid line, no fade or glow (the notifier clears it).
+  void _paintLaserTrailSolid(
+      Canvas canvas, List<({double x, double y, int t, bool start})> pts) {
+    final path = _newPath();
+    for (var i = 0; i < pts.length; i++) {
+      if (i == 0 || pts[i].start) {
+        path.moveTo(pts[i].x, pts[i].y);
+      } else {
+        path.lineTo(pts[i].x, pts[i].y);
+      }
+    }
+    final paint = Paint()
+      ..color = const Color(0xFFD70015)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(path, paint);
+    canvas.drawCircle(Offset(pts.last.x, pts.last.y), 4,
+        Paint()..color = const Color(0xFFD70015));
   }
 
   void _paintSelectionBounds(
@@ -2859,6 +2900,15 @@ class CanvasRenderEngine extends CustomPainter {
   /// moves on, which makes every painter built after the change repaint.
   static bool _speedWidth = true;
   static int _widthStyleCounter = 0;
+
+  /// E-ink display: darker paper lines, laser trail without a fade.
+  static bool _einkContrast = false;
+  static bool get einkContrast => _einkContrast;
+  static set einkContrast(bool v) {
+    if (v == _einkContrast) return;
+    _einkContrast = v;
+    fontsChanged();
+  }
 
   static bool get speedWidth => _speedWidth;
 

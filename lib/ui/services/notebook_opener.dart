@@ -18,6 +18,7 @@ import 'package:abelnotes/features/canvas/presentation/canvas_screen.dart';
 import 'package:abelnotes/features/canvas/presentation/notebook_preview.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:uuid/uuid.dart';
+import 'package:abelnotes/ui/primitives/hw_progress.dart';
 
 /// True while an open is between "loader shown" and "CanvasScreen pushed".
 ///
@@ -216,7 +217,7 @@ Future<void> _openNotebookAndNavigate(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const CircularProgressIndicator(),
+              const HwSpinner(),
               const SizedBox(height: 16),
               Text(l10n.nbOpeningNotebook),
               const SizedBox(height: 8),

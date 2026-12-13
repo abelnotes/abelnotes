@@ -107,6 +107,8 @@ class HwPalette {
   /// Dimming layer behind modal surfaces.
   final Color scrim;
   final Brightness brightness;
+  /// E-ink look: solid surfaces, no shadows or blur (features/eink).
+  final bool eink;
 
   const HwPalette({
     required this.paper0,
@@ -127,6 +129,7 @@ class HwPalette {
     required this.glassLine,
     required this.scrim,
     required this.brightness,
+    this.eink = false,
   });
 
   bool get isDark => brightness == Brightness.dark;
@@ -192,6 +195,29 @@ class HwPalette {
     glassLine: Color(0x0FFFFFFF),
     scrim: Color(0x66000000),
     brightness: Brightness.dark,
+  );
+
+  /// Pure white and black: greys lighter than ~60 % vanish on e-ink.
+  static const HwPalette einkMono = HwPalette(
+    paper0: Color(0xFFFFFFFF),
+    paper1: Color(0xFFFFFFFF),
+    paper2: Color(0xFFEBEBEB),
+    paper3: Color(0xFFA0A0A0),
+    paperEdge: Color(0xFF707070),
+    ink0: Color(0xFF000000),
+    ink1: Color(0xFF111111),
+    ink2: Color(0xFF3A3A3A),
+    ink3: Color(0xFF5C5C5C),
+    accent: Color(0xFF000000),
+    accentSoft: Color(0xFFE0E0E0),
+    accentDeep: Color(0xFF000000),
+    onAccent: Color(0xFFFFFFFF),
+    glass: Color(0xFFFFFFFF),
+    glassEdge: Color(0x00FFFFFF),
+    glassLine: Color(0xFF000000),
+    scrim: Color(0x00000000),
+    brightness: Brightness.light,
+    eink: true,
   );
 }
 
@@ -262,13 +288,19 @@ class HwType {
       fontSize: 11.5, height: 1.2, fontWeight: FontWeight.w600, letterSpacing: 0.46);
 }
 
+HwPalette hwPaletteFor(HwThemeVariant variant) => switch (variant) {
+      HwThemeVariant.paper => HwPalette.paper,
+      HwThemeVariant.light => HwPalette.light,
+      HwThemeVariant.dark => HwPalette.dark,
+    };
+
 /// Builds the MaterialApp ThemeData for a given variant.
-ThemeData buildHwThemeData(HwThemeVariant variant, {bool japanese = false}) {
-  final p = switch (variant) {
-    HwThemeVariant.paper => HwPalette.paper,
-    HwThemeVariant.light => HwPalette.light,
-    HwThemeVariant.dark => HwPalette.dark,
-  };
+ThemeData buildHwThemeData(HwThemeVariant variant,
+    {bool japanese = false, bool eink = false}) {
+  final p = eink ? HwPalette.einkMono : hwPaletteFor(variant);
+  final e = p.eink;
+  // E-ink: 1 px black outline instead of a shadow or a dimmed backdrop.
+  final einkSide = e ? BorderSide(color: p.ink0) : BorderSide.none;
   final rMd = BorderRadius.circular(HwTheme.rMd);
   final rLg = BorderRadius.circular(HwTheme.rLg);
   final rBtn = BorderRadius.circular(HwTheme.rSm + 2);
@@ -346,7 +378,8 @@ ThemeData buildHwThemeData(HwThemeVariant variant, {bool japanese = false}) {
       backgroundColor: p.paper0,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(HwTheme.rXl)),
+          borderRadius: BorderRadius.circular(HwTheme.rXl), side: einkSide),
+      elevation: e ? 0 : null,
       titleTextStyle: HwType.title.copyWith(
           color: p.ink0, fontSize: 18, fontFamily: HwTheme.fontSans,
           fontFamilyFallback: fallback),
@@ -358,15 +391,18 @@ ThemeData buildHwThemeData(HwThemeVariant variant, {bool japanese = false}) {
       backgroundColor: p.paper0,
       surfaceTintColor: Colors.transparent,
       modalBarrierColor: p.scrim,
-      shape: const RoundedRectangleBorder(
+      elevation: e ? 0 : null,
+      modalElevation: e ? 0 : null,
+      shape: RoundedRectangleBorder(
           borderRadius:
-              BorderRadius.vertical(top: Radius.circular(HwTheme.rXl))),
+              const BorderRadius.vertical(top: Radius.circular(HwTheme.rXl)),
+          side: einkSide),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: p.paper0,
       surfaceTintColor: Colors.transparent,
-      elevation: 8,
-      shadowColor: const Color(0x5500202E),
+      elevation: e ? 0 : 8,
+      shadowColor: e ? Colors.transparent : const Color(0x5500202E),
       shape: RoundedRectangleBorder(
           borderRadius: rMd, side: BorderSide(color: p.glassLine)),
       textStyle: HwType.callout.copyWith(
@@ -376,8 +412,9 @@ ThemeData buildHwThemeData(HwThemeVariant variant, {bool japanese = false}) {
       style: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(p.paper0),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        shape:
-            WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: rMd)),
+        elevation: e ? const WidgetStatePropertyAll(0) : null,
+        shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: rMd, side: einkSide)),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -391,7 +428,7 @@ ThemeData buildHwThemeData(HwThemeVariant variant, {bool japanese = false}) {
     ),
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
-          color: p.ink0.withValues(alpha: 0.92),
+          color: e ? p.ink0 : p.ink0.withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(HwTheme.rSm)),
       textStyle: TextStyle(
           color: p.paper0, fontSize: 12.5, fontFamily: HwTheme.fontSans,
@@ -474,37 +511,95 @@ ThemeData buildHwThemeData(HwThemeVariant variant, {bool japanese = false}) {
     ),
     // iOS-style push/pop everywhere; routes with PopScope(canPop:false)
     // keep the back swipe disabled.
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
-    }),
+    pageTransitionsTheme: e
+        ? const PageTransitionsTheme(builders: {
+            TargetPlatform.android: _NoTransitionsBuilder(),
+            TargetPlatform.iOS: _NoTransitionsBuilder(),
+            TargetPlatform.linux: _NoTransitionsBuilder(),
+            TargetPlatform.macOS: _NoTransitionsBuilder(),
+            TargetPlatform.windows: _NoTransitionsBuilder(),
+          })
+        : const PageTransitionsTheme(builders: {
+            TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+          }),
     splashFactory: NoSplash.splashFactory,
     hoverColor: p.ink0.withValues(alpha: 0.05),
     focusColor: p.accent.withValues(alpha: 0.12),
     splashColor: Colors.transparent,
-    highlightColor: Colors.transparent,
+    // E-ink press feedback: a solid grey block, shown at once.
+    highlightColor: e ? const Color(0xFFC8C8C8) : Colors.transparent,
   );
 }
 
+/// The new page appears at once: a slide smears on e-ink.
+class _NoTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
+          Animation<double> animation,
+          Animation<double> secondaryAnimation, Widget child) =>
+      child;
+}
+
+/// E-ink: no overscroll glow or stretch, no bounce.
+class HwEinkScrollBehavior extends MaterialScrollBehavior {
+  const HwEinkScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(
+          BuildContext context, Widget child, ScrollableDetails details) =>
+      child;
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const ClampingScrollPhysics();
+}
+
+/// [shape] with a 1 px black outline on e-ink (explicit sheet and menu
+/// shapes override the theme's).
+ShapeBorder hwEinkShape(BuildContext context, ShapeBorder shape) {
+  final p = HwThemeScope.of(context);
+  if (!p.eink || shape is! OutlinedBorder) return shape;
+  return shape.copyWith(side: BorderSide(color: p.ink0));
+}
+
+/// The 1 px outline that replaces a shadow on e-ink; null elsewhere.
+Border? hwEinkBorder(HwPalette p) =>
+    p.eink ? Border.all(color: p.ink0) : null;
+
 // Shadows tinted with the brand's "void" instead of neutral black.
-List<BoxShadow> hwShadow1(Brightness b) => b == Brightness.dark
+List<BoxShadow> hwShadow1(HwPalette p) => p.eink
+    ? const []
+    : p.brightness == Brightness.dark
     ? const [BoxShadow(color: Color(0x4D000000), blurRadius: 2, offset: Offset(0, 1))]
     : const [
         BoxShadow(color: Color(0x0F00202E), blurRadius: 2, offset: Offset(0, 1)),
         BoxShadow(color: Color(0x0D00202E), blurRadius: 6, offset: Offset(0, 2)),
       ];
 
-List<BoxShadow> hwShadow2(Brightness b) => b == Brightness.dark
+List<BoxShadow> hwShadow2(HwPalette p) => p.eink
+    ? const []
+    : p.brightness == Brightness.dark
     ? const [BoxShadow(color: Color(0x59000000), blurRadius: 14, offset: Offset(0, 4))]
     : const [
         BoxShadow(color: Color(0x1200202E), blurRadius: 6, offset: Offset(0, 2)),
         BoxShadow(color: Color(0x1400202E), blurRadius: 24, offset: Offset(0, 10)),
       ];
 
-List<BoxShadow> hwShadow3(Brightness b) => b == Brightness.dark
+List<BoxShadow> hwShadow3(HwPalette p) => p.eink
+    ? const []
+    : p.brightness == Brightness.dark
     ? const [BoxShadow(color: Color(0x80000000), blurRadius: 40, offset: Offset(0, 14))]
     : const [
         BoxShadow(color: Color(0x1A00202E), blurRadius: 20, offset: Offset(0, 8)),

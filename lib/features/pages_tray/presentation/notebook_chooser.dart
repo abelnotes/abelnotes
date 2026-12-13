@@ -185,7 +185,7 @@ class _Row extends ConsumerWidget {
                 topRight: Radius.circular(6),
                 bottomRight: Radius.circular(6),
               ),
-              boxShadow: [
+              boxShadow: p.eink ? null : [
                 BoxShadow(
                     color: p.ink0.withValues(alpha: 0.2),
                     blurRadius: 6,

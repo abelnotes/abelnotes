@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
+import 'package:abelnotes/ui/primitives/hw_progress.dart';
 
 /// "Syncing..." pill while a remote pull is in flight, so the user knows the
 /// notebook may update shortly. Positioned: put it straight in a Stack.
@@ -54,7 +55,7 @@ class PullProgressPill extends StatelessWidget {
                             SizedBox(
                               width: 12,
                               height: 12,
-                              child: CircularProgressIndicator(
+                              child: HwSpinner(
                                 strokeWidth: 2,
                                 value: progress.total > 0
                                     ? progress.done / progress.total
@@ -97,7 +98,7 @@ class PagesLoadingBar extends StatelessWidget {
             ? const AbsorbPointer(
                 child: Align(
                   alignment: Alignment.topCenter,
-                  child: LinearProgressIndicator(minHeight: 2),
+                  child: HwProgressBar(minHeight: 2),
                 ),
               )
             : const SizedBox.shrink(),

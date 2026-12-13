@@ -1234,6 +1234,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setThemeDark => 'ダーク';
 
   @override
+  String get setEink => 'E Ink ディスプレイ';
+
+  @override
+  String get setEinkSub =>
+      '白黒表示で、アニメーション・影・ぼかしを使いません。自動では E Ink タブレットでオンになります。';
+
+  @override
+  String get setEinkAuto => '自動';
+
+  @override
+  String get setEinkOn => 'オン';
+
+  @override
+  String get setEinkOff => 'オフ';
+
+  @override
   String get setLanguage => '言語';
 
   @override

@@ -24,6 +24,8 @@ import 'package:abelnotes/core/services/file_open_receiver.dart';
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/thumbnail_service.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
+import 'package:abelnotes/features/eink/eink_binding.dart';
+import 'package:abelnotes/features/eink/eink_providers.dart';
 import 'package:abelnotes/features/onboarding/onboarding_screen.dart';
 import 'package:abelnotes/features/pages_tray/presentation/pages_tray_overlay.dart';
 import 'package:abelnotes/features/sync/sync_notices.dart';
@@ -38,6 +40,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 /// desktop runner forwards it here.
 void main(List<String> args) async {
   await runZonedGuarded<Future<void>>(() async {
+    AbelBinding.install();
     WidgetsFlutterBinding.ensureInitialized();
     // Before the crash log: on the web its file lives in the IndexedDB-backed
     // store, which has to be loaded first or the log is overwritten.
@@ -154,11 +157,10 @@ class AbelNotesApp extends ConsumerWidget {
         ref.watch(appSettingsProvider.select((s) => s.speedWidth));
     final variant = resolveThemeVariant(
         themeMode, themeChoice, MediaQuery.platformBrightnessOf(context));
-    final palette = switch (variant) {
-      HwThemeVariant.paper => HwPalette.paper,
-      HwThemeVariant.light => HwPalette.light,
-      HwThemeVariant.dark => HwPalette.dark,
-    };
+    final eink = ref.watch(einkActiveProvider);
+    AbelBinding.einkAnimationsOff = eink;
+    CanvasRenderEngine.einkContrast = eink;
+    final palette = eink ? HwPalette.einkMono : hwPaletteFor(variant);
     return MaterialApp(
       title: 'AbelNotes',
       navigatorKey: syncNavigatorKey,
@@ -188,7 +190,8 @@ class AbelNotesApp extends ConsumerWidget {
         Locale('zh'),
         Locale('ru'),
       ],
-      theme: buildHwThemeData(variant),
+      theme: buildHwThemeData(variant, eink: eink),
+      scrollBehavior: eink ? const HwEinkScrollBehavior() : null,
       home: HwThemeScope(
         palette: palette,
         variant: variant,
@@ -200,7 +203,7 @@ class AbelNotesApp extends ConsumerWidget {
         if (japanese) unawaited(ensureJapaneseFont());
         // Re-inject the scope inside Navigator routes so dialogs & pushed
         // pages can also read the palette.
-        final content = HwThemeScope(
+        Widget content = HwThemeScope(
           palette: palette,
           variant: variant,
           child: AboveNavigatorOverlay(
@@ -209,9 +212,16 @@ class AbelNotesApp extends ConsumerWidget {
                     PagesTrayOverlay(child: child ?? const SizedBox.shrink())),
           ),
         );
+        // E-ink: our own springs and fades jump straight to their end.
+        if (eink) {
+          content = MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: content,
+          );
+        }
         return Theme(
           data: japanese
-              ? buildHwThemeData(variant, japanese: true)
+              ? buildHwThemeData(variant, japanese: true, eink: eink)
               : Theme.of(context),
           child: content,
         );

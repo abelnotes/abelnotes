@@ -9,6 +9,9 @@ import 'package:abelnotes/shared/models/folder_doc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:abelnotes/core/services/pen_key_channel.dart';
+import 'package:abelnotes/features/eink/eink_display.dart';
+
+export 'package:abelnotes/features/eink/eink_display.dart' show EinkSetting;
 
 /// Library sort strategies.
 enum LibrarySortMode {
@@ -151,6 +154,8 @@ class AppSettings {
   final ThemeMode themeMode;
   /// The look picked explicitly in Settings; null = follow [themeMode].
   final ThemeChoice? themeChoice;
+  /// E-ink look: auto follows the detected device.
+  final EinkSetting einkSetting;
   /// OneNote-style preset rail, independent per ink tool — keyed by
   /// CanvasTool.name (pen/ballpoint/brush/highlighter each get their own
   /// 3 slots so saving or clearing one tool's preset never touches
@@ -262,6 +267,7 @@ class AppSettings {
     this.libraryGridView = true,
     this.themeMode = ThemeMode.system,
     this.themeChoice,
+    this.einkSetting = EinkSetting.auto,
     this.toolPresets = const {},
     this.toolDock = const ToolDockConfig(),
     this.mouseDraws = false,
@@ -318,6 +324,7 @@ class AppSettings {
     bool? libraryGridView,
     ThemeMode? themeMode,
     ThemeChoice? themeChoice,
+    EinkSetting? einkSetting,
     Map<String, List<PenPreset?>>? toolPresets,
     ToolDockConfig? toolDock,
     bool? mouseDraws,
@@ -361,6 +368,7 @@ class AppSettings {
         libraryGridView: libraryGridView ?? this.libraryGridView,
         themeMode: themeMode ?? this.themeMode,
         themeChoice: themeChoice ?? this.themeChoice,
+        einkSetting: einkSetting ?? this.einkSetting,
         toolPresets: toolPresets ?? this.toolPresets,
         toolDock: toolDock ?? this.toolDock,
         mouseDraws: mouseDraws ?? this.mouseDraws,
@@ -485,6 +493,8 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         libraryGridView: map['grid_view'] as bool? ?? true,
         themeMode: theme,
         themeChoice: themeChoice,
+        einkSetting: EinkSetting.values.asNameMap()[map['eink']] ??
+            EinkSetting.auto,
         toolPresets: toolPresets,
         toolDock: dock,
         mouseDraws: map['mouse_draws'] as bool? ?? false,
@@ -541,6 +551,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         'grid_view': state.libraryGridView,
         'theme': state.themeMode.name,
         if (state.themeChoice != null) 'theme_choice': state.themeChoice!.name,
+        'eink': state.einkSetting.name,
         'tool_presets': state.toolPresets.map((toolName, list) => MapEntry(
             toolName, list.map((p) => p?.toJson()).toList(growable: false))),
         'dock': state.toolDock.toJson(),
@@ -787,6 +798,11 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         ThemeChoice.paper => ThemeMode.system,
       },
     );
+    _persist();
+  }
+
+  void setEinkSetting(EinkSetting v) {
+    state = state.copyWith(einkSetting: v);
     _persist();
   }
 

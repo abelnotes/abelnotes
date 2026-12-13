@@ -17,6 +17,7 @@ import 'donation_formula_page.dart';
 import 'donation_review_page.dart';
 import 'donation_sample.dart';
 import 'donation_store.dart';
+import 'package:abelnotes/ui/primitives/hw_progress.dart';
 
 const String kPrivacyUrl = 'https://abelnotes.app/privacy#donation';
 
@@ -152,7 +153,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen> {
                 ),
                 Expanded(
                   child: !st.loaded
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const Center(child: HwSpinner())
                       : ListView(
                           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                           children: [
@@ -209,7 +210,7 @@ class _DonationScreenState extends ConsumerState<DonationScreen> {
                       ),
                       const SizedBox(width: 12),
                       _sending
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          ? const SizedBox(width: 20, height: 20, child: HwSpinner(strokeWidth: 2))
                           : HwButton(
                               label: l10n.donSendCount(st.reviewed),
                               style: HwButtonStyle.primary,

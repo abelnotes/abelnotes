@@ -2533,9 +2533,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     final picked = await showModalBottomSheet<int>(
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
+      shape: hwEinkShape(context, const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      )),
       builder: (ctx) => SafeArea(
         child: SingleChildScrollView(child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -2636,9 +2636,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
+      shape: hwEinkShape(context, const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      )),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => SafeArea(
           child: SingleChildScrollView(child: Padding(
@@ -2695,9 +2695,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
+      shape: hwEinkShape(context, const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      )),
       builder: (ctx) => SafeArea(
         child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2884,9 +2884,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   Future<RegionKind?> _askRecognizer() => showModalBottomSheet<RegionKind>(
         context: context,
         backgroundColor: Theme.of(context).colorScheme.surface,
-        shape: const RoundedRectangleBorder(
+        shape: hwEinkShape(context, const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        ),
+        )),
         builder: (ctx) {
           final l10n = AppLocalizations.of(ctx);
           ListTile tile(IconData icon, String label, RegionKind kind) => ListTile(
@@ -3097,7 +3097,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       context: context,
       position: RelativeRect.fromLTRB(globalPos.dx, globalPos.dy, globalPos.dx + 1, globalPos.dy + 1),
       elevation: 8,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: hwEinkShape(context, RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
       items: [
         // Selection operations
         if (hasLassoSelection) ...[
@@ -3432,7 +3432,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       color: p.paper0,
       elevation: 8,
       constraints: const BoxConstraints(minWidth: 220, maxWidth: 320),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: hwEinkShape(context, RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
       items: [
         for (final ch in state.metadata.chapters)
           PopupMenuItem(
@@ -3518,7 +3518,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       context: context,
       position: RelativeRect.fromLTRB(pos.dx, pos.dy, pos.dx + 1, pos.dy + 1),
       elevation: 8,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: hwEinkShape(context, RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
       items: [
         PopupMenuItem(
             value: 'save',
@@ -3559,7 +3559,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       context: context,
       position: RelativeRect.fromLTRB(pos.dx, pos.dy, pos.dx + 1, pos.dy + 1),
       elevation: 8,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: hwEinkShape(context, RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
       items: [
         PopupMenuItem(
           value: 'goto',
@@ -3816,9 +3816,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
           maxWidth: 640,
           maxHeight: MediaQuery.of(context).size.height * 0.85),
       backgroundColor: HwThemeScope.of(context).paper0,
-      shape: const RoundedRectangleBorder(
+      shape: hwEinkShape(context, const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      )),
       builder: (ctx) => SafeArea(
         child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -3846,9 +3846,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     showModalBottomSheet(
       context: context,
       backgroundColor: HwThemeScope.of(context).paper0,
-      shape: const RoundedRectangleBorder(
+      shape: hwEinkShape(context, const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      )),
       builder: (ctx) => SafeArea(
         child: StatefulBuilder(builder: (ctx, setSheetState) => Consumer(
           builder: (ctx, ref, _) {
@@ -4011,9 +4011,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     showModalBottomSheet(
       context: context,
       backgroundColor: HwThemeScope.of(context).paper0,
-      shape: const RoundedRectangleBorder(
+      shape: hwEinkShape(context, const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      )),
       builder: (ctx) => SafeArea(
         child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,

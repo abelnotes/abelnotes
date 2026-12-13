@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
+import 'package:abelnotes/ui/primitives/hw_progress.dart';
 
 /// Shared state between the running import and its progress dialog: the
 /// importers push [ImportProgress] updates in, the user's Annulla button
@@ -76,7 +77,7 @@ class _ImportProgressDialog extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: 16),
-                    LinearProgressIndicator(
+                    HwProgressBar(
                       value: p.fraction ?? (determinate ? p.current / p.total : null),
                     ),
                     const SizedBox(height: 16),

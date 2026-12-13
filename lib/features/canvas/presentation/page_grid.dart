@@ -26,6 +26,7 @@ import 'package:abelnotes/shared/models/ncnote_format.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
 import 'package:abelnotes/ui/theme/hw_motion.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
+import 'package:abelnotes/ui/primitives/hw_progress.dart';
 
 enum PageGridMode { browse, select, place }
 
@@ -509,7 +510,7 @@ class _PageGridState extends ConsumerState<PageGrid> {
                         child: const SizedBox(
                           width: 14,
                           height: 14,
-                          child: CircularProgressIndicator(
+                          child: HwSpinner(
                             strokeWidth: 2,
                             valueColor:
                                 AlwaysStoppedAnimation(Color(0xFF1976D2)),
@@ -560,7 +561,8 @@ class _PageTile extends StatelessWidget {
     Widget paper = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(5),
-        boxShadow: [
+        border: hwEinkBorder(p),
+        boxShadow: p.eink ? null : [
           BoxShadow(
               color: p.ink0.withValues(alpha: 0.10),
               blurRadius: 1,
@@ -619,7 +621,8 @@ class _PageTile extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: p.paper0,
                     borderRadius: BorderRadius.circular(10),
-                    boxShadow: [
+                    border: hwEinkBorder(p),
+                    boxShadow: p.eink ? null : [
                       BoxShadow(
                           color: p.ink0.withValues(alpha: 0.2),
                           blurRadius: 6,
@@ -649,9 +652,11 @@ class _PageTile extends StatelessWidget {
                     color: selected ? p.accent : Colors.black26,
                     border: Border.all(
                         color: selected ? p.accent : Colors.white, width: 2),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black26, blurRadius: 4),
-                    ],
+                    boxShadow: p.eink
+                        ? null
+                        : const [
+                            BoxShadow(color: Colors.black26, blurRadius: 4),
+                          ],
                   ),
                   child: selected
                       ? HwIcon('check', size: 14, color: p.onAccent)

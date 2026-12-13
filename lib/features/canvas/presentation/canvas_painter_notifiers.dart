@@ -12,6 +12,8 @@ import 'dart:math' show sqrt;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:abelnotes/shared/models/ncnote_format.dart';
+import 'package:abelnotes/features/canvas/data/render_engine.dart'
+    show CanvasRenderEngine;
 
 /// High-performance stroke tracker — bypasses Riverpod so every new point
 /// does NOT trigger a full widget tree rebuild.
@@ -660,6 +662,12 @@ class LaserStrokeNotifier extends ChangeNotifier {
   void _prune() {
     if (_disposed) return;
     final now = DateTime.now().millisecondsSinceEpoch;
+    // E-ink: the trail stays solid, then goes in one repaint.
+    if (CanvasRenderEngine.einkContrast) {
+      if (_points.isNotEmpty && now - _points.last.t < trailMs) return;
+      clear();
+      return;
+    }
     final cutoff = now - trailMs;
     // Find the FIRST point that's still within the fade window — points
     // earlier than that are stale and must go. Single removeRange beats

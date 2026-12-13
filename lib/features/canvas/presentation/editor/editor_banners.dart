@@ -58,7 +58,7 @@ class ShapeRecognizedBanner extends ConsumerWidget {
           decoration: BoxDecoration(
             color: HwTheme.syncOk,
             borderRadius: BorderRadius.circular(20),
-            boxShadow: hwShadow2(p.brightness),
+            boxShadow: hwShadow2(p),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -160,7 +160,7 @@ class TapFlashPill extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: p.ink0.withValues(alpha: 0.88),
                     borderRadius: BorderRadius.circular(20),
-                    boxShadow: hwShadow2(p.brightness),
+                    boxShadow: hwShadow2(p),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -206,7 +206,7 @@ class PendingSymbolHint extends ConsumerWidget {
           decoration: BoxDecoration(
             color: p.accent,
             borderRadius: BorderRadius.circular(20),
-            boxShadow: hwShadow2(p.brightness),
+            boxShadow: hwShadow2(p),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -264,7 +264,7 @@ class PendingPasteHint extends ConsumerWidget {
           decoration: BoxDecoration(
             color: HwTheme.syncPending,
             borderRadius: BorderRadius.circular(20),
-            boxShadow: hwShadow2(p.brightness),
+            boxShadow: hwShadow2(p),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -397,7 +397,7 @@ class _NeighbourPageHint extends ConsumerWidget {
         decoration: BoxDecoration(
           color: p.paper2,
           border: next ? Border(left: edge) : Border(right: edge),
-          boxShadow: hwShadow2(p.brightness),
+          boxShadow: hwShadow2(p),
         ),
         child: page != null
             ? CustomPaint(

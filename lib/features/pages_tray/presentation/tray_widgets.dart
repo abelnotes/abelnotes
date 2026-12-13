@@ -98,8 +98,9 @@ class TrayFan extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(3),
-                border: Border.all(color: p.ink0.withValues(alpha: 0.10)),
-                boxShadow: [
+                border: Border.all(
+                    color: p.eink ? p.ink0 : p.ink0.withValues(alpha: 0.10)),
+                boxShadow: p.eink ? null : [
                   BoxShadow(
                       color: p.ink0.withValues(alpha: 0.16),
                       blurRadius: 6,

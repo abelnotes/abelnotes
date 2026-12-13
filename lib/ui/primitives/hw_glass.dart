@@ -39,7 +39,7 @@ class HwGlass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = HwThemeScope.of(context);
-    final solid = MediaQuery.maybeHighContrastOf(context) ?? false;
+    final solid = p.eink || (MediaQuery.maybeHighContrastOf(context) ?? false);
     // Web gets no backdrop blur (CanvasKit redoes it on every frame), so
     // the fill turns opaque, like iOS with Reduce Transparency.
     final fill = solid
@@ -54,7 +54,8 @@ class HwGlass extends StatelessWidget {
         color: fill,
         borderRadius: borderRadius,
         border: Border.all(
-            color: solid ? p.ink2 : p.glassLine, width: solid ? 1.5 : 1),
+            color: p.eink ? p.ink0 : solid ? p.ink2 : p.glassLine,
+            width: solid && !p.eink ? 1.5 : 1),
       ),
       child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
     );
@@ -83,13 +84,13 @@ class HwGlass extends StatelessWidget {
               ),
       );
     }
-    if (!shadow) return body;
+    if (!shadow || p.eink) return body;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
         // Outer-only so the shadow never muddies the translucent fill.
         boxShadow: [
-          for (final s in hwShadow2(p.brightness))
+          for (final s in hwShadow2(p))
             BoxShadow(
               color: s.color,
               blurRadius: s.blurRadius,

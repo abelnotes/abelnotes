@@ -112,7 +112,8 @@ class SelectionActionBar extends ConsumerWidget {
           decoration: BoxDecoration(
             color: p.paper0,
             borderRadius: BorderRadius.circular(22),
-            boxShadow: hwShadow2(p.brightness),
+            border: hwEinkBorder(p),
+            boxShadow: hwShadow2(p),
           ),
           // Module actions can outgrow a phone's width: scroll, don't overflow.
           child: SingleChildScrollView(

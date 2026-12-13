@@ -1237,6 +1237,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setThemeDark => '深色';
 
   @override
+  String get setEink => '墨水屏显示';
+
+  @override
+  String get setEinkSub => '黑白显示，不使用动画、阴影或模糊。自动模式会在墨水屏平板上开启。';
+
+  @override
+  String get setEinkAuto => '自动';
+
+  @override
+  String get setEinkOn => '开';
+
+  @override
+  String get setEinkOff => '关';
+
+  @override
   String get setLanguage => '语言';
 
   @override
