@@ -55,7 +55,7 @@ import 'package:abelnotes/features/canvas/data/pdf_export.dart' show hasFullPage
 import 'package:abelnotes/core/sync/page_merge.dart' as page_merge;
 import 'package:abelnotes/core/sync/stroke_ops.dart' show StrokeOps, splitPageVersion;
 import 'package:abelnotes/core/sync/page_merge.dart'
-    hide rebaseHistoryOnMerge, placeByLocalOrder;
+    hide placeByLocalOrder;
 // Re-export so all existing import canvas_provider.dart files keep getting
 // CanvasState, CanvasTool, PaperType, etc. without any change.
 export 'package:abelnotes/core/providers/canvas_state.dart';
@@ -307,9 +307,18 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
           {required PageData local, required PageData remote}) =>
       unionPageElements(local: local, remote: remote);
 
-  static List<UndoEntry> rebaseHistoryOnMerge(List<UndoEntry> stack,
-          Map<String, PageData> before, Map<String, PageData> after) =>
-      page_merge.rebaseHistoryOnMerge(stack, before, after);
+  /// Ends every open step before a merge changes the pages under it, so
+  /// undo takes back only local work (see lib/core/sync/README.md, "Undo").
+  @visibleForTesting
+  static List<UndoEntry> sealForMergeForTest(
+          List<UndoEntry> stack, Map<String, PageData> beforeMerge) =>
+      _sealForMerge(stack, beforeMerge);
+
+  static List<UndoEntry> _sealForMerge(
+      List<UndoEntry> stack, Map<String, PageData> beforeMerge) {
+    sealHistory(stack, beforeMerge, byMerge: true);
+    return stack;
+  }
 
   @visibleForTesting
   static List<PageEntry> placeByLocalOrder(List<PageEntry> base,
@@ -1305,6 +1314,11 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
       // Empty on a fresh install with no shared baseline: the first pull
       // then treats every page as potentially changed and downloads it.
       _sync.lastPageEtags = base.pageEtags;
+      final sync = _ref.read(syncServiceProvider);
+      if (StrokeOps.writing && sync != null && !sync.isOffline) {
+        sync.offerOpsSeeds(notebookId,
+            await SyncBaselines.readOpsPrints(t.dir, notebookId, t.identity));
+      }
       unawaited(CrashLogger.append('[Pull] baseline: '
           '${base.pageEtags.length} page versions, '
           'meta ${base.metaEtag != null ? "known" : "unknown"}'));
@@ -1445,8 +1459,12 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// that matches our local .abelnote content.
   Future<void> _persistLastPageEtags(String notebookId) async {
     final t = await _baselineTarget(notebookId);
+    final sync = _ref.read(syncServiceProvider);
     await SyncBaselines.write(t.dir, notebookId, t.identity,
-        pageEtags: Map.of(_sync.lastPageEtags));
+        pageEtags: Map.of(_sync.lastPageEtags),
+        opsPrints: StrokeOps.writing && sync != null && !sync.isOffline
+            ? sync.opsPrints(notebookId)
+            : null);
   }
 
   /// Persist the current [_sync.remoteMetaEtag] so next app launch can skip the
@@ -1483,10 +1501,13 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// as soon as the pop begins and reads a stale SQLite row (the bug where a
   /// notebook syncs 31 pages on open but the library card stays at "1 pagina"
   /// after exit because the pulled-save hadn't reached SQLite yet).
-  /// With [compact], pages with stroke chunks are written whole first, so
-  /// releases that read only snapshots see every stroke (closing).
+  /// With [compact], pages with at least [compactFrom] stroke chunks are
+  /// written whole first, so releases that read only snapshots see every
+  /// stroke (closing: every page with chunks; going to the background: busy ones).
   Future<void> flushPendingWork(
-      {bool compact = false, bool abandonPull = false}) async {
+      {bool compact = false,
+      int compactFrom = 1,
+      bool abandonPull = false}) async {
     _thumbnails.flush();
     _sync.pullLoopOn = false;
     _sync.pullTimer?.cancel();
@@ -1507,11 +1528,16 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     _sync.pendingPulledLocalSave = null;
 
     if (compact && StrokeOps.writing && !_save.discardRequested && state != null) {
+      // An upload still running may add a chunk: count after it.
+      final inFlight = _sync.pendingRemoteSave;
+      if (inFlight != null) {
+        try { await inFlight; } catch (_) {}
+      }
       final withChunks = [
         for (final e in _sync.lastPageEtags.entries)
-          if (splitPageVersion(e.value).chunks.isNotEmpty) e.key,
+          if (splitPageVersion(e.value).chunks.length >= compactFrom) e.key,
       ];
-      if (withChunks.isNotEmpty) {
+      if (withChunks.isNotEmpty && state != null) {
         _sync.compactNext.addAll(withChunks);
         state = state!.copyWith(isDirty: true);
       }
@@ -1545,6 +1571,31 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
       try { await _save.persistLocal(); } catch (_) {}
     }
     await _save.awaitWriteQueue();
+  }
+
+  /// Pages whose last known server version has stroke chunks.
+  List<String> _pagesWithChunks() => [
+        for (final e in _sync.lastPageEtags.entries)
+          if (splitPageVersion(e.value).chunks.isNotEmpty) e.key,
+      ];
+
+  /// After a pull: the readers gate closed while chunks are live, so the
+  /// next save writes those pages whole.
+  void compactIfGateClosed() {
+    final s = state;
+    if (s == null || _disposed || !StrokeOps.writing) return;
+    final sync = _ref.read(syncServiceProvider);
+    if (sync == null || sync.chunkWritesOpen(s.metadata.id) != false) return;
+    final pages = [
+      for (final fn in _pagesWithChunks())
+        if (s.pages.containsKey(fn)) fn,
+    ];
+    if (pages.isEmpty || _sync.compactNext.containsAll(pages)) return;
+    _sync.compactNext.addAll(pages);
+    if (!s.isDirty) state = s.copyWith(isDirty: true);
+    unawaited(save().catchError((Object e) {
+      debugPrint('[Canvas] compaction save failed: $e');
+    }));
   }
 
   Future<void> closeNotebook() async {
@@ -1812,6 +1863,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
       if (page == null || !isRuledPaperPage(page)) continue;
       final after = edit(page);
       if (after == null) continue;
+      sealHistory(undo, {entry.fileName: page});
       updatedPages[entry.fileName] = after;
       undo = [...undo, UndoEntry(entry.fileName, page, group: group)];
     }
@@ -2508,6 +2560,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     final s = state!;
     final idx = _lastEntryFor(s.undoStack, fileName);
     if (idx < 0) return;
+    sealHistory(s.undoStack, s.pages);
     final h = _stepHistory(s, s.undoStack, s.redoStack, idx);
     state = s.copyWith(
         pages: h.pages,
@@ -2539,10 +2592,9 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     for (final i in picked) {
       final e = from[i];
       final current = s.pages[e.pageFileName];
-      if (current != null) {
-        newTo.add(UndoEntry(e.pageFileName, current, group: group));
-      }
-      pages[e.pageFileName] = e.pageData;
+      if (current == null) continue; // page gone: nothing to take back
+      pages[e.pageFileName] = e.revert(current);
+      newTo.add(e.inverse());
     }
     final pickedSet = picked.toSet();
     final newFrom = [
@@ -2560,6 +2612,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     final s = state!;
     final idx = _lastEntryFor(s.redoStack, fileName);
     if (idx < 0) return;
+    sealHistory(s.undoStack, s.pages);
     final h = _stepHistory(s, s.redoStack, s.undoStack, idx);
     state = s.copyWith(
         pages: h.pages,
@@ -2783,6 +2836,8 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   @override
   List<UndoEntry> pushUndo(CanvasState s, String fileName, PageData page) {
     final source = s.undoStack;
+    // The previous step of this page ended where this one begins.
+    sealHistory(source, {...s.pages, fileName: page});
     // Build the new list at the right capacity: drop the oldest if we'd
     // exceed the cap, otherwise just append. Using sublist + add avoids
     // the O(N) removeAt(0) the previous code paid on every push past
@@ -2850,11 +2905,23 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     final next = history
         ? s.copyWith(
             pages: updatedPages,
-            undoStack: undoOf == null ? s.undoStack : pushUndo(s, fileName, undoOf),
+            undoStack: undoOf == null
+                ? _continueStep(s, fileName)
+                : pushUndo(s, fileName, undoOf),
             redoStack: [],
             isDirty: true)
-        : s.copyWith(pages: updatedPages, isDirty: true);
+        : s.copyWith(
+            pages: updatedPages, undoStack: _continueStep(s, fileName),
+            isDirty: true);
     state = alsoState == null ? next : alsoState(next);
+  }
+
+  /// A gesture follow-up after a merge sealed its step: the step goes on.
+  static List<UndoEntry> _continueStep(CanvasState s, String fileName) {
+    final i = _lastEntryFor(s.undoStack, fileName);
+    final now = s.pages[fileName];
+    if (i >= 0 && now != null) s.undoStack[i].continueFrom(now);
+    return s.undoStack;
   }
 
   // ── Element selection & transform ──
@@ -3584,7 +3651,12 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
         changedPages[key] = s.pages[key]!;
       }
     }
-    // Pages to write whole on close, folding their stroke chunks.
+    // Pages to write whole on close, folding their stroke chunks; all pages
+    // with chunks once the readers gate closed (README.md, "Readers gate").
+    if (StrokeOps.writing &&
+        syncService.chunkWritesOpen(s.metadata.id) == false) {
+      _sync.compactNext.addAll(_pagesWithChunks());
+    }
     final compactPages = {
       for (final fn in _sync.compactNext)
         if (s.pages.containsKey(fn)) fn,
@@ -3750,6 +3822,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     final f = _pull.pullRemoteChanges();
     _sync.pendingPullFuture = f;
     f.then((_) {}, onError: (_) {}).whenComplete(() {
+      if (!_disposed && _sync.pullLoopOn) compactIfGateClosed();
       if (!_disposed && _sync.pullLoopOn) _schedulePullTick();
     });
   }
@@ -4065,8 +4138,8 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     _sync.uploadedAssetKeys.addAll(pending.assets.keys);
 
     state = s.copyWith(
-      undoStack: rebaseHistoryOnMerge(s.undoStack, s.pages, mergedPages),
-      redoStack: rebaseHistoryOnMerge(s.redoStack, s.pages, mergedPages),
+      undoStack: _sealForMerge(s.undoStack, s.pages),
+      redoStack: _sealForMerge(s.redoStack, s.pages),
       metadata: finalMeta,
       document: finalDoc,
       pages: mergedPages,
@@ -4343,8 +4416,8 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
         : s.currentPageIndex.clamp(0, updatedDoc.pages.length - 1);
 
     state = s.copyWith(
-      undoStack: rebaseHistoryOnMerge(s.undoStack, s.pages, updatedPages),
-      redoStack: rebaseHistoryOnMerge(s.redoStack, s.pages, updatedPages),
+      undoStack: _sealForMerge(s.undoStack, s.pages),
+      redoStack: _sealForMerge(s.redoStack, s.pages),
       pages: updatedPages,
       document: updatedDoc,
       currentPageIndex: newIndex,

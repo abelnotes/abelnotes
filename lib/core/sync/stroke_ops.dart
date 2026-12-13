@@ -4,19 +4,20 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'package:abelnotes/core/notebook/page_codec.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
-/// Switches and limits of the stroke delta sync. This release reads chunks
-/// and does not write them: writing waits until every device reads them
-/// (README.md, "Read on, write off").
+/// Switches and limits of the stroke delta sync. Writing also needs the
+/// readers gate of each notebook (README.md, "Readers gate").
 class StrokeOps {
   StrokeOps._();
 
   static const bool _readShipped = true;
-  static const bool _writeShipped = false;
+  static const bool _writeShipped = true;
+  static const Duration _holdShipped = Duration(days: 14);
 
   /// List and apply chunks when reading pages.
   static bool read = _readShipped;
@@ -24,17 +25,25 @@ class StrokeOps {
   /// Write chunks instead of whole pages where possible (needs [read]).
   static bool write = _writeShipped;
 
+  /// How long every write of a notebook's document.json must have come from
+  /// a chunk writer before chunks are written there.
+  static Duration readersHold = _holdShipped;
+
   /// Back to the flags this release ships with.
   @visibleForTesting
   static void restoreDefaults() {
     read = _readShipped;
     write = _writeShipped;
+    readersHold = _holdShipped;
   }
 
   static bool get writing => read && write;
 
   /// Live chunks on a page from which the next save compacts it.
-  static const int maxLiveChunks = 24;
+  static const int maxLiveChunks = 64;
+
+  /// Live chunks on a page from which going to the background compacts it.
+  static const int pauseCompactFrom = 8;
 
   /// From this snapshot size on, a save also compacts once its chunks
   /// outgrow the snapshot.
@@ -42,6 +51,28 @@ class StrokeOps {
 
   static const String folder = 'ops/';
   static const String extension = '.abop';
+
+  /// Key in document.json: since when (ms) only chunk writers wrote it.
+  static const String readersKey = 'opsReadersSince';
+}
+
+/// The readers gate time in a document.json, null when absent or unreadable.
+int? readersSinceOf(List<int> docBytes) {
+  try {
+    final j = jsonDecode(utf8.decode(docBytes));
+    if (j is! Map) return null;
+    final v = j[StrokeOps.readersKey];
+    return v is int && v > 0 ? v : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Whether chunks may be written over a document.json carrying [since].
+bool readersGateOpen(int? since, [DateTime? now]) {
+  if (since == null) return false;
+  final t = (now ?? DateTime.now()).millisecondsSinceEpoch;
+  return t - since >= StrokeOps.readersHold.inMilliseconds;
 }
 
 /// A chunk in a format newer than this app reads: not damage, never folded.
@@ -463,4 +494,30 @@ Set<ChunkId> foldedOpsOf(Uint8List pageBytes) {
   } catch (_) {
     return const {};
   }
+}
+
+// ── Fingerprints ──
+
+final _elementPrints = Expando<int>('elementPrint');
+const _mod48 = 281474976710656; // 2^48, exact on the web
+
+int _print48(String s) {
+  final d = sha256.convert(utf8.encode(s)).bytes;
+  var v = 0;
+  for (var i = 0; i < 6; i++) {
+    v = v * 256 + d[i];
+  }
+  return v;
+}
+
+/// What a page holds, as its compact JSON says it, independent of element
+/// order; cached per element, so a page after one more stroke costs a stroke.
+String pageFingerprint(PageData page) {
+  var sum = 0;
+  for (final e in page.layers.content) {
+    sum = (sum + (_elementPrints[e] ??= _print48(compactElementJson(e)))) % _mod48;
+  }
+  final head = _print48(
+      '${compactPageJson(_headerOf(page))}|${page.modifiedAt?.toIso8601String()}');
+  return '${page.layers.content.length}.${sum.toRadixString(36)}.${head.toRadixString(36)}';
 }

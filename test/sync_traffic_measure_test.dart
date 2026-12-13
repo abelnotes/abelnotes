@@ -237,6 +237,7 @@ void main() {
     test('${sc.name}${ops ? ', stroke chunks' : ''}', () async {
       StrokeOps.read = ops;
       StrokeOps.write = ops;
+      StrokeOps.readersHold = Duration.zero;
       addTearDown(StrokeOps.restoreDefaults);
       SharedPreferences.setMockInitialValues({});
       final tmp = await Directory.systemTemp.createTemp('traffic');

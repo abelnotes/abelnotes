@@ -227,13 +227,21 @@ void main() {
     expect(store.files.containsKey(orphan), isTrue);
 
     StrokeOps.write = true;
-    await SyncService(store).getRemotePageEtags(nb);
+    final writer = SyncService(store);
+    await writer.getRemotePageEtags(nb);
+    await pumpEventQueue();
+    // One listing could catch a page mid-replace: it takes two in a row.
+    expect(store.files.containsKey(orphan), isTrue);
+    await writer.getRemotePageEtags(nb);
     await pumpEventQueue();
     expect(store.files.containsKey(orphan), isFalse);
   });
 
   group('writing chunks', () {
-    setUp(() => StrokeOps.write = true);
+    setUp(() {
+      StrokeOps.write = true;
+      StrokeOps.readersHold = Duration.zero;
+    });
 
     /// [s] pushes [p] over what it last read or wrote for the page.
     Future<String> save(SyncService s, PageData p, String base,

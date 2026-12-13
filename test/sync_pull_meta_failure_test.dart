@@ -113,7 +113,7 @@ void main() {
       'next pull', () async {
     final store = _MetaFlakyStore();
     final other = SyncService(store);
-    await other.syncDelta(
+    final first = await other.syncDelta(
       notebookId: _id,
       metadata: meta,
       document: doc2,
@@ -147,6 +147,8 @@ void main() {
       notebookId: _id,
       metadata: meta.copyWith(modifiedAt: DateTime(2026, 2)),
       document: doc2,
+      // As the editor does: the page list lands over the version it wrote.
+      documentBaseVersion: first.docVersion,
       dirtyPages: {
         'p2.json': _page('p2', 2, [_line('b', 20), _line('remote-edit', 300)]),
       },

@@ -19,7 +19,7 @@ import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart';
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
-import 'package:abelnotes/core/services/sync_service.dart' show LooseStoreContents;
+import 'package:abelnotes/core/services/sync_service.dart' show LooseStoreContents, SyncService;
 import 'package:abelnotes/core/sync/stroke_ops.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
@@ -183,12 +183,17 @@ class SyncDevice {
   /// one process. Null leaves the flag as it is.
   bool? writesChunks;
 
+  /// [StrokeOps.read] while this device runs, like [writesChunks].
+  bool? readsChunks;
+
   CanvasNotifier get canvas => c.read(canvasProvider.notifier);
   CanvasState? get state => c.read(canvasProvider);
   NotebookListNotifier get library => c.read(notebookListProvider.notifier);
+  SyncService get sync => c.read(syncServiceProvider)!;
 
   void _activate() {
     if (writesChunks != null) StrokeOps.write = writesChunks!;
+    if (readsChunks != null) StrokeOps.read = readsChunks!;
     PathProviderPlatform.instance = SyncTestPaths(dir.path);
     SharedPreferences.setMockInitialValues(Map.of(prefs));
   }

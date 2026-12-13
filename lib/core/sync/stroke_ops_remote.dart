@@ -36,6 +36,10 @@ class StrokeOpsRemote {
   final Map<String, OpChunk> _chunks = {};
   final Map<String, Set<ChunkId>> _damaged = {};
   final Map<String, ({String version, PageData page})> _bases = {};
+  // Fingerprints of bases this service wrote, and seeds from the last session.
+  final Map<String, ({String version, String print})> _prints = {};
+  final Map<String, ({String version, String print})> _seeds = {};
+  final Map<String, int> _sizeHints = {}; // snapshot sizes of seeded pages
   final Set<String> _dirsReady = {};
 
   /// The next chunk clock: hybrid Lamport, past every clock seen.
@@ -75,13 +79,21 @@ class StrokeOpsRemote {
 
   final Map<String, Map<String, DateTime>> _modified = {};
 
+  /// Pages whose chunks the last sweep found without a snapshot.
+  final Map<String, Set<String>> _orphanSeen = {};
+
   /// Deletes chunks of pages not in [pageFiles] (deleted pages, often by a
-  /// release that does not know chunks) once they are an hour old.
+  /// release that does not know chunks) once they are an hour old and the
+  /// page was missing from the previous listing too.
   void sweepOrphans(String notebookId, String dir, Set<String> pageFiles) {
     final cutoff = DateTime.now().subtract(const Duration(hours: 1));
     final modified = _modified[notebookId] ?? const {};
+    final before = _orphanSeen[notebookId] ?? const <String>{};
+    final now = <String>{};
     listed(notebookId).byPage.forEach((fileName, ids) {
       if (pageFiles.contains(fileName)) return;
+      now.add(fileName);
+      if (!before.contains(fileName)) return;
       for (final id in ids) {
         final name = chunkFileName(fileName, id);
         final lm = modified[name];
@@ -91,6 +103,7 @@ class StrokeOpsRemote {
             .catchError((Object _) {}));
       }
     });
+    _orphanSeen[notebookId] = now;
   }
 
   OpsListing listed(String notebookId) =>
@@ -126,7 +139,7 @@ class StrokeOpsRemote {
       }
       if (!missing) {
         final page = applyChunks(snap.page, chunks);
-        _bases[key] = (version: version, page: page);
+        recordBase(notebookId, fileName, version, page);
         return page;
       }
       // Gone: a compaction folded it, so a fresh snapshot must name it.
@@ -181,9 +194,50 @@ class StrokeOpsRemote {
   ({String version, PageData page})? baseOf(String notebookId, String fileName) =>
       _bases['$notebookId/$fileName'];
 
-  void recordBase(
-          String notebookId, String fileName, String version, PageData page) =>
-      _bases['$notebookId/$fileName'] = (version: version, page: page);
+  void recordBase(String notebookId, String fileName, String version,
+      PageData page, {bool wrote = false}) {
+    final key = '$notebookId/$fileName';
+    _bases[key] = (version: version, page: page);
+    if (wrote) {
+      _prints[key] = (version: version, print: pageFingerprint(page));
+    } else {
+      _prints.remove(key);
+    }
+  }
+
+  /// Fingerprints of the pages this service last wrote, by file name: what
+  /// the server holds at that version, for [offerSeeds] in a later session.
+  Map<String, ({String version, String print})> prints(String notebookId) {
+    final prefix = '$notebookId/';
+    return {
+      for (final e in _prints.entries)
+        if (e.key.startsWith(prefix)) e.key.substring(prefix.length): e.value,
+    };
+  }
+
+  /// Fingerprints saved by an earlier session; each one becomes a baseline
+  /// only for a page whose content matches it (see [trySeed]).
+  void offerSeeds(String notebookId,
+      Map<String, ({String version, String print})> seeds) {
+    for (final e in seeds.entries) {
+      _seeds['$notebookId/${e.key}'] = e.value;
+    }
+  }
+
+  /// Makes [page] the baseline of [fileName] at [version] when a seed (or the
+  /// print of what this service wrote) says the server held exactly this
+  /// content there. README.md, "Seeded baselines".
+  bool trySeed(
+      String notebookId, String fileName, String version, PageData page) {
+    final key = '$notebookId/$fileName';
+    final seed = _seeds.remove(key) ?? _prints[key];
+    if (seed == null || seed.version != version) return false;
+    if (pageFingerprint(page) != seed.print) return false;
+    _bases[key] = (version: version, page: page);
+    _prints[key] = seed;
+    _sizeHints[key] = encodePageBytes(page).length;
+    return true;
+  }
 
   /// Chunks a whole-page write over [baseVersion] contains: those of the
   /// version, plus damaged ones nobody can read.
@@ -258,12 +312,14 @@ class StrokeOpsRemote {
       PageData page, Set<ChunkId> folded, int size) {
     final key = '$notebookId/$fileName';
     _snapshots[key] = (version: version, page: page, folded: folded, size: size);
-    _bases[key] = (version: version, page: page);
+    recordBase(notebookId, fileName, version, page, wrote: true);
   }
 
   /// Size of the cached snapshot of [fileName], 0 when unknown.
   int snapshotBytes(String notebookId, String fileName) =>
-      _snapshots['$notebookId/$fileName']?.size ?? 0;
+      _snapshots['$notebookId/$fileName']?.size ??
+      _sizeHints['$notebookId/$fileName'] ??
+      0;
 
   void forget(String notebookId) {
     _listed.remove(notebookId);
@@ -273,5 +329,9 @@ class StrokeOpsRemote {
     _chunks.removeWhere((k, _) => k.startsWith(prefix));
     _damaged.removeWhere((k, _) => k.startsWith(prefix));
     _bases.removeWhere((k, _) => k.startsWith(prefix));
+    _prints.removeWhere((k, _) => k.startsWith(prefix));
+    _seeds.removeWhere((k, _) => k.startsWith(prefix));
+    _sizeHints.removeWhere((k, _) => k.startsWith(prefix));
+    _orphanSeen.remove(notebookId);
   }
 }

@@ -42,6 +42,7 @@ void main() {
           '(chunks ${chunks ? 'on' : 'off'})', () async {
         StrokeOps.read = chunks;
         StrokeOps.write = chunks;
+        StrokeOps.readersHold = Duration.zero;
         server = FakeRemoteStore();
         await server.ensureBaseDirectory();
         a = SyncDevice('a', DeviceStore(server));

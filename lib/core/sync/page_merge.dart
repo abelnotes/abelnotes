@@ -1,8 +1,6 @@
 // Pure 3-way merge and structure-diff helpers used when a pull meets local edits.
-import 'dart:ui' show Size;
 
 import 'package:abelnotes/shared/models/notebook_format.dart';
-import 'package:abelnotes/core/providers/canvas_state.dart' show UndoEntry;
 
 bool _listEqStr(List<String> a, List<String> b) {
   if (a.length != b.length) return false;
@@ -405,81 +403,6 @@ PageData unionPageElements({
   final content = byId.values.toList()
     ..sort((a, b) => zOf(a).compareTo(zOf(b)));
   return local.copyWith(layers: local.layers.copyWith(content: content));
-}
-
-/// Folds into every undo/redo snapshot of a page what a sync merge changed
-/// in it (elements added/removed/replaced by the other device), so undoing
-/// a local step never rolls the other device's work back.
-List<UndoEntry> rebaseHistoryOnMerge(List<UndoEntry> stack,
-    Map<String, PageData> before, Map<String, PageData> after) {
-  if (stack.isEmpty) return stack;
-  String idOf(ContentElement e) => e.id;
-  final deltas = <String,
-      ({
-    Set<String> removed,
-    List<ContentElement> added,
-    Map<String, ContentElement> changed,
-    BackgroundLayer? background,
-    Size? size,
-  })>{};
-  for (final fn in after.keys) {
-    final b = before[fn];
-    final a = after[fn];
-    if (b == null || a == null || identical(b, a)) continue;
-    final bById = {for (final e in b.layers.content) idOf(e): e};
-    final aById = {for (final e in a.layers.content) idOf(e): e};
-    final removed = bById.keys.where((id) => !aById.containsKey(id)).toSet();
-    final added = [
-      for (final e in a.layers.content)
-        if (!bById.containsKey(idOf(e))) e,
-    ];
-    final changed = {
-      for (final e in aById.entries)
-        if (bById[e.key] != null && bById[e.key] != e.value) e.key: e.value,
-    };
-    final bg =
-        b.layers.background != a.layers.background ? a.layers.background : null;
-    final size = b.width != a.width || b.height != a.height
-        ? Size(a.width, a.height)
-        : null;
-    if (removed.isEmpty &&
-        added.isEmpty &&
-        changed.isEmpty &&
-        bg == null &&
-        size == null) {
-      continue;
-    }
-    deltas[fn] = (
-      removed: removed,
-      added: added,
-      changed: changed,
-      background: bg,
-      size: size,
-    );
-  }
-  if (deltas.isEmpty) return stack;
-  return [
-    for (final entry in stack)
-      if (deltas[entry.pageFileName] case final d?)
-        UndoEntry(entry.pageFileName, () {
-          final page = entry.pageData;
-          final ids = {for (final e in page.layers.content) idOf(e)};
-          final content = <ContentElement>[
-            for (final e in page.layers.content)
-              if (!d.removed.contains(idOf(e))) d.changed[idOf(e)] ?? e,
-            for (final e in d.added)
-              if (!ids.contains(idOf(e))) e,
-          ];
-          return page.copyWith(
-              width: d.size?.width ?? page.width,
-              height: d.size?.height ?? page.height,
-              layers: RenderingLayers(
-                  background: d.background ?? page.layers.background,
-                  content: content));
-        }(), group: entry.group)
-      else
-        entry,
-  ];
 }
 
 /// Inserts [extras] into [base] after the nearest page that precedes them

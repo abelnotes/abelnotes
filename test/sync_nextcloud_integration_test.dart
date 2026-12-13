@@ -11,6 +11,7 @@
 @Timeout(Duration(minutes: 5))
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -360,6 +361,7 @@ void main() {
       'union, no page rewrite', () async {
     StrokeOps.read = true;
     StrokeOps.write = true;
+    StrokeOps.readersHold = Duration.zero;
     final e = await createOnA();
     final id = e.metadata.id;
     await bothOpenWithChunks(id);
@@ -403,6 +405,7 @@ void main() {
   test('8. chunks: an erase on A and a stroke on B both stand', () async {
     StrokeOps.read = true;
     StrokeOps.write = true;
+    StrokeOps.readersHold = Duration.zero;
     final e = await createOnA();
     final id = e.metadata.id;
     await bothOpenWithChunks(id);
@@ -443,6 +446,7 @@ void main() {
       () async {
     StrokeOps.read = true;
     StrokeOps.write = true;
+    StrokeOps.readersHold = Duration.zero;
     final e = await createOnA();
     final id = e.metadata.id;
     await a.run(() async {
@@ -469,10 +473,12 @@ void main() {
     expect(_ids(await serverPage(id)), ['a0', 'old', 's1', 's2', 's3']);
   }, skip: skip);
 
-  test('10. read on, write off: B only reads, pulls A\'s chunks, folds them '
-      'into its page write, both converge', () async {
-    a.writesChunks = true; // a later release
-    b.writesChunks = false; // this release
+  test('10. read on, write off (0.38.2): B only reads, pulls A\'s chunks, '
+      'folds them into its page write, closes the gate, both converge',
+      () async {
+    StrokeOps.readersHold = Duration.zero;
+    a.writesChunks = true; // this release
+    b.writesChunks = false; // 0.38.2
     final e = await createOnA();
     final id = e.metadata.id;
     await bothOpenWithChunks(id);
@@ -495,12 +501,14 @@ void main() {
         .catchError((Object _) => <RemoteItem>[]);
     expect(ops.where((x) => !x.isDirectory), isEmpty,
         reason: 'B folded and deleted the chunks it read');
+    final aChunks = chunkPuts(a);
     await a.run(() async {
       await a.waitFor(() => _ids(a.state!.pages[_pageFile]).contains('b1'));
       a.draw('a3', y: 110);
       await a.canvas.save();
-      await a.waitFor(() => !a.state!.isDirty);
+      await a.waitFor(() => !a.canvas.remoteSaveInFlight.value);
     });
+    expect(chunkPuts(a), aChunks, reason: 'gate closed by B: A writes pages');
     await b.run(() async {
       await b.waitFor(() => _ids(b.state!.pages[_pageFile]).contains('a3'));
     });
@@ -510,5 +518,76 @@ void main() {
     expect(_ids(await serverPage(id)), want, reason: 'server');
     expect(a.state!.pendingConflicts, isEmpty);
     expect(b.state!.pendingConflicts, isEmpty);
+  }, skip: skip);
+
+  test('11. readers gate with the shipped hold: pages until the mark is two '
+      'weeks old, then chunks; a release without chunks closes it again and '
+      'the writer folds its chunks', () async {
+    a
+      ..readsChunks = true
+      ..writesChunks = true; // this release
+    b
+      ..readsChunks = false
+      ..writesChunks = false; // a release without chunks
+    final e = await createOnA();
+    final id = e.metadata.id;
+    final docPath = '${AppConfig.defaultRemotePath}${AppConfig.deltaSyncDir}'
+        '$id/${AppConfig.documentFile}';
+    await a.run(() async {
+      a.draw('a1', y: 70);
+      await a.canvas.save();
+      await a.waitFor(() => !a.canvas.remoteSaveInFlight.value);
+    });
+    expect(chunkPuts(a), 0, reason: 'a fresh mark: hold not over');
+    final since = readersSinceOf(await admin.downloadFile(docPath));
+    expect(since, isNotNull);
+
+    // Two weeks later (the mark moved back on the server, as time would).
+    final j = jsonDecode(utf8.decode(await admin.downloadFile(docPath))) as Map;
+    j[StrokeOps.readersKey] = DateTime.now()
+        .subtract(const Duration(days: 15))
+        .millisecondsSinceEpoch;
+    await admin.uploadFile(docPath, utf8.encode(jsonEncode(j)));
+    // Touch metadata.json so A's pull reads the new document.
+    final metaPath = docPath.replaceFirst(
+        AppConfig.documentFile, AppConfig.metadataFile);
+    await admin.uploadFile(metaPath, await admin.downloadFile(metaPath));
+    await a.run(() async {
+      expect(await a.waitFor(() => a.sync.chunkWritesOpen(id) == true), isTrue);
+      a.draw('a2', y: 90);
+      await a.canvas.save();
+      await a.waitFor(() => !a.canvas.remoteSaveInFlight.value);
+    });
+    expect(chunkPuts(a), 1, reason: 'hold over: a chunk');
+
+    // A release without chunks opens and saves the notebook on B.
+    await b.run(() async {
+      await b.open(await syncToB(id));
+      b.draw('old', y: 300);
+      await b.canvas.save();
+      await b.waitFor(() => !b.canvas.remoteSaveInFlight.value);
+    });
+    expect(readersSinceOf(await admin.downloadFile(docPath)), isNull);
+    await a.run(() async {
+      expect(await a.waitFor(() => _ids(a.state!.pages[_pageFile]).contains('old')),
+          isTrue);
+      final ops = '${AppConfig.defaultRemotePath}${AppConfig.deltaSyncDir}'
+          '$id/${StrokeOps.folder}';
+      expect(
+          await a.waitFor(() => a.sync.chunkWritesOpen(id) == false), isTrue);
+      a.draw('a3', y: 110);
+      await a.canvas.save();
+      await a.waitFor(() => !a.canvas.remoteSaveInFlight.value);
+      final left = await admin
+          .listDirectory(ops)
+          .catchError((Object _) => <RemoteItem>[]);
+      expect(left.where((x) => !x.isDirectory), isEmpty,
+          reason: 'A folded the chunk the old release could not read');
+    });
+    expect(chunkPuts(a), 1, reason: 'no chunk after the gate closed');
+    StrokeOps.read = false; // what the old release reads
+    expect(_ids(await serverPage(id)), ['a0', 'a1', 'a2', 'a3', 'old']);
+    // ignore: avoid_print
+    print('[OPS 11] A: ${chunkPuts(a)} chunk / ${pagePuts(a)} page PUTs');
   }, skip: skip);
 }

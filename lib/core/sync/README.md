@@ -52,11 +52,17 @@ A later save is ~17 strokes in ~7 KB of chunk plus ~0.5 KB of
 document.json and metadata.json: on the dense page 310 times less than
 today, and another device pulling it downloads that chunk, not the page.
 What is left is whole-page writes: the first save of a page in a session
-(no baseline this service read or wrote yet), the compaction every 24
-chunks (~5 minutes of steady writing) and the one on close. An hour of
-steady writing on the dense page: ~2.4 MB of chunks plus ~12 compactions
-of 2.6 MB, about 34 MB instead of 721 MB (21x). Raising the chunk limit
-or seeding the baseline at open (both below) would cut most of the rest.
+when no seed matches (see "Seeded baselines"), the compaction every 64
+chunks (~14 minutes of steady writing) and the one on close. An hour of
+steady writing on the dense page: ~2.4 MB of chunks plus ~4 compactions
+of 2.6 MB plus the close, about 16-19 MB instead of 721 MB (~40x); it was
+~34 MB with the old limit of 24 chunks.
+
+Re-measured 2026-11-25 with the limit at 64 and the readers gate open (same
+tool): later saves 7.8 / 7.6 / 8.5 / 7.7 KB (light / medium / dense / PDF),
+flags off 139 / 570 / 2635 / 552 KB. In the real app (Linux build, Docker
+Nextcloud) one wavy stroke went up as a 1.05 KB chunk next to a 10-29 KB
+page.
 
 ## Stroke deltas (Track S design)
 
@@ -64,9 +70,9 @@ A save uploads what changed on a page as a small immutable op chunk next to
 the page instead of rewriting the page. Two flags: `StrokeOps.read` (list
 and apply chunks) and `StrokeOps.write` (write them). With both off nothing
 below runs and the sync is byte for byte what it was. Rollout is two
-releases: first one that reads (writing stays off), then writing on, once
-few devices run a release that does not read. The current release ships
-read on, write off: see "Read on, write off" below.
+releases: 0.38.2 reads (writing off), the next one writes, per notebook and
+only behind the readers gate below. See "Read on, write off" for what a
+0.38.2 device does next to a writer.
 
 ### Files
 
@@ -148,18 +154,19 @@ chunks keeps the bare etag. So:
 `syncDelta` writes a chunk for a dirty page only when all of these hold,
 otherwise it writes the whole page as today:
 
-1. `write` is on and the caller passed the page's sync baseline
-   (`lastSyncedPages`), and that object is the one this `SyncService`
-   itself last downloaded or uploaded for the page, at the version the
-   caller passes as base. A baseline rebuilt after a restart (the emptied
+1. `write` is on and the notebook's readers gate is open (below).
+2. The caller passed the page's sync baseline (`lastSyncedPages`), and
+   that object is the one this `SyncService` itself last downloaded or
+   uploaded for the page, at the version the caller passes as base, or a
+   seeded baseline (below). A baseline rebuilt after a restart (the emptied
    page of an unpushed notebook) never qualifies: deletes made offline
    would be lost from a diff against it.
-2. The diff baseline to page is expressible: applying it to the baseline
+3. The diff baseline to page is expressible: applying it to the baseline
    gives back exactly the page's elements and fields. List order is not
    kept (painting sorts by zIndex), so a merge that interleaved the two
    sides still goes as a chunk. Duplicate ids, or another page id, write
    the page.
-3. The page has fewer than 24 live chunks, and on a page over 32 KB its
+4. The page has fewer than 64 live chunks, and on a page over 32 KB its
    chunks stay smaller than the snapshot; else this save compacts.
 
 After the chunk upload the snapshot must still exist: a page deleted on
@@ -184,12 +191,79 @@ during a compaction stays live on top of the new snapshot.
 ### Old releases and mixed fleets
 
 Old releases read snapshots only. While a device writes chunks, an old one
-sees its strokes at the next compaction: after 24 chunks on a page, and
-when the notebook is closed (`closeNotebook` writes every page whose version
-has chunks whole before it lets go). An old release writing a page over a snapshot keeps
-the chunks live on top of its write: its adds and deletes stand, chunk adds
-stay (union), and a chunk replace of an element it also changed wins over
-its change.
+sees its strokes at the next compaction: after 64 chunks on a page, when
+the notebook is closed (`closeNotebook` writes every page whose version has
+chunks whole before it lets go), when the app goes to the background with
+8 or more chunks on a page, and when the writer learns that the readers
+gate closed. An old release writing a page over a snapshot keeps the chunks
+live on top of its write: its adds and deletes stand, chunk adds stay
+(union), and a chunk replace of an element it also changed wins over its
+change. The readers gate keeps writers off chunks while such a device is
+around.
+
+### Readers gate
+
+A device on 0.38.1 or older reads only snapshots, and a 0.38.2 device reads
+chunks but cannot say so: neither writes anything a newer release could
+look for. What they all do is rewrite `document.json` from their model on
+every save, which drops any key they do not know. That is the signal:
+
+- Writers (this release, `read` and `write` on) write
+  `"opsReadersSince": <ms>` into `document.json`: the value they found
+  there, or now when it was missing (or in the future).
+- Chunks are written for a notebook only when the `document.json` the push
+  replaces carries the key and it is at least `StrokeOps.readersHold`
+  (14 days) old: no device without chunk writes saved the notebook for two
+  weeks. Else every save writes whole pages, as before.
+- Any save by an older release (or with `write` off) drops the key: the
+  next writer save restarts the 14 days from then.
+- When a writer learns the gate closed (a pull or a push read a
+  `document.json` without the key, or with a fresh one) it writes every
+  page with live chunks whole at its next save, and the pull loop starts
+  that save at once (`CanvasNotifier.compactIfGateClosed`).
+
+Why `document.json`: it goes up on every save of every release since the
+delta folder exists, it is read on every pull that sees a change, and its
+upload is conditional (If-Match on the version this device merged), so a
+writer cannot put the key back over an old release's write without having
+pulled it first. A per-device file was the other option, but old releases
+write none, so it could never name them.
+
+The gate value a push uses is the one of the version it replaces: cached
+from the last pull or push of that `document.json` version, else read with
+one GET (first push of a session, servers without If-Match). A cache that
+is stale lets one round of chunks go up before the document If-Match fails;
+the pull then sees the gate closed and the retry folds them.
+
+What the gate cannot see: an old release that only reads a notebook (opens
+it, never saves) for 14 days and then keeps reading while a writer is
+active. It sees the page as of the writer's last compaction (close,
+background, 64 chunks), never a loss: its first save closes the gate, and
+the union rule above keeps every chunk stroke. A device clock far in the
+past could also write an old `since` when it restarts the hold; the hold
+then ends early on the others.
+
+### Seeded baselines
+
+A page's first save in a session used to be a whole-page write: no
+baseline this `SyncService` read or wrote. Now each page this service
+writes (chunk or snapshot) gets a fingerprint of what the server holds at
+that version: the number of elements, an order-free sum of a 48-bit
+sha256 prefix of each element's compact JSON, and a hash of the page
+fields (`pageFingerprint`, cached per element, so a save costs only its new
+elements). The fingerprints go into the pull baseline file next to the
+page versions (`"ops": {"page_001.json": ["<version>", "<print>"]}`), and
+only while the stored page version is the one printed.
+
+At the next open they are offered as seeds; a save uses one only when the
+page version it pushes over is the printed one and the editor's baseline
+page (read from disk) has the same fingerprint, i.e. it is exactly what the
+server held there. An offline edit, a pull that moved the page, a page
+rebuilt after a restart: different print or version, whole-page write as
+before. The same check runs within a session when the editor's baseline is
+not the object this service wrote (a notebook reopened without a restart).
+Older builds rewrite the baseline file without the `ops` key: no seeds,
+never a wrong one.
 
 ### Read on, write off
 
@@ -202,7 +276,9 @@ What a device of the reading release does, next to a writer and alone:
   writes are the ones the release before wrote (no `foldedOps` key without
   chunks).
 - It never writes a chunk and never creates `ops/`: `_chunkFor` and the
-  compaction requests (24 chunks, the size rule, close) need `write`.
+  compaction requests (chunk limit, the size rule, close) need `write`.
+- Its saves drop the readers mark from `document.json`, so writers next to
+  it go back to page writes (see "Readers gate").
 - When it saves a page whose base version has chunks, its page write is a
   compaction: the snapshot holds the materialized page, names the chunks
   of its base in `foldedOps`, goes up with If-Match on the snapshot part of
@@ -217,19 +293,18 @@ What a device of the reading release does, next to a writer and alone:
 - It does not sweep orphan chunks (chunks of a page the `pages/` listing
   lacks). Readers have no use for it, since only writers make chunks, and
   a page replaced by an atomic upload can be briefly missing from a
-  listing (a WebDAV MOVE with Overwrite may delete the target first): a sweep
-  then would delete live chunks of a page that went without compaction for
-  an hour. Writers still sweep; that window is open for the writing release.
+  listing (a WebDAV MOVE with Overwrite may delete the target first).
+  Writers sweep, and only pages missing from two listings in a row.
 
-Tests: `test/stroke_ops_devices_test.dart` ("read on, write off") and
-`test/stroke_ops_sync_test.dart`.
+Tests: `test/stroke_ops_devices_test.dart` ("read on, write off"),
+`test/stroke_ops_sync_test.dart` and `test/stroke_ops_gate_test.dart`.
 
 ### Deletes, undo, conflicts
 
 - Deleting a page deletes its chunks too (best effort); leftovers never
   apply to a new page with the same file name (pageId check).
 - Undo needs nothing: an undone erase is an add of the same id after the
-  delete; an undone move is a replace.
+  delete; an undone move is a replace. See "Undo" below.
 - Conflicts and their UI are untouched: they come from the 3-way merge on
   materialized pages, exactly as with page writes.
 - Drive: same files through `RemoteStore`; nothing backend-specific.
@@ -248,22 +323,59 @@ Tests: `test/stroke_ops_devices_test.dart` ("read on, write off") and
 | clock skew between devices | only orders concurrent replaces of one element; ties broken by device |
 | listing of `ops/` fails | the pull fails as for `pages/` (never read as "no chunks" unless 404) |
 
-### Not done yet
+### Orphan sweep
 
-- Seed the chunk baseline when a notebook opens from disk (a page not
-  marked dirty is what the server held at its stored version), so the first
-  save of a session is a chunk too. Needs its own proof that the disk and
-  the stored version cannot disagree.
-- Tune `maxLiveChunks` (24) against the cost of a compaction on big pages;
-  the size rule already compacts small pages early.
-- Gate writing on the fleet: metadata.json written by a release without
-  chunks loses any extra key, which can tell a writer that such a release is
-  active on the notebook, so it can go back to page writes for a while.
-- `flushPendingWork` on app pause does not compact; only `closeNotebook`
-  does.
-- Before `write` goes on: make the orphan sweep need the page missing from
-  two listings in a row, so a snapshot mid-replace is never read as a
-  deleted page.
+Writers delete chunks of a page the `pages/` listing lacks (a page deleted
+by a release without chunks) once they are an hour old and the page was
+missing from the previous listing of this service too: a page replaced by an
+atomic upload can be briefly missing from one listing (a WebDAV MOVE with
+Overwrite may delete the target first).
+
+### Limits (chosen 2026-11-25)
+
+- `maxLiveChunks` 64 (was 24): at the measured pace a compaction every
+  ~14 minutes of steady writing instead of ~5. A fresh reader of a page
+  downloads at most 64 small files; the size rule still compacts pages
+  under 32 KB as soon as their chunks outgrow them.
+- `pauseCompactFrom` 8: going to the background compacts only pages with
+  8 or more chunks, so switching apps after a few strokes does not upload a
+  dense page whole.
+
+## Undo
+
+Undo used to put back a snapshot of the whole page, so undoing a step after
+a pull merge wiped what the other device had added. Each `UndoEntry` now
+keeps the page before and after its step and undo applies the difference
+as element operations on the live page (`revertStep`,
+lib/core/providers/canvas/undo_ops.dart), by element id:
+
+- added by the step: removed if still as the step left it.
+- removed by the step (erase, delete, cut): put back if absent, after the
+  element that preceded it.
+- changed by the step (move, transform, recolor, recognize): set back if
+  still as the step left it.
+- page fields (size, paper, PDF text layer): set back only where the page
+  still has the step's value; asset references as a set difference.
+
+"Still as the step left it" compares up to the page codecs' rounding
+(`sameOnTheWire`, 0.01 on every number): a pull hands back this device's
+own stroke decoded from the server, and exact equality read it as changed
+elsewhere, so undo left it in place (seen in the real app).
+
+The rule: an element or field changed or deleted elsewhere since the step
+is left alone (the newer edit wins, nothing deleted elsewhere comes back).
+The step is still consumed. Redo is the same operation the other way.
+
+A step's end is sealed lazily at the next boundary: the next step on the
+page (it ends where that one begins), undo, redo, and before every merge
+(`_sealForMerge`). A gesture whose follow-ups go on after a merge (drag,
+eraser burst, width slider) grows a second segment from the merged page,
+so its undo takes back both parts and not the merge. Without a merge, undo
+and redo return the exact page objects, as before. Grouped steps (paper on
+all pages) still undo together. Undo marks the notebook dirty and yields a
+new page object, so the save diffs it and a chunk carries the ops.
+
+Tests: `test/undo_ops_test.dart`, `test/undo_history_test.dart`.
 
 ## Pull baselines
 

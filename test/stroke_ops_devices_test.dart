@@ -33,6 +33,7 @@ void main() {
   setUp(() async {
     StrokeOps.read = true;
     StrokeOps.write = true;
+    StrokeOps.readersHold = Duration.zero;
     server = FakeRemoteStore();
     await server.ensureBaseDirectory();
     syncDevices.clear();
@@ -233,6 +234,149 @@ void main() {
     expect(idsOf(await snapshotOnly(id)), ['a0', 'old', 's1', 's2', 's3']);
   });
 
+  int liveChunks() =>
+      server.files.keys.where((k) => k.contains('/${StrokeOps.folder}')).length;
+
+  test('a release without chunks saves next to a writer: the writer folds '
+      'its live chunks at its next pull, without drawing', () async {
+    final e = await createOnA();
+    final id = e.metadata.id;
+    await a.run(() async {
+      for (var i = 1; i <= 3; i++) {
+        a.draw('s$i', y: 60.0 + i * 20);
+        await a.canvas.save();
+      }
+      await a.waitFor(() => !a.state!.isDirty);
+    });
+    expect(liveChunks(), greaterThan(0));
+    final page = '${deltaDir(id)}pages/$kPageFile';
+
+    // The old release writes another notebook file: metadata and document.
+    final docPath = '${deltaDir(id)}${AppConfig.documentFile}';
+    final droppedAt = DateTime.now().millisecondsSinceEpoch;
+    final j = jsonDecode(utf8.decode(server.files[docPath]!)) as Map;
+    j.remove(StrokeOps.readersKey);
+    server.files[docPath] = utf8.encode(jsonEncode(j));
+    server.bumpVersion(docPath);
+    final metaPath = '${deltaDir(id)}${AppConfig.metadataFile}';
+    server.files[metaPath] = server.files[metaPath]!;
+    server.bumpVersion(metaPath);
+
+    await a.run(() async {
+      expect(await a.waitFor(() => liveChunks() == 0), isTrue,
+          reason: 'compacted after the pull saw the gate closed');
+    });
+    // The compaction marked the document again, with the hold from now.
+    expect(readersSinceOf(server.files[docPath]!),
+        greaterThanOrEqualTo(droppedAt));
+    await a.run(() async {
+    });
+    expect(idsOf(await snapshotOnly(id)), ['a0', 's1', 's2', 's3']);
+    expect(server.files[page], isNotNull);
+  });
+
+  test('going to the background compacts busy pages only', () async {
+    final e = await createOnA();
+    final id = e.metadata.id;
+    await a.run(() async {
+      for (var i = 1; i <= 3; i++) {
+        a.draw('s$i', y: 60.0 + i * 20);
+        await a.canvas.save();
+      }
+      await a.waitFor(() => !a.canvas.remoteSaveInFlight.value);
+      final few = liveChunks();
+      expect(few, inInclusiveRange(1, StrokeOps.pauseCompactFrom - 1));
+      await a.canvas.flushPendingWork(
+          compact: true, compactFrom: StrokeOps.pauseCompactFrom);
+      expect(liveChunks(), few, reason: 'a few chunks stay');
+      a.canvas.restartPullTimerIfNeeded();
+      for (var i = 4; liveChunks() < StrokeOps.pauseCompactFrom; i++) {
+        a.draw('s$i', y: 60.0 + i * 10);
+        await a.canvas.save();
+        await a.waitFor(() => !a.canvas.remoteSaveInFlight.value);
+      }
+      await a.canvas.flushPendingWork(
+          compact: true, compactFrom: StrokeOps.pauseCompactFrom);
+      expect(liveChunks(), 0);
+    });
+    expect(idsOf(await snapshotOnly(id)), hasLength(greaterThan(8)));
+  });
+
+  test('reopened, the first save is a chunk: the baseline is seeded from the '
+      'last session', () async {
+    final e = await createOnA();
+    final id = e.metadata.id;
+    await a.run(() async {
+      a.draw('a1', y: 70);
+      await a.canvas.save();
+      await a.waitFor(() => !a.state!.isDirty);
+      await a.canvas.closeNotebook();
+    });
+    expect(liveChunks(), 0, reason: 'close compacts');
+    server.calls.clear();
+    await a.run(() async {
+      await a.open(e);
+      a.draw('a2', y: 90);
+      await a.canvas.save();
+      await a.waitFor(() => !a.state!.isDirty);
+    });
+    expect(writes(id), (pages: 0, chunks: 1));
+    expect(idsOf(await serverPage(id)), ['a0', 'a1', 'a2']);
+  });
+
+  test('after the app was killed, the first save of the next start is a '
+      'chunk: the baseline is seeded from the baseline file', () async {
+    final e = await createOnA();
+    final id = e.metadata.id;
+    await a.run(() async {
+      a.draw('a1', y: 70);
+      await a.canvas.save();
+      await a.waitFor(() => !a.canvas.remoteSaveInFlight.value);
+      await a.crash();
+    });
+    server.calls.clear();
+    await a.run(() async {
+      await a.open(e);
+      // The first pull has read the page versions back from disk.
+      await a.waitFor(() => server.calls.any((c) => c.contains('metadata.json')));
+      server.calls.clear();
+      a.draw('a2', y: 90);
+      await a.canvas.save();
+      await a.waitFor(() => !a.canvas.remoteSaveInFlight.value);
+    });
+    expect(writes(id), (pages: 0, chunks: 1));
+    expect(idsOf(await serverPage(id)), ['a0', 'a1', 'a2']);
+  });
+
+  test('reopened after an offline erase that never went up: the first save '
+      'writes the page, the erase stands', () async {
+    final e = await createOnA();
+    final id = e.metadata.id;
+    await a.run(() async {
+      a.draw('a1', y: 70);
+      await a.canvas.save();
+      await a.waitFor(() => !a.state!.isDirty);
+      await a.canvas.closeNotebook();
+    });
+    await a.run(() async {
+      await a.open(e);
+      a.store.offline = true;
+      erase(a, 'a1');
+      await a.canvas.save();
+      await a.canvas.closeNotebook();
+    });
+    server.calls.clear();
+    await a.run(() async {
+      a.store.offline = false;
+      await a.open(e);
+      a.draw('a2', y: 90);
+      await a.canvas.save();
+      await a.waitFor(() => !a.state!.isDirty);
+    });
+    expect(idsOf(await serverPage(id)), ['a0', 'a2']);
+    expect(idsOf(await snapshotOnly(id)), ['a0', 'a2']);
+  });
+
   test('killed after the chunk upload whose metadata commit failed: '
       'after restart nothing is lost or doubled', () async {
     final e = await createOnA();
@@ -289,11 +433,15 @@ void main() {
         isFalse);
   });
 
-  group('read on, write off (what this release ships)', () {
-    setUp(StrokeOps.restoreDefaults);
+  group('read on, write off (0.38.2) next to a writer', () {
+    setUp(() {
+      StrokeOps.restoreDefaults();
+      StrokeOps.readersHold = Duration.zero;
+    });
 
     test('a device that only reads pulls a writer\'s chunks, folds them into '
-        'its own page write, and both converge', () async {
+        'its own page write, closes the readers gate, and both converge',
+        () async {
       a.writesChunks = true; // a later release
       b.writesChunks = false;
       final e = await createOnA();
@@ -324,7 +472,10 @@ void main() {
           isEmpty,
           reason: 'B folded and deleted the chunks it had read');
       expect(idsOf(await snapshotOnly(id)), ['a0', 'a1', 'a2', 'b1']);
+      final doc = server.files['${deltaDir(id)}${AppConfig.documentFile}']!;
+      expect(readersSinceOf(doc), isNull, reason: 'B dropped the mark');
 
+      server.calls.clear();
       await a.run(() async {
         expect(
             await a.waitFor(
@@ -333,7 +484,10 @@ void main() {
         a.draw('a3', y: 110);
         await a.canvas.save();
         await a.waitFor(() => !a.state!.isDirty);
+        expect(a.sync.chunkWritesOpen(id), isFalse);
       });
+      expect(writes(id), (pages: 1, chunks: 0),
+          reason: 'gate closed by B: A writes the page');
       await b.run(() async {
         expect(
             await b.waitFor(

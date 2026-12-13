@@ -13,6 +13,9 @@ import 'package:abelnotes/core/services/remote_store.dart';
 /// What this device last saw of a notebook on one server.
 typedef SyncBaseline = ({String? metaEtag, Map<String, String> pageEtags});
 
+/// Stroke chunk baseline fingerprints by page file (StrokeOpsRemote.prints).
+typedef OpsPrints = Map<String, ({String version, String print})>;
+
 /// Pull baselines (meta ETag + page ETags) kept in the notebook's own store
 /// folder, so installs sharing the notebooks folder share them. Design and
 /// rules: lib/core/sync/README.md, "Pull baselines".
@@ -188,6 +191,7 @@ class SyncBaselines {
     String? metaEtag,
     Map<String, String>? pageEtags,
     Map<String, String>? pushedPages,
+    OpsPrints? opsPrints,
   }) async {
     final meta = metaEtag == null || metaEtag.isEmpty ? null : metaEtag;
     if (meta == null && pageEtags == null && (pushedPages?.isEmpty ?? true)) {
@@ -217,14 +221,64 @@ class SyncBaselines {
         final base = old is Map
             ? _parse(old)
             : _fromPrefs(await SharedPreferences.getInstance(), id);
-        backends[identity] = _entry((
-          metaEtag: meta ?? base.metaEtag,
-          pageEtags: pageEtags ?? {...base.pageEtags, ...?pushedPages},
-        ));
+        final pages = pageEtags ?? {...base.pageEtags, ...?pushedPages};
+        backends[identity] = {
+          ..._entry((metaEtag: meta ?? base.metaEtag, pageEtags: pages)),
+          ..._opsEntry(old is Map ? old['ops'] : null, opsPrints, pages),
+        };
         await _save(path, backends);
       });
     } catch (e) {
       debugPrint('[Baseline] write $id failed: $e');
+    }
+  }
+
+  /// Kept prints merged with [fresh], only those at the version [pages] holds.
+  static Map<String, dynamic> _opsEntry(
+      Object? kept, OpsPrints? fresh, Map<String, String> pages) {
+    final all = {...?_decodeOps(kept), ...?fresh};
+    final ops = {
+      for (final e in all.entries)
+        if (pages[e.key] == e.value.version)
+          e.key: [e.value.version, e.value.print],
+    };
+    return ops.isEmpty ? const {} : {'ops': ops};
+  }
+
+  static OpsPrints? _decodeOps(Object? raw) {
+    if (raw is! Map) return null;
+    return {
+      for (final e in raw.entries)
+        if (e.key is String &&
+            e.value is List &&
+            (e.value as List).length == 2 &&
+            (e.value as List)[0] is String &&
+            (e.value as List)[1] is String)
+          e.key as String: (
+            version: (e.value as List)[0] as String,
+            print: (e.value as List)[1] as String,
+          ),
+    };
+  }
+
+  /// Stroke chunk prints of [id] on [identity], only at the versions the
+  /// page baseline holds; empty without the file entry. Never throws.
+  static Future<OpsPrints> readOpsPrints(
+      String storeDir, String id, String? identity) async {
+    if (identity == null) return {};
+    final path = p.join(storeDir, fileName);
+    try {
+      return await _locked(path, () async {
+        final e = (await _load(path))[identity];
+        if (e is! Map) return <String, ({String version, String print})>{};
+        final pages = _parse(e).pageEtags;
+        return {
+          for (final o in (_decodeOps(e['ops']) ?? const {}).entries)
+            if (pages[o.key] == o.value.version) o.key: o.value,
+        };
+      });
+    } catch (_) {
+      return {};
     }
   }
 

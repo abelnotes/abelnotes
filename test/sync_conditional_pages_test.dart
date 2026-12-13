@@ -111,7 +111,7 @@ void main() {
     );
 
     expect(store.files[aPath], same(theirs), reason: 'their strokes stay');
-    expect(store.calls.any((c) => c.endsWith('document.json')), isFalse);
+    expect(store.calls.any((c) => c.startsWith('upload') && c.endsWith('document.json')), isFalse);
     expect(store.calls.any((c) => c.endsWith('metadata.json')), isFalse);
   });
 

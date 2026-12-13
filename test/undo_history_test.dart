@@ -186,26 +186,6 @@ void main() {
     expect(s.undoStack, isEmpty);
   });
 
-  test('a stroke merged from another device survives undo of a local step', () {
-    final before = _page('p1', [_line('a', 10)]);
-    final live = _page('p1', [_line('a', 10), _line('mine', 40)]);
-    final merged = _page('p1', [_line('a', 10), _line('mine', 40), _line('theirs', 70)]);
-    final undo = CanvasNotifier.rebaseHistoryOnMerge(
-        [UndoEntry('p1.json', before)], {'p1.json': live}, {'p1.json': merged});
-    n.state = _state({'p1.json': merged}, undo: undo);
-    n.undo();
-    expect(_ids(c.read(canvasProvider)!.pages['p1.json']), ['a', 'theirs']);
-  });
-
-  test('an element the other device deleted does not come back through undo', () {
-    final before = _page('p1', [_line('a', 10), _line('b', 20)]);
-    final live = _page('p1', [_line('a', 10), _line('b', 20), _line('mine', 40)]);
-    final merged = _page('p1', [_line('a', 10), _line('mine', 40)]);
-    final undo = CanvasNotifier.rebaseHistoryOnMerge(
-        [UndoEntry('p1.json', before)], {'p1.json': live}, {'p1.json': merged});
-    expect(_ids(undo.single.pageData), ['a']);
-  });
-
   test('a page resize is one undo step and keeps the page list in step', () {
     final drawn = _page('p1', [_line('a', 10)]);
     n.state = _state({'p1.json': drawn},
@@ -230,13 +210,4 @@ void main() {
     expect(cur().width, 595);
   });
 
-  test('a resize made by the other device is kept by an undo here', () {
-    final before = {'p1.json': _page('p1', [_line('a', 10)])};
-    final after = {
-      'p1.json': _page('p1', [_line('a', 10)]).copyWith(width: 420)
-    };
-    final rebased = CanvasNotifier.rebaseHistoryOnMerge(
-        [UndoEntry('p1.json', _page('p1', []))], before, after);
-    expect(rebased.single.pageData.width, 420);
-  });
 }

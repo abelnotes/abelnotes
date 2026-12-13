@@ -53,6 +53,7 @@ import 'package:abelnotes/core/services/pen_key_channel.dart';
 import 'package:abelnotes/core/services/pen_input_channel.dart'
     if (dart.library.js_interop) 'package:abelnotes/core/services/pen_input_channel_web.dart';
 import 'package:abelnotes/core/services/pen_monitor_service.dart';
+import 'package:abelnotes/core/sync/stroke_ops.dart' show StrokeOps;
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/circuit_recognizer_service.dart';
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/image_circuit.dart';
 import 'package:abelnotes/features/canvas/data/photo_ink/photo_ink_strokes.dart';
@@ -1271,7 +1272,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       // stroke — actually land on disk before the OS kills us. Without this,
       // closing right after a pull lost the downloaded pages ("chiudo riapro
       // e la sync ricomincia").
-      unawaited(ref.read(canvasProvider.notifier).flushPendingWork());
+      unawaited(ref.read(canvasProvider.notifier).flushPendingWork(
+          compact: true, compactFrom: StrokeOps.pauseCompactFrom));
 
       // Detached = Flutter engine is shutting down. Release GPU textures
       // NOW so the Linux desktop build doesn't segfault at exit while

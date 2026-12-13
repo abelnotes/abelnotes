@@ -397,6 +397,7 @@ class SyncService {
     _deltaCommitted.remove(notebookId);
     _remote.forgetCached(_deltaDir(notebookId));
     if (StrokeOps.read) strokeOps.forget(notebookId);
+    _docGates.remove(notebookId);
   }
 
   /// Creates the exploded folder structure on the server (idempotent).
@@ -573,11 +574,65 @@ class SyncService {
     }
   }
 
+  /// Chunk baseline fingerprints of [notebookId], to keep for a later session.
+  Map<String, ({String version, String print})> opsPrints(String notebookId) =>
+      strokeOps.prints(notebookId);
+
+  /// Fingerprints kept by an earlier session (StrokeOpsRemote.offerSeeds).
+  void offerOpsSeeds(String notebookId,
+          Map<String, ({String version, String print})> prints) =>
+      strokeOps.offerSeeds(notebookId, prints);
+
+  /// Readers gate of each notebook as its document.json last read or
+  /// written here said it (README.md, "Readers gate").
+  final Map<String, ({String? version, int? since})> _docGates = {};
+
+  void _recordDocGate(String notebookId, String? version, List<int> docBytes) =>
+      _docGates[notebookId] = (
+        version: version?.replaceAll('"', ''),
+        since: readersSinceOf(docBytes),
+      );
+
+  /// Whether this service may write chunks for [notebookId], as far as it
+  /// knows without asking the server; null when it does not know yet.
+  bool? chunkWritesOpen(String notebookId) {
+    if (!StrokeOps.writing) return false;
+    final g = _docGates[notebookId];
+    return g == null ? null : readersGateOpen(g.since);
+  }
+
+  /// The gate time of the document.json a push over [docBase] replaces:
+  /// cached when known for that version, else read from the server.
+  Future<int?> _readersSinceFor(
+      String notebookId, String dir, String? docBase) async {
+    final g = _docGates[notebookId];
+    if (g != null &&
+        g.version != null &&
+        docBase != null &&
+        _sameVersion(g.version!, docBase)) {
+      return g.since;
+    }
+    try {
+      final bytes = await _remote.downloadFile('${dir}document.json');
+      _recordDocGate(notebookId, null, bytes);
+      return readersSinceOf(bytes);
+    } on RemoteStoreException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   /// The chunk for [page] when one may replace the page write (design:
   /// lib/core/sync/README.md, "Push"); null writes the page.
   OpChunk? _chunkFor(String notebookId, String fileName, PageData page,
       String? baseVersion, PageData? baseline) {
-    final rec = strokeOps.baseOf(notebookId, fileName);
+    var rec = strokeOps.baseOf(notebookId, fileName);
+    if (baseVersion != null &&
+        baseline != null &&
+        (rec == null || !identical(rec.page, baseline))) {
+      strokeOps.trySeed(notebookId, fileName, baseVersion, baseline);
+      rec = strokeOps.baseOf(notebookId, fileName);
+    }
     if (baseVersion == null ||
         baseline == null ||
         rec == null ||
@@ -606,7 +661,7 @@ class SyncService {
       PageData page, OpChunk chunk, String baseVersion, int timeoutSeconds) async {
     final base = splitPageVersion(baseVersion);
     if (chunk.isEmpty && chunk.modifiedAt == strokeOps.baseOf(notebookId, fileName)?.page.modifiedAt) {
-      strokeOps.recordBase(notebookId, fileName, baseVersion, page);
+      strokeOps.recordBase(notebookId, fileName, baseVersion, page, wrote: true);
       return baseVersion;
     }
     final id = await strokeOps.write(dir, fileName, chunk,
@@ -625,7 +680,7 @@ class SyncService {
       throw const _PageMovedOnServer();
     }
     final version = pageVersion(base.snapshot, [...base.chunks, id]);
-    strokeOps.recordBase(notebookId, fileName, version, page);
+    strokeOps.recordBase(notebookId, fileName, version, page, wrote: true);
     return version;
   }
 
@@ -809,13 +864,23 @@ class SyncService {
     // Fix: ordered commit — pages/assets first, document.json only if they
     // all succeeded, then metadata.json as the final commit marker.
     const dt = AppConfig.webdavDeltaTimeoutSeconds;
+    // Chunk writers mark document.json; any other write drops the mark.
+    final docBase = _conditionalPagePuts ? documentBaseVersion : null;
+    int? readersSince;
+    var chunksOpen = false;
+    if (StrokeOps.writing) {
+      final seen = await _readersSinceFor(notebookId, dir, docBase);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      readersSince = seen == null || seen > now ? now : seen;
+      chunksOpen = readersGateOpen(seen);
+    }
     final gate = _Gate(_remoteParallelism);
     final pageUploads = <String, Future<String?>>{};
     final dataUploads = <Future<String?>>[];
     final movedPages = <String>[];
 
     for (final e in dirtyPages.entries) {
-      final chunk = StrokeOps.writing && !compactPages.contains(e.key)
+      final chunk = chunksOpen && !compactPages.contains(e.key)
           ? _chunkFor(notebookId, e.key, e.value,
               pageBaseVersions?[e.key], pageBaselines?[e.key])
           : null;
@@ -1042,13 +1107,13 @@ class SyncService {
     }
 
     // ── Phase 1.5: document.json (only after every page/asset succeeded) ──
-    final docBytes = Uint8List.fromList(
-      utf8.encode(jsonEncode(document.toJson())),
-    );
+    final docBytes = Uint8List.fromList(utf8.encode(jsonEncode({
+      ...document.toJson(),
+      if (readersSince != null) StrokeOps.readersKey: readersSince,
+    })));
     // The page list lands only over the version this device last merged:
     // a blind write dropped pages another device had just added.
     final String? docVersion;
-    final docBase = _conditionalPagePuts ? documentBaseVersion : null;
     if (docBase == null && !(createOnly && _conditionalPagePuts)) {
       docVersion = await _remote.uploadFile('${dir}document.json', docBytes,
           timeoutSeconds: dt, criticalVerify: true);
@@ -1066,12 +1131,14 @@ class SyncService {
             uploaded[entry.key] = etag.replaceAll('"', '');
           }
         }
+        _docGates.remove(notebookId);
         throw RemotePagesChangedException(
           fileNames: const [AppConfig.documentFile],
           uploadedEtags: uploaded,
         );
       }
     }
+    _recordDocGate(notebookId, docVersion, docBytes);
 
     // ── Phase 2: Upload metadata.json LAST (commit marker) ──
     // CRITICAL: pages + document are ALREADY committed at this point.
@@ -1309,7 +1376,7 @@ class SyncService {
       version = await _remote
           .getVersion('${_deltaDir(notebookId)}${AppConfig.documentFile}');
     } catch (_) {}
-    final r = await downloadDeltaMeta(notebookId);
+    final r = await downloadDeltaMeta(notebookId, docVersion: version);
     return (
       metadata: r.metadata,
       document: r.document,
@@ -1318,12 +1385,13 @@ class SyncService {
   }
 
   Future<({NotebookMetadata metadata, DocumentStructure document})>
-      downloadDeltaMeta(String notebookId) async {
+      downloadDeltaMeta(String notebookId, {String? docVersion}) async {
     final dir = _deltaDir(notebookId);
     final results = await Future.wait([
       _remote.downloadFile('${dir}metadata.json', criticalVerify: true),
       _remote.downloadFile('${dir}document.json', criticalVerify: true),
     ]);
+    _recordDocGate(notebookId, docVersion, results[1]);
 
     return (
       metadata: NotebookMetadata.fromJson(

@@ -15,6 +15,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:abelnotes/config/app_config.dart';
+import 'package:abelnotes/core/providers/canvas/undo_ops.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 // ═══════════════════════════════════════════════════════════════
@@ -756,10 +757,78 @@ class CanvasState {
       );
 }
 
+/// One user step on a page, kept as the page before and after it and undone
+/// as element operations, so edits merged in from elsewhere survive.
 class UndoEntry {
+  UndoEntry(this.pageFileName, PageData before, {this.group})
+      : _segments = [_Segment(before)];
+  UndoEntry._(this.pageFileName, this._segments, {this.group});
+
   final String pageFileName;
-  final PageData pageData;
+
   /// Entries sharing a group are one user step across pages (all-pages edits).
   final int? group;
-  UndoEntry(this.pageFileName, this.pageData, {this.group});
+
+  // Usually one; a merge in the middle of a gesture splits it in two.
+  final List<_Segment> _segments;
+  bool _sealedByMerge = false;
+
+  /// The page before this step.
+  PageData get pageData => _segments.first.before;
+
+  /// The step is still growing (its gesture has follow-ups).
+  bool get isOpen => _segments.last.after == null;
+
+  /// Ends the step at [after], the page where it stopped.
+  void seal(PageData after, {bool byMerge = false}) {
+    if (!isOpen) return;
+    _segments.last.after = after;
+    _sealedByMerge = byMerge;
+  }
+
+  /// A follow-up of a gesture a merge cut: the step grows from [now] on.
+  void continueFrom(PageData now) {
+    if (!_sealedByMerge || isOpen) return;
+    _sealedByMerge = false;
+    _segments.add(_Segment(now));
+  }
+
+  /// [current] with this step taken back; parts changed since are kept.
+  PageData revert(PageData current) {
+    var page = current;
+    for (final s in _segments.reversed) {
+      page = revertStep(page, from: s.after ?? page, to: s.before);
+    }
+    return page;
+  }
+
+  /// The step that redoes (or undoes again) what [revert] took back.
+  UndoEntry inverse() => UndoEntry._(
+      pageFileName,
+      [
+        for (final s in _segments.reversed)
+          _Segment(s.after ?? s.before)..after = s.before,
+      ],
+      group: group);
+}
+
+class _Segment {
+  _Segment(this.before);
+  final PageData before;
+  PageData? after;
+}
+
+/// Seals every open step of [stack]: the newest of a page at [pages], an
+/// older one where the next step of that page began.
+void sealHistory(List<UndoEntry> stack, Map<String, PageData> pages,
+    {bool byMerge = false}) {
+  final next = <String, PageData>{};
+  for (var i = stack.length - 1; i >= 0; i--) {
+    final e = stack[i];
+    final end = next[e.pageFileName] ?? pages[e.pageFileName];
+    if (e.isOpen && end != null) {
+      e.seal(end, byMerge: byMerge && !next.containsKey(e.pageFileName));
+    }
+    next[e.pageFileName] = e.pageData;
+  }
 }

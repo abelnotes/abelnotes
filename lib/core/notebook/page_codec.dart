@@ -54,6 +54,10 @@ String? _spliceContent(
 
 final _elementJson = Expando<String>('compactElementJson');
 
+/// One element's part of [compactPageJson], cached like it.
+String compactElementJson(ContentElement e) =>
+    _elementJson[e] ??= _compactElementJson(e);
+
 String _compactTreeJson(Object? raw) {
   final rounded = _roundFloatsInPlace(raw);
   _compactStrokePointsInPlace(rounded);
