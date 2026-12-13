@@ -360,6 +360,7 @@
   "setPenButtonSub": "按住笔侧键时的功能（S Pen 唯一的按键）",
   "setPenButton2": "第二个侧键",
   "setPenButton2Sub": "适用于有两个按键的笔：离笔尖较远的那个",
+  "setPenButtonHand": "抓手",
   "setPenButtonNone": "无",
   "setPenDoubleTap": "轻点两下笔身",
   "setPenSwipeUp": "在笔身上向上滑动",

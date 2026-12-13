@@ -1361,6 +1361,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Bei Stiften mit zwei Tasten die von der Spitze weiter entfernte';
 
   @override
+  String get setPenButtonHand => 'Hand';
+
+  @override
   String get setPenButtonNone => 'Keine';
 
   @override

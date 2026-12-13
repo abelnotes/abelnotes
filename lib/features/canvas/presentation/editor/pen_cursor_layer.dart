@@ -1,5 +1,5 @@
-// Eraser circle under the pen or finger, and the lasso badge beside a
-// hovering tip. Watches only the tool and the erase position, so the page
+// Eraser circle under the pen or finger, and the lasso or hand badge beside
+// a hovering tip. Watches only the tool and the erase position, so the page
 // painter and the chrome stay out of its pointer-rate updates.
 
 import 'package:flutter/material.dart';
@@ -49,18 +49,21 @@ class PenCursorLayer extends ConsumerWidget {
             return ValueListenableBuilder<Offset?>(
               valueListenable: ptr.penHoverPos,
               builder: (context, hoverPos, _) {
-                final lasso = ptr.penHoverHint == PenHoverHint.lasso;
-                final toolMatches = lasso
-                    ? eraserState.tool == CanvasTool.lasso
-                    : EditorPointerController.isEraserTool(eraserState.tool);
+                final hint = ptr.penHoverHint;
+                final toolMatches = switch (hint) {
+                  PenHoverHint.lasso => eraserState.tool == CanvasTool.lasso,
+                  PenHoverHint.hand => false, // only for a held button
+                  PenHoverHint.eraser =>
+                    EditorPointerController.isEraserTool(eraserState.tool),
+                };
                 if (hoverPos == null || !(toolMatches || ptr.penHoverBarrel)) {
                   return const SizedBox.shrink();
                 }
                 final live = ref.read(canvasProvider) ?? fullState;
                 return Stack(
                   children: [
-                    lasso
-                        ? _lassoBadge(context, hoverPos)
+                    hint != PenHoverHint.eraser
+                        ? _toolBadge(context, hoverPos, hint.name)
                         : _eraserCursor(context, live, hoverPos,
                             erasing: false,
                             radius: ptr.penHoverButtonTool == null
@@ -108,8 +111,8 @@ class PenCursorLayer extends ConsumerWidget {
     );
   }
 
-  // Lasso icon beside a hovering tip: the barrel/tool will select on touch.
-  Widget _lassoBadge(BuildContext context, Offset pos) {
+  // Icon beside a hovering tip: what the barrel/tool will do on touch.
+  Widget _toolBadge(BuildContext context, Offset pos, String icon) {
     final p = HwThemeScope.of(context);
     return Positioned(
       left: pos.dx + 8,
@@ -123,7 +126,7 @@ class PenCursorLayer extends ConsumerWidget {
           color: p.paper0,
           border: Border.all(color: p.ink3, width: 1),
         ),
-        child: HwIcon('lasso', size: 14, color: p.ink1, strokeWidth: 1.4),
+        child: HwIcon(icon, size: 14, color: p.ink1, strokeWidth: 1.4),
       ),
     );
   }

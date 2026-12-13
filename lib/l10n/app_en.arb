@@ -360,6 +360,7 @@
   "setPenButtonSub": "What the pen does while you hold its button (the S Pen's only one)",
   "setPenButton2": "Second side button",
   "setPenButton2Sub": "On pens with two buttons, the one further from the tip",
+  "setPenButtonHand": "Hand",
   "setPenButtonNone": "None",
   "setPenDoubleTap": "Pen double tap",
   "setPenSwipeUp": "Pen swipe up",

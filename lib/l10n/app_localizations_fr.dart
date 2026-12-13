@@ -1360,6 +1360,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Sur les stylets à deux boutons, celui le plus éloigné de la pointe';
 
   @override
+  String get setPenButtonHand => 'Main';
+
+  @override
   String get setPenButtonNone => 'Aucune';
 
   @override

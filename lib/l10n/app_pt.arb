@@ -360,6 +360,7 @@
   "setPenButtonSub": "O que a caneta faz enquanto você segura o botão (o único da S Pen)",
   "setPenButton2": "Segundo botão lateral",
   "setPenButton2Sub": "Em canetas com dois botões, o mais distante da ponta",
+  "setPenButtonHand": "Mão",
   "setPenButtonNone": "Nenhuma",
   "setPenDoubleTap": "Toque duplo na caneta",
   "setPenSwipeUp": "Deslizar para cima na caneta",

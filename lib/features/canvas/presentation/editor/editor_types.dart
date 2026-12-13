@@ -11,5 +11,5 @@ class Dims {
 /// reads — see `PenInputChannel` doc comment.
 enum NativeBarrel { upper, lower }
 
-/// What a hovering pen previews: eraser radius or lasso badge.
-enum PenHoverHint { eraser, lasso }
+/// What a hovering pen previews: eraser radius, lasso or hand badge.
+enum PenHoverHint { eraser, lasso, hand }

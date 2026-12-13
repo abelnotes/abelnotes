@@ -105,7 +105,7 @@ class NotebookFolder {
 
 /// Combined settings blob so we only touch SharedPreferences once per write.
 /// What a held pen side button does. The eraser end is always the eraser.
-enum PenButtonAction { lasso, eraser, none }
+enum PenButtonAction { lasso, eraser, hand, none }
 
 /// What a pen gesture (double tap, swipe) does.
 enum PenGestureAction { eraser, previousTool, toolPanel, thicker, thinner, undo, redo, none }

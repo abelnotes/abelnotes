@@ -360,6 +360,7 @@
   "setPenButtonSub": "Lo que hace el lápiz mientras mantienes pulsado su botón (el único del S Pen)",
   "setPenButton2": "Segundo botón lateral",
   "setPenButton2Sub": "En lápices con dos botones, el más alejado de la punta",
+  "setPenButtonHand": "Mano",
   "setPenButtonNone": "Ninguna",
   "setPenDoubleTap": "Doble toque en el lápiz",
   "setPenSwipeUp": "Deslizar hacia arriba en el lápiz",

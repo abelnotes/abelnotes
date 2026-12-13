@@ -1357,6 +1357,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Em canetas com dois botões, o mais distante da ponta';
 
   @override
+  String get setPenButtonHand => 'Mão';
+
+  @override
   String get setPenButtonNone => 'Nenhuma';
 
   @override

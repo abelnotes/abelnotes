@@ -559,6 +559,7 @@ class EditorPointerController {
         PenButtonAction.lasso => CanvasTool.lasso,
         PenButtonAction.eraser =>
           ref.read(canvasProvider.notifier).lastEraserMode,
+        PenButtonAction.hand => CanvasTool.pan,
         PenButtonAction.none => null,
       };
 
@@ -697,6 +698,8 @@ class EditorPointerController {
         } else if (_bridgePenTool == CanvasTool.eraserStandard ||
             _bridgePenTool == CanvasTool.eraserStroke) {
           notif.startStroke(pagePos, p);
+        } else if (_bridgePenTool == CanvasTool.pan) {
+          _lastFocalPoint = clientPos;
         }
         break;
       case 'move':
@@ -705,6 +708,8 @@ class EditorPointerController {
         } else if (_bridgePenTool == CanvasTool.eraserStandard ||
             _bridgePenTool == CanvasTool.eraserStroke) {
           notif.continueStroke(pagePos, p);
+        } else if (_bridgePenTool == CanvasTool.pan) {
+          _panTo(clientPos, lastCanvasSize);
         }
         break;
       case 'up':
@@ -715,6 +720,8 @@ class EditorPointerController {
         } else if (_bridgePenTool == CanvasTool.eraserStandard ||
             _bridgePenTool == CanvasTool.eraserStroke) {
           notif.endStroke();
+        } else if (_bridgePenTool == CanvasTool.pan) {
+          commitOrCancelPageDrag(state, lastCanvasSize);
         }
         _bridgePenTool = null;
         break;
@@ -862,7 +869,11 @@ class EditorPointerController {
     final buttonTool = penButtonTool(event);
     final tool = state?.currentTool;
     final PenHoverHint? hint = buttonTool != null
-        ? (isEraserTool(buttonTool) ? PenHoverHint.eraser : PenHoverHint.lasso)
+        ? isEraserTool(buttonTool)
+            ? PenHoverHint.eraser
+            : buttonTool == CanvasTool.pan
+                ? PenHoverHint.hand
+                : PenHoverHint.lasso
         : tool == null
                 ? null
                 : isEraserTool(tool)
@@ -1348,7 +1359,7 @@ class EditorPointerController {
           _barrelAwaitingContact = true;
           return;
         }
-        _beginBarrelGesture(pagePos);
+        _beginBarrelGesture(pagePos, event.position);
         return;
       }
     }
@@ -1657,6 +1668,17 @@ class EditorPointerController {
     return local;
   }
 
+  /// Moves the page by the pointer's travel since the last call.
+  void _panTo(Offset position, Size canvasSize) {
+    final delta = position - _lastFocalPoint;
+    _lastFocalPoint = position;
+    final latest = ref.read(canvasProvider);
+    if (latest == null) return;
+    final pan = latest.panOffset + delta;
+    ref.read(canvasProvider.notifier).setPanOffset(pan);
+    checkPageDrag(latest, canvasSize, panOverride: pan);
+  }
+
   /// Re-anchors the pan origin after a pinch, returning true when the caller
   /// must skip this move.
   ///
@@ -1708,7 +1730,8 @@ class EditorPointerController {
         _barrelAwaitingContact = !contact;
         if (contact) {
           _beginBarrelGesture(
-              toPageCoords(event.localPosition, state, canvasSize));
+              toPageCoords(event.localPosition, state, canvasSize),
+              event.position);
         } else {
           _endBarrelGesture();
         }
@@ -1743,14 +1766,7 @@ class EditorPointerController {
         if (moved > 10) cancelLongPressTimer();
       }
       if (_longPressFired) return; // Don't pan after context menu shown
-      final delta = event.position - _lastFocalPoint;
-      _lastFocalPoint = event.position;
-      final latest = ref.read(canvasProvider);
-      if (latest != null) {
-        ref.read(canvasProvider.notifier).setPanOffset(latest.panOffset + delta);
-        checkPageDrag(latest, canvasSize,
-            panOverride: latest.panOffset + delta);
-      }
+      _panTo(event.position, canvasSize);
       return;
     }
 
@@ -1772,14 +1788,7 @@ class EditorPointerController {
         _handDownPos = null;
         hintHandDrag();
       }
-      final delta = event.position - _lastFocalPoint;
-      _lastFocalPoint = event.position;
-      final latest = ref.read(canvasProvider);
-      if (latest != null) {
-        ref.read(canvasProvider.notifier).setPanOffset(latest.panOffset + delta);
-        checkPageDrag(latest, canvasSize,
-            panOverride: latest.panOffset + delta);
-      }
+      _panTo(event.position, canvasSize);
       return;
     }
 
@@ -1898,9 +1907,13 @@ class EditorPointerController {
   }
 
   /// Starts the barrel tool's gesture at the tip's contact point.
-  void _beginBarrelGesture(Offset pagePos) {
+  void _beginBarrelGesture(Offset pagePos, Offset globalPos) {
     final n = ref.read(canvasProvider.notifier);
     final live = ref.read(canvasProvider);
+    if (live?.currentTool == CanvasTool.pan) {
+      _lastFocalPoint = globalPos;
+      return;
+    }
     if (live?.currentTool == CanvasTool.lasso) {
       if (live?.lassoSelection != null) n.clearSelection();
       lassoPath.start(pagePos);
@@ -1926,6 +1939,8 @@ class EditorPointerController {
       final pts = List<Offset>.from(lassoPath.points);
       lassoPath.clear();
       notif.commitLassoPath(pts);
+    } else if (curTool == CanvasTool.pan) {
+      _endBarrelPan();
     }
     _markStrokeEnded(reason);
     // If the lasso caught a selection, STAY in lasso so the marquee is
@@ -1949,7 +1964,15 @@ class EditorPointerController {
       final pts = List<Offset>.from(lassoPath.points);
       lassoPath.clear();
       n.commitLassoPath(pts);
+    } else if (tool == CanvasTool.pan) {
+      _endBarrelPan();
     }
+  }
+
+  /// Turns the page if the drag went far enough, as the Hand tool does.
+  void _endBarrelPan() {
+    final live = ref.read(canvasProvider);
+    if (live != null) commitOrCancelPageDrag(live, lastCanvasSize);
   }
 
   void _onLassoPointerMove(Offset pagePos) {
@@ -2097,6 +2120,7 @@ class EditorPointerController {
 
     if (state.currentTool == CanvasTool.pan) {
       commitOrCancelPageDrag(state, lastCanvasSize);
+      _resolveBarrelRevert();
       return;
     }
     if (state.currentTool == CanvasTool.image) return;

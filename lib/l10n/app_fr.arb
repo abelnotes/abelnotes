@@ -360,6 +360,7 @@
   "setPenButtonSub": "Ce que fait le stylet quand vous maintenez son bouton (le seul du S Pen)",
   "setPenButton2": "Second bouton latéral",
   "setPenButton2Sub": "Sur les stylets à deux boutons, celui le plus éloigné de la pointe",
+  "setPenButtonHand": "Main",
   "setPenButtonNone": "Aucune",
   "setPenDoubleTap": "Double appui sur le stylet",
   "setPenSwipeUp": "Glisser vers le haut sur le stylet",

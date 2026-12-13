@@ -1396,6 +1396,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'У стилуса с двумя кнопками — кнопка, расположенная дальше от наконечника';
 
   @override
+  String get setPenButtonHand => 'Рука';
+
+  @override
   String get setPenButtonNone => 'Нет действия';
 
   @override

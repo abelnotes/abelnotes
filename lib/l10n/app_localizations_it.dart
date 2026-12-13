@@ -98,7 +98,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get csToolEraser => 'Gomma';
 
   @override
-  String get csToolLasso => 'Lazo';
+  String get csToolLasso => 'Lasso';
 
   @override
   String get csToolHand => 'Mano / sposta';
@@ -1358,6 +1358,9 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get setPenButton2Sub =>
       'Sulle penne con due tasti, quello più lontano dalla punta';
+
+  @override
+  String get setPenButtonHand => 'Mano';
 
   @override
   String get setPenButtonNone => 'Nessuna';

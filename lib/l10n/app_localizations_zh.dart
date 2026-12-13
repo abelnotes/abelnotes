@@ -1321,6 +1321,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setPenButton2Sub => '适用于有两个按键的笔：离笔尖较远的那个';
 
   @override
+  String get setPenButtonHand => '抓手';
+
+  @override
   String get setPenButtonNone => '无';
 
   @override

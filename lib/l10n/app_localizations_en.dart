@@ -1355,6 +1355,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'On pens with two buttons, the one further from the tip';
 
   @override
+  String get setPenButtonHand => 'Hand';
+
+  @override
   String get setPenButtonNone => 'None';
 
   @override

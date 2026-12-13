@@ -283,7 +283,7 @@ abstract class AppLocalizations {
   /// No description provided for @csToolLasso.
   ///
   /// In it, this message translates to:
-  /// **'Lazo'**
+  /// **'Lasso'**
   String get csToolLasso;
 
   /// No description provided for @csToolHand.
@@ -2271,6 +2271,12 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Sulle penne con due tasti, quello più lontano dalla punta'**
   String get setPenButton2Sub;
+
+  /// No description provided for @setPenButtonHand.
+  ///
+  /// In it, this message translates to:
+  /// **'Mano'**
+  String get setPenButtonHand;
 
   /// No description provided for @setPenButtonNone.
   ///

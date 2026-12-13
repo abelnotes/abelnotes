@@ -360,6 +360,7 @@
   "setPenButtonSub": "Was der Stift tut, während du die Taste hältst (die einzige des S Pen)",
   "setPenButton2": "Zweite Seitentaste",
   "setPenButton2Sub": "Bei Stiften mit zwei Tasten die von der Spitze weiter entfernte",
+  "setPenButtonHand": "Hand",
   "setPenButtonNone": "Keine",
   "setPenDoubleTap": "Doppeltippen auf den Stift",
   "setPenSwipeUp": "Auf dem Stift nach oben wischen",

@@ -289,6 +289,54 @@ void main() {
       await pen.up();
     });
 
+    testEditor('a side button set to the hand moves the page (#64)', (h) async {
+      h.container
+          .read(appSettingsProvider.notifier)
+          .setPenButton(upper: false, action: PenButtonAction.hand);
+      zoomTo2x(h);
+      await h.tester.pump();
+      final c = h.canvasCenter;
+      final start = h.state.panOffset;
+      final pen = Ptr(h, PointerDeviceKind.stylus, 3);
+      const b = kPrimaryButton | kPrimaryStylusButton;
+      await pen.down(c, buttons: b);
+      expect(h.state.currentTool, CanvasTool.pan);
+      await pen.move(c + const Offset(0, -20), buttons: b);
+      await pen.move(c + const Offset(0, -50), buttons: b);
+      expect((h.state.panOffset - start).dy, closeTo(-50, 1));
+      await pen.up();
+      await h.settle();
+      expect(h.state.currentTool, CanvasTool.pen);
+      expect(h.strokeCount, 0);
+      await pen.down(c);
+      await pen.run(8);
+      await pen.up();
+      await h.settle();
+      expect(h.strokeCount, 1, reason: 'the pen writes again');
+    });
+
+    testEditor('the hand button pressed in the air pans from where the tip lands (#64)',
+        (h) async {
+      h.container
+          .read(appSettingsProvider.notifier)
+          .setPenButton(upper: false, action: PenButtonAction.hand);
+      zoomTo2x(h);
+      await h.tester.pump();
+      final c = h.canvasCenter;
+      final start = h.state.panOffset;
+      final pen = Ptr(h, PointerDeviceKind.stylus, 3);
+      const air = kPrimaryStylusButton;
+      const b = kPrimaryButton | kPrimaryStylusButton;
+      await pen.down(c, buttons: air);
+      await pen.move(c + const Offset(60, 60), buttons: air);
+      expect(h.state.panOffset, start, reason: 'hovering moves nothing');
+      await pen.move(c + const Offset(60, 60), buttons: b);
+      await pen.move(c + const Offset(60, 30), buttons: b);
+      expect((h.state.panOffset - start).dy, closeTo(-30, 1));
+      await pen.up();
+      expect(h.state.currentTool, CanvasTool.pen);
+    });
+
     testEditor('the inverted end erases whatever the side buttons do (#19)', (h) async {
       h.container
           .read(appSettingsProvider.notifier)

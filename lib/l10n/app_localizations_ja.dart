@@ -1320,6 +1320,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setPenButton2Sub => 'ボタンが2つあるペンで、ペン先から遠い方';
 
   @override
+  String get setPenButtonHand => '手のひら';
+
+  @override
   String get setPenButtonNone => 'なし';
 
   @override

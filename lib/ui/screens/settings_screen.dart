@@ -684,16 +684,20 @@ class _InputSection extends ConsumerWidget {
     final penUpper =
         ref.watch(appSettingsProvider.select((s) => s.penUpperButton));
     Widget penButtonPicker(PenButtonAction value, {required bool upper}) =>
-        HwSegmented<PenButtonAction>(
-          segments: [
-            HwSegment(PenButtonAction.lasso, l10n.csToolLasso),
-            HwSegment(PenButtonAction.eraser, l10n.csToolEraser),
-            HwSegment(PenButtonAction.none, l10n.setPenButtonNone),
-          ],
-          selected: value,
-          onChanged: (v) => ref
-              .read(appSettingsProvider.notifier)
-              .setPenButton(upper: upper, action: v),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: HwSegmented<PenButtonAction>(
+            segments: [
+              HwSegment(PenButtonAction.lasso, l10n.csToolLasso),
+              HwSegment(PenButtonAction.eraser, l10n.csToolEraser),
+              HwSegment(PenButtonAction.hand, l10n.setPenButtonHand),
+              HwSegment(PenButtonAction.none, l10n.setPenButtonNone),
+            ],
+            selected: value,
+            onChanged: (v) => ref
+                .read(appSettingsProvider.notifier)
+                .setPenButton(upper: upper, action: v),
+          ),
         );
     // The Apple Pencil has no buttons.
     final penHasButtons = kIsWeb || !Platform.isIOS;

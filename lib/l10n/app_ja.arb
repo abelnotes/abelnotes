@@ -360,6 +360,7 @@
   "setPenButtonSub": "ボタンを押している間のペンの動作（S Pen の唯一のボタン）",
   "setPenButton2": "2つ目のサイドボタン",
   "setPenButton2Sub": "ボタンが2つあるペンで、ペン先から遠い方",
+  "setPenButtonHand": "手のひら",
   "setPenButtonNone": "なし",
   "setPenDoubleTap": "ペンのダブルタップ",
   "setPenSwipeUp": "ペンを上にスワイプ",

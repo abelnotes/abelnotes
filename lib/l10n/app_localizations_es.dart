@@ -1360,6 +1360,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'En lápices con dos botones, el más alejado de la punta';
 
   @override
+  String get setPenButtonHand => 'Mano';
+
+  @override
   String get setPenButtonNone => 'Ninguna';
 
   @override
