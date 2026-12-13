@@ -13,7 +13,6 @@ import 'package:abelnotes/core/services/desktop_window.dart';
 import 'package:abelnotes/core/services/ocr_service.dart';
 import 'dart:math';
 import 'package:file_picker/file_picker.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -57,6 +56,7 @@ import 'package:abelnotes/core/services/pen_monitor_service.dart';
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/circuit_recognizer_service.dart';
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/image_circuit.dart';
 import 'package:abelnotes/features/canvas/data/photo_ink/photo_ink_strokes.dart';
+import 'package:abelnotes/features/scan/presentation/scan_flow.dart';
 import 'package:abelnotes/features/modules/module_registry.dart';
 import 'package:abelnotes/features/modules/recognize_route.dart';
 import 'package:abelnotes/features/modules/selection_action.dart';
@@ -1892,56 +1892,6 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
 
   // ── Image / PDF insertion ──
 
-  /// image_picker only implements ImageSource.camera on Android/iOS —
-  /// on desktop it throws a raw "Bad state: This implementation of
-  /// ImagePickerPlatform…" that used to surface verbatim in a snackbar.
-  /// Gates the "Scatta foto" menu entry.
-  static final bool _cameraAvailable =
-      io.Platform.isAndroid || io.Platform.isIOS;
-
-  Future<void> _captureAndInsertImage(Offset pagePos) async {
-    // Capture ref before the async gap — the widget may be unmounted
-    // when the camera activity returns on Android.
-    final notifier = ref.read(canvasProvider.notifier);
-    final messenger = mounted ? ScaffoldMessenger.of(context) : null;
-    final l10n = mounted ? AppLocalizations.of(context) : null;
-    if (!_cameraAvailable) {
-      messenger?.showSnackBar(
-        SnackBar(
-            content: Text(l10n!.csCameraUnavailable)),
-      );
-      return;
-    }
-    try {
-      final picker = ImagePicker();
-      final photo = await picker.pickImage(source: ImageSource.camera);
-      if (photo == null) return;
-      final file = io.File(photo.path);
-      if (!await file.exists()) return;
-      final bytes = await file.readAsBytes();
-      final dims = _decodeImageDimensions(bytes);
-      double w = dims?.width.toDouble() ?? 300;
-      double h = dims?.height.toDouble() ?? 200;
-      if (w > 300) {
-        final s = 300 / w;
-        w *= s;
-        h *= s;
-      }
-      notifier.addImageElement(pagePos, photo.name, bytes, w, h);
-    } on StateError {
-      // No camera / unsupported platform (emulators, tablets without camera).
-      messenger?.showSnackBar(
-        SnackBar(
-            content: Text(l10n!.csCameraUnavailable)),
-      );
-    } catch (e) {
-      CrashLogger.append('[Camera] capture failed: $e');
-      messenger?.showSnackBar(
-        SnackBar(content: Text(l10n!.csPhotoCaptureFailed)),
-      );
-    }
-  }
-
   /// Images and PDFs dragged in from the file manager, placed where dropped.
   Future<void> _onFilesDropped(List<String> paths, Offset local) async {
     final state = ref.read(canvasProvider);
@@ -3025,26 +2975,21 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     notifier.replaceStrokesWithDrawing(fileName, {elementId}, strokes);
   }
 
-  /// Picks a photo of paper notes, puts it on the page across the width and
-  /// converts it: undo brings the photo back.
-  Future<void> _pickPhotoAsInk(Offset pagePos) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'],
-      withData: true,
-    );
-    final file = result?.files.firstOrNull;
-    final bytes = file?.bytes;
+  /// Scans notes (live camera, or a picked picture where there is none),
+  /// puts the straightened sheet on the page across the width and, when the
+  /// review chose ink, converts it: undo brings the picture back.
+  Future<void> _scanNotes(Offset pagePos) async {
+    final out = await scanNotes(context);
     final page = ref.read(canvasProvider)?.currentPage;
-    if (file == null || bytes == null || page == null || !mounted) return;
-    final dims = _decodeImageDimensions(bytes);
-    final iw = dims?.width.toDouble() ?? 3, ih = dims?.height.toDouble() ?? 4;
+    if (out == null || page == null || !mounted) return;
+    final iw = out.width.toDouble(), ih = out.height.toDouble();
     final f = min(0.9 * page.width / iw, 0.9 * page.height / ih);
+    final name = 'scan-${DateTime.now().millisecondsSinceEpoch}.jpg';
     // Returns the asset; the new element is the one left selected.
     final asset = ref.read(canvasProvider.notifier).addImageElement(
-        Offset(0.05 * page.width, pagePos.dy.clamp(0, max(0, page.height - ih * f))), file.name, bytes, iw * f, ih * f);
+        Offset(0.05 * page.width, pagePos.dy.clamp(0, max(0, page.height - ih * f))), name, out.jpeg, iw * f, ih * f);
     final id = ref.read(canvasProvider)?.selectedElementId;
-    if (asset != null && id != null) await _convertImageToInk(id);
+    if (out.asInk && asset != null && id != null) await _convertImageToInk(id);
   }
 
   /// Snapshot the live transform from [_ptr.lassoTransform] back into
@@ -3128,9 +3073,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
           PopupMenuItem(value: 'paste', child: MenuRow(Icons.paste_rounded, l10n.csPaste, 'Ctrl+V')),
           // Insert: one picker for images AND PDFs (was two separate entries).
           PopupMenuItem(value: 'insert_file', child: MenuRow(Icons.attach_file_rounded, l10n.csImportFile, null)),
-          if (_cameraAvailable)
-            PopupMenuItem(value: 'insert_camera', child: MenuRow(Icons.camera_alt_rounded, l10n.csTakePhoto, null)),
-          PopupMenuItem(value: 'insert_photo_ink', child: MenuRow(Icons.draw_rounded, l10n.csInsertPhotoInk, null)),
+          PopupMenuItem(value: 'insert_scan', child: MenuRow(Icons.document_scanner_outlined, l10n.scanNotes, null)),
           PopupMenuItem(value: 'insert_text', child: MenuRow(Icons.text_fields_rounded, l10n.csInsertText, null)),
           // Symbols
           if (hasSymbols)
@@ -3167,8 +3110,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         case 'select_all': notifier.selectAll(); break;
         case 'clear_page': _confirmClearPage(); break;
         case 'insert_file': _pickAndInsertImage(pagePos); break;
-        case 'insert_camera': _captureAndInsertImage(pagePos); break;
-        case 'insert_photo_ink': _pickPhotoAsInk(pagePos); break;
+        case 'insert_scan': _scanNotes(pagePos); break;
         case 'insert_text': _handleTextTool(localPos, state, canvasSize); break;
         case 'select_element':
           if (tappedElement != null) notifier.selectElement(tappedElement);
@@ -3778,6 +3720,10 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
           tile(const Icon(Icons.attach_file_rounded), l10n.csImportFile,
               l10n.csImageOrPdf,
               () => _pickAndInsertImage(_visibleCenterPagePos(state))),
+        if (!notifier.isPreview)
+          tile(const Icon(Icons.document_scanner_outlined), l10n.scanNotes,
+              l10n.scanNotesSub,
+              () => _scanNotes(_visibleCenterPagePos(state))),
         if (!notifier.isPreview)
           tile(const HwIcon('symbol', size: 22), l10n.chromeSymbols, null,
               () => _showSymbolsDialog(_visibleCenterPagePos(state))),

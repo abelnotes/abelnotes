@@ -3985,9 +3985,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get csPhotoInkFailed => 'На изображении не обнаружен рукописный текст';
 
   @override
-  String get csInsertPhotoInk => 'Фото заметок с преобразованием в штрихи';
-
-  @override
   String shareImportTitle(String name) {
     return 'Импорт «$name»';
   }

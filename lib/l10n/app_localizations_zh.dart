@@ -3688,9 +3688,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get csPhotoInkFailed => '图片中未找到手写内容';
 
   @override
-  String get csInsertPhotoInk => '将笔记照片转为笔迹';
-
-  @override
   String shareImportTitle(String name) {
     return '导入 $name';
   }

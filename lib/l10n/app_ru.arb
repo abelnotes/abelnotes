@@ -1047,7 +1047,6 @@
   "imgConvertToInk": "Преобразовать в штрихи",
   "csPhotoInkBusy": "Распознавание рукописного текста…",
   "csPhotoInkFailed": "На изображении не обнаружен рукописный текст",
-  "csInsertPhotoInk": "Фото заметок с преобразованием в штрихи",
   "shareImportTitle": "Импорт «{name}»",
   "shareImportTitleMany": "Импорт файлов: {count}",
   "shareImportNewNotebookHint": "Каждая страница PDF станет отдельной страницей",

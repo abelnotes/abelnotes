@@ -3130,8 +3130,6 @@
   "@csPhotoInkBusy": {},
   "csPhotoInkFailed": "Nessuna scrittura trovata nell'immagine",
   "@csPhotoInkFailed": {},
-  "csInsertPhotoInk": "Foto di appunti come tratti",
-  "@csInsertPhotoInk": {},
   "shareImportTitle": "Importa {name}",
   "@shareImportTitle": {"placeholders": {"name": {"type": "String"}}},
   "shareImportTitleMany": "Importa {count} file",

@@ -1047,7 +1047,6 @@
   "imgConvertToInk": "インクに変換",
   "csPhotoInkBusy": "手書き文字を読み取り中…",
   "csPhotoInkFailed": "この画像に手書き文字が見つかりません",
-  "csInsertPhotoInk": "ノートの写真をインクに",
   "shareImportTitle": "{name} をインポート",
   "shareImportTitleMany": "{count}個のファイルをインポート",
   "shareImportNewNotebookHint": "PDFの各ページをノートブックの1ページとして取り込みます",

@@ -111,6 +111,7 @@ dependencies:
   csv: ^8.0.0
   sqflite_common_ffi_web: ^1.2.0
   web: ^1.1.1
+  camera: ^0.12.2
 
   # Play In-App Review, called only in ABEL_DIST=play builds; the FOSS
   # build swaps it for packages/foss_stubs/in_app_review.

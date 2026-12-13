@@ -4,6 +4,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+part 'photo_scan.dart';
+part 'photo_scan_edges.dart';
+
 /// One traced line: flat [x0, y0, x1, y1, ...] in output pixels, the ink's
 /// width there, its colour against the paper (ARGB) and whether it is
 /// highlighter rather than pen.
@@ -19,11 +22,15 @@ class PhotoStroke {
 /// the straightened sheet when one was found ([rectified]), else the photo.
 /// [toSource] (3x3, row-major) maps output pixels back to photo pixels.
 class PhotoInk {
-  PhotoInk(this.strokes, this.width, this.height, this.toSource, {required this.rectified});
+  PhotoInk(this.strokes, this.width, this.height, this.toSource,
+      {required this.rectified, this.surface = PhotoSurface.paper});
   final List<PhotoStroke> strokes;
   final double width, height;
   final Float64List toSource;
   final bool rectified;
+
+  /// A board's chalk was traced as ink (colours then map by hue).
+  final PhotoSurface surface;
 }
 
 /// Tunables, defaults from the bench (README.md).
@@ -39,7 +46,11 @@ class PhotoInkOptions {
     this.rule = true,
     this.carve = 1.5,
     this.splice = 6,
+    this.surface,
   });
+
+  /// Paper or board; null reads it from the photo.
+  final PhotoSurface? surface;
 
   /// Working scale: the pen comes out about this many pixels wide.
   final double penPx;
@@ -80,6 +91,9 @@ PhotoInk photoToInk(Uint8List rgba, int w, int h, [PhotoInkOptions o = const Pho
     src = src.resize((w * f).round(), (h * f).round());
     toSrc = _scale(w / src.w, h / src.h);
   }
+  // A board becomes paper first: chalk as ink, the board as the sheet.
+  final surface = o.surface ?? _surface(src);
+  if (surface == PhotoSurface.board) src = _boardToPaper(src);
   var work = src;
   var rectified = false;
   if (o.page) {
@@ -149,7 +163,7 @@ PhotoInk photoToInk(Uint8List rgba, int w, int h, [PhotoInkOptions o = const Pho
   final hlSmall = Uint8List(sw * sh);
   for (var i = 0; i < hlSmall.length; i++) {
     // Only on the sheet: warm wood and dark cloth look tinted against themselves.
-    if (py[i] / 255 < 0.7 * ref) continue;
+    if (py[i] / 255 < 0.7 * ref || surface == PhotoSurface.board) continue;
     final r = math.min(1.0, small.r[i] / math.max(qr[i], 1)), g = math.min(1.0, small.g[i] / math.max(qg[i], 1));
     final b = math.min(1.0, small.b[i] / math.max(qb[i], 1));
     final mx = math.max(r, math.max(g, b)), mn = math.min(r, math.min(g, b));
@@ -288,7 +302,7 @@ PhotoInk photoToInk(Uint8List rgba, int w, int h, [PhotoInkOptions o = const Pho
     }
   }
   lap('emit');
-  return PhotoInk(out, work.w.toDouble(), work.h.toDouble(), toSrc, rectified: rectified);
+  return PhotoInk(out, work.w.toDouble(), work.h.toDouble(), toSrc, rectified: rectified, surface: surface);
 }
 
 int _argb(double r, double g, double b) {
@@ -1039,9 +1053,12 @@ Uint8List _rulingMask(Float32List d, int w0, int h0, double deg, int strip, doub
 
 /// Corners of the sheet in [im] (photo pixels, clockwise from top left), or
 /// null when it fills the frame or no clean four-sided shape is found.
-List<(double, double)>? _findPage(_Rgb im) {
-  final s = 512 / math.max(im.w, im.h);
+List<(double, double)>? _findPage(_Rgb im, {int side = 512, double minArea = 0.2}) {
+  final s = math.min(1.0, side / math.max(im.w, im.h));
   final small = im.resize(math.max(1, (im.w * s).round()), math.max(1, (im.h * s).round()));
+  // Kernels and tolerances were set at 512 px.
+  final u = math.max(small.w, small.h) / 512;
+  int odd(double v) => math.max(3, v.round() | 1);
   final w = small.w, h = small.h, n = w * h;
   final r = _gauss5(small.r, w, h), g = _gauss5(small.g, w, h), b = _gauss5(small.b, w, h);
   // Paper: bright and grey; a shadow keeps it grey.
@@ -1056,14 +1073,14 @@ List<(double, double)>? _findPage(_Rgb im) {
   for (var i = 0; i < n; i++) {
     if (sc[i] > t) m[i] = 1;
   }
-  m = _erode(_dilate(m, w, h, 9, 9), w, h, 9, 9);
-  m = _open(m, w, h, 5, 5);
+  m = _erode(_dilate(m, w, h, odd(9 * u), odd(9 * u)), w, h, odd(9 * u), odd(9 * u));
+  m = _open(m, w, h, odd(5 * u), odd(5 * u));
   final (lab, stats) = _label(m, w, h);
   var best = 0;
   for (var c = 1; c < stats.length; c++) {
     if (best == 0 || stats[c][0] > stats[best][0]) best = c;
   }
-  if (best == 0 || stats[best][0] < 0.2 * n) return null;
+  if (best == 0 || stats[best][0] < minArea * n) return null;
   // The region's outline: each row's and each column's two ends.
   final pts = <(double, double)>[];
   for (var y = 0; y < h; y++) {
@@ -1090,7 +1107,9 @@ List<(double, double)>? _findPage(_Rgb im) {
   if (_area(hull) > 0.97 * (w - 1) * (h - 1)) return null;
   final q = fitQuad(hull, w, h);
   if (q == null) return null;
-  final fit = _refineQuad(q, pts) ?? q;
+  // A refit corner may move up to 3% of the frame: the simplified hull
+  // can cut a corner by more than the old 10 px at 512.
+  final fit = _refineQuad(q, pts, u, math.max(10 * u, 0.03 * math.max(w, h))) ?? q;
   return [for (final (x, y) in fit) (x / s, y / s)];
 }
 
@@ -1243,7 +1262,7 @@ List<(double, double)>? fitQuad(List<(double, double)> hull, int w, int h) {
 /// Each side refitted (total least squares) to the outline points lying
 /// along it, corners re-intersected: the hull's vertices alone sit a pixel
 /// or two off.
-List<(double, double)>? _refineQuad(List<(double, double)> q, List<(double, double)> pts) {
+List<(double, double)>? _refineQuad(List<(double, double)> q, List<(double, double)> pts, double u, double maxMove) {
   final lines = <((double, double), (double, double))>[];
   for (var i = 0; i < 4; i++) {
     final a = q[i], b = q[(i + 1) % 4];
@@ -1255,7 +1274,7 @@ List<(double, double)>? _refineQuad(List<(double, double)> q, List<(double, doub
     for (final p in pts) {
       final t = ((p.$1 - a.$1) * ux + (p.$2 - a.$2) * uy) / len;
       final off = ((p.$1 - a.$1) * uy - (p.$2 - a.$2) * ux).abs();
-      if (t > 0.1 && t < 0.9 && off < 2.5) {
+      if (t > 0.1 && t < 0.9 && off < math.max(1.5, 2.5 * u)) {
         sel.add(p);
         mx += p.$1;
         my += p.$2;
@@ -1280,7 +1299,7 @@ List<(double, double)>? _refineQuad(List<(double, double)> q, List<(double, doub
     final c = _meet(a.$1, a.$2, b.$1, b.$2);
     if (c == null) return null;
     final (ox, oy) = q[i];
-    if ((c.$1 - ox).abs() > 10 || (c.$2 - oy).abs() > 10) return null;
+    if ((c.$1 - ox).abs() > maxMove || (c.$2 - oy).abs() > maxMove) return null;
     out.add(c);
   }
   return out;

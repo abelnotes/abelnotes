@@ -3721,9 +3721,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get csPhotoInkFailed => 'この画像に手書き文字が見つかりません';
 
   @override
-  String get csInsertPhotoInk => 'ノートの写真をインクに';
-
-  @override
   String shareImportTitle(String name) {
     return '$name をインポート';
   }

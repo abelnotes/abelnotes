@@ -1047,7 +1047,6 @@
   "imgConvertToInk": "Convertir en traits",
   "csPhotoInkBusy": "Lecture de l'écriture…",
   "csPhotoInkFailed": "Aucune écriture trouvée dans l'image",
-  "csInsertPhotoInk": "Photo de notes en traits",
   "shareImportTitle": "Importer {name}",
   "shareImportTitleMany": "Importer {count} fichiers",
   "shareImportNewNotebookHint": "Chaque page du PDF devient une page",

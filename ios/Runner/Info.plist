@@ -48,7 +48,9 @@
 		</dict>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Handwriter needs camera access to capture photos and insert them into your notes.</string>
+	<string>AbelNotes uses the camera to scan paper notes and blackboards into your notebooks.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>AbelNotes does not record sound; the camera component it uses for scanning declares the microphone.</string>
 	<!-- Register as a handler so PDFs and images shared from other apps
 	     can be imported into a notebook. -->
 	<key>CFBundleDocumentTypes</key>

@@ -3868,9 +3868,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get csPhotoInkFailed => 'Keine Handschrift im Bild gefunden';
 
   @override
-  String get csInsertPhotoInk => 'Foto von Notizen als Striche';
-
-  @override
   String shareImportTitle(String name) {
     return '$name importieren';
   }

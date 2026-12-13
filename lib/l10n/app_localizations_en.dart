@@ -3834,9 +3834,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get csPhotoInkFailed => 'No handwriting found in this picture';
 
   @override
-  String get csInsertPhotoInk => 'Photo of notes as ink';
-
-  @override
   String shareImportTitle(String name) {
     return 'Import $name';
   }

@@ -52,7 +52,7 @@ List<StrokeData> placePhotoInk(PhotoInk ink, ImageData d) {
   }
 
   final pens = [for (final s in ink.strokes) if (!s.highlighter) s];
-  final colors = penColors(pens);
+  final colors = penColors(pens, board: ink.surface == PhotoSurface.board);
   final now = DateTime.now();
   final out = <StrokeData>[];
   for (var i = 0; i < pens.length; i++) {
@@ -108,12 +108,14 @@ const int kPhotoBlack = 0xFF000000;
 const int kPhotoBlue = 0xFF1F4FC1;
 const int kPhotoRed = 0xFFD0312D;
 const int kPhotoGreen = 0xFF2E7D32;
+const int kPhotoOrange = 0xFFE07B00;
 
 /// Each stroke's measured ink colour (against the paper) as a pen colour:
-/// black, blue, red or green. Where one colour covers nearly all the ink
-/// (90% of its length), every stroke takes it: a page in one pen stays one.
-List<int> penColors(List<PhotoStroke> strokes) {
-  final cls = [for (final s in strokes) inkClass(s.color)];
+/// black, blue, red, green or orange (chalk on a [board] by hue).
+/// Where one colour covers nearly all the ink (90% of its length), every
+/// stroke takes it: a page in one pen stays one.
+List<int> penColors(List<PhotoStroke> strokes, {bool board = false}) {
+  final cls = [for (final s in strokes) board ? chalkClass(s.color) : inkClass(s.color)];
   final len = <int, double>{};
   var total = 0.0;
   for (var i = 0; i < strokes.length; i++) {
@@ -131,14 +133,31 @@ List<int> penColors(List<PhotoStroke> strokes) {
   return cls;
 }
 
-/// The pen colour nearest an ink measured against its paper (ARGB).
+/// The pen colour nearest an ink measured against its paper (ARGB): black,
+/// blue, red, green, or orange.
 int inkClass(int argb) {
   final r = (argb >> 16 & 255) / 255, g = (argb >> 8 & 255) / 255, b = (argb & 255) / 255;
   final mx = math.max(r, math.max(g, b)), mn = math.min(r, math.min(g, b));
   if (mx - mn < 0.12) return kPhotoBlack;
   if (b >= r && b >= g) return kPhotoBlue;
+  // Amber/orange: a board's yellow chalk once the scan made it paper.
+  if (r >= g && r - b > 0.3 && g - b > 0.2 && g > 0.55 * r) return kPhotoOrange;
   if (r >= g && r >= b) return r - g > 0.15 ? kPhotoRed : kPhotoBlack;
   return g - r > 0.08 ? kPhotoGreen : kPhotoBlack;
+}
+
+/// The pen colour for chalk turned into ink (see photo_scan.dart): white
+/// chalk black, yellow orange, pink red, blue blue, green green.
+int chalkClass(int argb) {
+  final r = (argb >> 16 & 255) / 255, g = (argb >> 8 & 255) / 255, b = (argb & 255) / 255;
+  final mx = math.max(r, math.max(g, b)), mn = math.min(r, math.min(g, b));
+  if (mx - mn < 0.15) return kPhotoBlack;
+  var hue = math.atan2(math.sqrt(3) * (g - b), 2 * r - g - b) * 180 / math.pi;
+  if (hue < 0) hue += 360;
+  if (hue < 18 || hue >= 290) return kPhotoRed;
+  if (hue < 70) return kPhotoOrange;
+  if (hue < 170) return kPhotoGreen;
+  return kPhotoBlue;
 }
 
 /// A highlighter's measured tint as the nearest highlighter colour.

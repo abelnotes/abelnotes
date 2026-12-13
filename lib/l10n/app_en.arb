@@ -1047,7 +1047,6 @@
   "imgConvertToInk": "Convert to ink",
   "csPhotoInkBusy": "Reading the handwriting…",
   "csPhotoInkFailed": "No handwriting found in this picture",
-  "csInsertPhotoInk": "Photo of notes as ink",
   "shareImportTitle": "Import {name}",
   "shareImportTitleMany": "Import {count} files",
   "shareImportNewNotebookHint": "Each PDF page becomes a page",
