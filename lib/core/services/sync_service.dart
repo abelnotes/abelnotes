@@ -1465,8 +1465,11 @@ class SyncService {
   }
 
   /// [remoteFileAbsent] for a notebook root.
-  Future<bool> notebookRootAbsent(String remotePath) =>
-      remoteFileAbsent(remotePath);
+  Future<bool> notebookRootAbsent(String remotePath) async =>
+      await remoteFileAbsent(remotePath) &&
+      // Not renamed yet (see NotebookListNotifier._adoptLegacyRoots).
+      await remoteFileAbsent('${AppConfig.notebookStem(remotePath)}'
+          '${AppConfig.legacyStorageExtension}');
 
   /// Whether the notebook root is on the server.
   Future<bool> notebookRootExists(String remotePath) =>

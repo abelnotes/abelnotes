@@ -453,7 +453,7 @@ class NotebookListNotifier
     int e2eGen,
   ) async {
     final settled = {..._deleteSettled};
-    final root = await syncService.listRemoteRoot();
+    var root = await syncService.listRemoteRoot();
     final e2e = _ref.read(e2eControllerProvider);
     if (e2e.value.mode == E2eMode.off &&
         root.any((i) => !i.isDirectory && i.name == e2eKeyFileName)) {
@@ -462,6 +462,7 @@ class NotebookListNotifier
       unawaited(e2e.recheck(force: true));
       return;
     }
+    root = await _adoptLegacyRoots(remote, root);
     unawaited(_ref.read(folderSyncProvider).sync(root: root));
     final remoteFiles = SyncService.notebooksIn(root);
     debugPrint('[Library] PROPFIND returned ${remoteFiles.length} notebooks');
@@ -518,9 +519,9 @@ class NotebookListNotifier
     final metaOnlyRows = <Map<String, dynamic>>[];
     // Deleted here, remote delete still queued: downloading it would bring
     // the notebook straight back.
+    final deleting = await PendingRemoteDeletes.load();
     final deletingPaths = {
-      for (final rp in (await PendingRemoteDeletes.load()).values)
-        AppConfig.notebookStem(rp),
+      for (final rp in deleting.values) AppConfig.notebookStem(rp),
       ..._deletedHere.values,
     };
     // The check below asks the server about each notebook whose root moved;
@@ -539,6 +540,11 @@ class NotebookListNotifier
       final stem = AppConfig.notebookStem(remotePath);
       seenRemotePaths.add(stem);
       if (deletingPaths.contains(stem)) continue;
+      // Renamed on the server since (an encrypted library drops the title).
+      final fileId = _rootIdRe.firstMatch(file.name)?.group(1);
+      if (deleting.containsKey(fileId) || _deletedHere.containsKey(fileId)) {
+        continue;
+      }
 
       final localRow = localByPath[stem];
       final localEtag = localRow?['etag'] as String?;
@@ -764,7 +770,9 @@ class NotebookListNotifier
       return rp.isNotEmpty &&
           row['sync_status'] == 'synced' &&
           (row['local_only'] as int? ?? 0) != 1 &&
-          !seenRemotePaths.contains(AppConfig.notebookStem(rp));
+          !seenRemotePaths.contains(AppConfig.notebookStem(rp)) &&
+          // Whatever its name, a file with its id means it is still there.
+          !root.any((i) => !i.isDirectory && i.name.contains(row['id'] as String));
     }).toList();
     if (gone.isNotEmpty && await e2e.changedSince(e2eGen)) {
       debugPrint('[Library] Encryption changed during sync: '
@@ -1684,12 +1692,64 @@ class NotebookListNotifier
       throw StateError('No remote to delete from');
     }
     await syncService.deleteDeltaFolder(id);
-    await _deleteRoot(remote, remotePath);
+    await _deleteRoot(remote, id, remotePath);
   }
 
-  Future<void> _deleteRoot(RemoteStore remote, String remotePath) async {
-    if (remotePath.isEmpty) return;
-    await remote.delete(remotePath);
+  /// Every root with this [id]: the name changes when encryption goes on,
+  /// and this device may only know the old one.
+  Future<void> _deleteRoot(
+      RemoteStore remote, String id, String remotePath) async {
+    if (remotePath.isNotEmpty) await remote.delete(remotePath);
+    final List<RemoteItem> left;
+    try {
+      left = await remote.listDirectory(remote.basePath);
+    } on RemoteStoreException catch (e) {
+      if (e.statusCode == 404) return;
+      rethrow;
+    }
+    for (final i in left) {
+      if (i.isDirectory || !i.name.contains(id)) continue;
+      final path = '${remote.basePath}${i.name}';
+      if (path != remotePath) await remote.delete(path);
+    }
+  }
+
+  /// Server files still called `.ncnote`: notebooks nobody has edited since
+  /// before 0.37.7. Renamed, or they would read as deleted. With the new name
+  /// there too, the old one is a stale copy and is left alone.
+  Future<List<RemoteItem>> _adoptLegacyRoots(
+      RemoteStore remote, List<RemoteItem> root) async {
+    final out = <RemoteItem>[];
+    for (final f in root) {
+      final next = AppConfig.toStorageName(f.name);
+      final id = _rootIdRe.firstMatch(next)?.group(1);
+      if (f.isDirectory ||
+          next == f.name ||
+          root.any((i) =>
+              AppConfig.isNotebookPath(i.name) &&
+              (i.name == next || id != null && i.name.contains(id)))) {
+        out.add(f);
+        continue;
+      }
+      try {
+        await remote.rename(
+            '${remote.basePath}${f.name}', '${remote.basePath}$next');
+        unawaited(CrashLogger.append('[Ext] renamed ${f.name}'));
+        out.add(RemoteItem(
+          path: '${remote.basePath}$next',
+          name: next,
+          isDirectory: false,
+          contentLength: f.contentLength,
+          version: f.version,
+          lastModified: f.lastModified,
+          contentType: f.contentType,
+        ));
+      } catch (e) {
+        debugPrint('[Library] Could not rename ${f.name}: $e');
+        out.add(f);
+      }
+    }
+    return out;
   }
 
   Future<void> _retryPendingRemoteDeletes() async {

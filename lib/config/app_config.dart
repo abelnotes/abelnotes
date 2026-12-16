@@ -94,6 +94,17 @@ class AppConfig {
   static const String fileExtension = '.abelnote';
   static const String storageExtension = fileExtension;
 
+  /// What [storageExtension] was before 0.37.7. Files still called so, here
+  /// or on the server, are renamed on sight; nothing else reads them.
+  static const String legacyStorageExtension = '.ncnote';
+
+  /// [path] with a legacy storage extension swapped for [storageExtension].
+  static String toStorageName(String path) =>
+      path.toLowerCase().endsWith(legacyStorageExtension)
+          ? path.substring(0, path.length - legacyStorageExtension.length) +
+              storageExtension
+          : path;
+
   /// [path] without its notebook extension.
   static String notebookStem(String path) =>
       path.toLowerCase().endsWith(storageExtension)
