@@ -252,14 +252,26 @@ List<(double, double)>? findSheet(Uint8List rgba, int w, int h, {int side = 512,
   var small = _rgbSmall(rgba, w, h, side);
   if ((surface ?? _surface(small)) == PhotoSurface.board) {
     small = _boardToPaper(small);
+    sheet = null;
   } else {
     final q = sheet?.quad(w, h);
     if (q != null) return q;
   }
-  final q = _findPage(small, side: side) ?? _edgeQuad(small, minArea: 0.2);
+  final q = _guessQuad(small, sheet, side: side, pageArea: 0.2, edgeArea: 0.2);
   if (q == null) return null;
   final sx = w / small.w, sy = h / small.h;
   return [for (final (x, y) in q) (x * sx, y * sy)];
+}
+
+/// The sheet by brightness, then by edges. Where the net saw a [sheet], a
+/// guess that cuts into it is dropped: a grid line or a fold passes for a
+/// side when the sheet runs off the frame, and takes the writing with it.
+List<(double, double)>? _guessQuad(_Rgb im, SheetRegion? sheet,
+    {required int side, required double pageArea, required double edgeArea}) {
+  bool ok(List<(double, double)> q) => sheet == null || sheet.agrees(q, im.w, im.h);
+  final page = _findPage(im, side: side, minArea: pageArea);
+  if (page != null && ok(page)) return page;
+  return _edgeQuad(im, minArea: edgeArea, accept: ok);
 }
 
 /// Sheet, surface and capture hints of a small live frame (RGBA, already
@@ -272,7 +284,7 @@ SheetLook lookAtFrame(Uint8List rgba, int w, int h, {SheetRegion? sheet}) {
   // Live, a tenth of the view is enough: the outline shows the sheet is
   // seen while the user comes closer (stills keep a fifth).
   var quad = (surface == PhotoSurface.board ? null : sheet?.quad(w, h)) ??
-      _findPage(work, side: math.max(w, h), minArea: 0.1) ?? _edgeQuad(work);
+      _guessQuad(work, surface == PhotoSurface.board ? null : sheet, side: math.max(w, h), pageArea: 0.1, edgeArea: 0.15);
   // A board filling the view: the whole frame, so the outline still shows it is seen.
   if (quad == null && surface == PhotoSurface.board) {
     final mx = 0.02 * w, my = 0.02 * h;
@@ -306,18 +318,19 @@ SheetLook lookAtFrame(Uint8List rgba, int w, int h, {SheetRegion? sheet}) {
   return SheetLook(quad, surface, cnt == 0 ? 0 : lap / cnt, _median(vals) / 255, cnt == 0 ? 0 : blown / cnt, w, h);
 }
 
+/// The straightened size of [quad] and its pixels to the image's.
+(int, int, Float64List) straightenMap(List<(double, double)> quad, int maxSide) {
+  final [tl, tr, br, bl] = quad;
+  final wq = (_dist(tl, tr) + _dist(bl, br)) / 2, hq = (_dist(tl, bl) + _dist(tr, br)) / 2;
+  final f = math.min(1.0, maxSide / math.max(wq, hq));
+  final W = math.max(8, (wq * f).round()), H = math.max(8, (hq * f).round());
+  return (W, H, _invert(_perspective(quad, [(0, 0), (W.toDouble(), 0), (W.toDouble(), H.toDouble()), (0, H.toDouble())])));
+}
+
 /// The [quad] of an RGBA image straightened to its own proportions, at most
 /// [maxSide] px long (bilinear): RGBA, width, height.
 (Uint8List, int, int) straightenRgba(Uint8List rgba, int w, int h, List<(double, double)> quad, {int maxSide = 2400}) {
-  final [tl, tr, br, bl] = quad;
-  double dist((double, double) a, (double, double) b) => math.sqrt(math.pow(a.$1 - b.$1, 2) + math.pow(a.$2 - b.$2, 2));
-  var wq = (dist(tl, tr) + dist(bl, br)) / 2, hq = (dist(tl, bl) + dist(tr, br)) / 2;
-  final f = math.min(1.0, maxSide / math.max(wq, hq));
-  wq *= f;
-  hq *= f;
-  final W = math.max(8, wq.round()), H = math.max(8, hq.round());
-  final m = _perspective(quad, [(0, 0), (W.toDouble(), 0), (W.toDouble(), H.toDouble()), (0, H.toDouble())]);
-  final inv = _invert(m);
+  final (W, H, inv) = straightenMap(quad, maxSide);
   final out = Uint8List(W * H * 4);
   for (var y = 0; y < H; y++) {
     for (var x = 0; x < W; x++) {

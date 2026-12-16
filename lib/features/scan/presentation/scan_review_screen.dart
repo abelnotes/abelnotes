@@ -50,12 +50,11 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
   ScanStill? _still;
   ui.Image? _photo;
   List<(double, double)>? _quad;
-  bool _found = false, _failed = false, _busy = false;
+  bool _found = false, _failed = false, _busy = false, _storing = false;
   _Step _step = _Step.edges;
   ScanLook _look = ScanLook.scan;
   int _turns = 0;
   ui.Image? _result;
-  (Uint8List, int, int)? _resultRgba;
   int? _drag;
   Offset? _dragAt;
   int _renderToken = 0;
@@ -108,23 +107,34 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
     final token = ++_renderToken;
     setState(() => _busy = true);
     await Future<void>.delayed(const Duration(milliseconds: 30));
-    final rgba = await compute(renderScan, ScanRender(still, quad, _look, _turns));
+    final small = ScanRender(still.small ?? still, still.onSmall(quad), _look, _turns);
+    final rgba = await renderScan(small);
     final img = await _image(rgba.$1, rgba.$2, rgba.$3);
     if (!mounted || token != _renderToken) return;
     setState(() {
       _result = img;
-      _resultRgba = rgba;
       _busy = false;
     });
   }
 
   Future<void> _finish(bool asInk) async {
-    final r = _resultRgba;
-    if (r == null) return;
-    setState(() => _busy = true);
-    final jpeg = await encodeJpeg(r.$1, r.$2, r.$3);
-    if (!mounted) return;
-    Navigator.of(context).pop(ScanOutcome(jpeg, r.$2, r.$3, asInk: asInk));
+    final still = _still, quad = _quad;
+    if (still == null || quad == null || _busy) return;
+    setState(() => _busy = _storing = true);
+    // On the web this runs on the UI thread: the spinner paints first.
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    final watch = Stopwatch()..start();
+    try {
+      final r = await renderScan(ScanRender(still, quad, _look, _turns));
+      final tRender = watch.elapsedMilliseconds;
+      final jpeg = await encodeJpeg(r.$1, r.$2, r.$3);
+      CrashLogger.append('[scan] stored ${r.$2}x${r.$3} ${jpeg.length ~/ 1024} KB, '
+          'render $tRender, jpeg ${watch.elapsedMilliseconds - tRender} ms');
+      if (mounted) Navigator.of(context).pop(ScanOutcome(jpeg, r.$2, r.$3, asInk: asInk));
+    } catch (e) {
+      CrashLogger.append('[scan] not stored: $e');
+      if (mounted) setState(() => _failed = true);
+    }
   }
 
   void _goTo(_Step s) {
@@ -141,7 +151,8 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
     return Scaffold(
       backgroundColor: p.paper1,
       body: SafeArea(
-        child: Column(children: [
+        // Nothing changes under the scan being stored.
+        child: AbsorbPointer(absorbing: _storing && !_failed, child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
             child: Row(children: [
@@ -169,8 +180,8 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
                         ? _edges(p)
                         : _resultView(p),
           ),
-          if (still != null) _bar(p, l10n),
-        ]),
+          if (still != null && !_failed) _bar(p, l10n),
+        ])),
       ),
     );
   }
@@ -277,7 +288,11 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
                 decoration: BoxDecoration(
                   boxShadow: [for (final s in hwShadow2(p)) s],
                 ),
-                child: RawImage(image: img, fit: BoxFit.contain),
+                child: Stack(alignment: Alignment.center, children: [
+                  RawImage(image: img, fit: BoxFit.contain),
+                  // The full-size scan is being made.
+                  if (_busy) CircularProgressIndicator(color: p.accent),
+                ]),
               ),
       ),
     );

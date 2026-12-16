@@ -21,6 +21,126 @@ typedef _RunC = Int32 Function(Pointer<Void>, Pointer<Float>, Int32, Pointer<Int
 typedef _Run = int Function(
     Pointer<Void>, Pointer<Float>, int, Pointer<Int64>, Pointer<Pointer<Float>>, Pointer<Int32>, Pointer<Int64>);
 
+typedef _OpenC = Pointer<Void> Function(Pointer<Void>, Pointer<Void>, Pointer<Uint8>, Pointer<Uint8>, Int32, Int32,
+    Int32, Int32, Pointer<Double>, Int32, Int32, Pointer<Double>, Pointer<Double>, Int32, Double, Double, Pointer<Double>);
+typedef _Open = Pointer<Void> Function(Pointer<Void>, Pointer<Void>, Pointer<Uint8>, Pointer<Uint8>, int, int, int, int,
+    Pointer<Double>, int, int, Pointer<Double>, Pointer<Double>, int, double, double, Pointer<Double>);
+typedef _EmitC = Int32 Function(Pointer<Void>, Double, Double, Double, Pointer<Pointer<Double>>);
+typedef _Emit = int Function(Pointer<Void>, double, double, double, Pointer<Pointer<Double>>);
+typedef _InfoC = Void Function(Pointer<Void>, Pointer<Int32>);
+typedef _Info = void Function(Pointer<Void>, Pointer<Int32>);
+typedef _PictureC = Pointer<Uint8> Function(Pointer<Void>, Int32, Pointer<Double>);
+typedef _Picture = Pointer<Uint8> Function(Pointer<Void>, int, Pointer<Double>);
+typedef _WarpC = Void Function(Pointer<Uint8>, Int32, Int32, Pointer<Double>, Pointer<Uint8>, Int32, Int32);
+typedef _Warp = void Function(Pointer<Uint8>, int, int, Pointer<Double>, Pointer<Uint8>, int, int);
+typedef _LookC = Int32 Function(Pointer<Uint8>, Int32, Int32, Pointer<Uint8>);
+typedef _Look = int Function(Pointer<Uint8>, int, int, Pointer<Uint8>);
+
+/// Benches and tests: trace in Dart even where the engine could.
+bool photoInkDartOnly = false;
+
+Pointer<Double> _doubles(Arena a, List<double> v) =>
+    a<Double>(v.length + 1)..asTypedList(v.length).setAll(0, v);
+
+Pointer<Uint8> _bytes(Arena a, Uint8List v) => a<Uint8>(v.length)..asTypedList(v.length).setAll(0, v);
+
+/// The whole trace in the engine (photo_trace.c), null when it is too old
+/// or fails: the Dart code then does it.
+PhotoInk? _engineInk(DynamicLibrary lib, InkNet net, PrintNet? print, Uint8List rgba, int w, int h, SheetRegion? sheet,
+    PhotoInkOptions o) {
+  if (photoInkDartOnly || !lib.providesSymbol('ce_photo_open')) return null;
+  final watch = Stopwatch()..start();
+  final plan = PhotoPlan.of(rgba, w, h, o, sheet);
+  if (plan == null) return null;
+  photoInkLaps?['plan'] = watch.elapsedMilliseconds;
+  final close = lib.lookupFunction<_FreeC, _Free>('ce_photo_close');
+  final emit = lib.lookupFunction<_EmitC, _Emit>('ce_photo_emit');
+  return using((a) {
+    final inv = plan.inv, board = plan.board;
+    final t = using((b) => lib.lookupFunction<_OpenC, _Open>('ce_photo_open')(
+        net._m,
+        print?._m ?? nullptr,
+        _bytes(b, rgba),
+        board == null ? nullptr : _bytes(b, board),
+        w,
+        h,
+        plan.srcW,
+        plan.srcH,
+        inv == null ? nullptr : _doubles(a, inv),
+        plan.sheetW,
+        plan.sheetH,
+        _doubles(a, plan.toSource),
+        _doubles(a, plan.outlines),
+        plan.outlineCount,
+        plan.gridX,
+        plan.gridY,
+        _doubles(a, [o.penPx, o.maxSide.toDouble(), o.printMin])));
+    photoInkLaps?['open'] = watch.elapsedMilliseconds;
+    if (t == nullptr) return null;
+    try {
+      final info = a<Int32>(3), box = a<Double>(6), out = a<Pointer<Double>>();
+      lib.lookupFunction<_InfoC, _Info>('ce_photo_info')(t, info);
+      final pictureAt = lib.lookupFunction<_PictureC, _Picture>('ce_photo_picture');
+      final pictures = <PhotoPicture>[];
+      for (var i = 0; i < info[2]; i++) {
+        final p = pictureAt(t, i, box), pw = box[4].toInt(), ph = box[5].toInt();
+        pictures.add(
+            PhotoPicture(Uint8List.fromList(p.asTypedList(4 * pw * ph)), pw, ph, box[0], box[1], box[2], box[3]));
+      }
+      PhotoInk? run(PhotoInkOptions o) {
+        final n = emit(t, o.splice, o.stiff, o.thin, out);
+        return n < 0 ? null : plan.ink(out.value.asTypedList(n), info[0].toDouble(), info[1].toDouble(), pictures);
+      }
+
+      photoInkTap?.call((o) => run(o)!);
+      final ink = run(o);
+      photoInkLaps?['emit'] = watch.elapsedMilliseconds;
+      return ink;
+    } finally {
+      close(t);
+    }
+  });
+}
+
+/// [straightenRgba] on all cores, in Dart without the engine.
+(Uint8List, int, int) straightenFast(Uint8List rgba, int w, int h, List<(double, double)> quad,
+    {int maxSide = 2400, DynamicLibrary? lib}) {
+  lib ??= circuitEngineLibrary();
+  if (photoInkDartOnly || lib == null || !lib.providesSymbol('ce_photo_warp')) {
+    return straightenRgba(rgba, w, h, quad, maxSide: maxSide);
+  }
+  final (W, H, inv) = straightenMap(quad, maxSide);
+  final warp = lib.lookupFunction<_WarpC, _Warp>('ce_photo_warp');
+  return using((a) {
+    final out = a<Uint8>(4 * W * H);
+    warp(_bytes(a, rgba), w, h, _doubles(a, inv), out, W, H);
+    return (Uint8List.fromList(out.asTypedList(4 * W * H)), W, H);
+  });
+}
+
+/// [scanLook] on all cores, in Dart for a board or without the engine.
+Uint8List scanLookFast(Uint8List rgba, int w, int h, PhotoSurface surface, {DynamicLibrary? lib}) {
+  lib ??= circuitEngineLibrary();
+  if (photoInkDartOnly || surface == PhotoSurface.board || lib == null || !lib.providesSymbol('ce_photo_look')) {
+    return scanLook(rgba, w, h, surface);
+  }
+  final look = lib.lookupFunction<_LookC, _Look>('ce_photo_look');
+  return using((a) {
+    final out = a<Uint8>(4 * w * h);
+    if (look(_bytes(a, rgba), w, h, out) != 0) return scanLook(rgba, w, h, surface);
+    return Uint8List.fromList(out.asTypedList(4 * w * h));
+  });
+}
+
+/// A photo's sheet straightened, with the scan look when [look]: RGBA,
+/// width, height.
+Future<(Uint8List, int, int)> scanPage(Uint8List rgba, int w, int h, List<(double, double)> quad,
+        {required int maxSide, required bool look, required PhotoSurface surface}) =>
+    Isolate.run(() {
+      final (p, pw, ph) = straightenFast(rgba, w, h, quad, maxSide: maxSide);
+      return (look ? scanLookFast(p, pw, ph, surface) : p, pw, ph);
+    });
+
 /// The ink net loaded in the native engine (one thread's use at a time).
 class InkNet {
   InkNet._(this._m, this._free, this._seg);
@@ -164,7 +284,13 @@ Future<(PhotoInk, String)> tracePhotoInk(Uint8List rgba, int w, int h, Uint8List
   }
   final pnet = printModel == null ? null : PrintNet.open(printModel, lib: lib);
   final snet = sheetModel == null ? null : InkNet.open(sheetModel, lib: lib);
+  final ce = lib ?? circuitEngineLibrary()!;
   try {
+    final sheet = snet == null ? null : sheetRegion(rgba, w, h, snet.classes);
+    if (printModel == null || pnet != null) {
+      final ink = _engineInk(ce, net, pnet, rgba, w, h, sheet, o);
+      if (ink != null) return (ink, pnet == null ? 'net' : 'net + print');
+    }
     var ran = true;
     var printRan = pnet != null;
     final ink = photoToInk(rgba, w, h, o, (r, g, b, iw, ih) {

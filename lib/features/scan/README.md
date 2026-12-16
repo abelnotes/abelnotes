@@ -23,8 +23,9 @@ it the scan look, and inserts it as a picture or converts it to ink
 - `presentation/scan_camera*.dart`: the camera plugin on phones (1080p
   preview and frames; the still reopens the camera at full sensor size,
   since at 1080p a sheet is ~900 px wide and thin handwriting loses its
-  short marks in photo to ink), `getUserMedia` and a
-  canvas on the web, none on desktops.
+  short marks in photo to ink), `getUserMedia` on the web (the still is a
+  real photo, `ImageCapture`, where the browser has it, else a video frame
+  with the stream raised to its largest size), none on desktops.
 - `presentation/scan_screen.dart` (live), `scan_review_screen.dart`.
 
 ## Paper or board
@@ -72,6 +73,15 @@ across it for half its length. Score: edge support over the perimeter
 (frame sides count 0.3) times the square root of the area share.
 A board filling the view is outlined as the whole frame.
 
+## The net judges the guesses
+When the sheet net sees a compact sheet without four clean sides, the
+brightness and edge finders still get a try, but a quad must hold 98% of the
+net's sheet and be at least 80% sheet. Without this a line of squared paper
+passed for the top of a sheet running off the frame and half the page was cut
+away. On 63 labelled photos, stills losing over 5% of the sheet: 13 before,
+0 after; live frames 17 and 1; no good outline lost. With no quad left the
+review opens on the whole picture.
+
 ## Live hints and auto capture
 - Steady: corners moved less than 1.2% of the frame since the last frame
   and the frame is at least 0.35 of the sharpest recent one (mean squared
@@ -92,8 +102,9 @@ The still is re-detected at 512 px, the live quad is used when that finds
 nothing (mapped from the 16:9 preview onto the 4:3 still's centre). When a sheet was found the review opens on the result: nobody
 should have to drag corners for a sheet the app already sees. Edges is one
 tap away (corners dragged with a 2.5x loupe above the finger); with no
-sheet found the review opens there, on the whole picture. The result is straightened to at most
-2400 px, in the scan look (paper evened out: each channel over its closing,
+sheet found the review opens there, on the whole picture. The still is kept at up to 4096 px and the result straightened to at most
+3500 px (A4 at 300 dpi); the review shows a 1600 px copy and the stored one is
+made when the user inserts it. The result comes in the scan look (paper evened out: each channel over its closing,
 then a quarter darker toward the ink; boards as above) or the original,
 turned in quarter steps, and stored as a JPEG (quality 85). The scan look
 whitens paper within 6% of its level (the coarse level otherwise left faint

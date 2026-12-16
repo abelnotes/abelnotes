@@ -227,6 +227,20 @@ static void pool_free(pool* p) {
 }
 #endif  // AB_NO_THREADS
 
+static int core_count(void) {
+#if defined(AB_NO_THREADS)
+  return 1;
+#elif defined(_WIN32)
+  SYSTEM_INFO si;
+  GetSystemInfo(&si);
+  const int n = (int)si.dwNumberOfProcessors;
+#else
+  const int n = (int)sysconf(_SC_NPROCESSORS_ONLN);
+#endif
+#if !defined(AB_NO_THREADS)
+  return n < 1 ? 1 : (n > 8 ? 8 : n);
+#endif
+}
 
 typedef struct {
   int dtype;  // 0 f32, 1 i64
@@ -260,7 +274,60 @@ typedef struct {
   node* nodes;
   int* last_use;
   pool* pool;
+  struct spare* spare;
 } model;
+
+// Big tensors' buffers are kept from one op (and tile) to the next: fresh
+// pages cost more than the sums done on them. Every block has a 64-byte head
+// with its size. [run]: the model running on this thread.
+enum { SPARES = 24, HEAD = 64, KEEP_FROM = 1 << 16 };
+#define KEEP_UPTO ((size_t)192 << 20)
+typedef struct spare {
+  char* p[SPARES];
+  size_t n[SPARES], total;
+} spare;
+
+#ifdef _MSC_VER
+static __declspec(thread) model* run;
+#else
+static _Thread_local model* run;
+#endif
+
+static void* block_get(size_t bytes) {
+  spare* s = run ? run->spare : NULL;
+  if (s && bytes >= KEEP_FROM) {
+    int best = -1;
+    for (int i = 0; i < SPARES; i++)
+      if (s->p[i] && s->n[i] >= bytes && s->n[i] <= 2 * bytes && (best < 0 || s->n[i] < s->n[best])) best = i;
+    if (best >= 0) {
+      char* q = s->p[best];
+      s->p[best] = NULL;
+      s->total -= s->n[best];
+      return q + HEAD;
+    }
+  }
+  char* q = (char*)malloc(bytes + HEAD);
+  if (!q) return NULL;
+  memcpy(q, &bytes, sizeof bytes);
+  return q + HEAD;
+}
+
+static void block_free(void* v) {
+  if (!v) return;
+  char* q = (char*)v - HEAD;
+  size_t n;
+  memcpy(&n, q, sizeof n);
+  spare* s = run ? run->spare : NULL;
+  if (s && n >= KEEP_FROM && s->total + n <= KEEP_UPTO)
+    for (int i = 0; i < SPARES; i++)
+      if (!s->p[i]) {
+        s->p[i] = q;
+        s->n[i] = n;
+        s->total += n;
+        return;
+      }
+  free(q);
+}
 
 static int64_t numel(const tens* t) {
   int64_t n = 1;
@@ -273,13 +340,13 @@ static int alloc_t(tens* t, int dtype, int nd, const int64_t* d) {
   t->nd = nd;
   for (int i = 0; i < nd; i++) t->d[i] = d[i];
   int64_t n = numel(t);
-  t->p = malloc((size_t)(n > 0 ? n : 1) * (dtype ? 8 : 4));
+  t->p = block_get((size_t)(n > 0 ? n : 1) * (dtype ? 8 : 4));
   t->owned = 1;
   return t->p != NULL;
 }
 
 static void free_t(tens* t) {
-  if (t->owned) free(t->p);
+  if (t->owned) block_free(t->p);
   memset(t, 0, sizeof(*t));
 }
 
@@ -460,18 +527,8 @@ AB_EXPORT model* abnn_load(const uint8_t* buf, size_t len) {
     if (m->inputs[i] < 0 || m->inputs[i] >= m->n_values) goto fail;
   m->last_use[m->output] = m->n_nodes;
   if (!fuse_relu(m)) goto fail;
-  {
-#if defined(AB_NO_THREADS)
-    int cores = 1;
-#elif defined(_WIN32)
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    int cores = (int)si.dwNumberOfProcessors;
-#else
-    int cores = (int)sysconf(_SC_NPROCESSORS_ONLN);
-#endif
-    m->pool = pool_new(cores < 1 ? 1 : (cores > 8 ? 8 : cores));
-  }
+  m->pool = pool_new(core_count());
+  m->spare = (spare*)calloc(1, sizeof(spare));
   return m;
 fail:
   abnn_free(m);
@@ -490,6 +547,9 @@ AB_EXPORT void abnn_free(model* m) {
   free(m->nodes);
   free(m->last_use);
   if (m->pool) pool_free(m->pool);
+  if (m->spare)
+    for (int i = 0; i < SPARES; i++) free(m->spare->p[i]);
+  free(m->spare);
   free(m);
 }
 
@@ -562,6 +622,36 @@ static int fast_binop(int op, const tens* a, const tens* b, tens* y, int nd,
   }
   (void)da;
   return 0;
+}
+
+// Elementwise jobs of big tensors, on the running model's threads.
+typedef struct {
+  const float *a, *b;
+  float* y;
+  int relu;
+  int64_t W, fh, fw;
+} flat_job;
+enum { FLAT = 16384 };
+
+static void add_flat(void* ctx, int lo, int hi) {
+  const flat_job* j = (const flat_job*)ctx;
+  const int64_t n = (int64_t)(hi - lo) * FLAT;
+  const float *a = j->a + (int64_t)lo * FLAT, *b = j->b + (int64_t)lo * FLAT;
+  float* y = j->y + (int64_t)lo * FLAT;
+  if (j->relu)
+    for (int64_t i = 0; i < n; i++) {
+      const float v = a[i] + b[i];
+      y[i] = v > 0 ? v : 0;
+    }
+  else
+    for (int64_t i = 0; i < n; i++) y[i] = a[i] + b[i];
+}
+
+// y = a + b of one shape (then Relu); the tail is the caller's.
+static int64_t add_threads(pool* p, const float* a, const float* b, float* y, int64_t n, int relu) {
+  flat_job j = {a, b, y, relu, 0, 0, 0};
+  pool_run(p, add_flat, &j, (int)(n / FLAT), 1);
+  return n / FLAT * FLAT;
 }
 
 // Broadcast elementwise binary op (numpy rules).
@@ -665,7 +755,13 @@ typedef struct {
   float* tmp;  // stride-2 rows split into even / odd columns, per thread slot
 } conv_job;
 
-static inline float relu_if(float v, int on) { return on ? (v > 0 ? v : 0) : v; }
+#ifdef _MSC_VER
+#define AB_INLINE static __forceinline
+#else
+#define AB_INLINE static inline __attribute__((always_inline))
+#endif
+
+AB_INLINE float relu_if(float v, int on) { return on ? (v > 0 ? v : 0) : v; }
 
 // GCC / Clang vector extensions (SSE, NEON, wasm SIMD128); plain loops elsewhere.
 #if (defined(__GNUC__) || defined(__clang__)) && !defined(AB_NO_VEC)
@@ -679,6 +775,48 @@ static inline v4f relu4(v4f v) {
   const v4f z = {0, 0, 0, 0};
   return (v4f)((v4i)v & (v4i)(v > z));
 }
+
+// x86 desktops: the same sums 8 at a time where the processor can (no fused
+// multiply-add, so every bit stays the same).
+#if (defined(__x86_64__) || defined(__i386__)) && !defined(__wasm__)
+#define AB_AVX2 1
+#define AVX2 __attribute__((target("avx2")))
+typedef float v8f __attribute__((vector_size(32)));
+typedef int32_t v8i __attribute__((vector_size(32)));
+
+static int has_avx2(void) {
+  static int known;  // 1 no, 2 yes
+  if (!known) {
+    __builtin_cpu_init();
+    known = __builtin_cpu_supports("avx2") ? 2 : 1;
+  }
+  return known == 2;
+}
+
+// Four outputs x 16 pixels of a 1x1 convolution, [x] in planes 64 apart.
+AVX2 static void px16_avx2(const float* x, const float* w, int64_t C, const float* b, float* y, int64_t HW, int relu) {
+  const float *w0 = w, *w1 = w + C, *w2 = w1 + C, *w3 = w2 + C;
+#define ALL(v) {v, v, v, v, v, v, v, v}
+  v8f a[8] = {ALL(b[0]), ALL(b[0]), ALL(b[1]), ALL(b[1]), ALL(b[2]), ALL(b[2]), ALL(b[3]), ALL(b[3])};
+  v8f a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4], a5 = a[5], a6 = a[6], a7 = a[7];
+  for (int64_t c = 0; c < C; c++, x += 64) {
+    v8f l, h;
+    memcpy(&l, x, 32);
+    memcpy(&h, x + 8, 32);
+    const v8f c0 = ALL(w0[c]), c1 = ALL(w1[c]);
+    a0 += c0 * l; a1 += c0 * h; a2 += c1 * l; a3 += c1 * h;
+    const v8f c2 = ALL(w2[c]), c3 = ALL(w3[c]);
+    a4 += c2 * l; a5 += c2 * h; a6 += c3 * l; a7 += c3 * h;
+  }
+#undef ALL
+  a[0] = a0; a[1] = a1; a[2] = a2; a[3] = a3; a[4] = a4; a[5] = a5; a[6] = a6; a[7] = a7;
+  const v8f z = {0, 0, 0, 0, 0, 0, 0, 0};
+  for (int k = 0; k < 8; k++) {
+    if (relu) a[k] = (v8f)((v8i)a[k] & (v8i)(a[k] > z));
+    memcpy(y + (k >> 1) * HW + (k & 1) * 8, &a[k], 32);
+  }
+}
+#endif
 
 static inline void store8(float* y, v4f lo, v4f hi, int relu) {
   if (relu) lo = relu4(lo), hi = relu4(hi);
@@ -712,6 +850,12 @@ static void conv1x1_px(void* ctx, int lo, int hi) {
       const float b0 = j->B ? j->B[m] : 0.0f, b1 = j->B ? j->B[m + 1] : 0.0f;
       const float b2 = j->B ? j->B[m + 2] : 0.0f, b3 = j->B ? j->B[m + 3] : 0.0f;
       int64_t p = 0;
+#ifdef AB_AVX2
+      if (has_avx2()) {
+        const float bs[4] = {b0, b1, b2, b3};
+        for (; p + 16 <= np; p += 16) px16_avx2(pk + p, w0, C, bs, Y + m * HW + p, HW, j->relu);
+      }
+#endif
 #ifdef AB_VEC
       // Same sums as below, in 4-wide vector registers (2 per output row).
       for (; p + 8 <= np; p += 8) {
@@ -792,13 +936,13 @@ static void conv1x1_px(void* ctx, int lo, int hi) {
 // between threads). Stride 2 reads its input row split into even and odd
 // columns, so every kernel tap is a contiguous run.
 // Valid output columns of one kernel column: 0 <= ow * sw + iw0 < W.
-static inline void tap_range(int64_t iw0, int64_t sw, int64_t W, int64_t OW, int64_t* a, int64_t* b) {
+AB_INLINE void tap_range(int64_t iw0, int64_t sw, int64_t W, int64_t OW, int64_t* a, int64_t* b) {
   *a = iw0 < 0 ? (-iw0 + sw - 1) / sw : 0;
   *b = iw0 < W ? (W - 1 - iw0) / sw + 1 : 0;
   if (*b > OW) *b = OW;
 }
 
-static void conv_rows(void* ctx, int lo, int hi) {
+AB_INLINE void conv_rows_any(void* ctx, int lo, int hi) {
   const conv_job* j = ctx;
   const int64_t MG = j->M / j->G, OW = j->OW, W = j->W, half = W / 2 + 2;
   float* ev = NULL;  // per kernel row: even columns, then odd
@@ -904,6 +1048,11 @@ static void conv_rows(void* ctx, int lo, int hi) {
   free(ev);
 }
 
+static void conv_rows(void* ctx, int lo, int hi) { conv_rows_any(ctx, lo, hi); }
+#ifdef AB_AVX2
+AVX2 static void conv_rows_avx2(void* ctx, int lo, int hi) { conv_rows_any(ctx, lo, hi); }
+#endif
+
 static int conv(pool* pl_, const tens* x, const tens* w, const tens* b, const node* n, tens* y) {
   if (x->nd != 4 || w->nd != 4 || x->dtype || w->dtype) return -1;
   conv_job j;
@@ -935,7 +1084,11 @@ static int conv(pool* pl_, const tens* x, const tens* w, const tens* b, const no
   } else {
     const int64_t rows = j.N * j.M * j.OH, row_work = j.CG * j.KH * j.KW * j.OW;
     const int chunk = (int)(row_work >= 8192 ? 1 : 8192 / (row_work > 0 ? row_work : 1));
+#ifdef AB_AVX2
+    pool_run(pl_, has_avx2() ? conv_rows_avx2 : conv_rows, &j, (int)rows, chunk);
+#else
     pool_run(pl_, conv_rows, &j, (int)rows, chunk);
+#endif
   }
   return 0;
 }
@@ -1359,6 +1512,20 @@ static int gather(const tens* x, const tens* ix, const node* n, tens* y) {
   return 0;
 }
 
+static void upsample_rows(void* ctx, int lo, int hi) {
+  const flat_job* j = (const flat_job*)ctx;
+  const int64_t W = j->W, fh = j->fh, fw = j->fw, OW = W * fw;
+  for (int64_t r = lo; r < hi; r++) {
+    const float* xr = j->a + r * W;
+    float* yr = j->y + r * fh * OW;
+    if (fw == 2)
+      for (int64_t i = 0; i < W; i++) yr[2 * i] = yr[2 * i + 1] = xr[i];
+    else
+      for (int64_t i = 0; i < OW; i++) yr[i] = xr[i / fw];
+    for (int64_t k = 1; k < fh; k++) memcpy(yr + k * OW, yr, (size_t)OW * sizeof(float));
+  }
+}
+
 // Nearest-neighbour upsampling of NCHW by integer factors (strides).
 static int upsample(const tens* x, const node* n, tens* y) {
   if (x->nd != 4 || x->dtype || !n->a[A_STRIDES].has || n->a[A_STRIDES].n != 2) return -1;
@@ -1367,17 +1534,8 @@ static int upsample(const tens* x, const node* n, tens* y) {
   const int64_t H = x->d[2], W = x->d[3], OW = W * fw;
   int64_t d[4] = {x->d[0], x->d[1], H * fh, OW};
   if (!alloc_t(y, 0, 4, d)) return -1;
-  const float* X = x->p;
-  float* Y = y->p;
-  for (int64_t r = 0; r < x->d[0] * x->d[1] * H; r++) {
-    const float* xr = X + r * W;
-    float* yr = Y + r * fh * OW;
-    if (fw == 2)
-      for (int64_t i = 0; i < W; i++) yr[2 * i] = yr[2 * i + 1] = xr[i];
-    else
-      for (int64_t i = 0; i < OW; i++) yr[i] = xr[i / fw];
-    for (int64_t k = 1; k < fh; k++) memcpy(yr + k * OW, yr, (size_t)OW * sizeof(float));
-  }
+  flat_job j = {x->p, NULL, y->p, 0, W, fh, fw};
+  pool_run(run->pool, upsample_rows, &j, (int)(x->d[0] * x->d[1] * H), 64);
   return 0;
 }
 
@@ -1400,6 +1558,15 @@ static int run_node(model* m, const node* n, int k) {
     case OP_CONV: return conv(m->pool, x, in_t(m, n->in[1]), n->n_in > 2 ? in_t(m, n->in[2]) : NULL, n, y);
     case OP_ADD: case OP_SUB: case OP_MUL: case OP_DIV: case OP_POW: {
       const tens* b = in_t(m, n->in[1]);
+      if (b && n->op == OP_ADD && !x->dtype && !b->dtype && x->nd == b->nd &&
+          !memcmp(x->d, b->d, (size_t)x->nd * sizeof(int64_t))) {
+        if (!alloc_t(y, 0, x->nd, x->d)) return -1;
+        const float *A = x->p, *B = b->p;
+        float* Y = y->p;
+        const int64_t len = numel(y);
+        for (int64_t i = add_threads(m->pool, A, B, Y, len, n->relu); i < len; i++) Y[i] = relu_if(A[i] + B[i], n->relu);
+        return 0;
+      }
       if (!b || binop(n->op, x, b, y)) return -1;
       if (n->relu && !y->dtype) {
         float* v = y->p;
@@ -1444,9 +1611,9 @@ static int run_node(model* m, const node* n, int k) {
 // Runs the model on its n float inputs (input k has shape nds[k] dims, the
 // dims of all inputs back to back in dims). On success returns 0 and points
 // *out at the output (valid until the next run or abnn_free).
-AB_EXPORT int abnn_run_n(model* m, int n, const float* const* inputs, const int* nds,
-                         const int64_t* dims, const float** out, int* out_nd,
-                         int64_t* out_dims) {
+static int run_n(model* m, int n, const float* const* inputs, const int* nds,
+                 const int64_t* dims, const float** out, int* out_nd,
+                 int64_t* out_dims) {
   if (!m || n != m->n_inputs) return -1;
   for (int i = 0; i < m->n_values; i++) free_t(&m->vals[i]);
   for (int k = 0, at = 0; k < n; at += nds[k], k++) {
@@ -1470,6 +1637,15 @@ AB_EXPORT int abnn_run_n(model* m, int n, const float* const* inputs, const int*
   *out_nd = o->nd;
   for (int i = 0; i < o->nd; i++) out_dims[i] = o->d[i];
   return 0;
+}
+
+AB_EXPORT int abnn_run_n(model* m, int n, const float* const* inputs, const int* nds,
+                         const int64_t* dims, const float** out, int* out_nd,
+                         int64_t* out_dims) {
+  run = m;
+  const int rc = run_n(m, n, inputs, nds, dims, out, out_nd, out_dims);
+  run = NULL;
+  return rc;
 }
 
 // One-input form of abnn_run_n.
@@ -1525,10 +1701,46 @@ AB_EXPORT void abnn_raster(const float* xy, const int32_t* starts, int n_strokes
   free(cov);
 }
 
+// [fn] over [0, total) on the model's threads, or on new ones without a
+// model; photo_trace.c.
+void abnn_parallel(void* m, job_fn fn, void* ctx, int total, int chunk) {
+  if (m) {
+    pool_run(((model*)m)->pool, fn, ctx, total, chunk);
+    return;
+  }
+  pool* p = pool_new(core_count());
+  pool_run(p, fn, ctx, total, chunk);
+  pool_free(p);
+}
+
 // ---- ink segmentation (photo to ink, lib/features/canvas/data/photo_ink) ----
 
+// Rows a0 + [lo, hi) of a tile at (xc, yc): the best class of each sub-pixel.
+typedef struct {
+  const float* out;
+  uint8_t* cls;
+  int w, h, tw, th, xc, yc, b0, b1, mid, a0;
+} cls_job;
+
+static void classes_rows(void* ctx, int lo, int hi) {
+  const cls_job* j = (const cls_job*)ctx;
+  const size_t pl = (size_t)j->th * j->tw;
+  const int b1 = j->b1 < j->w - j->xc ? j->b1 : j->w - j->xc;
+  for (int yy = j->a0 + lo; yy < j->a0 + hi && j->yc + yy < j->h; yy++)
+    for (int s = 0; s < 4; s++) {
+      const float* q = j->out + s * pl + (size_t)yy * j->tw;
+      const float *p1 = q + 4 * pl, *p2 = q + 8 * pl, *pm = q + 12 * pl;
+      uint8_t* o = j->cls + (size_t)(2 * (j->yc + yy) + (s >> 1)) * 2 * j->w + 2 * j->xc + (s & 1);
+      for (int x = j->b0; x < b1; x++) {
+        const float p0 = q[x], v1 = p1[x], v2 = p2[x];
+        const int one = v1 > p0, two = v2 > (one ? v1 : p0);
+        o[2 * x] = (uint8_t)((two ? 2 : one) | (j->mid && pm[x] > 0 ? 4 : 0));
+      }
+    }
+}
+
 // Runs the ink net on an RGB picture (planes r, g, b of w x h, 0..255) in
-// tiles of 768 with 64 px overlap (each keeps its middle), edges replicated to
+// tiles of up to 768 with 64 px overlap (each keeps its middle), edges replicated to
 // a multiple of 16. Writes the class of every pixel at twice the size, cls
 // (2w x 2h: 0 paper, 1 ink, 2 highlighter), from the net's 12 outputs
 // (class c, sub-pixel dy dx in channel 4c + 2dy + dx); a model with 4 more
@@ -1538,14 +1750,18 @@ AB_EXPORT int abnn_inkseg(model* m, const float* r, const float* g, const float*
   enum { P = 16, T = 768, OV = 64 };
   if (!m || w < 1 || h < 1) return -1;
   const int W2 = (w + P - 1) / P * P, H2 = (h + P - 1) / P * P;
-  const int th = H2 < T ? H2 : T, tw = W2 < T ? W2 : T;
+  // As few tiles as T allows, then no bigger than they need to be.
+  const int nx = W2 <= T ? 1 : (W2 - 2 * OV + T - 2 * OV - 1) / (T - 2 * OV);
+  const int ny = H2 <= T ? 1 : (H2 - 2 * OV + T - 2 * OV - 1) / (T - 2 * OV);
+  const int stepx = ((W2 - 2 * OV + nx - 1) / nx + P - 1) / P * P, stepy = ((H2 - 2 * OV + ny - 1) / ny + P - 1) / P * P;
+  const int tw = nx == 1 ? W2 : stepx + 2 * OV, th = ny == 1 ? H2 : stepy + 2 * OV;
   float* in = malloc((size_t)3 * th * tw * sizeof(float));
   if (!in) return -1;
   const float* planes[3] = {r, g, b};
   int rc = 0;
-  for (int y0 = 0; y0 < (H2 > T ? H2 - 2 * OV : 1); y0 += T - 2 * OV) {
-    for (int x0 = 0; x0 < (W2 > T ? W2 - 2 * OV : 1); x0 += T - 2 * OV) {
-      const int yc = y0 < H2 - th ? y0 : H2 - th, xc = x0 < W2 - tw ? x0 : W2 - tw;
+  for (int ty = 0; ty < ny; ty++) {
+    for (int tx = 0; tx < nx; tx++) {
+      const int yc = ty * stepy < H2 - th ? ty * stepy : H2 - th, xc = tx * stepx < W2 - tw ? tx * stepx : W2 - tw;
       for (int ch = 0; ch < 3; ch++)
         for (int yy = 0; yy < th; yy++) {
           const int sy = yc + yy < h ? yc + yy : h - 1;
@@ -1567,22 +1783,8 @@ AB_EXPORT int abnn_inkseg(model* m, const float* r, const float* g, const float*
       }
       const int a0 = yc == 0 ? 0 : OV, a1 = yc + th >= H2 ? th : th - OV;
       const int b0 = xc == 0 ? 0 : OV, b1 = xc + tw >= W2 ? tw : tw - OV;
-      const size_t pl = (size_t)th * tw;
-      for (int yy = a0; yy < a1; yy++)
-        for (int xx = b0; xx < b1; xx++) {
-          const size_t i = (size_t)yy * tw + xx;
-          for (int s = 0; s < 4; s++) {
-            const int Y = 2 * (yc + yy) + (s >> 1), X = 2 * (xc + xx) + (s & 1);
-            if (Y >= 2 * h || X >= 2 * w) continue;
-            const float p0 = out[s * pl + i], p1 = out[(4 + s) * pl + i], p2 = out[(8 + s) * pl + i];
-            int c = 0;
-            float best = p0;
-            if (p1 > best) c = 1, best = p1;
-            if (p2 > best) c = 2;
-            if (od[1] == 16 && out[(12 + s) * pl + i] > 0) c |= 4;  // a pen line's centre
-            cls[(size_t)Y * 2 * w + X] = (uint8_t)c;
-          }
-        }
+      cls_job cj = {out, cls, w, h, tw, th, xc, yc, b0, b1, od[1] == 16, a0};
+      pool_run(m->pool, classes_rows, &cj, a1 - a0, 16);
     }
   }
 done:

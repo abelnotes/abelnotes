@@ -122,14 +122,27 @@ Without the net (engine or model missing), the heuristic threshold:
    (o, a, e, the bowl of d): a hole is cut there, so it thins to a ring and
    not to a stub (the main OCR loss before). Zhang-Suen skeleton, staircases
    removed; spurs shorter than 0.8 pen widths off a junction pruned; branches
-   meeting head-on at a junction are joined (a crossing is two strokes, not
-   four); lone dots stay (i dots, punctuation). Gaussian smoothing (1.5 px).
+   a pen ran straight through a junction are joined (a crossing is two
+   strokes, not four): the direction is taken past the blot, and has to point
+   at the other branch. Thinning splits most crossings into two junctions a
+   short bridge apart: up to 1.7 pen widths they are one, its four branches
+   are paired as a whole and strokes passing the bridge both get it; lone dots stay (i dots, punctuation). smoothed (8b).
    Paths up to 6 pen widths long (bars, hooks, rings) join a longer path of
    the same colour they touch as a there-and-back detour: strokes stay letter
    sized like pen strokes (traced/true stroke count 1.9 -> 1.0), which the
    search's line grouping needs (it uses the median stroke height).
-   Douglas-Peucker 0.4 px. Width = twice the median distance to paper.
+   Douglas-Peucker 0.12 px. Width = twice the median distance to paper.
    Strokes are ballpoint ink: the search skips technical lines.
+8b. **The pen's line** (`photo_smooth.dart`). A skeleton runs on whole
+   pixels: thinned straight into strokes it trembled and curves came out as
+   polygons. Across each point the photo's grey gives the middle of the ink
+   between pixels (above 0.4 of the line's darkness, so a grid line does not
+   pull it); then the curve with the least bending near those middles is
+   solved for, twice. Where no clean line lies across (a crossing, a
+   touching stroke) the point counts 30%: the curve carries on through (less, and it slid
+   off small letters in grainy chalk).
+   Bends shorter than about a pen width are noise.
+
 9. **Colour.** Each stroke's ink over the paper level, median of its darker
    half, with the paper mixed into a thin line taken out (`fullInk`), evened
    out with neighbours on the line of nearly the same tint (`evenInk`: a pen
@@ -158,6 +171,23 @@ Without the net (engine or model missing), the heuristic threshold:
    stroke within 2 pen widths of it go; strokes crossing it keep their
    part on the sheet. Geometry only, on the strokes, so the native and web
    paths do the same.
+
+11. **Faint specks.** Writing on the back shows through, dents and paper grain
+   too: the net marks some of it as dots. A mark under 5 pen widths long and
+   under 0.3 of the darkness of the 15 nearest longer strokes (their median)
+   goes. Real dots and commas are as dark as the writing they belong to (median
+   0.93 of it, the false ones 0.17), and a pencil dot among pencil words stays.
+   Not on blackboards.
+
+## In C
+The whole of it (sheet warp, net, print split, skeleton, pen line, colour,
+pressure) runs in the native engine: `packages/circuit_engine/src/photo_trace.c`,
+on every core, and as WebAssembly in a worker of its own in the browser.
+`photo_plan.dart` settles size and scale, the engine returns the strokes. The
+Dart steps above are the reference and the fallback when the engine is missing:
+a change to one is a change to both (`test/photo_trace_test.dart` holds them
+together). A page takes about 0.55 s instead of 2.6 on a desktop, 1.7 s instead
+of 3.5 in a browser.
 
 ## Credits
 Some of the handwriting used to make the three nets was generated with [PenGPT](https://github.com/greydanus/pengpt) (Sam

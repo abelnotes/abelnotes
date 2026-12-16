@@ -218,16 +218,27 @@ void main() {
     });
   });
 
-  test('a still is analysed and rendered in both looks, turned', () {
+  test('a still is analysed and rendered in both looks, turned', () async {
     final (im, q) = paperOnDesk(w: 600, h: 800);
     final s = analyseStill((rgbaOf(im), 600, 800, null));
     expect(s.surface, PhotoSurface.paper);
     expect(s.quad, isNotNull);
-    final (a, aw, ah) = renderScan(ScanRender(s, s.quad!, ScanLook.scan, 0));
-    final (b, bw, bh) = renderScan(ScanRender(s, s.quad!, ScanLook.original, 1));
+    final (a, aw, ah) = await renderScan(ScanRender(s, s.quad!, ScanLook.scan, 0));
+    final (b, bw, bh) = await renderScan(ScanRender(s, s.quad!, ScanLook.original, 1));
     expect((bw, bh), (ah, aw));
     expect(a.length, aw * ah * 4);
     expect(b.length, a.length);
     expect(q, isNotEmpty);
+  });
+
+  test('a big still: the review works on a small copy, the stored scan keeps its pixels', () async {
+    final (im, _) = paperOnDesk(w: 2400, h: 3200);
+    final s = analyseStill((rgbaOf(im), 2400, 3200, null));
+    final small = s.small!;
+    expect((s.width, s.height, small.width, small.height), (2400, 3200, 1200, 1600));
+    final (_, pw, ph) = await renderScan(ScanRender(small, s.onSmall(s.quad!), ScanLook.original, 0));
+    final (_, w, h) = await renderScan(ScanRender(s, s.quad!, ScanLook.original, 0));
+    expect(w, closeTo(2 * pw, 2));
+    expect(h, closeTo(2 * ph, 2));
   });
 }

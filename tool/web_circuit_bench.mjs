@@ -26,7 +26,7 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.once('listening', r));
 const url = `http://127.0.0.1:${server.address().port}/`;
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.BENCH_BROWSER || undefined });
 const page = await browser.newPage();
 const report = new Promise((resolve) => {
   page.on('console', (m) => {

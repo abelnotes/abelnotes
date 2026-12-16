@@ -50,4 +50,11 @@ void main() {
     expect((w, h), (256, 128));
     expect(sheetFromClasses(Uint8List(4 * w * h)..fillRange(0, 4 * w * h, 1), 1600, 200)!.whole, isTrue);
   });
+
+  test('a guess that cuts into the sheet is refused, one that holds it is not', () {
+    // A sheet running off the right side of the picture.
+    final s = SheetRegion.fromClasses(_map(300, 400, [(20, 40, 300, 380)]), 300, 400)!;
+    expect(s.agrees([(40, 80), (600, 80), (600, 760), (40, 760)], 600, 800), isTrue);
+    expect(s.agrees([(40, 400), (600, 400), (600, 760), (40, 760)], 600, 800), isFalse);
+  });
 }

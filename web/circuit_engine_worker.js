@@ -206,6 +206,47 @@ function abnnRun({ m, x, dims }) {
   }
 }
 
+// A photo's sheet straightened, with the scan look on paper (ink_net_web.dart).
+function scanPage({ rgba, w, h, inv, W, H, look }) {
+  const a = arena();
+  try {
+    const out = a.alloc(4 * W * H);
+    ce.ce_photo_warp(a.put(Uint8Array, rgba), w, h, a.put(Float64Array, inv), out, W, H);
+    if (look && ce.ce_photo_look(out, W, H, out) !== 0) return null;
+    return new Uint8Array(heap(), out, 4 * W * H).slice();
+  } finally {
+    a.free();
+  }
+}
+
+// The whole photo-to-ink trace (photo_trace.c): strokes as ce_photo_emit
+// writes them, the printed parts as pictures.
+function photoInk(d) {
+  const a = arena();
+  const t = ce.ce_photo_open(d.m, d.p, a.put(Uint8Array, d.rgba), d.board ? a.put(Uint8Array, d.board) : 0, d.w, d.h,
+    d.srcW, d.srcH, d.inv ? a.put(Float64Array, d.inv) : 0, d.W, d.H, a.put(Float64Array, d.toSource),
+    a.put(Float64Array, d.outlines), d.n, d.gridX, d.gridY, a.put(Float64Array, d.opt));
+  try {
+    if (!t) return null;
+    const info = a.alloc(12), at = a.alloc(4), box = a.alloc(48);
+    const n = ce.ce_photo_emit(t, d.splice, d.stiff, d.thin, at);
+    if (n < 0) return null;
+    ce.ce_photo_info(t, info);
+    const size = new Int32Array(heap(), info, 3).slice();
+    const pictures = [];
+    for (let i = 0; i < size[2]; i++) {
+      const p = ce.ce_photo_picture(t, i, box);
+      const b = new Float64Array(heap(), box, 6).slice();
+      pictures.push({ rgba: new Uint8Array(heap(), p, 4 * b[4] * b[5]).slice(), box: b });
+    }
+    const from = new Uint32Array(heap(), at, 1)[0];
+    return { strokes: new Float64Array(heap(), from, n).slice(), size, pictures };
+  } finally {
+    ce.ce_photo_close(t);
+    a.free();
+  }
+}
+
 onmessage = async ({ data }) => {
   const { id, type } = data;
   try {
@@ -241,6 +282,10 @@ onmessage = async ({ data }) => {
       result = ocr(data);
     } else if (type === 'inkseg') {
       result = inkseg(data);
+    } else if (type === 'scanPage') {
+      result = scanPage(data);
+    } else if (type === 'photoInk') {
+      result = photoInk(data);
     } else if (type === 'abnnRun') {
       result = abnnRun(data);
     } else {

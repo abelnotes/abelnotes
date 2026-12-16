@@ -89,7 +89,16 @@ class SheetRegion {
   List<(double, double)>? quad(int w, int h) {
     if (!sure) return null;
     final q = _regionQuad(_lab, _best, _w, _h);
-    if (q == null) return null;
+    if (q == null || !_holds(q)) return null;
+    return [for (final (x, y) in q) (x * w / _w, y * h / _h)];
+  }
+
+  /// Whether [q] (corners in a [w] x [h] picture) keeps the sheet whole and
+  /// little else: the other finders' guesses are checked against the net.
+  bool agrees(List<(double, double)> q, int w, int h) =>
+      _holds([for (final (x, y) in q) (x * _w / w, y * _h / h)], tight: 0.8);
+
+  bool _holds(List<(double, double)> q, {double tight = 0.9}) {
     var both = 0, hull = 0, four = 0;
     for (var y = 2; y < _h; y += 4) {
       for (var x = 2; x < _w; x += 4) {
@@ -99,9 +108,17 @@ class SheetRegion {
         if (a && b) both++;
       }
     }
-    if (both < 0.98 * hull || both < 0.9 * four) return null;
-    return [for (final (x, y) in q) (x * w / _w, y * h / _h)];
+    return both >= 0.98 * hull && both >= tight * four;
   }
+
+  /// What [clearOutside] keeps for photo_trace.c: every paper as its point
+  /// count then x y (empty: clear nothing), and their number.
+  (Float64List, int) get outlines => whole || !sure
+      ? (Float64List(0), 0)
+      : (Float64List.fromList([for (final p in _papers) ...[p.length.toDouble(), for (final (x, y) in p) ...[x, y]]]), _papers.length);
+
+  /// The outlines' grid over the photo's size.
+  (double, double) gridOver(int w, int h) => (_w / w, _h / h);
 
   /// Net classes of a [W] x [H] view cleared off the sheet; [m] maps a view
   /// pixel to the [w] x [h] photo.

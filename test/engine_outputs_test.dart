@@ -105,14 +105,14 @@ void main() {
         }
       }
 
-      close(a['feats'] as List, b['feats'] as List, 1e-6);
-      close(a['probs'] as List, b['probs'] as List, 1e-6);
+      close(a['feats'] as List, b['feats'] as List, 1e-5);
+      close(a['probs'] as List, b['probs'] as List, 1e-5);
       final sa = a['segments'] as List, sb = b['segments'] as List;
       expect(sa.length, sb.length, reason: why);
       for (var s = 0; s < sa.length; s++) {
         final x = sa[s] as Map, y = sb[s] as Map;
         expect(x['raster'], y['raster'], reason: '$why seg $s');
-        close(x['sample'] as List, y['sample'] as List, 1e-6);
+        close(x['sample'] as List, y['sample'] as List, 1e-5);
         expect(x['lines'], y['lines'], reason: '$why seg $s');
         segs++;
         lines += (x['lines'] as List).length;

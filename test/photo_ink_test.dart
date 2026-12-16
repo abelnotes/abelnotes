@@ -368,6 +368,17 @@ void _sheetEdges() {
             math.sqrt(math.pow(t.points[i] - t.points[i - 2], 2) + math.pow(t.points[i + 1] - t.points[i - 1], 2))
       ].fold(0.0, (a, b) => a + b);
 
+  test('specks far fainter than the writing around them go, dots and pencil stay', () {
+    PhotoStroke at(double x, double y, double l, int c) => PhotoStroke(Float64List.fromList([x, y, x + l, y]), 3, c);
+    const pen = 0xFF303030, pencil = 0xFFA0A0A0, ghost = 0xFFE0E0E0;
+    final words = [for (var i = 0; i < 40; i++) at(50.0 * (i % 8), 40.0 * (i ~/ 8), 30, pen)];
+    final faint = [for (var i = 0; i < 40; i++) at(50.0 * (i % 8), 2000 + 40.0 * (i ~/ 8), 30, pencil)];
+    final dot = at(60, 45, 2, pen), pencilDot = at(60, 2045, 2, pencil), long = at(60, 70, 40, ghost);
+    final s = [...words, ...faint, dot, pencilDot, long, at(80, 50, 2, ghost), at(120, 90, 9, ghost)];
+    dropFaintSpecks(s);
+    expect(s, [...words, ...faint, dot, pencilDot, long]);
+  });
+
   test('the sheet edge inside a scan goes, with the desk beyond it; writing stays', () {
     final junk = [
       line([(300, 1385), (310, 1390)]),

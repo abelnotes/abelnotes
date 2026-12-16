@@ -16,8 +16,8 @@ class _Line {
 
 /// Sheet corners (clockwise from top left) of [im] from its four strongest
 /// straight sides, up to two of them the frame's own; null when nothing
-/// covers [minArea] of the frame.
-List<(double, double)>? _edgeQuad(_Rgb im, {double minArea = 0.15}) {
+/// covers [minArea] of the frame or passes [accept].
+List<(double, double)>? _edgeQuad(_Rgb im, {double minArea = 0.15, bool Function(List<(double, double)>)? accept}) {
   final w = im.w, h = im.h;
   if (w < 32 || h < 32) return null;
   final y = _boxBlur(_boxBlur(im.luma(), w, h, 3), w, h, 3);
@@ -185,10 +185,10 @@ List<(double, double)>? _edgeQuad(_Rgb im, {double minArea = 0.15}) {
           if (!ok) continue;
           final score = sum / perim * math.sqrt(area / area0);
           if (score > bestScore) {
+            final inFrame = [for (final p in q) (p.$1.clamp(0.0, w - 1.0), p.$2.clamp(0.0, h - 1.0))];
+            if (accept != null && !accept(inFrame)) continue;
             bestScore = score;
-            best = [
-              for (final p in q) (p.$1.clamp(0.0, w - 1.0), p.$2.clamp(0.0, h - 1.0)),
-            ];
+            best = inFrame;
           }
         }
       }

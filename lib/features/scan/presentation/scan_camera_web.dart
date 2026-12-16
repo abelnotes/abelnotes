@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
 
+import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/features/scan/data/scan_frame.dart';
 
 import 'scan_camera.dart';
@@ -109,8 +111,64 @@ class _BrowserCamera implements ScanCamera {
   @override
   Stream<FramePlanes> get frames => _frames.stream;
 
+  /// A real photo (ImageCapture; Firefox has none) where possible: the live video is 1080p, about
+  /// 120 dpi on an A4 sheet. Else a frame of the video at its largest size.
   @override
   Future<Uint8List> capture() async {
+    final track = _stream!.getVideoTracks().toDart.first;
+    final video = _video.videoWidth * _video.videoHeight;
+    if (web.window.has('ImageCapture')) {
+      try {
+        final (bytes, pixels) = await _photo(track).timeout(const Duration(seconds: 6));
+        CrashLogger.append('[scan] web photo $pixels px, video $video px');
+        if (pixels >= video) return bytes;
+      } catch (e) {
+        CrashLogger.append('[scan] web photo failed: $e');
+      }
+      // Some browsers pause the stream for the photo.
+      unawaited(_video.play().toDart.then((_) {}, onError: (_) {}));
+    }
+    final live = _video.videoWidth;
+    try {
+      await _resize(track, 4096, 2304);
+      // The track changes size a few frames after it says so.
+      for (var i = 0; i < 15 && _video.videoWidth == live; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      if (_video.videoWidth != live) await Future<void>.delayed(const Duration(milliseconds: 400));
+    } catch (_) {}
+    try {
+      CrashLogger.append('[scan] web frame ${_video.videoWidth}x${_video.videoHeight}');
+      return await _frame();
+    } finally {
+      unawaited(_resize(track, 1920, 1080).catchError((_) {}));
+    }
+  }
+
+  static Future<void> _resize(web.MediaStreamTrack track, int w, int h) => track
+      .applyConstraints({
+        'width': {'ideal': w},
+        'height': {'ideal': h},
+      }.jsify()! as web.MediaTrackConstraints)
+      .toDart;
+
+  static Future<(Uint8List, int)> _photo(web.MediaStreamTrack track) async {
+    final cam = (web.window['ImageCapture'] as JSFunction).callAsConstructor<JSObject>(track);
+    JSObject? size;
+    try {
+      final caps = await cam.callMethod<JSPromise<JSObject>>('getPhotoCapabilities'.toJS).toDart;
+      double most(String k) => (caps[k] as web.MediaSettingsRange?)?.max ?? 0;
+      final w = most('imageWidth'), h = most('imageHeight');
+      if (w > 0 && h > 0) size = {'imageWidth': w, 'imageHeight': h}.jsify()! as JSObject;
+    } catch (_) {}
+    final blob = await cam.callMethod<JSPromise<web.Blob>>('takePhoto'.toJS, size).toDart;
+    final bitmap = await web.window.createImageBitmap(blob).toDart;
+    final pixels = bitmap.width * bitmap.height;
+    bitmap.close();
+    return ((await blob.arrayBuffer().toDart).toDart.asUint8List(), pixels);
+  }
+
+  Future<Uint8List> _frame() async {
     final vw = _video.videoWidth, vh = _video.videoHeight;
     final c = web.document.createElement('canvas') as web.HTMLCanvasElement
       ..width = vw

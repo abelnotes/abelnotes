@@ -14,3 +14,9 @@ class LiveSheet {
   Future<SheetRegion?> find(Uint8List rgba, int w, int h) async => null;
   void dispose() {}
 }
+
+Future<(Uint8List, int, int)> scanPage(Uint8List rgba, int w, int h, List<(double, double)> quad,
+    {required int maxSide, required bool look, required PhotoSurface surface}) async {
+  final (p, pw, ph) = straightenRgba(rgba, w, h, quad, maxSide: maxSide);
+  return (look ? scanLook(p, pw, ph, surface) : p, pw, ph);
+}

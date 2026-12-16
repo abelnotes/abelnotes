@@ -9,7 +9,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
 
-const _sha256 = '5c153492efa0a066b82f74bd807b4069a612b7777f0dd3943b0e45c343718e8a';
+const _sha256 = 'd91f5e631fb23c7a2c4ff495516034ba7b3b4748cccf374a67dc02d5cd59619c';
 
 void main() {
   test('pubspec lists the model and its notice', () {

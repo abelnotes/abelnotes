@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/engine_worker_web.dart';
@@ -53,6 +54,83 @@ class LiveSheet {
   void dispose() {}
 }
 
+/// A photo's sheet straightened, with the scan look when [look], by the
+/// engine in a worker of its own (its memory goes with it); in Dart on this
+/// thread where it cannot run.
+Future<(Uint8List, int, int)> scanPage(Uint8List rgba, int w, int h, List<(double, double)> quad,
+    {required int maxSide, required bool look, required PhotoSurface surface}) async {
+  final paper = surface == PhotoSurface.paper;
+  final (W, H, inv) = straightenMap(quad, maxSide);
+  final worker = await EngineWorker.start();
+  Uint8List? out;
+  try {
+    out = ((await worker?.ask('scanPage', {
+      'rgba': rgba.toJS,
+      'w': w.toJS,
+      'h': h.toJS,
+      'inv': inv.toJS,
+      'W': W.toJS,
+      'H': H.toJS,
+      'look': (look && paper).toJS,
+    })) as JSUint8Array?)
+        ?.toDart;
+  } catch (_) {
+    out = null;
+  } finally {
+    worker?.dispose();
+  }
+  if (out != null) return (look && !paper ? scanLook(out, W, H, surface) : out, W, H);
+  final (p, pw, ph) = straightenRgba(rgba, w, h, quad, maxSide: maxSide);
+  return (look ? scanLook(p, pw, ph, surface) : p, pw, ph);
+}
+
+/// The whole trace in the engine, in a worker of its own; null when it fails
+/// (the Dart code then does it).
+Future<PhotoInk?> _engineInk(Uint8List rgba, int w, int h, Uint8List model, Uint8List? print, SheetRegion? sheet) async {
+  const o = PhotoInkOptions();
+  final plan = PhotoPlan.of(rgba, w, h, o, sheet);
+  final worker = plan == null ? null : await EngineWorker.start();
+  if (plan == null || worker == null) return null;
+  try {
+    final m = await _loadOn(worker, model), p = print == null ? null : await _loadOn(worker, print);
+    if (m == null || (print != null && p == null)) return null;
+    final r = await worker.ask('photoInk', {
+      'm': m.toJS,
+      'p': (p ?? 0).toJS,
+      'rgba': rgba.toJS,
+      'board': plan.board?.toJS,
+      'w': w.toJS,
+      'h': h.toJS,
+      'srcW': plan.srcW.toJS,
+      'srcH': plan.srcH.toJS,
+      'inv': plan.inv?.toJS,
+      'W': plan.sheetW.toJS,
+      'H': plan.sheetH.toJS,
+      'toSource': plan.toSource.toJS,
+      'outlines': plan.outlines.toJS,
+      'n': plan.outlineCount.toJS,
+      'gridX': plan.gridX.toJS,
+      'gridY': plan.gridY.toJS,
+      'opt': Float64List.fromList([o.penPx, o.maxSide.toDouble(), o.printMin]).toJS,
+      'splice': o.splice.toJS,
+      'stiff': o.stiff.toJS,
+      'thin': o.thin.toJS,
+    }) as JSObject?;
+    if (r == null) return null;
+    final size = (r['size'] as JSInt32Array).toDart;
+    final pictures = <PhotoPicture>[];
+    for (final q in (r['pictures'] as JSArray<JSObject>).toDart) {
+      final b = (q['box'] as JSFloat64Array).toDart;
+      pictures.add(PhotoPicture((q['rgba'] as JSUint8Array).toDart, b[4].toInt(), b[5].toInt(), b[0], b[1], b[2], b[3]));
+    }
+    return plan.ink((r['strokes'] as JSFloat64Array).toDart, size[0].toDouble(), size[1].toDouble(), pictures);
+  } catch (_) {
+    return null;
+  } finally {
+    worker.dispose();
+  }
+}
+
 /// [photoToInk] with the net and the print classifier as WebAssembly in the
 /// engine's worker (the rest on this thread, as before); the heuristic
 /// threshold when the net can't run.
@@ -61,6 +139,12 @@ Future<(PhotoInk, String)> tracePhotoInk(Uint8List rgba, int w, int h, Uint8List
   final worker = model == null ? null : await EngineWorker.shared();
   final m = worker == null ? null : await _load(worker, model!);
   final sheet = m == null ? null : await sheetInPhoto(rgba, w, h, sheetModel);
+  if (m != null) {
+    final t = Stopwatch()..start();
+    final ink = await _engineInk(rgba, w, h, model!, printModel, sheet);
+    photoInkLaps?['engine'] = t.elapsedMilliseconds;
+    if (ink != null) return (ink, printModel == null ? 'net' : 'net + print');
+  }
   final st = photoInkStage(rgba, w, h, net: m != null, sheet: sheet);
   if (m == null) {
     return (st.finish(null), model == null ? 'heuristic: no model' : 'heuristic: engine did not load');

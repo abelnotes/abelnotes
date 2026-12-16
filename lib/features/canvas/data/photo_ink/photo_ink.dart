@@ -4,10 +4,12 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+part 'photo_plan.dart';
 part 'photo_pressure.dart';
 part 'photo_print.dart';
 part 'photo_scan.dart';
 part 'photo_sheet.dart';
+part 'photo_smooth.dart';
 part 'photo_scan_edges.dart';
 
 /// One traced line: flat [x0, y0, x1, y1, ...] in output pixels, the ink's
@@ -50,6 +52,8 @@ class PhotoInkOptions {
     this.hi = 0.55,
     this.core = 0.55,
     this.sigma = 1.5,
+    this.stiff = 0.7,
+    this.thin = 0.12,
     this.maxSide = 4800,
     this.page = true,
     this.rule = true,
@@ -76,6 +80,12 @@ class PhotoInkOptions {
 
   /// Centre-line smoothing (working pixels).
   final double sigma;
+
+  /// Bends shorter than this many pens are noise; 0: plain smoothing.
+  final double stiff;
+
+  /// How far (working pixels) the kept points may leave the line.
+  final double thin;
   final int maxSide;
   final bool page, rule;
 
@@ -92,6 +102,10 @@ const int _kSourceSide = 4096;
 
 /// Milliseconds since start at the end of each step, when set (benches).
 Map<String, int>? photoInkLaps;
+
+/// Benches: called with the last step (paths to strokes) of a trace, to run
+/// it again with other options without the rest.
+void Function(PhotoInk Function(PhotoInkOptions))? photoInkTap;
 
 /// The ink net: pixel classes at twice [w] x [h] (row-major, 0 paper, 1 ink,
 /// 2 highlighter, +4 on a pen line's centre) for the straightened sheet's RGB planes (0..255) at [w] x
@@ -475,10 +489,9 @@ PhotoInk _traceMask(Uint8List ink0, Uint8List? cls, Float32List Function() dark,
   _dropTouching(ink, sk, dist, W, H, pen);
   _clearFrame(sk, W, H, math.max(2, (0.5 * pen).round()));
   lap('thin');
-  final paths = traceSkeleton(sk, W, H, math.max(2, (0.8 * pen).toInt()));
+  final paths = traceSkeleton(sk, W, H, math.max(2, (0.8 * pen).toInt()), (1.7 * pen).toInt());
 
   lap('trace');
-  final out = <PhotoStroke>[];
   // Output: working pixels back to the straightened sheet (or the photo).
   final ox = work.w / W, oy = work.h / H;
   double darkAt(int p) {
@@ -512,64 +525,74 @@ PhotoInk _traceMask(Uint8List ink0, Uint8List? cls, Float32List Function() dark,
     );
   }
 
-  final kept = [for (final p in paths) if (p.length >= 2) p];
-  final smooth = <List<(double, double)>>[];
-  final widths = <double>[], argb = <int>[];
-  for (final path in kept) {
-    final closed = path.length > 8 && path.first == path.last;
-    smooth.add(_smooth([for (final p in path) (p % W + 0.5, p ~/ W + 0.5)], math.max(0.7, o.sigma * pen / o.penPx), closed));
-    final ws = [for (final p in path) dist[p]]..sort();
-    final dp = [for (final p in path) darkAt(p)], dk = [...dp]..sort();
-    final cut = dk[dk.length ~/ 2];
-    final rs = <double>[], gs = <double>[], bs = <double>[];
-    for (var k = 0; k < path.length; k++) {
-      if (dp[k] < cut) continue;
-      final (r, g, b) = colourAt(path[k]);
-      rs.add(r);
-      gs.add(g);
-      bs.add(b);
+  PhotoInk emit(PhotoInkOptions o) {
+    final out = <PhotoStroke>[];
+    final kept = [for (final p in paths) if (p.length >= 2) p];
+    final smooth = <List<(double, double)>>[];
+    final widths = <double>[], argb = <int>[];
+    for (final path in kept) {
+      final closed = path.length > 8 && path.first == path.last;
+      final ws = [for (final p in path) dist[p]]..sort();
+      final raw = [for (final p in path) (p % W + 0.5, p ~/ W + 0.5)];
+      smooth.add(o.stiff > 0
+          ? _penLine(raw, math.max(2.0, _lineWidth(ws[ws.length ~/ 2])), closed, o.stiff, inkAt)
+          : _smooth(raw, math.max(0.7, o.sigma * pen / o.penPx), closed));
+      final dp = [for (final p in path) darkAt(p)], dk = [...dp]..sort();
+      final cut = dk[dk.length ~/ 2];
+      final rs = <double>[], gs = <double>[], bs = <double>[];
+      for (var k = 0; k < path.length; k++) {
+        if (dp[k] < cut) continue;
+        final (r, g, b) = colourAt(path[k]);
+        rs.add(r);
+        gs.add(g);
+        bs.add(b);
+      }
+      widths.add(_lineWidth(ws[ws.length ~/ 2]) * ox);
+      argb.add(_argb(_median(rs), _median(gs), _median(bs)));
     }
-    widths.add(_lineWidth(ws[ws.length ~/ 2]) * ox);
-    argb.add(_argb(_median(rs), _median(gs), _median(bs)));
-  }
-  final half = math.max(1.0, _halfWidth(dist, W, H));
-  for (final (i, pts) in _splice(kept, smooth, argb, W, H, o.splice * 2 * half, half + 1.5)) {
-    final wide = math.max(2.0, widths[i] / ox), f = _pressure(pts, wide, inkAt), dp = _thinOut(pts, f, wide, 0.4);
-    out.add(PhotoStroke(
-        Float64List.fromList([for (final k in dp) ...[pts[k].$1 * ox, pts[k].$2 * oy]]), widths[i], argb[i],
-        widths: Float64List.fromList([for (final k in dp) f[k]])));
+    final half = math.max(1.0, _halfWidth(dist, W, H));
+    for (final (i, pts) in _splice(kept, smooth, argb, W, H, o.splice * 2 * half, half + 1.5)) {
+      final wide = math.max(2.0, widths[i] / ox), f = _pressure(pts, wide, inkAt), dp = _thinOut(pts, f, wide, o.thin);
+      out.add(PhotoStroke(
+          Float64List.fromList([for (final k in dp) ...[pts[k].$1 * ox, pts[k].$2 * oy]]), widths[i], argb[i],
+          widths: Float64List.fromList([for (final k in dp) f[k]])));
+    }
+
+    // Highlighter strokes, on the small copy: wide, along each band's middle.
+    final hp = math.max(1, (2 * o.penPx / f).round()) | 1;
+    final hm = _open(hlSmall, sw, sh, hp, hp);
+    _dropSmall(hm, sw, sh, (30 * o.penPx * o.penPx / (f * f)).ceil());
+    if (hm.contains(1)) {
+      final hd = _chamfer(hm, sw, sh);
+      final hs = _thin(hm, sw, sh);
+      _unstair(hs, sw, sh);
+      _clearFrame(hs, sw, sh, 2);
+      final hx = work.w / sw, hy = work.h / sh;
+      for (final path in traceSkeleton(hs, sw, sh, math.max(2, (4 * o.penPx / f).round()))) {
+        if (path.length < 2) continue;
+        var pts = [for (final p in path) (p % sw + 0.5, p ~/ sw + 0.5)];
+        pts = _douglasPeucker(_smooth(pts, 3 * o.sigma / f, false), 1.0 / f);
+        final ws = [for (final p in path) hd[p]]..sort();
+        double ch(Float32List c, Float32List pc) =>
+            _median([for (final p in path) math.min(1.0, c[p] / math.max(pc[p], 1))]);
+        out.add(PhotoStroke(
+          Float64List.fromList([for (final (x, y) in pts) ...[x * hx, y * hy]]),
+          2 * ws[ws.length ~/ 2] * hx,
+          _argb(ch(small.r, qr), ch(small.g, qg), ch(small.b, qb)),
+          highlighter: true,
+        ));
+      }
+    }
+    // A found sheet is the picture: its edge is the frame.
+    if (!rectified) dropSheetEdges(out, work.w.toDouble(), work.h.toDouble());
+    _dropFrameEdges(out, work.w.toDouble(), work.h.toDouble());
+    if (surface == PhotoSurface.paper) dropFaintSpecks(out);
+    lap('emit');
+    return PhotoInk(out, work.w.toDouble(), work.h.toDouble(), toSrc, rectified: rectified, surface: surface);
   }
 
-  // Highlighter strokes, on the small copy: wide, along each band's middle.
-  final hp = math.max(1, (2 * o.penPx / f).round()) | 1;
-  final hm = _open(hlSmall, sw, sh, hp, hp);
-  _dropSmall(hm, sw, sh, (30 * o.penPx * o.penPx / (f * f)).ceil());
-  if (hm.contains(1)) {
-    final hd = _chamfer(hm, sw, sh);
-    final hs = _thin(hm, sw, sh);
-    _unstair(hs, sw, sh);
-    _clearFrame(hs, sw, sh, 2);
-    final hx = work.w / sw, hy = work.h / sh;
-    for (final path in traceSkeleton(hs, sw, sh, math.max(2, (4 * o.penPx / f).round()))) {
-      if (path.length < 2) continue;
-      var pts = [for (final p in path) (p % sw + 0.5, p ~/ sw + 0.5)];
-      pts = _douglasPeucker(_smooth(pts, 3 * o.sigma / f, false), 1.0 / f);
-      final ws = [for (final p in path) hd[p]]..sort();
-      double ch(Float32List c, Float32List pc) =>
-          _median([for (final p in path) math.min(1.0, c[p] / math.max(pc[p], 1))]);
-      out.add(PhotoStroke(
-        Float64List.fromList([for (final (x, y) in pts) ...[x * hx, y * hy]]),
-        2 * ws[ws.length ~/ 2] * hx,
-        _argb(ch(small.r, qr), ch(small.g, qg), ch(small.b, qb)),
-        highlighter: true,
-      ));
-    }
-  }
-  // A found sheet is the picture: its edge is the frame.
-  if (!rectified) dropSheetEdges(out, work.w.toDouble(), work.h.toDouble());
-  _dropFrameEdges(out, work.w.toDouble(), work.h.toDouble());
-  lap('emit');
-  return PhotoInk(out, work.w.toDouble(), work.h.toDouble(), toSrc, rectified: rectified, surface: surface);
+  photoInkTap?.call(emit);
+  return emit(o);
 }
 
 /// The sheet's own edge inside the picture (a desk band below a scan, a
@@ -804,6 +827,49 @@ void _dropFrameEdges(List<PhotoStroke> strokes, double w, double h) {
     }
     return near >= 0.3 * (p.length ~/ 2);
   });
+}
+
+/// Marks under 5 pen widths long and under 0.3 of the darkness of the writing
+/// around them: ink showing through from the back, dents, grain (README.md 11).
+void dropFaintSpecks(List<PhotoStroke> strokes) {
+  final pens = [for (final s in strokes) if (!s.highlighter) s.width];
+  if (pens.isEmpty) return;
+  final pen = _median(pens);
+  double ink(int c) => 1 - (0.299 * (c >> 16 & 255) + 0.587 * (c >> 8 & 255) + 0.114 * (c & 255)) / 255;
+  final long = <(double, double, double)>[], short = <(PhotoStroke, double, double)>[];
+  for (final s in strokes) {
+    if (s.highlighter) continue;
+    final p = s.points;
+    var l = 0.0, x = 0.0, y = 0.0;
+    for (var k = 0; k + 1 < p.length; k += 2) {
+      x += p[k];
+      y += p[k + 1];
+      if (k > 0) l += _dist((p[k - 2], p[k - 1]), (p[k], p[k + 1]));
+    }
+    final n = p.length ~/ 2;
+    if (l > 6 * pen) long.add((x / n, y / n, ink(s.color)));
+    if (l < 5 * pen) short.add((s, x / n, y / n));
+  }
+  const around = 15;
+  if (long.length < 5) return;
+  final gone = <PhotoStroke>{};
+  final far = List<double>.filled(around, 0), dark = List<double>.filled(around, 0);
+  for (final (s, x, y) in short) {
+    var n = 0;
+    for (final (lx, ly, d) in long) {
+      final q = (lx - x) * (lx - x) + (ly - y) * (ly - y);
+      if (n == around && q >= far[n - 1]) continue;
+      var k = n < around ? n++ : n - 1;
+      for (; k > 0 && far[k - 1] > q; k--) {
+        far[k] = far[k - 1];
+        dark[k] = dark[k - 1];
+      }
+      far[k] = q;
+      dark[k] = d;
+    }
+    if (ink(s.color) < 0.3 * _median(dark.sublist(0, n))) gone.add(s);
+  }
+  strokes.removeWhere(gone.contains);
 }
 
 int _argb(double r, double g, double b) {
@@ -2015,14 +2081,18 @@ List<(double, double)> _closedDouglasPeucker(List<(double, double)> p, double ep
   return [...a, ...b.sublist(1, b.length - 1)];
 }
 
+/// The straightened sheet's width and height, and photo pixels to it.
+(int, int, Float64List) _sheetMap(List<(double, double)> quad) {
+  final [tl, tr, br, bl] = quad;
+  final wq = (_dist(tl, tr) + _dist(bl, br)) / 2, hq = (_dist(tl, bl) + _dist(tr, br)) / 2;
+  final W = math.max(8, wq.round()), H = math.max(8, hq.round());
+  return (W, H, _perspective(quad, [(0, 0), (W.toDouble(), 0), (W.toDouble(), H.toDouble()), (0, H.toDouble())]));
+}
+
 /// The sheet straightened to its own size, and the matrix taking photo
 /// pixels to it.
 (_Rgb, Float64List) _rectify(_Rgb im, List<(double, double)> quad) {
-  final [tl, tr, br, bl] = quad;
-  double dist((double, double) a, (double, double) b) => math.sqrt(math.pow(a.$1 - b.$1, 2) + math.pow(a.$2 - b.$2, 2));
-  final wq = (dist(tl, tr) + dist(bl, br)) / 2, hq = (dist(tl, bl) + dist(tr, br)) / 2;
-  final W = math.max(8, wq.round()), H = math.max(8, hq.round());
-  final m = _perspective(quad, [(0, 0), (W.toDouble(), 0), (W.toDouble(), H.toDouble()), (0, H.toDouble())]);
+  final (W, H, m) = _sheetMap(quad);
   final inv = _invert(m);
   final n = W * H;
   final r = Float32List(n), g = Float32List(n), b = Float32List(n);
@@ -2101,8 +2171,9 @@ Float64List _perspective(List<(double, double)> from, List<(double, double)> to)
 
 /// Skeleton -> pixel paths (indices): spurs up to [minSpur] off a junction
 /// pruned, paths continued straight through junctions where two branches
-/// line up, lone dots kept as two-point paths.
-List<List<int>> traceSkeleton(Uint8List sk0, int w, int h, int minSpur) {
+/// line up (junctions up to [maxBridge] apart are one), lone dots kept as
+/// two-point paths.
+List<List<int>> traceSkeleton(Uint8List sk0, int w, int h, int minSpur, [int maxBridge = 0]) {
   var sk = Uint8List.fromList(sk0);
   List<int> nbrs(int p) {
     final x = p % w, y = p ~/ w;
@@ -2224,7 +2295,7 @@ List<List<int>> traceSkeleton(Uint8List sk0, int w, int h, int minSpur) {
     for (var i = 0; i < nodes.length; i++)
       if (!has.contains(i)) [nodes[i].first, nodes[i].first]
   ];
-  return [..._mergeEdges(edges, nodes, w), ...dots];
+  return [..._mergeEdges(edges, nodes.length, w, minSpur, maxBridge), ...dots];
 }
 
 /// Short paths (bars, hooks, a filled bowl's ring) touching a longer one of
@@ -2324,75 +2395,135 @@ double _length(List<(double, double)> p) {
 double _dist((double, double) a, (double, double) b) =>
     math.sqrt((a.$1 - b.$1) * (a.$1 - b.$1) + (a.$2 - b.$2) * (a.$2 - b.$2));
 
-/// Unit direction out of the node along [path] (from its start or its end).
-(double, double)? _dir(List<int> path, bool atStart, int w) {
-  final k = math.min(8, path.length);
-  if (k < 2) return null;
-  final a = atStart ? path[0] : path[path.length - 1];
-  final b = atStart ? path[k - 1] : path[path.length - k];
-  final vx = (b % w - a % w).toDouble(), vy = (b ~/ w - a ~/ w).toDouble();
+/// Where an edge has left its node ([from] pixels on) and the unit direction
+/// it takes from there over [len] pixels.
+(double, double, double, double)? _heading(List<int> p, bool atStart, int w, int from, int len) {
+  final n = p.length;
+  if (n < 2) return null;
+  final a = math.max(0, math.min(from, n - 4)), b = math.min(n - 1, a + len);
+  final pa = atStart ? p[a] : p[n - 1 - a], pb = atStart ? p[b] : p[n - 1 - b];
+  final vx = (pb % w - pa % w).toDouble(), vy = (pb ~/ w - pa ~/ w).toDouble();
   final l = math.sqrt(vx * vx + vy * vy);
-  return l == 0 ? null : (vx / l, vy / l);
+  return l == 0 ? null : ((pa % w).toDouble(), (pa ~/ w).toDouble(), vx / l, vy / l);
 }
 
-/// Joins pairs of edges meeting at a junction head-on (directions out of
-/// it nearly opposite), so a crossing stays two strokes, not four.
-List<List<int>> _mergeEdges(List<(int, int, List<int>)> edges, List<List<int>> nodes, int w) {
-  final inc = <int, List<(int, bool)>>{};
-  for (var ei = 0; ei < edges.length; ei++) {
-    final (a, b, p) = edges[ei];
-    if (p.length < 2) continue;
-    if (a >= 0) (inc[a] ??= []).add((ei, true));
-    if (b >= 0) (inc[b] ??= []).add((ei, false));
+/// How straight a pen runs from one edge into the other: 1 = dead straight.
+double _through((double, double, double, double) a, (double, double, double, double) b) {
+  final vx = a.$1 - b.$1, vy = a.$2 - b.$2, l = math.sqrt(vx * vx + vy * vy);
+  final c = -(a.$3 * b.$3 + a.$4 * b.$4);
+  if (l < 1) return c;
+  return 0.6 * c + 0.4 * (a.$3 * vx + a.$4 * vy - b.$3 * vx - b.$4 * vy) / (2 * l);
+}
+
+/// Pairs the edge ends of a junction that a pen ran straight through: the
+/// best set of pairs as a whole for four, best first otherwise.
+void _pairEnds(List<int> end, List<(double, double, double, double)> at, List<int> link) {
+  const straight = 0.85;
+  final n = end.length;
+  final s = [
+    for (var i = 0; i < n; i++)
+      [for (var j = 0; j < n; j++) end[i] ~/ 2 == end[j] ~/ 2 ? -1.0 : _through(at[i], at[j])]
+  ];
+  void join(int i, int j) {
+    link[end[i]] = end[j];
+    link[end[j]] = end[i];
   }
-  final link = <(int, bool), (int, bool)>{};
-  for (final lst in inc.values) {
-    if (lst.length < 2) continue;
-    final cand = <(double, (int, bool), (int, bool))>[];
-    for (var i = 0; i < lst.length; i++) {
-      for (var j = i + 1; j < lst.length; j++) {
-        if (lst[i].$1 == lst[j].$1) continue;
-        final da = _dir(edges[lst[i].$1].$3, lst[i].$2, w), db = _dir(edges[lst[j].$1].$3, lst[j].$2, w);
-        if (da == null || db == null) continue;
-        cand.add((da.$1 * db.$1 + da.$2 * db.$2, lst[i], lst[j]));
+
+  if (n == 4) {
+    (int, int, int, int)? pick;
+    var best = 0.0;
+    for (final m in const [(0, 1, 2, 3), (0, 2, 1, 3), (0, 3, 1, 2)]) {
+      final v = math.max(0.0, s[m.$1][m.$2] - straight) + math.max(0.0, s[m.$3][m.$4] - straight);
+      if (v > best) (best, pick) = (v, m);
+    }
+    if (pick == null) return;
+    if (s[pick.$1][pick.$2] > straight) join(pick.$1, pick.$2);
+    if (s[pick.$3][pick.$4] > straight) join(pick.$3, pick.$4);
+    return;
+  }
+  while (true) {
+    var best = straight, bi = -1, bj = -1;
+    for (var i = 0; i < n; i++) {
+      for (var j = i + 1; j < n; j++) {
+        if (link[end[i]] < 0 && link[end[j]] < 0 && s[i][j] > best) (best, bi, bj) = (s[i][j], i, j);
       }
     }
-    cand.sort((a, b) => a.$1.compareTo(b.$1));
-    final taken = <(int, bool)>{};
-    for (final (c, x, y) in cand) {
-      if (c > -0.75) break;
-      if (taken.contains(x) || taken.contains(y)) continue;
-      taken
-        ..add(x)
-        ..add(y);
-      link[x] = y;
-      link[y] = x;
+    if (bi < 0) return;
+    join(bi, bj);
+  }
+}
+
+/// Joins pairs of edges a pen ran straight through a junction, so a crossing
+/// stays two strokes, not four; two junctions at most [maxBridge] pixels
+/// apart are one crossing (README.md step 8). Edge ends are 2 e + at start.
+List<List<int>> _mergeEdges(List<(int, int, List<int>)> edges, int nodes, int w, int minSpur, int maxBridge) {
+  final ne = edges.length;
+  final inc = List.generate(nodes, (_) => <int>[]);
+  for (var e = 0; e < ne; e++) {
+    final (a, b, p) = edges[e];
+    if (p.length < 2) continue;
+    if (a >= 0) inc[a].add(2 * e + 1);
+    if (b >= 0) inc[b].add(2 * e);
+  }
+  int nodeAt(int end) => end.isOdd ? edges[end ~/ 2].$1 : edges[end ~/ 2].$2;
+  final link = List<int>.filled(2 * ne, -1);
+  final bridge = List<int>.filled(nodes, -1); // its end here, a node's
+  final done = List<bool>.filled(ne, false), settled = List<bool>.filled(nodes, false);
+  for (var len = 2; len <= maxBridge; len++) {
+    for (var e = 0; e < ne; e++) {
+      final (a, b, p) = edges[e];
+      if (p.length != len || a < 0 || b < 0 || a == b || bridge[a] >= 0 || bridge[b] >= 0) continue;
+      if (inc[a].length != 3 || inc[b].length != 3) continue;
+      bridge[a] = 2 * e + 1;
+      bridge[b] = 2 * e;
+    }
+  }
+  for (final single in [false, true]) {
+    for (var v = 0; v < nodes; v++) {
+      final br = bridge[v], other = br < 0 ? -1 : nodeAt(br ^ 1);
+      if (single ? settled[v] : br < 0 || other < v) continue;
+      final end = <int>[];
+      final at = <(double, double, double, double)>[];
+      for (final x in [...inc[v], if (!single) ...inc[other]]) {
+        if ((!single && x ~/ 2 == br ~/ 2) || end.length == 16 || link[x] >= 0) continue;
+        final p = edges[x ~/ 2].$3;
+        final h = _heading(p, x.isOdd, w, single && p.length <= maxBridge ? 0 : (0.6 * minSpur).toInt(), 2 * minSpur);
+        if (h == null) continue;
+        end.add(x);
+        at.add(h);
+      }
+      _pairEnds(end, at, link);
+      if (single) continue;
+      // The bridge goes to the strokes crossing it; between two strokes that
+      // only touch it is not a line of its own.
+      final free = end.any((x) => link[x] < 0);
+      final across = end.any((x) => link[x] >= 0 && nodeAt(x) != nodeAt(link[x]));
+      if (across || !free) done[br ~/ 2] = settled[v] = settled[other] = true;
     }
   }
   final out = <List<int>>[];
-  final done = <int>{};
-  for (var ei = 0; ei < edges.length; ei++) {
-    if (done.contains(ei)) continue;
-    var cur = ei;
-    var atStart = true;
-    for (var guard = 0; link.containsKey((cur, atStart)) && guard < edges.length; guard++) {
-      final (nxt, nstart) = link[(cur, atStart)]!;
-      if (nxt == ei) break;
-      cur = nxt;
-      atStart = !nstart;
+  for (var e0 = 0; e0 < ne; e0++) {
+    if (done[e0]) continue;
+    var cur = 2 * e0 + 1;
+    for (var guard = 0; link[cur] >= 0 && guard < ne; guard++) {
+      final nx = link[cur];
+      if (nx ~/ 2 == e0) break;
+      cur = nx ^ 1;
     }
     final chain = <int>[];
-    var e = cur, fromStart = atStart;
-    while (!done.contains(e)) {
-      done.add(e);
-      final p = edges[e].$3;
-      final seg = fromStart ? p : p.reversed.toList();
+    var e = cur;
+    while (!done[e ~/ 2]) {
+      done[e ~/ 2] = true;
+      final p = edges[e ~/ 2].$3;
+      final seg = e.isOdd ? p : p.reversed;
       chain.addAll(chain.isEmpty ? seg : seg.skip(1));
-      final end = (e, !fromStart);
-      final next = link[end];
-      if (next == null) break;
-      e = next.$1;
-      fromStart = next.$2;
+      final at = e ^ 1, va = nodeAt(at);
+      e = link[at];
+      if (e < 0) break;
+      final br = va < 0 ? -1 : bridge[va];
+      if (br < 0 || !done[br ~/ 2] || br ~/ 2 == at ~/ 2 || br ~/ 2 == e ~/ 2 || nodeAt(e) == va) continue;
+      final q = edges[br ~/ 2].$3;
+      chain.addAll(br.isOdd ? q : q.reversed);
     }
     out.add(chain);
   }
