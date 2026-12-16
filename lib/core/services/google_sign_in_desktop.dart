@@ -30,12 +30,12 @@ class PkcePair {
       base64Url.encode(bytes).replaceAll('=', '');
 }
 
-/// Sign-in for platforms with a real loopback interface: Linux, Windows,
-/// macOS.
+/// Sign-in through the browser: Linux, Windows, macOS and the FOSS Android
+/// build.
 ///
-/// Android and iOS cannot use this — their OAuth clients redirect to a custom
-/// scheme the OS routes back to the app — so they get their own
-/// implementation and this one stays free of platform channels.
+/// It needs a client of type "Desktop app". Clients of type Android and iOS
+/// can't redirect to loopback, so the store builds use the platform's own
+/// sign-in and this one stays free of platform channels.
 ///
 /// The loopback redirect is the flow Google documents for installed apps: a
 /// short-lived local server on 127.0.0.1 collects the authorization code, so

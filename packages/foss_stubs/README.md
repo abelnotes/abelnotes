@@ -6,7 +6,7 @@ directories here, builds, and removes it again. Normal builds never see them.
 
 | Package | Why it is replaced | What the replacement does |
 | --- | --- | --- |
-| `google_sign_in` | Pulls Google Play Services (`com.google.android.gms`) into the APK. | Same Dart API surface the app calls (`lib/core/services/native_google_auth.dart`); every sign-in fails with `uiUnavailable`, silent checks return "not signed in". The FOSS build also hides Google Drive in the UI (`driveOffered` in `lib/features/sync/drive_connect.dart`), so this path is never reached by the user. |
+| `google_sign_in` | Pulls Google Play Services (`com.google.android.gms`) into the APK. | Same Dart API surface the app calls (`lib/core/services/native_google_auth.dart`); every sign-in fails with `uiUnavailable`, silent checks return "not signed in". The FOSS build signs in to Google Drive through the browser instead (`useNativeGoogleSignIn`), so this path is never reached by the user. |
 | `in_app_review` | Pulls the Play Core review library. | `isAvailable()` is false, the rest does nothing. The review prompt is off anyway outside `ABEL_DIST=play`. |
 | `pdfium_dart` | Its build hook downloads a prebuilt PDFium from GitHub at build time. | Unmodified `lib/` of pdfium_dart 0.2.5 (MIT, see `LICENSE`), with a build hook that copies `libpdfium.so` from `hooks.user_defines.pdfium_dart.prebuilt_dir` and fails with a clear message when it is missing. It never touches the network. |
 

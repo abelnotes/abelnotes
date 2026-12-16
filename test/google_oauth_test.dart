@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'package:abelnotes/core/providers/remote_store_provider.dart';
 import 'package:abelnotes/core/services/google_oauth.dart';
 import 'package:abelnotes/core/services/google_sign_in_desktop.dart';
 
@@ -38,6 +39,17 @@ class _MemoryStorage implements GoogleTokenStorage {
 const _config = GoogleOAuthConfig(clientId: 'cid', clientSecret: 'secret');
 
 void main() {
+  test('only the FOSS Android build leaves the platform sign-in', () {
+    bool native({bool web = false, bool android = false, bool ios = false,
+            bool foss = false}) =>
+        nativeGoogleSignInOn(web: web, android: android, ios: ios, foss: foss);
+    expect(native(android: true), isTrue);
+    expect(native(android: true, foss: true), isFalse);
+    expect(native(ios: true), isTrue);
+    expect(native(web: true), isTrue);
+    expect(native(), isFalse);
+  });
+
   group('token exchange', () {
     test('keeps the refresh token and computes an expiry', () async {
       late Map<String, String> sent;

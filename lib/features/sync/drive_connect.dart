@@ -12,6 +12,7 @@ import 'package:abelnotes/core/services/google_oauth.dart';
 import 'package:abelnotes/core/services/google_sign_in_desktop.dart';
 import 'package:abelnotes/core/services/native_google_auth.dart';
 import 'package:abelnotes/core/services/secure_google_token_storage.dart';
+import 'package:abelnotes/core/services/sign_in_keep_alive.dart';
 import 'package:abelnotes/core/services/sync_baselines.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/config/app_config.dart';
@@ -22,9 +23,10 @@ import 'package:abelnotes/config/app_config.dart';
 /// web Google's popup, which needs a web client id built in.
 bool get driveSignInSupported => !kIsWeb || googleWebClientId.isNotEmpty;
 
-/// False in the FOSS build, which ships without Google sign-in: Drive is not
-/// shown at all there rather than as a dead option.
-const bool driveOffered = !AppConfig.isFossBuild;
+/// False in a FOSS build made without an OAuth client: Drive is not shown at
+/// all there rather than as a dead option.
+const bool driveOffered = !AppConfig.isFossBuild ||
+    String.fromEnvironment('GOOGLE_CLIENT_ID') != '';
 
 /// Signs in to Google and points sync at Drive. Returns true on success.
 ///
@@ -70,15 +72,21 @@ Future<bool> connectDrive(BuildContext context, WidgetRef ref) async {
       // tokens; nothing to store on our side.
       await nativeAuth!.signIn();
     } else {
-      final tokens = await DesktopGoogleSignIn(
-        oauthClient!,
-        openUrl: (url) async {
-          if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-            throw GoogleReauthRequired('could not open a browser');
-          }
-        },
-      ).signIn();
-      await desktopAuth!.adopt(tokens);
+      const keepAwake = AppConfig.isFossBuild;
+      if (keepAwake) await SignInKeepAlive.start();
+      try {
+        final tokens = await DesktopGoogleSignIn(
+          oauthClient!,
+          openUrl: (url) async {
+            if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+              throw GoogleReauthRequired('could not open a browser');
+            }
+          },
+        ).signIn();
+        await desktopAuth!.adopt(tokens);
+      } finally {
+        if (keepAwake) await SignInKeepAlive.stop();
+      }
     }
 
     await applySyncBackend(

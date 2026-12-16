@@ -103,6 +103,7 @@ android {
 // FOSS manifest overlay (tool/foss/README.md).
 if (abelDist == "foss") {
     android.sourceSets.getByName("release").manifest.srcFile("src/foss/AndroidManifest.xml")
+    android.sourceSets.getByName("release").java.srcDir("src/foss/kotlin")
 }
 
 flutter {

@@ -11,6 +11,7 @@
 #   FOSS_ABIS            default "arm64-v8a armeabi-v7a x86_64"
 #   FOSS_NO_NETWORK=1    run the build step without network (unshare --net)
 #   FOSS_SIGN_CMD        optional, run as "$FOSS_SIGN_CMD <apk>..." after the build
+#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET  optional "Desktop app" OAuth client: turns Drive on
 #   FOSS_RELEASE_SIGNING=1  allow android/key.properties (gradle release signing)
 set -euo pipefail
 
@@ -88,6 +89,11 @@ build() {
     --dart-define=ABEL_DIST=foss
     --dart-define=ABEL_SPONSOR_LINK=true
     --dart-define=GIT_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)")
+
+  if [ -n "${GOOGLE_CLIENT_ID:-}" ]; then
+    cmd+=(--dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID"
+      --dart-define=GOOGLE_CLIENT_SECRET="${GOOGLE_CLIENT_SECRET:-}")
+  fi
 
   if [ "${FOSS_NO_NETWORK:-}" = 1 ]; then
     # New net namespace with only loopback (Gradle needs it), back as our uid.

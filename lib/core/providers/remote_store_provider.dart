@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:abelnotes/core/platform/io.dart' as io;
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:abelnotes/config/app_config.dart';
@@ -42,9 +42,22 @@ const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
 /// Google turned browser redirects off for new Android OAuth clients, so on
 /// phones the native sheet isn't merely nicer — it is the flow that still
 /// works. The browser has Google's own popup. Desktop has no such component
-/// and keeps the loopback flow.
-bool get useNativeGoogleSignIn =>
-    kIsWeb || io.Platform.isAndroid || io.Platform.isIOS;
+/// and keeps the loopback flow, and so does the FOSS Android build, which has
+/// no Play Services: it carries a desktop client of its own.
+bool get useNativeGoogleSignIn => nativeGoogleSignInOn(
+    web: kIsWeb,
+    android: io.Platform.isAndroid,
+    ios: io.Platform.isIOS,
+    foss: AppConfig.isFossBuild);
+
+@visibleForTesting
+bool nativeGoogleSignInOn({
+  required bool web,
+  required bool android,
+  required bool ios,
+  required bool foss,
+}) =>
+    web || ios || (android && !foss);
 
 /// Mobile and web: the platform owns the tokens, so there is nothing of ours
 /// to keep.

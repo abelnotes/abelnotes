@@ -2,7 +2,13 @@
 <!-- Merged into FOSS release builds only (ABEL_DIST=foss), see build.gradle.kts. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <application>
+        <!-- Awake while the browser shows Google's consent page. -->
+        <service
+            android:name="app.abelnotes.notes.SignInService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
         <!-- image_picker's Play services photo picker backport hint. -->
         <service
             android:name="com.google.android.gms.metadata.ModuleDependencies"

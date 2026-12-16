@@ -1,6 +1,7 @@
 package app.abelnotes.notes
 
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.PowerManager
@@ -49,6 +50,22 @@ open class MainActivity : FlutterActivity() {
                     "brand" to Build.BRAND,
                     "model" to Build.MODEL,
                 ))
+            }
+        // SignInService exists in FOSS builds only (src/foss), hence by name.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "abelnotes/sign_in")
+            .setMethodCallHandler { call, result ->
+                val service = Intent().setClassName(this, "app.abelnotes.notes.SignInService")
+                try {
+                    when (call.method) {
+                        "start" -> if (Build.VERSION.SDK_INT >= 26) startForegroundService(service)
+                            else startService(service)
+                        "stop" -> stopService(service)
+                        else -> return@setMethodCallHandler result.notImplemented()
+                    }
+                    result.success(null)
+                } catch (e: RuntimeException) {
+                    result.error("sign_in", e.message, null)
+                }
             }
         // Lets the canvas slow its idle polling on metered data or battery saver.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "abelnotes/sync_thrift")

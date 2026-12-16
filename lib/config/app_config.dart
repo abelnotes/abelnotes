@@ -34,7 +34,7 @@ class AppConfig {
   /// Google Play build: in-app review and the store listing link.
   static const bool isPlayBuild = dist == 'play';
 
-  /// F-Droid / IzzyOnDroid build: no Google services, so no Drive.
+  /// F-Droid build: no Google libraries, Drive signs in through the browser.
   static const bool isFossBuild = dist == 'foss';
 
   // ── WebDAV / Nextcloud ──

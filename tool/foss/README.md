@@ -12,7 +12,7 @@ for the Android manifest and signing, in `android/app/build.gradle.kts`:
 | --- | --- | --- |
 | (empty) | GitHub APK, desktop, web | current behaviour |
 | `play` | Google Play AAB | in-app review request, "Rate on Google Play" in Settings > About |
-| `foss` | F-Droid / IzzyOnDroid APK | Google Drive not shown anywhere; Google libraries replaced by stubs; unsigned release APK; image_picker's Play services hint removed from the manifest |
+| `foss` | F-Droid / IzzyOnDroid APK | Google Drive signs in through the browser, and is shown only when the build has an OAuth client (below); Google libraries replaced by stubs; unsigned release APK; image_picker's Play services hint removed from the manifest |
 
 ## What the FOSS build changes
 
@@ -60,6 +60,20 @@ inside cargokit, whose build tool reruns `dart pub get` (without `--offline`)
 because Gradle and the Rust linker wrapper reach it through two different
 path spellings, and its cache key is a listing of that path. F-Droid builds
 have network access, so this does not affect them.
+
+## Google Drive
+
+Without Play Services the app signs in the way the desktop builds do: the
+browser opens Google's consent page and the answer comes back to a short-lived
+server on 127.0.0.1 (loopback + PKCE, `lib/core/services/google_sign_in_desktop.dart`).
+`build_foss.sh` takes the client from `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET`; without them Drive is hidden. It must be of type
+"Desktop app" (an Android client can't redirect to loopback), in the same
+Cloud project as the others so every build sees the same Drive files, and used
+by this build only: the recipe is public, so it has to be replaceable alone.
+While the browser is in front a short foreground service (`src/foss/`) keeps
+Android from freezing the app, which could not answer the redirect.
+The secret of an installed app is not confidential; PKCE protects the sign-in.
 
 ## versionCode
 
