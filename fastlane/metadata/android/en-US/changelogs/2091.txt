@@ -1,0 +1,5 @@
+Encrypt your whole library end to end. Live scanner for paper notes and blackboards. Photo to ink turns a picture into strokes you can edit.
+
+New phone editor with an Insert button. Faster sync, smoother pan and zoom. E-ink mode. One tap to your first stroke.
+
+The app now says at once when your server is down, and downloads new notebooks on Wi-Fi. Fixed: "Keep only on this device" could delete a notebook that was not downloaded yet.

@@ -1,0 +1,5 @@
+Cifra tutta la libreria end to end. Scanner dal vivo per appunti e lavagne. Da foto a inchiostro: tratti modificabili.
+
+Nuovo editor per telefono con pulsante Inserisci. Sync più veloce, zoom più fluido. Modalità e-ink. Un tocco al primo tratto.
+
+L'app avvisa subito se il server è giù e scarica i nuovi taccuini in Wi-Fi. Corretto: "Tieni solo su questo dispositivo" poteva cancellare un taccuino non ancora scaricato.
