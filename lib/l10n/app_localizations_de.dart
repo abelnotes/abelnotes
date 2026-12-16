@@ -2694,6 +2694,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Es gibt keine lokale Kopie dieses Notizbuchs, und du bist mit keinem Server verbunden, um es herunterzuladen.';
 
   @override
+  String get nbServerDown =>
+      'Der Server antwortet nicht, daher kann dieses Notizbuch gerade nicht heruntergeladen werden. Versuche es erneut, sobald er wieder erreichbar ist.';
+
+  @override
   String nbOpenFailed(String error) {
     return 'Öffnen nicht möglich: $error';
   }

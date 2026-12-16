@@ -2675,6 +2675,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No local copy of this notebook, and you are not connected to a server to download it.';
 
   @override
+  String get nbServerDown =>
+      'The server isn\'t answering, so this notebook can\'t be downloaded now. Try again when it is back.';
+
+  @override
   String nbOpenFailed(String error) {
     return 'Could not open: $error';
   }

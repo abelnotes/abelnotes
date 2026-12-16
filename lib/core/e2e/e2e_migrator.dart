@@ -7,6 +7,7 @@ import 'package:abelnotes/core/e2e/e2e_format.dart';
 import 'package:abelnotes/core/e2e/e2e_keys.dart';
 import 'package:abelnotes/core/e2e/encrypted_remote_store.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
+import 'package:abelnotes/core/services/webdav_batch.dart';
 import 'package:flutter/foundation.dart' show listEquals, mergeSort;
 
 /// What one pass did.
@@ -76,7 +77,7 @@ class E2eMigrator {
 
   /// Files in flight at once, and the bytes they may add up to: a few PDFs
   /// together would not fit in a phone's memory.
-  static const parallel = 6;
+  int _parallel = 6;
   static const _maxBytesInFlight = 24 * 1024 * 1024;
 
   /// What the requests of one file cost next to its bytes, for the progress.
@@ -130,6 +131,7 @@ class E2eMigrator {
     await _again(backend.ensureBaseDirectory);
     await _again(() => backend.createDirectory(_tree));
 
+    _parallel = await parallelCallsFor(backend, 1 << 30);
     final there = await _walk(to, skipTree: !toEncrypted);
     final made = <String>{to, ...there.dirs};
     // What each source file was when its copy was confirmed, and the version
@@ -213,10 +215,15 @@ class E2eMigrator {
           final first = round == 0;
           if (existing &&
               (keepExisting && !confirmed.containsKey(e.key) ||
-                  first && _surelyCurrent(e.value, there.files[dst]!) ||
+                  first &&
+                      _younger(e.value, there.files[dst]!) &&
+                      _wholeBySize(e.value, there.files[dst]!) ||
                   !broken.remove(dst) &&
-                      !(first && _wrongSize(e.value, there.files[dst]!)) &&
-                      await _sameContent(e.key, dst, e.value.contentLength))) {
+                      !(first && _wrongSize(dst, e.value, there.files[dst]!)) &&
+                      (first &&
+                              _younger(e.value, there.files[dst]!) &&
+                              await _opens(dst, e.value.contentLength) ||
+                          await _sameContent(e.key, dst, e.value.contentLength)))) {
             if (first) out.alreadyDone++;
           } else {
             copies[dst] = await _copy(
@@ -277,21 +284,38 @@ class E2eMigrator {
   static String _print(RemoteItem i) =>
       i.version ?? '${i.contentLength}|${i.lastModified}';
 
-  /// The copy is whole and clearly younger than the last write of its
-  /// original. False means "look inside", not "stale".
-  static bool _surelyCurrent(RemoteItem src, RemoteItem copy) {
+  /// The copy is clearly younger than the last write of its original. False
+  /// means "look inside", not "stale".
+  static bool _younger(RemoteItem src, RemoteItem copy) {
     final written = src.lastModified, copied = copy.lastModified;
-    final size = src.contentLength;
     return written != null &&
         copied != null &&
-        size != null &&
-        copy.contentLength == E2eFormat.cipherLength(size) &&
         copied.isAfter(written.add(_clockMargin));
   }
 
+  static bool _wholeBySize(RemoteItem src, RemoteItem copy) {
+    final size = src.contentLength;
+    return size != null && copy.contentLength == E2eFormat.cipherLength(size);
+  }
+
+  /// A compressed copy's size says nothing: it is whole if it opens.
+  Future<bool> _opens(String dst, int? size) async {
+    final b = await _again(() => backend.downloadFile(dst,
+        timeoutSeconds: _timeout(size ?? 0), criticalVerify: true));
+    final id = E2eFormat.keyIdOf(b);
+    if (id == null || !listEquals(id, key.id)) return false;
+    try {
+      await E2eCipher.open(b, key);
+      return true;
+    } on E2eFormatException {
+      return false;
+    }
+  }
+
   /// Cut short on its way up (a zero-byte file can't even be read back).
-  static bool _wrongSize(RemoteItem src, RemoteItem copy) {
+  static bool _wrongSize(String dst, RemoteItem src, RemoteItem copy) {
     final size = src.contentLength, sealed = copy.contentLength;
+    if (E2eCipher.compresses(dst)) return sealed == 0;
     return size != null &&
         sealed != null &&
         sealed != size &&
@@ -334,7 +358,7 @@ class E2eMigrator {
     }
   }
 
-  /// Runs [job] on every item, [parallel] at a time within the byte budget,
+  /// Runs [job] on every item, [_parallel] at a time within the byte budget,
   /// in order. Stops starting new ones once [_stopped].
   Future<void> _pool<T>(Iterable<T> items, int Function(T) bytes,
       Future<void> Function(T) job) async {
@@ -345,7 +369,7 @@ class E2eMigrator {
       while (waiting.isNotEmpty || running.isNotEmpty) {
         while (!_stopped &&
             waiting.isNotEmpty &&
-            running.length < parallel &&
+            running.length < _parallel &&
             (running.isEmpty ||
                 inFlight + bytes(waiting.first) <= _maxBytesInFlight)) {
           final item = waiting.removeFirst();
@@ -422,7 +446,7 @@ class E2eMigrator {
     if (toEncrypted) {
       next = E2eFormat.looksEncrypted(data)
           ? data
-          : await E2eCipher.seal(data, key);
+          : await E2eCipher.seal(src, data, key);
     } else {
       final id = E2eFormat.keyIdOf(data);
       if (id == null || !listEquals(id, key.id)) {
@@ -436,8 +460,8 @@ class E2eMigrator {
     try {
       if (put != null && !replace) {
         put[dst] = next.length;
-        return await _again(() => backend.uploadFileConditional(dst, next,
-            ifAbsent: true,
+        // Unconditional, so that small ones can go up together.
+        return await _again(() => backend.uploadFile(dst, next,
             skipVerify: true,
             timeoutSeconds: _timeout(next.length)));
       }
@@ -516,7 +540,7 @@ class E2eMigrator {
           continue;
         }
         final sealed =
-            await E2eCipher.seal(data, key);
+            await E2eCipher.seal(path, data, key);
         await backend.uploadFileAtomic(path, sealed, ifMatchVersion: version);
         out.copied++;
       } on RemoteStoreException catch (e) {

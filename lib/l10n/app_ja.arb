@@ -771,6 +771,7 @@
   "nbDefaultChapterTitle": "第1章",
   "nbOpeningNotebook": "ノートブックを開いています…",
   "nbNoLocalCopyOffline": "このノートブックのローカルコピーはなく、ダウンロードするためのサーバーに接続されていません。",
+  "nbServerDown": "サーバーが応答しないため、このノートブックを今はダウンロードできません。サーバーが復旧したらもう一度お試しください。",
   "nbOpenFailed": "開けませんでした：{error}",
   "nbSortModifiedDesc": "更新日時（新しい順）",
   "nbSortModifiedAsc": "更新日時（古い順）",

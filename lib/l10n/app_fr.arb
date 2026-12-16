@@ -771,6 +771,7 @@
   "nbDefaultChapterTitle": "Chapitre 1",
   "nbOpeningNotebook": "Ouverture du carnet…",
   "nbNoLocalCopyOffline": "Aucune copie locale de ce carnet, et vous n'êtes connecté à aucun serveur pour le télécharger.",
+  "nbServerDown": "Le serveur ne répond pas : ce carnet ne peut pas être téléchargé pour l'instant. Réessayez quand il sera de retour.",
   "nbOpenFailed": "Impossible d'ouvrir : {error}",
   "nbSortModifiedDesc": "Modifiés (plus récents d'abord)",
   "nbSortModifiedAsc": "Modifiés (plus anciens d'abord)",

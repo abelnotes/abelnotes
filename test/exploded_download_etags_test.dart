@@ -4,6 +4,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
@@ -48,5 +49,36 @@ void main() {
       expect(e.value,
           await store.getVersion('/AbelNotes/_delta/nb/pages/${e.key}'));
     }
+  });
+
+  test('a notebook never edited since its upload comes from its package',
+      () async {
+    final store = FakeRemoteStore();
+    final sync = SyncService(store);
+    final now = DateTime(2026);
+    final bytes = SyncService.buildPackageBytes(
+      metadata: NotebookMetadata(
+          id: 'nb', title: 't', createdAt: now, modifiedAt: now),
+      document: const DocumentStructure(notebookId: 'nb', pages: [
+        PageEntry(pageId: 'p1', pageNumber: 1, fileName: 'p1.json'),
+      ]),
+      pages: {
+        'p1.json': const PageData(
+            pageId: 'p1',
+            pageNumber: 1,
+            width: 595,
+            height: 842,
+            layers: RenderingLayers(content: [])),
+      },
+    );
+    await store.uploadFile('/AbelNotes/t_nb.abelnote', bytes);
+
+    final r = await sync.downloadWhole('nb', '/AbelNotes/t_nb.abelnote');
+    expect(r.pages.keys, ['p1.json']);
+    await expectLater(
+        sync.downloadWhole('other', '/AbelNotes/t_nb.abelnote'),
+        throwsA(isA<RemoteStoreException>()));
+    await expectLater(sync.downloadWhole('nb', ''),
+        throwsA(isA<RemoteStoreException>()));
   });
 }

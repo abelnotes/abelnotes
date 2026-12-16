@@ -71,7 +71,7 @@ Future<LooseStoreContents> readNotebookReadOnly(
   final bytes = await files.readNotebookFile(id);
   if (bytes != null) return sync.parsePackage(bytes);
   if (sync.isOffline) throw _NotAvailable();
-  final r = await sync.downloadExplodedFull(id);
+  final r = await sync.downloadWhileReachable(id);
   return (
     metadata: r.metadata,
     document: r.document,

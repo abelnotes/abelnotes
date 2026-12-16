@@ -234,7 +234,7 @@ void main() {
     s.fail = null;
     final r = await E2eMigrator(s, key).encrypt();
     expect((r.complete, r.copied), (true, 100));
-    expect(s.most, E2eMigrator.parallel);
+    expect(s.most, 6);
   });
 
   test('kept copies win over strays; removal waits for the go', () async {
@@ -354,5 +354,48 @@ void main() {
     expect(await sealed(s, 'a.gone'), '');
     expect((await E2eMigrator(s, key).decrypt()).complete, isTrue);
     expect(s.files['/AbelNotes/a.gone'], isEmpty);
+  });
+
+  test('pages are compressed, pictures are not, and a resumed pass copies '
+      'neither again', () async {
+    final s = await library();
+    final page = b(jsonEncode(List.generate(3000, (i) => {'x': i})));
+    const p = '_delta/$id/pages/page_002.json', a = '_delta/$id/assets/a.json';
+    await s.createDirectory('/AbelNotes/_delta/$id/assets/');
+    await s.uploadFile('/AbelNotes/$p', page);
+    await s.uploadFile('/AbelNotes/$a', page);
+    s.failUploads.add('${tree}folders.json');
+    await E2eMigrator(s, key).encrypt();
+    expect(s.files['$tree$p']!.length, lessThan(page.length ~/ 3));
+    expect(s.files['$tree$a']!.length, E2eFormat.cipherLength(page.length));
+    s.failUploads.clear();
+    for (final f in s.files.keys) {
+      s.lastModified[f] =
+          DateTime(2026, 1, 1, f.startsWith(tree) ? 12 : 10);
+    }
+    final r = await E2eMigrator(s, key).encrypt();
+    expect((r.complete, r.copied, r.refreshed), (true, 1, 0), reason: '$r');
+    final app = EncryptedRemoteStore(s, key, state: E2eState.on);
+    expect(await app.downloadFile('/AbelNotes/$p'), page);
+    expect(await app.getContentLength('/AbelNotes/$a'), page.length);
+    expect(await app.getContentLength('/AbelNotes/$p'), isNull);
+  });
+
+  test('a compressed copy cut short by a killed pass is redone', () async {
+    final s = await library();
+    final page = b(jsonEncode(List.generate(3000, (i) => {'x': i})));
+    const p = '_delta/$id/pages/page_002.json';
+    await s.uploadFile('/AbelNotes/$p', page);
+    s.failUploads.add('${tree}folders.json');
+    await E2eMigrator(s, key).encrypt();
+    s.failUploads.clear();
+    s.files['$tree$p'] = Uint8List.sublistView(s.files['$tree$p']!, 0, 900);
+    for (final f in s.files.keys) {
+      s.lastModified[f] =
+          DateTime(2026, 1, 1, f.startsWith(tree) ? 12 : 10);
+    }
+    final r = await E2eMigrator(s, key).encrypt();
+    expect((r.complete, r.refreshed), (true, 1), reason: '$r');
+    expect(utf8.decode(b(await sealed(s, p))), utf8.decode(page));
   });
 }

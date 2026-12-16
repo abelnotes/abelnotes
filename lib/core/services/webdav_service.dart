@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:abelnotes/core/services/request_gate.dart';
+import 'package:abelnotes/core/services/webdav_batch.dart';
 import 'package:abelnotes/core/platform/io.dart' as io;
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart' show sha256;
@@ -10,6 +12,7 @@ import 'package:http/io_client.dart' as http_io;
 import 'package:xml/xml.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
+import 'package:abelnotes/core/services/server_reach.dart';
 
 /// Tipo di server WebDAV a cui si è connessi.
 ///
@@ -39,7 +42,7 @@ typedef WebDavItem = RemoteItem;
 ///
 /// Supporta: PROPFIND (listing), GET (download), PUT (upload),
 /// MKCOL (crea cartella), DELETE.
-class WebDavService implements RemoteStore {
+class WebDavService implements BatchingStore, ReachableStore, RemoteStore {
   /// Parallel-connection limit per host.
   ///
   /// Dart's default `HttpClient.maxConnectionsPerHost` is 6 — matching the
@@ -439,6 +442,39 @@ class WebDavService implements RemoteStore {
     return '$_davUrl$encoded';
   }
 
+  @override
+  DateTime? lastAnswer;
+
+  /// On its own connection: the pool may be full of requests to a server
+  /// that hangs.
+  @override
+  Future<bool> reachable() async {
+    final until = _throttledUntil;
+    // Refusing us is an answer, and more requests would prolong it.
+    if (authRejected || (until != null && DateTime.now().isBefore(until))) {
+      return true;
+    }
+    final asked = DateTime.now();
+    final http.Client client = kIsWeb
+        ? http.Client()
+        : http_io.IOClient(io.HttpClient()
+          ..connectionTimeout = serverProbeTimeout
+          ..badCertificateCallback = acceptsCertificate);
+    try {
+      final r = await client
+          .send(http.Request('PROPFIND', Uri.parse(_fullUrl('/')))
+            ..headers.addAll({..._authHeaders, 'Depth': '0'}))
+          .timeout(serverProbeTimeout);
+      _drainStream(r);
+      return !isServerDownStatus(r.statusCode);
+    } catch (_) {
+      // A link saturated by our own transfers can starve the probe.
+      return lastAnswer?.isAfter(asked) ?? false;
+    } finally {
+      client.close();
+    }
+  }
+
   /// Testa la connessione al server Nextcloud.
   /// Ritorna true se autenticazione e accesso riusciti.
   Future<bool> testConnection() async =>
@@ -547,6 +583,34 @@ class WebDavService implements RemoteStore {
   final bool _freshReads;
   static int _readNonce = 0;
 
+  /// Null for servers that are not a Nextcloud.
+  late final WebDavBatch? _batch = serverType != WebDavServerType.nextcloud
+      ? null
+      : WebDavBatch(
+          serverUrl: serverUrl.replaceAll(RegExp(r'/+$'), ''),
+          davRoot: '${serverUrl.replaceAll(RegExp(r'/+$'), '')}/remote.php/dav',
+          filesUrl: _fullUrl,
+          authHeaders: _authHeaders,
+          send: (request, bytes) async {
+            final limit = Duration(
+                seconds: AppConfig.webdavTimeoutSeconds + bytes ~/ (64 * 1024));
+            final r = await _client.send(request).timeout(limit);
+            final whole = await http.Response.fromStream(r).timeout(limit);
+            if (r.statusCode == 200) _recordSuccess();
+            return whole;
+          });
+
+  /// One file per request: no more at once than there are connections, as
+  /// each one's time limit starts when it is sent.
+  final _alone = RequestGate(_maxConnectionsPerHost);
+
+  /// Many small files go together only once the server said it can.
+  @override
+  Future<int> parallelCalls() async {
+    final ready = await _batch?.ready() ?? false;
+    return ready ? 48 : _maxConnectionsPerHost;
+  }
+
   Uri _readUri(String remotePath) {
     final uri = Uri.parse(_fullUrl(remotePath));
     if (!_freshReads) return uri;
@@ -588,6 +652,20 @@ class WebDavService implements RemoteStore {
   Future<Uint8List> downloadFile(String remotePath,
       {int? timeoutSeconds,
       bool criticalVerify = false,
+      String? ifNoneMatchEtag}) async {
+    if (ifNoneMatchEtag == null) {
+      final batched = await _batch?.get(remotePath);
+      if (batched != null) return batched;
+    }
+    return _alone.run(() => _downloadAlone(remotePath,
+        timeoutSeconds: timeoutSeconds,
+        criticalVerify: criticalVerify,
+        ifNoneMatchEtag: ifNoneMatchEtag));
+  }
+
+  Future<Uint8List> _downloadAlone(String remotePath,
+      {int? timeoutSeconds,
+      required bool criticalVerify,
       String? ifNoneMatchEtag}) async {
     Object? lastError;
     for (var attempt = 0; attempt < _downloadMaxAttempts; attempt++) {
@@ -916,7 +994,18 @@ class WebDavService implements RemoteStore {
 
   @override
   Future<String?> uploadFileAtomic(String remotePath, Uint8List data,
-      {String? ifMatchVersion, bool ifAbsent = false, int? timeoutSeconds}) async {
+      {String? ifMatchVersion, bool ifAbsent = false, int? timeoutSeconds}) {
+    Future<String?> upload() => _uploadAtomic(remotePath, data,
+        ifMatchVersion: ifMatchVersion,
+        ifAbsent: ifAbsent,
+        timeoutSeconds: timeoutSeconds);
+    return _batch?.uploading(upload) ?? upload();
+  }
+
+  Future<String?> _uploadAtomic(String remotePath, Uint8List data,
+      {String? ifMatchVersion,
+      required bool ifAbsent,
+      int? timeoutSeconds}) async {
     final tmp = '$remotePath$atomicUploadMarker'
         '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
     try {
@@ -988,6 +1077,22 @@ class WebDavService implements RemoteStore {
       bool criticalVerify = false,
       bool skipVerify = false,
       Map<String, String> extraHeaders = const {}}) async {
+    if (extraHeaders.isEmpty) {
+      final version = await _batch?.put(remotePath, data);
+      if (version != null) return version;
+    }
+    return _alone.run(() => _putAlone(remotePath, data,
+        timeoutSeconds: timeoutSeconds,
+        criticalVerify: criticalVerify,
+        skipVerify: skipVerify,
+        extraHeaders: extraHeaders));
+  }
+
+  Future<String?> _putAlone(String remotePath, Uint8List data,
+      {int? timeoutSeconds,
+      required bool criticalVerify,
+      required bool skipVerify,
+      required Map<String, String> extraHeaders}) async {
     Object? lastError;
     for (var attempt = 0; attempt < _uploadMaxAttempts; attempt++) {
       try {
@@ -1579,7 +1684,21 @@ class _GuardedClient extends http.BaseClient {
     _owner._checkGate();
     final response = await _inner.send(request);
     _owner._observeResponse(response);
-    return response;
+    if (isServerDownStatus(response.statusCode)) return response;
+    _owner.lastAnswer = DateTime.now();
+    return http.StreamedResponse(
+      response.stream.map((chunk) {
+        _owner.lastAnswer = DateTime.now();
+        return chunk;
+      }),
+      response.statusCode,
+      contentLength: response.contentLength,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
   }
 
   @override

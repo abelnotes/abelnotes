@@ -4444,6 +4444,12 @@ abstract class AppLocalizations {
   /// **'Nessuna copia locale di questo taccuino, e non sei connesso a un server per scaricarlo.'**
   String get nbNoLocalCopyOffline;
 
+  /// No description provided for @nbServerDown.
+  ///
+  /// In it, this message translates to:
+  /// **'Il server non risponde: questo taccuino non si può scaricare adesso. Riprova quando torna raggiungibile.'**
+  String get nbServerDown;
+
   /// No description provided for @nbOpenFailed.
   ///
   /// In it, this message translates to:

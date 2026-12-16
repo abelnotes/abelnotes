@@ -8,6 +8,8 @@ import 'package:abelnotes/features/canvas/data/pdf_export.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // setUp too: in a bundle another file may have loaded the font already.
+  setUp(resetJapaneseFontForTest);
   tearDown(resetJapaneseFontForTest);
 
   test('callers that need the font at once share one load', () async {

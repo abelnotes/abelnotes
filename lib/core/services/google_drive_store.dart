@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
+import 'package:abelnotes/core/services/server_reach.dart';
 
 /// Supplies an OAuth access token for the Drive calls.
 ///
@@ -38,7 +39,7 @@ abstract class DriveAuth {
 /// itself. That is verified behaviour, not an assumption: the grant belongs
 /// to the Cloud PROJECT, so the Android and desktop clients of the same
 /// project see the same notebooks.
-class GoogleDriveStore implements RemoteStore {
+class GoogleDriveStore implements ReachableStore, RemoteStore {
   static const _apiRoot = 'https://www.googleapis.com/drive/v3';
   static const _uploadRoot = 'https://www.googleapis.com/upload/drive/v3';
   // Only for conditional page writes: v3 dropped If-Match.
@@ -520,6 +521,26 @@ class GoogleDriveStore implements RemoteStore {
 
   // ── HTTP ──────────────────────────────────────────────────────────────
 
+  @override
+  DateTime? lastAnswer;
+
+  /// Without credentials: any answer will do, a 401 included.
+  @override
+  Future<bool> reachable() async {
+    final asked = DateTime.now();
+    final client = _ownsClient ? http.Client() : _client;
+    try {
+      final r = await client
+          .get(Uri.parse('$_apiRoot/about?fields=kind'))
+          .timeout(serverProbeTimeout);
+      return !isServerDownStatus(r.statusCode);
+    } catch (_) {
+      return lastAnswer?.isAfter(asked) ?? false;
+    } finally {
+      if (_ownsClient) client.close();
+    }
+  }
+
   Future<http.Response> _get(String path, Map<String, String> query) =>
       _request('GET', Uri.parse('$_apiRoot$path')
           .replace(queryParameters: query)
@@ -545,7 +566,9 @@ class GoogleDriveStore implements RemoteStore {
       ..headers['Authorization'] = 'Bearer $token';
     if (headers != null) request.headers.addAll(headers);
     if (body != null) request.bodyBytes = body;
-    return http.Response.fromStream(await _client.send(request));
+    final streamed = await _client.send(request);
+    lastAnswer = DateTime.now();
+    return http.Response.fromStream(streamed);
   }
 
   /// Metadata + bytes in one request, which halves the round trips on the

@@ -1,10 +1,13 @@
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/e2e/e2e_format.dart';
 import 'package:abelnotes/core/e2e/e2e_keys.dart';
 import 'package:abelnotes/core/platform/io.dart' as io;
 import 'package:abelnotes/core/services/remote_store.dart';
+import 'package:abelnotes/core/services/server_reach.dart';
+import 'package:abelnotes/core/services/webdav_batch.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// Status of every encryption failure: the engine treats it like a server
@@ -41,11 +44,26 @@ abstract final class E2eCipher {
       !kIsWeb &&
       (io.Platform.isLinux || io.Platform.isWindows);
 
-  static Future<Uint8List> seal(Uint8List data, E2eLibraryKey k) {
-    final key = k.key, id = k.id;
+  /// Whether the file at [path] is compressed before it is sealed: pages and
+  /// the other JSON, a quarter of the size that way. Pictures, PDFs and
+  /// archives already are, and the sync checks their sizes.
+  static bool compresses(String path) =>
+      path.endsWith('.json') && !path.contains('/${AppConfig.assetsDir}/');
+
+  /// Whether it also goes in as the binary page form. Not from a browser,
+  /// where that work would freeze the page while writing; it reads them.
+  static bool packs(String path) =>
+      !kIsWeb && compresses(path) && path.contains('/${AppConfig.pagesDir}/');
+
+  static Future<Uint8List> seal(
+      String path, Uint8List data, E2eLibraryKey k) {
+    final key = k.key, id = k.id, compress = compresses(path);
+    final page = packs(path);
     return _offUiThread(data.length)
-        ? Isolate.run(() => E2eFormat.encrypt(data, libraryKey: key, keyId: id))
-        : E2eFormat.encrypt(data, libraryKey: key, keyId: id);
+        ? Isolate.run(() => E2eFormat.encrypt(data,
+            libraryKey: key, keyId: id, compress: compress, page: page))
+        : E2eFormat.encrypt(data,
+            libraryKey: key, keyId: id, compress: compress, page: page);
   }
 
   static Future<Uint8List> open(Uint8List data, E2eLibraryKey k) {
@@ -60,7 +78,8 @@ abstract final class E2eCipher {
 /// in the `.e2e` folder of the backend. The app keeps addressing
 /// `<base>/...`; this store maps it to `<base>/.e2e/...`. Design and
 /// failure rules: lib/core/e2e/README.md.
-class EncryptedRemoteStore implements RemoteStore {
+class EncryptedRemoteStore
+    implements RemoteStore, BatchingStore, ReachableStore {
   EncryptedRemoteStore(this.inner, this.key, {required this.state});
 
   final RemoteStore inner;
@@ -75,6 +94,18 @@ class EncryptedRemoteStore implements RemoteStore {
   /// Told about a plaintext file refused in the encrypted folder, so it
   /// can be sealed in place.
   void Function(String path)? onPlaintext;
+
+  @override
+  DateTime? get lastAnswer => switch (inner) {
+        final ReachableStore s => s.lastAnswer,
+        _ => null,
+      };
+
+  @override
+  Future<bool> reachable() async => switch (inner) {
+        final ReachableStore s => await s.reachable(),
+        _ => true,
+      };
 
   String get keyFilePath => '$basePath$e2eKeyFileName';
   bool _isKeyFile(String path) => path == keyFilePath;
@@ -107,7 +138,7 @@ class EncryptedRemoteStore implements RemoteStore {
   Future<Uint8List> _seal(String path, Uint8List data) async {
     if (_isKeyFile(path)) return data;
     _ready();
-    return E2eCipher.seal(data, key!);
+    return E2eCipher.seal(path, data, key!);
   }
 
   Future<Uint8List> _open(String path, Uint8List data) async {
@@ -139,6 +170,7 @@ class EncryptedRemoteStore implements RemoteStore {
 
   int? _plainSize(String path, int? length) {
     if (length == null || _isKeyFile(path)) return length;
+    if (E2eCipher.compresses(path)) return null;
     return E2eFormat.plainLength(length) ?? length;
   }
 
@@ -175,8 +207,7 @@ class EncryptedRemoteStore implements RemoteStore {
           isDirectory: i.isDirectory,
           contentLength: i.isDirectory
               ? i.contentLength
-              : E2eFormat.plainLength(i.contentLength ?? -1) ??
-                  i.contentLength,
+              : _plainSize('$remotePath${i.name}', i.contentLength),
           version: i.version,
           lastModified: i.lastModified,
           contentType: i.contentType,
@@ -274,6 +305,9 @@ class EncryptedRemoteStore implements RemoteStore {
     return _plainSize(
         remotePath, await inner.getContentLength(_map(remotePath)));
   }
+
+  @override
+  Future<int> parallelCalls() => parallelCallsFor(inner, 1 << 30);
 
   @override
   Future<String?> baselineIdentity() => inner.baselineIdentity();

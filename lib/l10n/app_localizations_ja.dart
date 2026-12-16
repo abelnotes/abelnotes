@@ -2603,6 +2603,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'このノートブックのローカルコピーはなく、ダウンロードするためのサーバーに接続されていません。';
 
   @override
+  String get nbServerDown =>
+      'サーバーが応答しないため、このノートブックを今はダウンロードできません。サーバーが復旧したらもう一度お試しください。';
+
+  @override
   String nbOpenFailed(String error) {
     return '開けませんでした：$error';
   }

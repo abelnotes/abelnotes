@@ -2690,6 +2690,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'Nessuna copia locale di questo taccuino, e non sei connesso a un server per scaricarlo.';
 
   @override
+  String get nbServerDown =>
+      'Il server non risponde: questo taccuino non si può scaricare adesso. Riprova quando torna raggiungibile.';
+
+  @override
   String nbOpenFailed(String error) {
     return 'Impossibile aprire: $error';
   }

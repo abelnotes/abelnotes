@@ -2690,6 +2690,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não há cópia local deste caderno, e você não está conectado a um servidor para baixá-lo.';
 
   @override
+  String get nbServerDown =>
+      'O servidor não está respondendo, então este caderno não pode ser baixado agora. Tente de novo quando ele voltar.';
+
+  @override
   String nbOpenFailed(String error) {
     return 'Não foi possível abrir: $error';
   }

@@ -444,3 +444,24 @@ store folder too, `notebooks/<id>/.sync_baseline.json`:
   stroke erased on the server can come back from an old local copy;
   nothing drawn on either side is lost. Test:
   `test/sync_fresh_device_push_test.dart`.
+
+## Many files in one request
+
+On Nextcloud most of a small file's time is the request itself, not its
+bytes. `WebDavBatch` (`lib/core/services/webdav_batch.dart`) joins small calls
+made at the same moment, below the rest of the engine:
+
+- Uploads up to 1 MB go to `remote.php/dav/bulk`, the desktop client's own
+  channel. The server checks each file's MD5, which replaces the size check.
+  It has no precondition, so a guarded write sends only its temporary file
+  that way; the rename that carries the `If` stays one request per file.
+- `.json` downloads of one folder come as a zip of the chosen files
+  (Nextcloud 31), refused if a CRC is wrong.
+- A file with nobody to join, a server without the feature (asked once, from
+  its capabilities), a refused file or a failed batch: one request per file,
+  at most six at a time. Two failures in a row stop batching for ten minutes.
+
+Callers with much to move ask `parallelCallsFor` how many calls to keep open.
+280 files of a real notebook on a test server: 200 pages down in 2.2 s
+instead of 11.9, encrypting 33 s instead of 50, guarded saves 54 s instead
+of 68 (the renames are what is left).

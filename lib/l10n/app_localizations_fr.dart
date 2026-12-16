@@ -2699,6 +2699,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aucune copie locale de ce carnet, et vous n\'êtes connecté à aucun serveur pour le télécharger.';
 
   @override
+  String get nbServerDown =>
+      'Le serveur ne répond pas : ce carnet ne peut pas être téléchargé pour l\'instant. Réessayez quand il sera de retour.';
+
+  @override
   String nbOpenFailed(String error) {
     return 'Impossible d\'ouvrir : $error';
   }

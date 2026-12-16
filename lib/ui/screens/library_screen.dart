@@ -25,6 +25,7 @@ import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/thumbnail_service.dart';
 import 'package:abelnotes/core/services/file_open_receiver.dart';
+import 'package:abelnotes/core/services/server_reach.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart'
     show DocumentStructure, NotebookMetadata;
@@ -102,6 +103,9 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
   /// one applies on metered data or battery saver.
   static const _bgSyncInterval = Duration(seconds: 60);
   static const _bgSyncThriftyInterval = Duration(minutes: 5);
+
+  /// While the server is silent: one small question, to notice its return.
+  static const _serverBackInterval = Duration(seconds: 15);
   bool _bgSyncInFlight = false;
 
   @override
@@ -148,7 +152,9 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
         ? E2eController.recheckEvery
         : SyncThrift.thrifty
             ? _bgSyncThriftyInterval
-            : _bgSyncInterval;
+            : ref.read(notebookListProvider.notifier).serverUnreachable.value
+                ? _serverBackInterval
+                : _bgSyncInterval;
     _bgSyncTimer = Timer(interval, () async {
       await SyncThrift.refresh();
       await _backgroundSync();
@@ -182,7 +188,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     _bgSyncInFlight = true;
     try {
       await notifier.refresh(showProgress: false);
-      if (!mounted) return;
+      if (!mounted || notifier.serverUnreachable.value) return;
       await notifier.retryPendingUploads();
     } catch (e) {
       debugPrint('[Library] Background sync failed: $e');
@@ -378,7 +384,11 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
                     Column(mainAxisSize: MainAxisSize.min, children: [
                   // The sign-in banner on top already says the changes wait
                   // here: no spinner, "unreachable" or pending list under it.
-                  if (!signInNeeded) _SyncBanner(notifier: notebookNotifier),
+                  if (!signInNeeded)
+                    _UnlessUnreachable(
+                      notifier: notebookNotifier,
+                      child: _SyncBanner(notifier: notebookNotifier),
+                    ),
                   const BackupNudge(),
                   const SupportNudge(),
                   const DeletedElsewhereNotice(),
@@ -1347,6 +1357,11 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
   Future<void> _exportNotebook(NotebookEntry entry) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    if (entry.notOnDevice) {
+      if (!await _fetchForUse(entry)) return;
+      await ref.read(notebookListProvider.notifier).reloadFromLocal();
+      if (!mounted) return;
+    }
     try {
       messenger.showSnackBar(SnackBar(content: Text(l10n.csGeneratingNotebook)));
       final bytes =
@@ -1636,6 +1651,11 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     );
     if (confirmed != true) return;
 
+    // The server may hold the only copy, about to be removed.
+    if (!await files.hasLocalCopy(entry.metadata.id) &&
+        !await _fetchForUse(entry)) {
+      return;
+    }
     await files.setNotebookLocalOnly(entry.metadata.id, true);
     canvas.forgetLocalOnly(entry.metadata.id);
     if (removeRemote) {
@@ -1661,8 +1681,8 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     final notifier = ref.read(notebookListProvider.notifier);
 
     if (entry.notOnDevice) {
-      await notifier.keepOnDevice(entry);
-      await notifier.refresh(showProgress: true);
+      if (!await _fetchForUse(entry)) return;
+      await notifier.reloadFromLocal();
       messenger.showSnackBar(SnackBar(content: Text(l10n.libKeepOnThisDeviceDone)));
       return;
     }
@@ -1708,6 +1728,31 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
     await notifier.refresh(showProgress: false);
     messenger.showSnackBar(
         SnackBar(content: Text(l10n.libFreeSpaceDone(_formatFreedSize(freed)))));
+  }
+
+  /// Brings down a notebook that is only listed here, saying so meanwhile.
+  /// False, with the reason shown, when it can't.
+  Future<bool> _fetchForUse(NotebookEntry entry) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(SnackBar(
+        content: Text(l10n.setReloadInProgress(entry.metadata.title)),
+        duration: const Duration(minutes: 10)));
+    try {
+      await ref.read(notebookListProvider.notifier).keepOnDevice(entry);
+      messenger.clearSnackBars();
+      return true;
+    } catch (e) {
+      messenger.clearSnackBars();
+      messenger.showSnackBar(SnackBar(
+          duration: const Duration(seconds: 6),
+          content: Text(e is NoLocalCopyOfflineException
+              ? l10n.nbNoLocalCopyOffline
+              : isServerUnreachable(e)
+                  ? l10n.nbServerDown
+                  : l10n.nbOpenFailed('$e'))));
+      return false;
+    }
   }
 
   String _formatFreedSize(int bytes) {
@@ -1834,6 +1879,7 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
           }
           break;
         case 'duplicate':
+          if (entry.notOnDevice && !await _fetchForUse(entry)) return;
           final copy = await ref
               .read(notebookListProvider.notifier)
               .duplicateNotebook(

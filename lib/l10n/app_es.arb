@@ -771,6 +771,7 @@
   "nbDefaultChapterTitle": "Capítulo 1",
   "nbOpeningNotebook": "Abriendo cuaderno…",
   "nbNoLocalCopyOffline": "No hay una copia local de este cuaderno y no estás conectado a un servidor para descargarlo.",
+  "nbServerDown": "El servidor no responde, así que este cuaderno no se puede descargar ahora. Inténtalo de nuevo cuando vuelva.",
   "nbOpenFailed": "No se pudo abrir: {error}",
   "nbSortModifiedDesc": "Modificados (más recientes)",
   "nbSortModifiedAsc": "Modificados (menos recientes)",

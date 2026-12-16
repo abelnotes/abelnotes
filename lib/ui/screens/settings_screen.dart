@@ -29,6 +29,7 @@ import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/services/remote_baselines.dart';
 import 'package:abelnotes/core/services/sync_baselines.dart';
+import 'package:abelnotes/core/services/server_reach.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/features/sync/drive_connect.dart';
 import 'package:abelnotes/features/modules/module_manifest.dart';
@@ -1837,7 +1838,7 @@ class _AdvancedSection extends ConsumerWidget {
         return;
       }
 
-      final result = await syncService.downloadExplodedFull(notebookId);
+      final result = await syncService.downloadWhileReachable(notebookId);
       final bytes = SyncService.buildPackageBytes(
         metadata: result.metadata,
         document: result.document,
@@ -1887,7 +1888,9 @@ class _AdvancedSection extends ConsumerWidget {
       if (!context.mounted) return;
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(SnackBar(
-          content: Text(l10n.setReloadFailed(e.toString())),
+          content: Text(isServerUnreachable(e)
+              ? l10n.nbServerDown
+              : l10n.setReloadFailed(e.toString())),
           duration: const Duration(seconds: 6)));
     }
   }

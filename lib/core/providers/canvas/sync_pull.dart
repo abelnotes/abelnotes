@@ -17,6 +17,7 @@ import 'package:abelnotes/core/services/remote_store.dart'
     show RemoteStoreException;
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/core/services/sync_thrift.dart';
+import 'package:abelnotes/core/services/webdav_batch.dart';
 import 'package:abelnotes/core/sync/page_merge.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
@@ -1007,6 +1008,8 @@ class SyncPull {
       _sync.pendingDocVersion = r.docVersion;
       return (metadata: r.metadata, document: r.document);
     });
+    // Awaited after the pages: failing while they download is no stray error.
+    run.metaFuture.ignore();
   }
 
   /// The notebook is closing: nothing is merged, so its ETags stay and the
@@ -1181,7 +1184,8 @@ class SyncPull {
     // ever have [batchSize] requests in flight: a stale-pool burst trips
     // ONE rebuild, the next batchSize requests use the fresh pool, and
     // the cascade stops at batchSize instead of pagesToPull.length.
-    const batchSize = 4;
+    final batchSize =
+        await parallelCallsFor(syncService.remote, pagesToPull.length);
     final queue = List<String>.from(pagesToPull);
     Future<void> worker() async {
       while (queue.isNotEmpty) {

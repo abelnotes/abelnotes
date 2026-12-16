@@ -10,43 +10,14 @@ import 'package:abelnotes/core/providers/canvas_provider.dart'
     show CanvasNotifier, decodePageBytes, encodePageBytes;
 import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
 import 'package:abelnotes/core/services/file_service.dart';
+import 'package:abelnotes/core/services/request_gate.dart';
+import 'package:abelnotes/core/services/webdav_batch.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
+import 'package:abelnotes/core/services/server_reach.dart';
 import 'package:abelnotes/core/sync/stroke_ops.dart';
 import 'package:abelnotes/core/sync/device_id.dart';
 import 'package:abelnotes/core/sync/stroke_ops_remote.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
-
-/// Runs at most [max] remote calls at once. Firing every page at the
-/// connection pool queued them all and started each timeout at queue time,
-/// so a big first upload timed out in cascade and restarted from scratch.
-class _Gate {
-  _Gate(this.max);
-  final int max;
-  int _active = 0;
-  final _waiting = <Completer<void>>[];
-
-  Future<T> run<T>(Future<T> Function() task) async {
-    if (_active < max) {
-      _active++;
-    } else {
-      final turn = Completer<void>();
-      _waiting.add(turn);
-      await turn.future; // the finishing task hands its slot over
-    }
-    try {
-      return await task();
-    } finally {
-      if (_waiting.isNotEmpty) {
-        _waiting.removeAt(0).complete();
-      } else {
-        _active--;
-      }
-    }
-  }
-}
-
-/// Same cap as the page pull in CanvasNotifier.
-const _remoteParallelism = 4;
 
 /// A whole notebook as read from its delta folder.
 typedef ExplodedNotebook = ({
@@ -92,10 +63,43 @@ class SyncService {
   /// loose-store helper still works, only genuine network calls are blocked.
   bool get isOffline => _remoteOrNull == null;
 
+  /// [downloadExplodedFull], or the package of a notebook nobody edited since
+  /// it was uploaded: that one has no delta folder yet.
+  Future<ExplodedNotebook> downloadWhole(
+      String notebookId, String remotePath) async {
+    try {
+      return await downloadExplodedFull(notebookId);
+    } on RemoteStoreException catch (e) {
+      if (e.statusCode != 404 ||
+          remotePath.isEmpty ||
+          await deltaFolderExists(notebookId, fresh: true)) {
+        rethrow;
+      }
+    }
+    final c = parsePackage(await _remote.downloadFile(remotePath,
+        timeoutSeconds: AppConfig.webdavLargeDownloadTimeoutSeconds));
+    if (c.metadata.id != notebookId) {
+      throw RemoteStoreException('$remotePath holds another notebook', 404);
+    }
+    return (
+      metadata: c.metadata,
+      document: c.document,
+      pages: c.pages,
+      assets: c.assets,
+      symbolLibraries: c.symbolLibraries,
+      pageEtags: const <String, String>{},
+    );
+  }
+
+  /// [downloadExplodedFull], given up as soon as the server is found silent.
+  Future<ExplodedNotebook> downloadWhileReachable(String notebookId) =>
+      whileReachable(_remoteOrNull, downloadExplodedFull(notebookId));
+
   /// Network client. Throws [NoRemoteException] in local-only mode. Pure
   /// helpers (createNotebookPackage, extractNotebookContents,
   /// loadLooseStoreFromDisk, parseNotebookMetadata, buildPackageBytes) never
   /// touch this, so they run offline; only real network operations reach it.
+  RemoteStore get remote => _remote;
   RemoteStore get _remote => _remoteOrNull ?? (throw NoRemoteException());
 
   /// Stroke delta chunks of this server (see StrokeOps); unused while off.
@@ -874,7 +878,9 @@ class SyncService {
       readersSince = seen == null || seen > now ? now : seen;
       chunksOpen = readersGateOpen(seen);
     }
-    final gate = _Gate(_remoteParallelism);
+    final parallel =
+        await parallelCallsFor(_remote, dirtyPages.length + (dirtyAssets?.length ?? 0));
+    final gate = RequestGate(parallel), bigGate = RequestGate(6);
     final pageUploads = <String, Future<String?>>{};
     final dataUploads = <Future<String?>>[];
     final movedPages = <String>[];
@@ -968,7 +974,8 @@ class SyncService {
     if (dirtyAssets != null && dirtyAssets.isNotEmpty) {
       for (final e in dirtyAssets.entries) {
         expectedAssetSizes[e.key] = e.value.length;
-        dataUploads.add(gate.run(() => _remote.uploadFile(
+        final small = e.value.length <= WebDavBatch.maxFileBytes;
+        dataUploads.add((small ? gate : bigGate).run(() => _remote.uploadFile(
             '${dir}assets/${e.key}', e.value,
             timeoutSeconds: dt, skipVerify: true)));
       }
@@ -1511,7 +1518,6 @@ class SyncService {
   }
 
   /// One-time migration: explodes a .abelnote ZIP into the per-page folder.
-  /// Files go up [_remoteParallelism] at a time.
   Future<void> migrateToExploded(String notebookId, Uint8List archiveData) async {
     await _ensureDeltaDir(notebookId);
     final dir = _deltaDir(notebookId);
@@ -1531,10 +1537,11 @@ class SyncService {
       await _remote.createDirectory('$dir$sub/');
     }
 
-    final gate = _Gate(_remoteParallelism);
-    final futures = archive.files
-        .where((f) => f.isFile)
-        .map((f) => gate.run(() => _remote.uploadFile(
+    final files = archive.files.where((f) => f.isFile).toList();
+    final gate = RequestGate(await parallelCallsFor(_remote, files.length));
+    final bigGate = RequestGate(6);
+    final futures = files
+        .map((f) => (f.size <= WebDavBatch.maxFileBytes ? gate : bigGate).run(() => _remote.uploadFile(
               '$dir${f.name}',
               Uint8List.fromList(f.content as List<int>),
             )))
@@ -1550,11 +1557,13 @@ class SyncService {
     final dir = _deltaDir(notebookId);
 
     final meta = await downloadDeltaMeta(notebookId);
-    final gate = _Gate(_remoteParallelism);
+    final gate = RequestGate(
+        await parallelCallsFor(_remote, meta.document.pages.length));
+    final assetGate = RequestGate(6);
 
     // Assets and symbols don't depend on the pages: fetched alongside them,
     // each round trip counts on Drive.
-    final assetsDone = _downloadExplodedAssets(notebookId, dir, gate);
+    final assetsDone = _downloadExplodedAssets(notebookId, dir, assetGate);
     final symbolsDone = _downloadExplodedSymbols(dir);
 
     // Download all pages with per-page retry
@@ -1644,7 +1653,7 @@ class SyncService {
 
   /// Every asset of an exploded notebook; a failed one is logged, not fatal.
   Future<Map<String, Uint8List>> _downloadExplodedAssets(
-      String notebookId, String dir, _Gate gate) async {
+      String notebookId, String dir, RequestGate gate) async {
     // Download assets. eagerError:false so a single transient WebDAV
     // failure on a flaky network (e.g. Tailscale) doesn't abort the
     // whole batch and leave the rebuilt .abelnote missing assets the

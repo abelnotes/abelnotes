@@ -2761,6 +2761,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Локальная копия блокнота отсутствует, а сервер не подключён.';
 
   @override
+  String get nbServerDown =>
+      'Сервер не отвечает, поэтому блокнот сейчас нельзя скачать. Повторите попытку, когда он снова будет доступен.';
+
+  @override
   String nbOpenFailed(String error) {
     return 'Не удалось открыть: $error';
   }

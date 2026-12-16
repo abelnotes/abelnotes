@@ -1,12 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:abelnotes/core/platform/io.dart' show File, HandshakeException, SocketException;
+import 'package:abelnotes/core/platform/io.dart' show File;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/providers/folder_sync_provider.dart';
@@ -27,10 +26,13 @@ import 'package:abelnotes/features/search/search_indexer.dart';
 import 'package:abelnotes/features/search/region_route.dart' show regionRouterAsset;
 import 'package:abelnotes/core/services/sync_baselines.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
+import 'package:abelnotes/core/services/sync_thrift.dart';
 import 'package:abelnotes/core/services/unpushed_guard.dart';
 import 'package:abelnotes/core/sync/page_merge.dart' show documentStructurallyDiffers, samePageContent;
 import 'package:abelnotes/features/pages_tray/application/pages_tray_provider.dart';
+import 'package:abelnotes/core/e2e/encrypted_remote_store.dart' show E2eLockedException;
 import 'package:abelnotes/core/services/remote_store.dart';
+import 'package:abelnotes/core/services/server_reach.dart';
 
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:uuid/uuid.dart';
@@ -256,7 +258,8 @@ class NotebookListNotifier
   Future<void> syncNow({bool showProgress = true}) async {
     if (isSyncing.value) return;
     await refresh(showProgress: showProgress);
-    if (!mounted) return;
+    // Each waiting upload would go through its own timeouts.
+    if (!mounted || serverUnreachable.value) return;
     try {
       await retryPendingUploads();
     } catch (e) {
@@ -305,6 +308,33 @@ class NotebookListNotifier
 
     // ── Step 2: Sync with server in background ──
     if (showProgress) isSyncing.value = true;
+    final store = _ref.read(backendStoreProvider);
+    try {
+      // Known to be down: one short question instead of a pile of requests.
+      if (serverUnreachable.value &&
+          store is ReachableStore &&
+          !await (store as ReachableStore).reachable()) {
+        return;
+      }
+      if (!mounted) return;
+      await whileReachable(store, _syncRemote(fileService));
+    } on ServerUnreachableException {
+      debugPrint('[Library] Server silent, sync goes on in the background');
+      if (mounted) serverUnreachable.value = true;
+    } finally {
+      if (mounted) {
+        // syncProgress is always reset, banner or not: _syncWithServer sets
+        // it while downloading, and a leftover count would flash on the next
+        // visible sync before its own PROPFIND lands.
+        if (showProgress) isSyncing.value = false;
+        syncProgress.value = (done: 0, total: 0);
+      }
+    }
+  }
+
+  /// The server half of [refresh]. Never throws: it sets the notices itself,
+  /// also when [refresh] stopped waiting for it.
+  Future<void> _syncRemote(FileService fileService) async {
     try {
       // Encryption turned on or off elsewhere switches the store first.
       final e2e = _ref.read(e2eControllerProvider);
@@ -331,24 +361,19 @@ class NotebookListNotifier
       storageFull.value = true;
     } catch (e) {
       debugPrint('[Library] Remote sync failed: $e');
-      if (mounted && _isNetworkError(e)) serverUnreachable.value = true;
-      // Local data is already shown — no need to show error
-    } finally {
-      if (mounted) {
-        // syncProgress is always reset, banner or not: _syncWithServer sets
-        // it while downloading, and a leftover count would flash on the next
-        // visible sync before its own PROPFIND lands.
-        if (showProgress) isSyncing.value = false;
-        syncProgress.value = (done: 0, total: 0);
+      if (!mounted) return;
+      // A library whose key file could not be read refuses to list: that
+      // may be the silent server again.
+      final store = _ref.read(backendStoreProvider);
+      if (isServerUnreachable(e) ||
+          (e is E2eLockedException &&
+              store is ReachableStore &&
+              !await (store as ReachableStore).reachable())) {
+        if (mounted) serverUnreachable.value = true;
       }
+      // Local data is already shown — no need to show error
     }
   }
-
-  static bool _isNetworkError(Object e) =>
-      e is SocketException ||
-      e is TimeoutException ||
-      e is HandshakeException ||
-      e is http.ClientException;
 
   /// Re-reads the cards from the local database, without touching the server.
   Future<void> reloadFromLocal() => _loadFromLocalDb(_ref.read(fileServiceProvider));
@@ -401,6 +426,22 @@ class NotebookListNotifier
       localOnly: (row['local_only'] as int? ?? 0) == 1,
       notOnDevice: (row['download_skipped'] as int? ?? 0) != 0,
     );
+  }
+
+  /// Which of [ids] have a delta folder on the server; one that can't be
+  /// told now is left out.
+  Future<Set<String>> _deltaFoldersAlive(
+      SyncService sync, List<String> ids) async {
+    const atOnce = 6;
+    final alive = <String>{};
+    for (var i = 0; i < ids.length; i += atOnce) {
+      await Future.wait(ids.skip(i).take(atOnce).map((id) async {
+        try {
+          if (await sync.deltaFolderExists(id)) alive.add(id);
+        } catch (_) {}
+      }));
+    }
+    return alive;
   }
 
   /// Sync with server: only download notebooks whose ETag has changed.
@@ -482,6 +523,17 @@ class NotebookListNotifier
         AppConfig.notebookStem(rp),
       ..._deletedHere.values,
     };
+    // The check below asks the server about each notebook whose root moved;
+    // one after the other that took a second each at every launch.
+    final deltaKnown = await _deltaFoldersAlive(syncService, [
+      for (final file in remoteFiles)
+        if (localByPath[AppConfig.notebookStem(
+                '${AppConfig.defaultRemotePath}${file.name}')]
+            case final row?
+            when (row['download_skipped'] as int? ?? 0) == 0 &&
+                (row['etag'] == null || row['etag'] != file.version))
+          row['id'] as String,
+    ]);
     for (final file in remoteFiles) {
       final remotePath = '${AppConfig.defaultRemotePath}${file.name}';
       final stem = AppConfig.notebookStem(remotePath);
@@ -531,14 +583,8 @@ class NotebookListNotifier
       if (localRow != null) {
         final lrId = localRow['id'] as String?;
         if (lrId != null) {
-          bool deltaAlive = false;
-          try {
-            deltaAlive = await syncService.deltaFolderExists(lrId);
-          } catch (_) {
-            // Network/uncertainty — let the timestamp check below decide.
-            deltaAlive = false;
-          }
-          if (deltaAlive) {
+          // Network/uncertainty: let the timestamp check below decide.
+          if (deltaKnown.contains(lrId)) {
             debugPrint('[Library] Skipping .abelnote download for $remotePath '
                 '(delta folder on server is authoritative)');
             // The root changed (rename, cover, tags): pick up the title and
@@ -1083,12 +1129,30 @@ class NotebookListNotifier
 
   /// Downloads a notebook this device lists but does not hold and stores it.
   /// Concurrent calls for the same id share one download.
-  Future<ExplodedNotebook> fetchToDevice(String id, String remotePath) {
+  /// Throws [ServerUnreachableException] soon after the server goes silent.
+  Future<ExplodedNotebook> fetchToDevice(String id, String remotePath) async {
+    try {
+      final r = await whileReachable(
+        _ref.read(remoteStoreProvider),
+        _fetchShared(id, remotePath),
+        firstCheck: serverUnreachable.value
+            ? Duration.zero
+            : const Duration(seconds: 1),
+      );
+      if (mounted) serverUnreachable.value = false;
+      return r;
+    } catch (e) {
+      if (mounted && isServerUnreachable(e)) serverUnreachable.value = true;
+      rethrow;
+    }
+  }
+
+  Future<ExplodedNotebook> _fetchShared(String id, String remotePath) {
     return _fetching[id] ??= () async {
       try {
         final sync = _ref.read(syncServiceProvider);
         if (sync == null || sync.isOffline) throw NoLocalCopyOfflineException();
-        final r = await sync.downloadExplodedFull(id);
+        final r = await sync.downloadWhole(id, remotePath);
         try {
           await _storeFetched(_ref.read(fileServiceProvider), id, remotePath, r);
         } catch (e) {
@@ -1145,40 +1209,53 @@ class NotebookListNotifier
   }
 
   bool _prefetching = false;
+
+  /// Until the app restarts.
+  bool _prefetchStopped = false;
   static const prefetchDelay = Duration(seconds: 8);
 
-  /// Desktop only: after a sync, brings down the notebooks still waiting for
-  /// their first download, one at a time, newest first. Phones and the web
-  /// fetch on open to spare storage.
+  /// After a sync, brings down the notebooks still waiting for their first
+  /// download, one at a time, newest first, so they open without the server.
+  /// Phones do it on an unmetered network and with no notebook open (the
+  /// decoding would stutter the pen). The web fetches on open: browsers give
+  /// it little storage.
   Future<void> prefetchPending() async {
-    if (kIsWeb || _prefetching) return;
-    if (defaultTargetPlatform != TargetPlatform.linux &&
-        defaultTargetPlatform != TargetPlatform.windows &&
-        defaultTargetPlatform != TargetPlatform.macOS) {
-      return;
-    }
+    if (kIsWeb || _prefetching || _prefetchStopped) return;
+    final phone = defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
     _prefetching = true;
     try {
       // The notebook the user taps right after launch goes first.
       await Future.delayed(prefetchDelay);
+      if (!mounted) return;
       final fileService = _ref.read(fileServiceProvider);
       for (final n in await fileService.pendingDownloads()) {
-        while (mounted && _fetching.isNotEmpty) {
+        while (mounted &&
+            (_fetching.isNotEmpty ||
+                (phone && _ref.read(canvasProvider) != null))) {
           await Future.delayed(const Duration(milliseconds: 500));
         }
         if (!mounted) return;
         final sync = _ref.read(syncServiceProvider);
         if (sync == null || sync.isOffline) return;
+        if (!await SyncThrift.canDownloadAhead() || !mounted) return;
         // The open editor owns that notebook's store.
         if (_ref.read(canvasProvider)?.metadata.id == n.id) continue;
         if (!await fileService.isNotebookDownloadSkipped(n.id)) continue;
         try {
           await fetchToDevice(n.id, n.remotePath);
+          if (await fileService.isNotebookDownloadSkipped(n.id)) {
+            // Could not be stored (disk full?): don't download it every minute.
+            _prefetchStopped = true;
+            return;
+          }
           unawaited(CrashLogger.append('[Prefetch] ${n.id} downloaded'));
           if (mounted) await _loadFromLocalDb(fileService);
         } catch (e) {
           debugPrint('[Library] prefetch of ${n.id} failed: $e');
-          return; // network trouble: the next sync retries
+          // The next sync retries; one broken notebook holds up no other.
+          if (isServerUnreachable(e)) return;
+          continue;
         }
       }
     } finally {
@@ -1451,17 +1528,17 @@ class NotebookListNotifier
   Future<void> deleteRemoteCopy(NotebookEntry entry) async {
     final remote = _ref.read(remoteStoreProvider);
     if (remote == null) return;
-    try {
-      await _deleteRoot(remote, entry.remotePath);
-    } catch (e) {
-      debugPrint('[Library] Remote copy delete failed: $e');
+    if (!await _ref.read(fileServiceProvider).hasLocalCopy(entry.metadata.id)) {
+      throw StateError('the server holds the only copy of ${entry.metadata.id}');
     }
-    // The exploded folder is the real content; leaving it behind would let
-    // another device treat the notebook as alive and re-upload it.
     try {
-      await _ref.read(syncServiceProvider)?.deleteDeltaFolder(entry.metadata.id);
+      // The exploded folder is the real content; leaving it behind would let
+      // another device treat the notebook as alive and re-upload it.
+      await _deleteRemoteNotebook(entry.metadata.id, entry.remotePath);
     } catch (e) {
-      debugPrint('[Library] Delta folder delete failed: $e');
+      debugPrint('[Library] Remote copy delete failed, queued: $e');
+      await PendingRemoteDeletes.add(entry.metadata.id, entry.remotePath);
+      pendingRemoteDeletes.value = (await PendingRemoteDeletes.load()).length;
     }
   }
 
@@ -1479,11 +1556,18 @@ class NotebookListNotifier
     return _ref.read(fileServiceProvider).evictLocalCopy(id);
   }
 
-  /// Puts a notebook back in this device's care, without downloading it yet:
-  /// the next library sync (or opening it) brings the content down.
+  /// Downloads a notebook this device only listed. Throws when that fails,
+  /// and the card keeps saying it is not here.
   Future<void> keepOnDevice(NotebookEntry entry) async {
     final id = entry.metadata.id;
-    await _ref.read(fileServiceProvider).setNotebookDownloadSkipped(id, false);
+    final files = _ref.read(fileServiceProvider);
+    if (!await files.hasLocalCopy(id)) {
+      await fetchToDevice(id, entry.remotePath);
+      if (!await files.hasLocalCopy(id)) {
+        throw StateError('downloaded copy of $id was not stored');
+      }
+    }
+    await files.setNotebookDownloadSkipped(id, false);
   }
 
   /// Soft-deletes a notebook: moves it to the local trash and removes it from
@@ -1557,7 +1641,7 @@ class NotebookListNotifier
     final fileService = _ref.read(fileServiceProvider);
     if (sync == null || sync.isOffline) throw NoCopyForTrashException();
     try {
-      final r = await sync.downloadExplodedFull(id);
+      final r = await sync.downloadWhileReachable(id);
       await fileService.saveNotebookFile(
           id,
           SyncService.buildPackageBytes(
@@ -2153,6 +2237,8 @@ class NotebookListNotifier
   Future<bool> resumeSync(NotebookEntry entry) async {
     final id = entry.metadata.id;
     final fileService = _ref.read(fileServiceProvider);
+    // Its server copy was to go: wanted there again.
+    await PendingRemoteDeletes.remove(id);
     await fileService.setNotebookLocalOnly(id, false);
     await fileService.markNotebookDirty(id);
     await dismissDeletedElsewhere(id);

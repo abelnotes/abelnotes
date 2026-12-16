@@ -82,6 +82,15 @@ last segment: 0..64 KiB plaintext | tag (16)   (always present, may be empty)
 - AAD of each segment = header bytes | segment index | last-segment flag:
   a cut, a reorder or a truncated file fails to decrypt instead of
   decrypting short.
+- Version 2 is the same file with a zlib-compressed payload: JSON, when it
+  makes it at least 10% smaller.
+- Version 3 is version 2 holding a page in the binary form
+  (`ABELNOTE_FORMAT_GUIDE.md`); opening it gives the page's JSON back. Written
+  only when that JSON comes back byte for byte, and not by the web app (the
+  work would block its only thread; it reads them). Pages shrink to about an
+  eighth, against a quarter for version 2. Pictures, PDFs and archives stay version 1 (already compressed,
+  and the sync engine checks their sizes). The length of a compressed file
+  says nothing about what is inside, so listings report no size for JSON.
 - Overhead: 30 bytes + 16 per 64 KiB. Plain length is computable from the
   ciphertext length, which keeps the engine's post-upload size checks.
 - AES-GCM because the browser has it natively (WebCrypto).

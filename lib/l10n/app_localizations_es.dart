@@ -2689,6 +2689,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'No hay una copia local de este cuaderno y no estás conectado a un servidor para descargarlo.';
 
   @override
+  String get nbServerDown =>
+      'El servidor no responde, así que este cuaderno no se puede descargar ahora. Inténtalo de nuevo cuando vuelva.';
+
+  @override
   String nbOpenFailed(String error) {
     return 'No se pudo abrir: $error';
   }

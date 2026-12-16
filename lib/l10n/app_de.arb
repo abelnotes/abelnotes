@@ -771,6 +771,7 @@
   "nbDefaultChapterTitle": "Kapitel 1",
   "nbOpeningNotebook": "Notizbuch wird geöffnet…",
   "nbNoLocalCopyOffline": "Es gibt keine lokale Kopie dieses Notizbuchs, und du bist mit keinem Server verbunden, um es herunterzuladen.",
+  "nbServerDown": "Der Server antwortet nicht, daher kann dieses Notizbuch gerade nicht heruntergeladen werden. Versuche es erneut, sobald er wieder erreichbar ist.",
   "nbOpenFailed": "Öffnen nicht möglich: {error}",
   "nbSortModifiedDesc": "Geändert (neueste zuerst)",
   "nbSortModifiedAsc": "Geändert (älteste zuerst)",

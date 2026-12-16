@@ -2,12 +2,18 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:abelnotes/core/e2e/page_packing.dart';
+import 'package:abelnotes/core/platform/deflate.dart';
 import 'package:cryptography/cryptography.dart';
 
-/// Encrypted file format `ABNE` v1. Design: lib/core/e2e/README.md.
+/// Encrypted file format `ABNE`: v1, v2 (compressed payload) and v3
+/// (compressed page in the binary form).
+/// Design: lib/core/e2e/README.md.
 class E2eFormat {
   static const magic = [0x41, 0x42, 0x4E, 0x45]; // "ABNE"
   static const version = 1;
+  static const versionDeflated = 2;
+  static const versionPage = 3;
   static const keyIdLength = 8;
   static const saltLength = 16;
   static const tagLength = 16;
@@ -75,22 +81,40 @@ class E2eFormat {
     return b.takeBytes();
   }
 
+  /// Below this a compressed file would save nothing worth a format.
+  static const _compressFrom = 512;
+
   /// Encrypts [plain] under [libraryKey] ([keyId] names it in the header).
+  /// With [compress] the payload is deflated first when that pays: the
+  /// length of such a file no longer tells the length of what is inside.
+  /// With [page] too, page JSON goes in as the binary form.
   static Future<Uint8List> encrypt(
     List<int> plain, {
     required List<int> libraryKey,
     required List<int> keyId,
     int segmentLog2 = defaultSegmentLog2,
+    bool compress = false,
+    bool page = false,
     Random? random,
   }) async {
     if (keyId.length != keyIdLength) {
       throw ArgumentError.value(keyId.length, 'keyId', 'must be 8 bytes');
     }
+    var fileVersion = version;
+    if (compress && plain.length >= _compressFrom) {
+      final bytes = plain is Uint8List ? plain : Uint8List.fromList(plain);
+      final packed = page ? await packPage(bytes) : null;
+      final small = await deflate(packed ?? bytes);
+      if (small.length < plain.length * 9 ~/ 10) {
+        plain = small;
+        fileVersion = packed == null ? versionDeflated : versionPage;
+      }
+    }
     final rnd = random ?? Random.secure();
     final salt = List<int>.generate(saltLength, (_) => rnd.nextInt(256));
     final header = Uint8List(headerLength)
       ..setRange(0, 4, magic)
-      ..[4] = version
+      ..[4] = fileVersion
       ..setRange(5, 5 + keyIdLength, keyId)
       ..setRange(5 + keyIdLength, 5 + keyIdLength + saltLength, salt)
       ..[headerLength - 1] = segmentLog2;
@@ -136,7 +160,7 @@ class E2eFormat {
     if (data.length < headerLength + tagLength || !looksEncrypted(data)) {
       throw const E2eFormatException('not an encrypted file');
     }
-    if (data[4] != version) {
+    if (data[4] < version || data[4] > versionPage) {
       throw E2eFormatException('unknown format version ${data[4]}');
     }
     final segmentLog2 = data[headerLength - 1];
@@ -171,6 +195,14 @@ class E2eFormat {
         out.setRange(i * seg, i * seg + plain.length, plain);
       } on SecretBoxAuthenticationError {
         throw E2eFormatException('segment $i does not authenticate');
+      }
+    }
+    if (data[4] != version) {
+      try {
+        final whole = await inflate(out);
+        return data[4] == versionPage ? await unpackPage(whole) : whole;
+      } on FormatException {
+        throw const E2eFormatException('bad compressed payload');
       }
     }
     return out;

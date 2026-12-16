@@ -59,7 +59,7 @@ PageData _page(String id) => PageData(
     );
 
 void main() {
-  test('first upload of a 40-page notebook keeps at most 4 page PUTs in flight',
+  test('first upload of a 40-page notebook keeps at most 6 page PUTs in flight',
       () async {
     final store = _SlowStore();
     final sync = SyncService(store);
@@ -79,7 +79,7 @@ void main() {
 
     expect(r.pageEtags, hasLength(40));
     expect(store.files.keys.where((k) => k.contains('/pages/')), hasLength(40));
-    expect(store.peak, lessThanOrEqualTo(4));
+    expect(store.peak, lessThanOrEqualTo(6));
     expect(store.peak, greaterThan(1)); // still parallel, not serial
   });
 }

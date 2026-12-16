@@ -1,18 +1,17 @@
 import 'dart:async';
 import 'package:abelnotes/core/services/app_windows.dart';
 import 'package:abelnotes/features/reference/reference_pane.dart';
-import 'package:abelnotes/core/platform/io.dart' show SocketException;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:abelnotes/ui/primitives/hw_open_route.dart';
 import 'package:abelnotes/ui/primitives/sync_badge.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
+import 'package:abelnotes/core/services/server_reach.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/features/canvas/presentation/canvas_screen.dart';
 import 'package:abelnotes/features/canvas/presentation/notebook_preview.dart';
@@ -446,11 +445,10 @@ Future<void> _openNotebookAndNavigate(
     // Typed exceptions carry no user-facing text: localize them here, at the
     // point of display. Everything else falls back to the generic message.
     final String message;
-    // A stub has nothing to open without the download.
-    final unreachable = entry.notOnDevice &&
-        (e is SocketException || e is TimeoutException || e is http.ClientException);
-    if (e is NoLocalCopyOfflineException || unreachable) {
+    if (e is NoLocalCopyOfflineException) {
       message = l10n.nbNoLocalCopyOffline;
+    } else if (isServerUnreachable(e)) {
+      message = l10n.nbServerDown;
     } else if (e is FormatTooNewException) {
       message = l10n.cvFormatTooNew(e.fileVersion, e.supportedVersion);
     } else if (e is FormatException ||
@@ -462,7 +460,7 @@ Future<void> _openNotebookAndNavigate(
       message = l10n.nbOpenFailed('$e');
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+      SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
     );
   }
 }

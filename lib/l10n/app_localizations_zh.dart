@@ -2601,6 +2601,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nbNoLocalCopyOffline => '本机没有这个笔记本的副本，而你也没有连接服务器来下载它。';
 
   @override
+  String get nbServerDown => '服务器没有响应，现在无法下载这个笔记本。请在服务器恢复后重试。';
+
+  @override
   String nbOpenFailed(String error) {
     return '无法打开：$error';
   }
