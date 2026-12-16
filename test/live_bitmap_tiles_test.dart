@@ -1,4 +1,4 @@
-// The web page bitmap is made of tiles anchored to the page: what it shows
+// The page bitmap is made of tiles anchored to the page: what it shows
 // must match the vector drawing, panning must keep the tiles, and merging new
 // strokes must rebuild only the tiles they touch.
 
@@ -158,6 +158,38 @@ void main() {
     }
     await _render(page, snap: snap, zoom: zoom, pan: pan, pen: false);
     expect(snap.liveTiles, isNotEmpty, reason: 'built before the next stroke');
+    snap.dispose();
+  });
+
+  testWidgets('a pan after a zoom fills in new tiles one a frame, without a hole', (tester) async {
+    final rnd = Random(5);
+    final page = _page([for (var i = 0; i < 40; i++) _stroke(rnd, i)]);
+    final snap = ZoomSnapshot();
+    const pan = Offset(6, 6), panned = Offset(-594, -894); // whole device pixels
+    await tester.runAsync(() async {
+      await _render(page, snap: snap, zoom: 3.1, pan: pan);
+      await _render(page, snap: snap, zoom: 3, pan: pan); // zooming: the bitmap
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await _render(page, snap: snap, zoom: 3, pan: pan);
+      final n = snap.liveTiles.length;
+      final vector = await _render(page, zoom: 3, pan: panned);
+      final first = await _render(page, snap: snap, zoom: 3, pan: panned);
+      expect(snap.liveTiles.length, n + 1);
+      expect(_diff(vector, first, tol: 100), lessThan(0.02), reason: 'softer, nothing missing');
+      for (var i = 0; i < 20; i++) {
+        await _render(page, snap: snap, zoom: 3, pan: panned);
+      }
+      expect(_diff(vector, await _render(page, snap: snap, zoom: 3, pan: panned)), lessThan(0.001));
+    });
+    snap.dispose();
+  });
+
+  test('a light page stays vector while it zooms (off the web)', () async {
+    final page = _page([for (var i = 0; i < 5; i++) _stroke(Random(2), i)]);
+    final snap = ZoomSnapshot();
+    await _render(page, snap: snap, zoom: 1.3, pan: pan, pen: false);
+    final a = await _render(page, snap: snap, zoom: 1.4, pan: pan, pen: false);
+    expect(_diff(await _render(page, zoom: 1.4, pan: pan, pen: false), a, tol: 0), 0);
     snap.dispose();
   });
 }

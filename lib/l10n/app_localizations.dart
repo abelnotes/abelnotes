@@ -3430,6 +3430,12 @@ abstract class AppLocalizations {
   /// **'Altro'**
   String get chromeMore;
 
+  /// No description provided for @chromeInsert.
+  ///
+  /// In it, this message translates to:
+  /// **'Inserisci'**
+  String get chromeInsert;
+
   /// No description provided for @chromeToolPen.
   ///
   /// In it, this message translates to:

@@ -1,7 +1,7 @@
 // The page itself: a painter watching only viewport, pages and the pen, so a
 // pan, zoom or stroke repaints this and nothing else.
 
-import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -206,7 +206,7 @@ class CanvasPaintLayer extends StatelessWidget {
                 zoom: s.zoom,
                 panOffset: s.panOffset,
                 infiniteCanvas: s.isScratch,
-                zoomSnapshot: kIsWeb ? zoomSnapshot : null,
+                zoomSnapshot: zoomSnapshot,
                 devicePixelRatio: MediaQuery.of(context).devicePixelRatio,
                 imageCache: s.imageCache,
                 // This Consumer intentionally doesn't watch

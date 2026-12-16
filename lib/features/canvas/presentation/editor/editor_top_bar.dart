@@ -21,6 +21,7 @@ class EditorTopBar extends ConsumerWidget {
     required this.onPagesTap,
     required this.onImportFileTap,
     required this.onMoreTap,
+    required this.onInsertTap,
     required this.onFindTap,
     required this.onPickTool,
   });
@@ -32,6 +33,7 @@ class EditorTopBar extends ConsumerWidget {
   final VoidCallback onPagesTap;
   final VoidCallback onImportFileTap;
   final VoidCallback onMoreTap;
+  final VoidCallback onInsertTap;
   final VoidCallback onFindTap;
 
   /// Arms a tool the way a dock tap does.
@@ -106,6 +108,7 @@ class EditorTopBar extends ConsumerWidget {
           onAddPage: () => ref.read(canvasProvider.notifier).addPage(),
           onImportFileTap: onImportFileTap,
           onMoreTap: onMoreTap,
+          onInsertTap: onInsertTap,
           onFindTap: onFindTap,
           mouseDraws: mouseDraws,
           // No mouse on a touch-only phone/tablet: swap the mouse toggle for

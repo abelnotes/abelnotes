@@ -1996,6 +1996,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chromeMore => '更多';
 
   @override
+  String get chromeInsert => '插入';
+
+  @override
   String get chromeToolPen => '钢笔 · P';
 
   @override

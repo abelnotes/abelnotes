@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 
 /// Raster stand-in for the static page layers while the zoom is changing.
 ///
-/// CanvasKit replays the vector picture (strokes tessellated in WASM) on
-/// every frame of a zoom gesture; drawing one cached bitmap with the live
-/// transform is far cheaper. Once the zoom stops for [settle] the owner is
-/// notified and the crisp vector picture takes over again.
+/// A vector picture is stroked again on every frame of a zoom gesture (a page
+/// traced from a photo: 30 ms on a PC without a GPU, 4 ms as a bitmap).
+/// One cached bitmap is drawn with the live transform instead. Once the zoom
+/// stops for [settle] the owner is notified and the crisp vector picture takes
+/// over again.
 class ZoomSnapshot extends ChangeNotifier {
   static const settle = Duration(milliseconds: 140);
 
@@ -52,6 +54,18 @@ class ZoomSnapshot extends ChangeNotifier {
     _bakeTimer = Timer(Duration(milliseconds: ms), () {
       bakeDue = true;
       notifyListeners();
+    });
+  }
+
+  bool _disposed = false, _nudged = false;
+
+  /// Another frame, to go on with the tiles left out of this one.
+  void nudge() {
+    if (_nudged) return;
+    _nudged = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _nudged = false;
+      if (!_disposed) notifyListeners();
     });
   }
 
@@ -119,6 +133,12 @@ class ZoomSnapshot extends ChangeNotifier {
     _region = region;
   }
 
+  /// Back from the background: a phone's GPU may have lost the bitmaps.
+  void refresh() {
+    clear();
+    notifyListeners();
+  }
+
   void clear() {
     clearLive();
     _image?.dispose();
@@ -128,6 +148,7 @@ class ZoomSnapshot extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _timer?.cancel();
     _bakeTimer?.cancel();
     clear();

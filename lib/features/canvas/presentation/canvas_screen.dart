@@ -1240,6 +1240,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) _zoomSnapshot.clear();
+    if (state == AppLifecycleState.resumed) _zoomSnapshot.refresh();
     // `inactive` fires VERY frequently on desktop (every window focus change,
     // dock click, alt-tab). Treating it like a pause killed the pull timer
     // for the entire duration the user was looking at another window and
@@ -2143,6 +2145,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
                         onImportFileTap: () =>
                             _pickAndInsertImage(_visibleCenterPagePos(_live)),
                         onMoreTap: () => _showMoreSheet(_live),
+                        onInsertTap: () => _showInsertSheet(_live),
                         onFindTap: _openFind,
                         onPickTool: _pickTool,
                       ),
@@ -3047,7 +3050,6 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     final tappedElement = hasLassoSelection ? null : ElementHitTest.findElementAt(ref.read(canvasProvider) ?? state, pagePos);
     // Page-wide entries belong to the empty canvas, not to a menu on an element.
     final onCanvas = !hasLassoSelection && tappedElement == null;
-    final hasSymbols = state.symbols.isNotEmpty;
     final l10n = AppLocalizations.of(context);
     final summary = SelectionSummary(hasInk: ref.read(canvasProvider.notifier).selectionHasInk);
     final moduleActions = hasLassoSelection
@@ -3091,17 +3093,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
           // Paste: single entry — _pasteFromClipboard resolves what the user
           // most recently copied (fresh system image/text wins over a stale
           // in-app selection, and vice versa).
-          PopupMenuItem(value: 'paste', child: MenuRow(Icons.paste_rounded, l10n.csPaste, 'Ctrl+V')),
-          // Insert: one picker for images AND PDFs (was two separate entries).
-          PopupMenuItem(value: 'insert_file', child: MenuRow(Icons.attach_file_rounded, l10n.csImportFile, null)),
-          PopupMenuItem(value: 'insert_scan', child: MenuRow(Icons.document_scanner_outlined, l10n.scanNotes, null)),
-          PopupMenuItem(value: 'insert_text', child: MenuRow(Icons.text_fields_rounded, l10n.csInsertText, null)),
-          // Symbols
-          if (hasSymbols)
-            PopupMenuItem(
-              value: 'symbols',
-              child: MenuRow(Icons.star_rounded, l10n.csInsertSymbolCount(state.symbols.length), null),
-            ),
+          for (final e in _insertEntries(state))
+            PopupMenuItem(value: e.id, child: MenuRow(e.icon, e.label, e.keys)),
           const PopupMenuDivider(),
           // Page operations
           PopupMenuItem(value: 'select_all', child: MenuRow(Icons.select_all_rounded, l10n.csSelectAll, 'Ctrl+A')),
@@ -3120,6 +3113,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
           return;
         }
       }
+      if (_runInsert(value, localPos, state, canvasSize)) return;
       switch (value) {
         case 'recognize': _recognizeSelection(); break;
         case 'copy': notifier.copySelection(); _toast(AppLocalizations.of(context).csSelectionCopied); break;
@@ -3127,12 +3121,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         case 'cut': notifier.cutSelection(); _toast(AppLocalizations.of(context).csSelectionCut); break;
         case 'duplicate_sel': notifier.duplicateSelection(); _toast(l10n.csSelectionDuplicated); break;
         case 'delete_sel': notifier.deleteSelection(); break;
-        case 'paste': _clipboard.pasteFromClipboard(at: pagePos); break;
         case 'select_all': notifier.selectAll(); break;
         case 'clear_page': _confirmClearPage(); break;
-        case 'insert_file': _pickAndInsertImage(pagePos); break;
-        case 'insert_scan': _scanNotes(pagePos); break;
-        case 'insert_text': _handleTextTool(localPos, state, canvasSize); break;
         case 'select_element':
           if (tappedElement != null) notifier.selectElement(tappedElement);
           break;
@@ -3146,7 +3136,6 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         case 'create_symbol_element':
           if (tappedElement != null) _promptCreateSymbolFromElement(tappedElement);
           break;
-        case 'symbols': _showSymbolsDialog(pagePos); break;
         case 'export_png': _export.exportAsPng(); break;
         case 'export_pdf': _export.exportAsPdf(); break;
       }
@@ -3700,6 +3689,75 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     }
   }
 
+  /// What goes onto the page. The long-press menu and the phone's Insert
+  /// sheet both list these, so the two never drift apart.
+  List<({String id, IconData icon, String label, String? keys})>
+      _insertEntries(CanvasState state) {
+    if (ref.read(canvasProvider.notifier).isPreview) return const [];
+    final l10n = AppLocalizations.of(context);
+    return [
+      (id: 'paste', icon: Icons.paste_rounded, label: l10n.csPaste, keys: 'Ctrl+V'),
+      // One picker for images AND PDFs.
+      (id: 'insert_file', icon: Icons.attach_file_rounded, label: l10n.csImportFile, keys: null),
+      (id: 'insert_scan', icon: Icons.document_scanner_outlined, label: l10n.scanNotes, keys: null),
+      (id: 'insert_text', icon: Icons.text_fields_rounded, label: l10n.csInsertText, keys: null),
+      (
+        id: 'symbols',
+        icon: Icons.star_rounded,
+        label: state.symbols.isEmpty
+            ? l10n.chromeSymbols
+            : l10n.csInsertSymbolCount(state.symbols.length),
+        keys: null,
+      ),
+    ];
+  }
+
+  /// Runs an [_insertEntries] entry at canvas-local [localPos]; false for
+  /// any other id.
+  bool _runInsert(String id, Offset localPos, CanvasState state, Size canvasSize) {
+    final pagePos = _ptr.toPageCoords(localPos, state, canvasSize);
+    switch (id) {
+      case 'paste': _clipboard.pasteFromClipboard(at: pagePos);
+      case 'insert_file': _pickAndInsertImage(pagePos);
+      case 'insert_scan': _scanNotes(pagePos);
+      case 'insert_text': _handleTextTool(localPos, state, canvasSize);
+      case 'symbols': _showSymbolsDialog(pagePos);
+      default: return false;
+    }
+    return true;
+  }
+
+  /// Phone top bar: the insert entries, dropped where the user is looking.
+  void _showInsertSheet(CanvasState state) {
+    final size = _ptr.lastCanvasSize == Size.zero
+        ? MediaQuery.of(context).size
+        : _ptr.lastCanvasSize;
+    final localPos = _ptr.toScreenCoords(_visibleCenterPagePos(state), state, size);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: HwThemeScope.of(context).paper0,
+      shape: hwEinkShape(context, const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      )),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final e in _insertEntries(state))
+              ListTile(
+                leading: Icon(e.icon),
+                title: Text(e.label),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _runInsert(e.id, localPos, state, size);
+                },
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   void _showMoreSheet(CanvasState state) {
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(canvasProvider.notifier);
@@ -3746,15 +3804,15 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
                       null),
       ],
       [
-        if (compact)
+        if (compact && !phone)
           tile(const Icon(Icons.attach_file_rounded), l10n.csImportFile,
               l10n.csImageOrPdf,
               () => _pickAndInsertImage(_visibleCenterPagePos(state))),
-        if (!notifier.isPreview)
+        if (!notifier.isPreview && !phone)
           tile(const Icon(Icons.document_scanner_outlined), l10n.scanNotes,
               l10n.scanNotesSub,
               () => _scanNotes(_visibleCenterPagePos(state))),
-        if (!notifier.isPreview)
+        if (!notifier.isPreview && !phone)
           tile(const HwIcon('symbol', size: 22), l10n.chromeSymbols, null,
               () => _showSymbolsDialog(_visibleCenterPagePos(state))),
       ],

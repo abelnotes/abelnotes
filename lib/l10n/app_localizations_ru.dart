@@ -2123,6 +2123,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chromeMore => 'Ещё';
 
   @override
+  String get chromeInsert => 'Вставить';
+
+  @override
   String get chromeToolPen => 'Перо · P';
 
   @override

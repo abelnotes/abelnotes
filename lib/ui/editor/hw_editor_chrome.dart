@@ -35,6 +35,8 @@ class HwEditorTopBar extends StatelessWidget {
   /// Import an image or PDF onto the page (export lives in More).
   final VoidCallback? onImportFileTap;
   final VoidCallback? onMoreTap;
+  /// Phone only: paste, file, scan, text, symbols (tablets have Import).
+  final VoidCallback? onInsertTap;
   /// Find in notebook; on compact widths it lives in More instead.
   final VoidCallback? onFindTap;
   /// Mouse mode: true = mouse draws like a pen; false = mouse selects.
@@ -76,6 +78,7 @@ class HwEditorTopBar extends StatelessWidget {
     this.onAddPage,
     this.onImportFileTap,
     this.onMoreTap,
+    this.onInsertTap,
     this.onFindTap,
     this.showPages = true,
     this.mouseDraws = false,
@@ -275,6 +278,12 @@ class HwEditorTopBar extends StatelessWidget {
                   tooltip: l10n.csImportFile,
                   onPressed: onImportFileTap),
             ],
+            if (phone && onInsertTap != null)
+              HwButton.icon(
+                icon: const Icon(Icons.attach_file_rounded, size: 18),
+                tooltip: l10n.chromeInsert,
+                onPressed: onInsertTap,
+              ),
             HwButton.icon(
               icon: const HwIcon('more', size: 16),
               tooltip: l10n.chromeMore,

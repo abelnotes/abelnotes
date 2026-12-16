@@ -2077,6 +2077,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chromeMore => 'Plus';
 
   @override
+  String get chromeInsert => 'Insérer';
+
+  @override
   String get chromeToolPen => 'Stylo · P';
 
   @override

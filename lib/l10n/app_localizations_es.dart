@@ -2071,6 +2071,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chromeMore => 'Más';
 
   @override
+  String get chromeInsert => 'Insertar';
+
+  @override
   String get chromeToolPen => 'Pluma · P';
 
   @override

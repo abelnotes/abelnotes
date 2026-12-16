@@ -2005,6 +2005,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chromeMore => 'その他';
 
   @override
+  String get chromeInsert => '挿入';
+
+  @override
   String get chromeToolPen => 'ペン・P';
 
   @override

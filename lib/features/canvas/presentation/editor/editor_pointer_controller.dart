@@ -163,7 +163,8 @@ class EditorPointerController {
   bool _longPressFired = false;
 
   // Track last stroke activity to suppress long-press menu while drawing
-  DateTime _lastStrokeActivity = DateTime(0);
+  /// Last pen contact or hover: a finger landing soon after is a palm.
+  DateTime _lastPenActivity = DateTime(0);
 
   // Track whether the stylus is physically touching the screen right now
   bool stylusDown = false;
@@ -733,12 +734,9 @@ class EditorPointerController {
     // Never show context menu while stylus is actively touching the screen
     // (the touch event is almost certainly a palm).
     if (stylusDown) return;
-    // Bumped from 3 s → 8 s. A user pausing mid-sentence often rests the
-    // palm for several seconds before writing again; the old window let
-    // the context menu pop up unexpectedly during that pause. 8 s is
-    // close to a 'really not writing anymore' threshold without being
-    // annoying for legitimate context-menu requests.
-    if (DateTime.now().difference(_lastStrokeActivity).inMilliseconds < 8000) return;
+    // A palm rests for seconds while the pen pauses: 8 s after the pen
+    // (3 s let the menu pop up mid-sentence). Finger strokes don't count.
+    if (DateTime.now().difference(_lastPenActivity).inMilliseconds < 8000) return;
     // Require the touch to be the ONLY active pointer at start. Palm-rest
     // during writing typically registers as a touch alongside the stylus,
     // bringing _activePointers to 2; rejecting now avoids opening the
@@ -752,13 +750,25 @@ class EditorPointerController {
       // the 600 ms wait. Don't open the menu if any of those triggered.
       if (stylusDown) return;
       if (_activePointers != 1) return;
-      if (DateTime.now().difference(_lastStrokeActivity).inMilliseconds < 8000) return;
+      if (DateTime.now().difference(_lastPenActivity).inMilliseconds < 8000) return;
       _longPressFired = true;
+      // A lasso held still opens the menu instead of starting a selection.
+      if (lassoPath.isActive) lassoPath.clear();
       final latestState = ref.read(canvasProvider);
       if (latestState != null) {
         showContextMenu(globalPos, localPos, latestState, canvasSize);
       }
     });
+  }
+
+  /// Cancels a pending long press once the finger moved; true while the
+  /// menu it opened is up, so the gesture must do nothing else.
+  bool _cancelLongPressOnMove(Offset globalPos) {
+    if (longPressTimer != null &&
+        (globalPos - _longPressGlobalPos).distance > 10) {
+      cancelLongPressTimer();
+    }
+    return _longPressFired;
   }
 
   void cancelLongPressTimer() {
@@ -860,6 +870,7 @@ class EditorPointerController {
 
   void updatePenHover(PointerEvent event, CanvasState? state) {
     noteStylus(event);
+    if (isPenEvent(event)) _lastPenActivity = DateTime.now();
     // Tip down (a barrel press may have been the pointer-down) or another
     // device: no hover hint.
     if (!_isPenHoverSample(event)) {
@@ -1010,6 +1021,7 @@ class EditorPointerController {
   void onPointerDown(PointerEvent event, CanvasState state, Size canvasSize) {
     clearPenHover();
     noteStylus(event);
+    if (isPenEvent(event)) _lastPenActivity = DateTime.now();
     state = _handToolAdjust(event, state);
     // Gaomon driverless: barrel-held + tip-contact arrives as a
     // synth mouse event in parallel with the suppressed pen stream.
@@ -1452,6 +1464,10 @@ class EditorPointerController {
     if (tool == CanvasTool.pan) {
       _lastFocalPoint = event.position;
       _handDownPos = event.position;
+      // A finger on Hand never writes: holding it opens the menu.
+      if (event.kind == PointerDeviceKind.touch) {
+        _startLongPressTimer(event.position, event.localPosition, state, canvasSize);
+      }
       return;
     }
 
@@ -1596,6 +1612,10 @@ class EditorPointerController {
       ref.read(canvasProvider.notifier).clearLassoPath(); // bake previous + reset provider path
       lassoPath.start(pagePos,
           minStep: 3 * _pageUnitsPerScreenPx(state, canvasSize));
+      // A finger lasso selects, never writes: held still, it opens the menu.
+      if (event.kind == PointerDeviceKind.touch) {
+        _startLongPressTimer(event.position, event.localPosition, state, canvasSize);
+      }
       return;
     }
 
@@ -1617,7 +1637,6 @@ class EditorPointerController {
         pageUnitsPerPx: _pageUnitsPerScreenPx(state, canvasSize),
         integerCoords: _onIntegerPixels(event.position),
         eventTime: kIsWeb ? event.timeStamp : null);
-    _lastStrokeActivity = DateTime.now();
     _lastHoldCheckPos = pagePos;
   }
 
@@ -1709,6 +1728,7 @@ class EditorPointerController {
     // Palm resting next to the stylus: its own moves must not draw/pan.
     if (ignoredPalmPointers.contains(event.pointer)) return;
     if (kIsWeb && isPenEvent(event)) _lastStylusAt = DateTime.now();
+    if (isPenEvent(event)) _lastPenActivity = DateTime.now();
     if (_activePointers >= 2) return;
 
     final isPen = event.kind == PointerDeviceKind.stylus ||
@@ -1760,12 +1780,7 @@ class EditorPointerController {
 
     if (_isTouchPanning) {
       if (_reanchorPanAfterPinch(event.position)) return;
-      // Cancel long-press if finger moved significantly
-      if (longPressTimer != null) {
-        final moved = (event.position - _longPressGlobalPos).distance;
-        if (moved > 10) cancelLongPressTimer();
-      }
-      if (_longPressFired) return; // Don't pan after context menu shown
+      if (_cancelLongPressOnMove(event.position)) return;
       _panTo(event.position, canvasSize);
       return;
     }
@@ -1781,6 +1796,7 @@ class EditorPointerController {
 
     if (tool == CanvasTool.pan) {
       if (_reanchorPanAfterPinch(event.position)) return;
+      if (_cancelLongPressOnMove(event.position)) return;
       if (_handDownPos != null &&
           event.kind == PointerDeviceKind.touch &&
           isTouchPlatform &&
@@ -1813,6 +1829,7 @@ class EditorPointerController {
     final rawPressureForPen = penPressure(event);
 
     if (tool == CanvasTool.lasso) {
+      if (_cancelLongPressOnMove(event.position)) return;
       _onLassoPointerMove(pagePos);
       return;
     }
@@ -1871,7 +1888,6 @@ class EditorPointerController {
                 pageUnitsPerPx: _pageUnitsPerScreenPx(state, canvasSize),
                 integerCoords: _onIntegerPixels(event.position),
         eventTime: kIsWeb ? event.timeStamp : null);
-            _lastStrokeActivity = DateTime.now();
             _lastHoldCheckPos = pagePos;
             return;
           }
@@ -1882,7 +1898,6 @@ class EditorPointerController {
       }
       activeStroke.addPoint(pagePos, rawPressureForPen,
           eventTime: kIsWeb ? event.timeStamp : null);
-      _lastStrokeActivity = DateTime.now();
 
       // Reset hold-to-recognize timer (GoodNotes-style: recognize when user pauses)
       // Tolerate micro-jitter from stylus: only reset timer if movement > 3px
@@ -2119,6 +2134,8 @@ class EditorPointerController {
     }
 
     if (state.currentTool == CanvasTool.pan) {
+      cancelLongPressTimer();
+      _longPressFired = false;
       commitOrCancelPageDrag(state, lastCanvasSize);
       _resolveBarrelRevert();
       return;
@@ -2127,6 +2144,8 @@ class EditorPointerController {
 
     // Lasso: commit the locally-tracked path to Riverpod and trigger selection
     if (state.currentTool == CanvasTool.lasso) {
+      cancelLongPressTimer();
+      _longPressFired = false;
       if (lassoPath.isActive) {
         final pts = List<Offset>.from(lassoPath.points); // copy before clear
         lassoPath.clear();

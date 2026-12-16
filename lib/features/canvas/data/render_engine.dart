@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:abelnotes/features/canvas/data/pdf_tiles.dart';
 import 'package:abelnotes/config/app_config.dart';
@@ -576,6 +577,8 @@ class CanvasRenderEngine extends CustomPainter {
       final zoomingNow = snap != null &&
           !infiniteCanvas &&
           allImagesReady &&
+          // Elsewhere a light page stays vector, so sharp, while it zooms.
+          (kIsWeb || _pageWeight(pageData) >= _kLiveMinWeight) &&
           snap.track(zoom, pageData);
       if (zoomingNow && _paintZoomSnapshot(canvas, snap, cached, lassoSel, imageSig, selectedIdsSet, selDragOffset, selRotation, selScale, selCenter, baseScale)) {
         // snapshot drawn
@@ -739,8 +742,8 @@ class CanvasRenderEngine extends CustomPainter {
 
   static const double _kSnapshotMaxPx = 2048;
 
-  /// Web fast path: the finished page as bitmap tiles at screen resolution,
-  /// so a frame costs a few blits instead of re-stroking every path in WASM.
+  /// The finished page as bitmap tiles at screen resolution,
+  /// so a frame costs a few blits instead of stroking every path again.
   /// Tiles are anchored to the page, so panning keeps them and only newly
   /// shown ones are built. Strokes drawn since are painted over them and
   /// later merged into just the tiles they touch. False = use vector.
@@ -790,7 +793,7 @@ class CanvasRenderEngine extends CustomPainter {
           : _appendedStrokes(snap.livePage as PageData?, pageData);
       if (overlay == null) snap.clearLive();
     }
-    final missing = [
+    var missing = [
       for (var r = r0; r <= r1; r++)
         for (var c = c0; c <= c1; c++)
           if (!snap.liveTiles.containsKey(r * _kTileStride + c))
@@ -803,11 +806,12 @@ class CanvasRenderEngine extends CustomPainter {
       }
       // A busy page also gets tiles once the view rests, so dock and popup
       // animations over it stop replaying every stroke.
-      if (!penDown && !snap.warmReady(key)) {
+      if (snap.liveTiles.isEmpty && !penDown && !snap.warmReady(key)) {
         snap.warm(key);
         return false;
       }
     }
+    ui.Image? underlay;
     ui.Image tile(int id, void Function(Canvas) paint) {
       final c = id % _kTileStride, r = id ~/ _kTileStride;
       final rec = ui.PictureRecorder();
@@ -873,6 +877,14 @@ class CanvasRenderEngine extends CustomPainter {
               picture: pic);
         }
         final whole = pic;
+        // Shown by a pan: a few a frame, over the zoom bitmap until they are in.
+        if (missing.length > _kTilesPerFrame &&
+            snap.liveTiles.isNotEmpty &&
+            snap.lookup(pageData, _StaticPictureCache._lassoKey(lassoSel), imageSig) != null) {
+          missing = missing.sublist(0, _kTilesPerFrame);
+          underlay = snap.lookup(pageData, _StaticPictureCache._lassoKey(lassoSel), imageSig);
+          snap.nudge();
+        }
         for (final id in missing) {
           snap.liveTiles[id] = tile(id, (c) => c.drawPicture(whole));
         }
@@ -900,6 +912,14 @@ class CanvasRenderEngine extends CustomPainter {
       snap.scheduleBake();
     } else {
       snap.bakeDue = false;
+    }
+    final under = underlay;
+    if (under != null) {
+      canvas.drawImageRect(
+          under,
+          Rect.fromLTWH(0, 0, under.width.toDouble(), under.height.toDouble()),
+          snap.region,
+          Paint()..filterQuality = FilterQuality.low);
     }
     canvas
       ..save()
@@ -950,6 +970,7 @@ class CanvasRenderEngine extends CustomPainter {
   static const int _kTileStride = 4096;
   // About two screens of tiles; off-screen ones go first.
   static const int _kMaxTiles = 48;
+  static const int _kTilesPerFrame = 1;
   static const int _kLiveOverlayMax = 8;
   // Ink points on a page before replaying it costs more than building the bitmap.
   static const int _kLiveMinWeight = 1500;
