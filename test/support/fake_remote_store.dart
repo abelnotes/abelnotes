@@ -176,8 +176,9 @@ class FakeRemoteStore implements RemoteStore {
     calls.add('delete $remotePath');
     files.remove(remotePath);
     directories.remove(remotePath);
-    files.removeWhere((k, _) => k.startsWith(remotePath));
-    directories.removeWhere((d) => d.startsWith(remotePath));
+    final dir = remotePath.endsWith('/') ? remotePath : '$remotePath/';
+    files.removeWhere((k, _) => k.startsWith(dir));
+    directories.removeWhere((d) => d.startsWith(dir));
   }
 
   @override

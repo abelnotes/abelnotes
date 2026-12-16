@@ -4456,6 +4456,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get e2ePassWaiting => '已暂停：部分文件尚未复制。应用会自动重试，不会丢失任何内容。';
 
   @override
+  String get e2eMissingDesc => '此资料库曾经加密，但服务器上已没有其密钥文件。同步已暂停，以免任何内容以可读形式上传。';
+
+  @override
+  String get e2eMissingGo => '不加密同步';
+
+  @override
+  String get e2eMissingBody => '仅当您自己关闭了加密或删除了服务器上的资料库时才继续。您的笔记将以服务器可读取的形式上传。';
+
+  @override
+  String get e2eShareNote => '加密已开启，但在您撤销链接之前，此 PDF 在您的服务器上仍可读取。';
+
+  @override
   String get e2eTrashTitle => '资料库已加密，还剩一步需要你完成。';
 
   @override

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:abelnotes/core/notebook/asset_key.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/onenote_importer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
@@ -231,7 +232,7 @@ class SamsungNotesImporter {
             page++;
             y = page * stride + body.marginTop;
           }
-          final key = '${_uuid.v4()}_${file.name}';
+          final key = newAssetKey(file.name);
           emit(
               page,
               ContentElement.image(

@@ -42,6 +42,13 @@ class E2eSettingsBlock extends ConsumerWidget {
                 label: l10n.e2eTurnOn,
                 style: HwButtonStyle.primary,
                 onPressed: () => showE2eEnableFlow(context, ref)));
+          case E2eMode.locked when st.missing:
+            desc = l10n.e2eMissingDesc;
+            actions.add(HwButton(
+                label: l10n.e2eMissingGo,
+                style: HwButtonStyle.ghost,
+                color: HwTheme.syncConflict,
+                onPressed: () => _acceptMissing(context, ref)));
           case E2eMode.locked:
             desc = switch (st.state) {
               E2eState.migrating => l10n.e2eElsewhereMigratingDesc,
@@ -173,6 +180,15 @@ class E2eSettingsBlock extends ConsumerWidget {
   }
 }
 
+Future<void> _acceptMissing(BuildContext context, WidgetRef ref) async {
+  final l10n = AppLocalizations.of(context);
+  final library = ref.read(notebookListProvider.notifier);
+  if (await _confirm(context, l10n.e2eMissingGo, l10n.e2eMissingBody,
+      l10n.e2eMissingGo)) {
+    await library.syncWithoutEncryption();
+  }
+}
+
 /// How far a pass is, by bytes; still looking at the library when total is 0.
 class _PassBar extends StatelessWidget {
   const _PassBar(this.progress);
@@ -213,13 +229,17 @@ class E2eLockedNotice extends ConsumerWidget {
       return const _TrashNote();
     }
     final l10n = AppLocalizations.of(context);
+    final missing = c.value.missing;
     final paused = switch (state) {
+      _ when missing => l10n.e2eMissingDesc,
       E2eState.migrating => l10n.e2eElsewhereMigratingDesc,
       E2eState.disabling => l10n.e2eElsewhereDisablingDesc,
       _ => null,
     };
     final p = HwThemeScope.of(context);
-    if (mode == E2eMode.locked) return _banner(context, ref, p, l10n, paused);
+    if (mode == E2eMode.locked) {
+      return _banner(context, ref, p, l10n, paused, missing);
+    }
     // Unlocked: the pass runs here.
     return ValueListenableBuilder<(int, int, double)?>(
       valueListenable: c.progress,
@@ -258,7 +278,7 @@ class E2eLockedNotice extends ConsumerWidget {
   }
 
   Widget _banner(BuildContext context, WidgetRef ref, HwPalette p,
-      AppLocalizations l10n, String? paused) {
+      AppLocalizations l10n, String? paused, bool missing) {
     return Container(
       width: double.infinity,
       color: p.paper2,
@@ -267,8 +287,22 @@ class E2eLockedNotice extends ConsumerWidget {
         HwIcon('lock', size: 14, color: p.ink2),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(paused ?? l10n.e2eLockedBanner,
-              style: TextStyle(fontSize: 13, color: p.ink1)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(paused ?? l10n.e2eLockedBanner,
+                  style: TextStyle(fontSize: 13, color: p.ink1)),
+              // Long text and a long label: side by side they don't fit a phone.
+              if (missing) ...[
+                const SizedBox(height: 8),
+                HwButton(
+                    label: l10n.e2eMissingGo,
+                    style: HwButtonStyle.solid,
+                    dense: true,
+                    onPressed: () => _acceptMissing(context, ref)),
+              ],
+            ],
+          ),
         ),
         if (paused == null) ...[
           const SizedBox(width: 8),

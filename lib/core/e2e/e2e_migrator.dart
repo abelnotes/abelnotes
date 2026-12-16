@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/e2e/e2e_format.dart';
 import 'package:abelnotes/core/e2e/e2e_keys.dart';
+import 'package:abelnotes/core/e2e/e2e_names.dart';
 import 'package:abelnotes/core/e2e/encrypted_remote_store.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:abelnotes/core/services/webdav_batch.dart';
@@ -40,22 +41,18 @@ typedef E2eProgress = void Function(int done, int total, double share);
 /// once every file arrived and none changed since it was copied. A pass can
 /// stop anywhere and the next one carries on. Design: lib/core/e2e/README.md.
 class E2eMigrator {
-  E2eMigrator(this.backend, this.key);
+  E2eMigrator(this.backend, this.key) : _names = E2eNames(key);
 
   /// The real store, not the encrypting wrapper.
   final RemoteStore backend;
   final E2eLibraryKey key;
-
-  /// Also legacy `.ncnote` roots (no longer read, kept as they are): the
-  /// title must not stay readable in their name either.
-  static final _titledRoot = RegExp(
-      r'^.+_([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(\.abelnote|\.ncnote)$',
-      caseSensitive: false);
+  final E2eNames _names;
 
   String get _base => backend.basePath;
   String get _tree => '$_base$e2eTreeName/';
   String get _shared => '$_base${AppConfig.sharedDirName}/';
-  String get _keyFile => '$_base$e2eKeyFileName';
+  bool _isKeyFile(String path) =>
+      path == '$_base$e2eKeyFileName' || path == '$_base$e2eOffFileName';
 
   /// The app drops its connections when it comes back to the front, and Wi-Fi
   /// does it by itself: a call cut off midway gets two more tries. An answer
@@ -88,6 +85,10 @@ class E2eMigrator {
   static const _slowestBytesPerSecond = 64 * 1024;
   static int _timeout(int bytes) =>
       AppConfig.webdavTimeoutSeconds + bytes ~/ _slowestBytesPerSecond;
+
+  /// Limits of an unconditional upload, see [_copy].
+  static const _smallUpload = 1024 * 1024;
+  static const _freshFor = Duration(seconds: 15);
 
   /// Failures in a row that mean "no network", not "bad file".
   static const _giveUpAfter = 12;
@@ -157,7 +158,7 @@ class E2eMigrator {
         ..addAll(src.dirs);
       String target(String path) {
         final rel = path.substring(from.length);
-        return '$to${toEncrypted ? _untitled(rel) : rel}';
+        return '$to${toEncrypted ? _names.sealPath(E2eNames.untitled(rel)) : _names.openPath(rel)}';
       }
 
       // Two roots of one notebook (renamed by two devices) share a target:
@@ -203,7 +204,7 @@ class E2eMigrator {
       }
       // Empty folders too (a notebook's assets/): readers list them.
       await _mkdirs([
-        for (final d in src.dirs) '$to${d.substring(from.length)}',
+        for (final d in src.dirs) target(d),
       ], made, failed);
 
       final all = todo.fold(0, (n, e) => n + weight(e));
@@ -236,7 +237,9 @@ class E2eMigrator {
             } else {
               out.copied++;
             }
-            if (first && dst.substring(to.length) != e.key.substring(from.length)) {
+            if (first &&
+                E2eNames.untitled(e.key.substring(from.length)) !=
+                    e.key.substring(from.length)) {
               out.renamed++;
             }
           }
@@ -392,14 +395,6 @@ class E2eMigrator {
     }
   }
 
-  /// A root's title leaves its name: `<title>_<id>.abelnote` -> `<id>...`,
-  /// keeping the extension.
-  String _untitled(String rel) {
-    if (rel.contains('/')) return rel;
-    final m = _titledRoot.firstMatch(rel);
-    return m == null ? rel : '${m.group(1)}${m.group(2)!.toLowerCase()}';
-  }
-
   /// Every file and folder below [root]. Paths are built from the folder and
   /// names: a WebDAV listing reports each item's full href, which is not a
   /// path the store accepts back.
@@ -426,7 +421,7 @@ class E2eMigrator {
             continue;
           }
           final path = '$dir$name';
-          if (path == _keyFile || name.contains(atomicUploadMarker)) continue;
+          if (_isKeyFile(path) || name.contains(atomicUploadMarker)) continue;
           files[path] = i;
         }
       });
@@ -441,6 +436,7 @@ class E2eMigrator {
   /// up without a size check of its own, its size noted there.
   Future<String?> _copy(String src, String dst, int? size, bool toEncrypted,
       {String? over, required bool replace, Map<String, int>? put}) async {
+    final held = Stopwatch()..start();
     final data = await _read(src, size);
     final Uint8List next;
     if (toEncrypted) {
@@ -459,11 +455,21 @@ class E2eMigrator {
         : null;
     try {
       if (put != null && !replace) {
-        put[dst] = next.length;
-        // Unconditional, so that small ones can go up together.
-        return await _again(() => backend.uploadFile(dst, next,
-            skipVerify: true,
-            timeoutSeconds: _timeout(next.length)));
+        // Unconditional, so that small ones can go up together, and for
+        // that reason only right away: after a sleep or a lost connection
+        // another device may have finished and be writing newer pages here.
+        if (next.length <= _smallUpload && held.elapsed < _freshFor) {
+          try {
+            final v = await backend.uploadFile(dst, next,
+                skipVerify: true, timeoutSeconds: _timeout(next.length));
+            put[dst] = next.length;
+            return v;
+          } on RemoteStoreException {
+            rethrow;
+          } on Exception {
+            await Future<void>.delayed(reconnectDelay);
+          }
+        }
       }
       final v = await _again(() => backend.uploadFileAtomic(dst, next,
           ifAbsent: !replace,
@@ -515,7 +521,7 @@ class E2eMigrator {
       final name = i.name.endsWith('/')
           ? i.name.substring(0, i.name.length - 1)
           : i.name;
-      if (name.isEmpty || name == e2eTreeName || name == e2eKeyFileName) {
+      if (name.isEmpty || name == e2eTreeName || _isKeyFile('$_base$name')) {
         continue;
       }
       final path = i.isDirectory ? '$_base$name/' : '$_base$name';

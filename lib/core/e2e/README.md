@@ -15,6 +15,9 @@ Local files stay as they are: the device is trusted, the cloud is not.
 - Opaque names: with encryption on, a notebook's remote name is its id
   (`<id>.abelnote`, inside `<base>/.e2e/`), never its title. Folder names live inside
   `folders.json`, which is encrypted.
+- Pictures and PDF pages under encrypted names (see "File names"), so only
+  how long a name is. Pages, stroke chunks and PDF sources are called by
+  number or id.
 - That the library is encrypted (`.abelnotes-keys` sits next to it).
 
 It cannot read or forge content: every file is authenticated. It can still
@@ -27,7 +30,8 @@ encryption can prevent; the swap is accepted for now (see "Not done yet").
   the server's own backups. The app says so when the pass ends and leaves
   emptying it to the user. Google Drive deletes for good.
 - PDFs shared with a public link (`<base>/shared/`): readable by design, and
-  moving one would break its link.
+  moving one would break its link. The share dialog says so, and revoking the
+  last link deletes the PDF.
 
 ## Design
 
@@ -66,6 +70,32 @@ versions are what the server reports, so change detection keeps working.
   unreadable; devices that still hold the key keep working and can set a
   new passphrase.
 
+### What the server cannot order
+
+The key file is plain JSON that the server can rewrite, so nothing in it
+that would put notes in the clear is taken on trust:
+
+- `state` is signed with the library key (`state_mac`). An unsigned
+  `disabling` counts as `on`: no device decrypts the library for it.
+- Turning encryption off leaves `.abelnotes-keys-off` in place of the key
+  file: a proof only the library key gives. Devices without the key check it
+  against `off_hash`, seen in the key file the first time.
+- A key file that vanishes is put back while `.e2e/` still has files. With
+  the library gone too and no valid proof the device locks, says so, and
+  syncs in the clear only if the user tells it to.
+- Once a device has seen a library fully encrypted, a plain file never wins
+  over a sealed one, even if the state says `migrating` again.
+
+While encryption is off every write goes through `PlainStoreGuard`: it looks
+for a key file first (at most every 15 s), so a device that has not noticed
+encryption coming on stops instead of uploading readable files. Within those
+15 s a file can still go up readable; the pass, or the next look for strays,
+seals it. Servers that answer 403 for any dotfile are asked for the folder
+listing instead.
+
+Not covered: a device new to the account, which has never seen the key file
+and to which the server does not show it.
+
 ### File format (`ABNE` v1)
 
 ```
@@ -94,6 +124,23 @@ last segment: 0..64 KiB plaintext | tag (16)   (always present, may be empty)
 - Overhead: 30 bytes + 16 per 64 KiB. Plain length is computable from the
   ciphertext length, which keeps the engine's post-upload size checks.
 - AES-GCM because the browser has it natively (WebCrypto).
+
+### File names
+
+Files in `_delta/<id>/assets/` carry the name of what was imported
+(`<uuid>_lab report.pdf_p1.png`). `E2eNames` encrypts each one into
+`N1-<base64url(tag | text)>`:
+
+- Two keys derived from the library key with HMAC-SHA256. Tag = first 16
+  bytes of HMAC(tag key, name); text = name XOR HMAC(stream key, tag | block).
+  Deterministic (the SIV construction), so every device computes the same
+  name and nothing has to be looked up. A leading UUID is packed to 16 bytes.
+- Names start with a random UUID, so equal results say nothing new.
+- The result must stay within 230 bytes. New assets keep at most 120 bytes of
+  the file's own name (`newAssetKey`); an older one too long for that keeps
+  its readable name rather than failing to sync.
+- A readable name found in an encrypted library (test builds before 0.40.0)
+  is renamed when its folder is listed, and still found by a download.
 
 ### Failure safety (the rule that matters most)
 
@@ -152,15 +199,24 @@ Notebooks stay usable meanwhile: edits are saved on the device and synced
 when the pass ends. An older build that writes in the seconds between the
 last look and the removal is still missed.
 
-Turning it off is the same copy back out (state `disabling`), then `.e2e/`
-and the key file go. Roots keep their id names (legacy `.ncnote` roots too).
+A copy goes up without a condition only within seconds of reading its
+original. After a sleep or a dropped connection it is create-only: another
+device may have finished the pass and be writing newer pages there.
+
+Turning it off first takes in any plain file still beside `.e2e/` (it would
+pass for a page already copied out), then is the same copy back out (state
+`disabling`); `.e2e/` and the key file go last. Roots keep their id names.
+
+A notebook whose server name still has its title (a device that knew it from
+before encryption) is sent, found and deleted under its id; a titled root
+already in `.e2e/` is renamed when the library is listed.
 
 ### Devices already running
 
 Every library sync and editor pull starts with a recheck of the key file
 (a version probe when it is known, at most every 15 s): a device notices
 encryption turned on (locked, paused while `migrating`, then asks to
-unlock) or off (back to plain once the key file is gone) without a
+unlock) or off (back to plain, see "What the server cannot order") without a
 restart. Nothing a listing misses is taken for a deletion when:
 
 - a plain listing holds `.abelnotes-keys` (the pass stops and rechecks);
@@ -168,9 +224,6 @@ restart. Nothing a listing misses is taken for a deletion when:
   notebook is trashed or marked "deleted on another device");
 - `.e2e/` is missing while this device thinks it is on (the listing fails
   instead of reading as an empty library, and `.e2e/` is not recreated).
-
-A missing key file with files still in `.e2e/` is not "turned off": the
-device keeps its current mode.
 
 A plaintext file found inside `.e2e/` (nothing writes one there) is refused
 and sealed in place.

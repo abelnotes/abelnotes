@@ -7366,6 +7366,30 @@ abstract class AppLocalizations {
   /// **'In pausa: alcuni file non sono ancora stati copiati. Riprova da sola, non si perde niente.'**
   String get e2ePassWaiting;
 
+  /// No description provided for @e2eMissingDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'Questa libreria era crittografata, ma il file delle chiavi non è più sul server. La sincronizzazione è in pausa, così niente viene caricato in chiaro.'**
+  String get e2eMissingDesc;
+
+  /// No description provided for @e2eMissingGo.
+  ///
+  /// In it, this message translates to:
+  /// **'Sincronizza senza crittografia'**
+  String get e2eMissingGo;
+
+  /// No description provided for @e2eMissingBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Continua solo se hai disattivato tu la crittografia o cancellato tu la libreria sul server. Le note verranno caricate in una forma che il server può leggere.'**
+  String get e2eMissingBody;
+
+  /// No description provided for @e2eShareNote.
+  ///
+  /// In it, this message translates to:
+  /// **'La crittografia è attiva, ma questo PDF resta leggibile sul tuo server finché non revochi il link.'**
+  String get e2eShareNote;
+
   /// No description provided for @e2eTrashTitle.
   ///
   /// In it, this message translates to:

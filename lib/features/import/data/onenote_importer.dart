@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import 'package:abelnotes/core/notebook/asset_key.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/config/japanese_font.dart';
 import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
@@ -499,7 +500,7 @@ class OneNoteImporter {
       final name = (image['name'] as String?)?.isNotEmpty == true
           ? image['name'] as String
           : 'onenote.${ext.isEmpty ? 'png' : ext}';
-      key = '${_uuid.v4()}_$name';
+      key = newAssetKey(name);
       assetKeyByHash[hash] = key;
       assets[key] = bytes;
     }

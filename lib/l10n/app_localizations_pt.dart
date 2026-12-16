@@ -4671,6 +4671,21 @@ class AppLocalizationsPt extends AppLocalizations {
       'Em pausa: alguns arquivos ainda não puderam ser copiados. Uma nova tentativa é automática; nada se perde.';
 
   @override
+  String get e2eMissingDesc =>
+      'Esta biblioteca estava criptografada, mas o arquivo de chaves não está mais no servidor. A sincronização está em pausa para que nada seja enviado de forma legível.';
+
+  @override
+  String get e2eMissingGo => 'Sincronizar sem criptografia';
+
+  @override
+  String get e2eMissingBody =>
+      'Continue apenas se você mesmo desativou a criptografia ou apagou a biblioteca no servidor. Suas notas serão enviadas de forma que o servidor possa lê-las.';
+
+  @override
+  String get e2eShareNote =>
+      'A criptografia está ativada, mas este PDF continua legível no seu servidor até você revogar o link.';
+
+  @override
   String get e2eTrashTitle =>
       'A biblioteca está criptografada. Falta um passo seu.';
 

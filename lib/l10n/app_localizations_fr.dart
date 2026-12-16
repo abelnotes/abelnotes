@@ -4691,6 +4691,21 @@ class AppLocalizationsFr extends AppLocalizations {
       'En pause : certains fichiers n\'ont pas encore pu être copiés. Nouvelle tentative automatique, rien n\'est perdu.';
 
   @override
+  String get e2eMissingDesc =>
+      'Cette bibliothèque était chiffrée, mais son fichier de clés n\'est plus sur le serveur. La synchronisation est en pause pour que rien ne soit envoyé en clair.';
+
+  @override
+  String get e2eMissingGo => 'Synchroniser sans chiffrement';
+
+  @override
+  String get e2eMissingBody =>
+      'Continuez seulement si vous avez vous-même désactivé le chiffrement ou supprimé la bibliothèque sur le serveur. Vos notes seront envoyées sous une forme lisible par le serveur.';
+
+  @override
+  String get e2eShareNote =>
+      'Le chiffrement est activé, mais ce PDF reste lisible sur votre serveur jusqu\'à ce que vous révoquiez le lien.';
+
+  @override
   String get e2eTrashTitle =>
       'La bibliothèque est chiffrée. Il vous reste une étape.';
 

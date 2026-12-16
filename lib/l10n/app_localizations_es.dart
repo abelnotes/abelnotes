@@ -4674,6 +4674,21 @@ class AppLocalizationsEs extends AppLocalizations {
       'En pausa: algunos archivos aún no se han podido copiar. Se vuelve a intentar automáticamente; no se pierde nada.';
 
   @override
+  String get e2eMissingDesc =>
+      'Esta biblioteca estaba cifrada, pero su archivo de claves ya no está en el servidor. La sincronización está en pausa para que nada se suba legible.';
+
+  @override
+  String get e2eMissingGo => 'Sincronizar sin cifrado';
+
+  @override
+  String get e2eMissingBody =>
+      'Continúa solo si tú desactivaste el cifrado o borraste la biblioteca en el servidor. Tus notas se subirán de forma que el servidor pueda leerlas.';
+
+  @override
+  String get e2eShareNote =>
+      'El cifrado está activado, pero este PDF seguirá siendo legible en tu servidor hasta que revoques el enlace.';
+
+  @override
   String get e2eTrashTitle =>
       'La biblioteca está cifrada. Queda un paso para ti.';
 

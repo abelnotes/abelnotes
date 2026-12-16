@@ -24,6 +24,7 @@ import 'package:abelnotes/core/services/pending_root_uploads.dart';
 import 'package:abelnotes/core/services/search_service.dart';
 import 'package:abelnotes/features/search/search_indexer.dart';
 import 'package:abelnotes/features/search/region_route.dart' show regionRouterAsset;
+import 'package:abelnotes/core/services/remote_baselines.dart';
 import 'package:abelnotes/core/services/sync_baselines.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/core/services/sync_thrift.dart';
@@ -373,6 +374,20 @@ class NotebookListNotifier
       }
       // Local data is already shown — no need to show error
     }
+  }
+
+  /// The encrypted library vanished and the user chose to go on in the
+  /// clear: what this device holds is sent up again. Left as `synced`, the
+  /// rows would read an empty server as "deleted elsewhere" and go to the
+  /// trash, as after a change of server (FileService.markAllNotebooksLocal).
+  Future<void> syncWithoutEncryption() async {
+    final files = _ref.read(fileServiceProvider);
+    await files.markAllNotebooksLocal();
+    await RemoteBaselines.forgetAll(
+        notebooksRoot: files.notebooksDir,
+        leaving: await SyncBaselines.identityOf(_ref.read(remoteStoreProvider)));
+    await _ref.read(e2eControllerProvider).acceptMissing();
+    await refresh();
   }
 
   /// Re-reads the cards from the local database, without touching the server.

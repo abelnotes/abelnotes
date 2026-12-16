@@ -4678,6 +4678,21 @@ class AppLocalizationsIt extends AppLocalizations {
       'In pausa: alcuni file non sono ancora stati copiati. Riprova da sola, non si perde niente.';
 
   @override
+  String get e2eMissingDesc =>
+      'Questa libreria era crittografata, ma il file delle chiavi non è più sul server. La sincronizzazione è in pausa, così niente viene caricato in chiaro.';
+
+  @override
+  String get e2eMissingGo => 'Sincronizza senza crittografia';
+
+  @override
+  String get e2eMissingBody =>
+      'Continua solo se hai disattivato tu la crittografia o cancellato tu la libreria sul server. Le note verranno caricate in una forma che il server può leggere.';
+
+  @override
+  String get e2eShareNote =>
+      'La crittografia è attiva, ma questo PDF resta leggibile sul tuo server finché non revochi il link.';
+
+  @override
   String get e2eTrashTitle =>
       'La libreria è cifrata. Manca un passo, tocca a te.';
 

@@ -143,7 +143,7 @@ final remoteStoreProvider = Provider<RemoteStore?>((ref) {
   AppConfig.opaqueRemoteNames = status.mode == E2eMode.unlocked;
   switch (status.mode) {
     case E2eMode.off:
-      return backend;
+      return ref.read(e2eControllerProvider).plainStore ?? backend;
     case E2eMode.checking:
     case E2eMode.locked:
       return EncryptedRemoteStore(backend, null, state: E2eState.on);

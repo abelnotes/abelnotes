@@ -4688,6 +4688,21 @@ class AppLocalizationsDe extends AppLocalizations {
       'Pausiert: Einige Dateien konnten noch nicht kopiert werden. Es wird automatisch erneut versucht, nichts geht verloren.';
 
   @override
+  String get e2eMissingDesc =>
+      'Diese Bibliothek war verschlüsselt, aber die Schlüsseldatei ist nicht mehr auf dem Server. Die Synchronisierung ist pausiert, damit nichts lesbar hochgeladen wird.';
+
+  @override
+  String get e2eMissingGo => 'Ohne Verschlüsselung synchronisieren';
+
+  @override
+  String get e2eMissingBody =>
+      'Nur fortfahren, wenn du die Verschlüsselung selbst ausgeschaltet oder die Bibliothek auf dem Server selbst gelöscht hast. Deine Notizen werden so hochgeladen, dass der Server sie lesen kann.';
+
+  @override
+  String get e2eShareNote =>
+      'Die Verschlüsselung ist aktiv, aber dieses PDF bleibt auf deinem Server lesbar, bis du den Link widerrufst.';
+
+  @override
   String get e2eTrashTitle =>
       'Die Bibliothek ist verschlüsselt. Ein Schritt bleibt dir.';
 

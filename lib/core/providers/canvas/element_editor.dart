@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:uuid/uuid.dart';
 
+import 'package:abelnotes/core/notebook/asset_key.dart';
 import 'package:abelnotes/core/providers/canvas/asset_cache.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
@@ -563,7 +564,7 @@ class ElementEditor {
     // the same page render under a new id each time, bloating the notebook
     // (observed: 62 duplicate groups / ~19 MB in one notebook).
     final dupId = _core.findIdenticalAsset(bytes, s.assetBytes);
-    final assetId = dupId ?? '${const Uuid().v4()}_$fileName';
+    final assetId = dupId ?? newAssetKey(fileName);
 
     final newElement = ContentElement.image(
       id: const Uuid().v4(),

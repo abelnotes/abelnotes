@@ -4503,6 +4503,20 @@ class AppLocalizationsJa extends AppLocalizations {
       '一時停止中: まだコピーできていないファイルがあります。自動的に再試行します。データは失われません。';
 
   @override
+  String get e2eMissingDesc =>
+      'このライブラリは暗号化されていましたが、鍵ファイルがサーバーにありません。読める状態でアップロードされないよう、同期を一時停止しています。';
+
+  @override
+  String get e2eMissingGo => '暗号化せずに同期';
+
+  @override
+  String get e2eMissingBody =>
+      '自分で暗号化をオフにした場合、またはサーバー上のライブラリを自分で削除した場合のみ続けてください。ノートはサーバーが読める形でアップロードされます。';
+
+  @override
+  String get e2eShareNote => '暗号化はオンですが、リンクを取り消すまで、このPDFはサーバー上で読める状態のままです。';
+
+  @override
   String get e2eTrashTitle => 'ライブラリは暗号化されました。最後に一つ作業が残っています。';
 
   @override

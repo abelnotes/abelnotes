@@ -2,6 +2,8 @@
 // context, ref and a few callbacks explicitly.
 
 import 'dart:async';
+import 'package:abelnotes/core/e2e/e2e_controller.dart';
+import 'package:abelnotes/core/providers/remote_store_provider.dart';
 import 'package:abelnotes/core/platform/io.dart' as io;
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/services/nextcloud_share_service.dart' show ShareLink;
@@ -630,6 +632,11 @@ class ExportFlow {
           children: [
             Text(l10n.csShareLinkBody,
                 style: TextStyle(fontSize: 13, color: p.ink2)),
+            if (_encrypted) ...[
+              const SizedBox(height: 8),
+              Text(l10n.e2eShareNote,
+                  style: TextStyle(fontSize: 13, color: p.ink1)),
+            ],
             const SizedBox(height: 12),
             SelectableText(link.url,
                 style: TextStyle(
@@ -723,13 +730,21 @@ class ExportFlow {
     }
   }
 
+  bool get _encrypted =>
+      ref.read(e2eControllerProvider).value.mode == E2eMode.unlocked;
+
   Future<void> _revokeShareLink(String shareId) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final share = ref.read(nextcloudShareServiceProvider);
     if (share == null) return;
     try {
-      await share.revokeShare(shareId);
+      final title = ref.read(canvasProvider)?.metadata.title;
+      if (_encrypted && title != null) {
+        await share.revokeAndDelete(shareId, _sanitiseForFilename(title));
+      } else {
+        await share.revokeShare(shareId);
+      }
       if (!context.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(l10n.csRevokeLinkDone)));
     } catch (e) {

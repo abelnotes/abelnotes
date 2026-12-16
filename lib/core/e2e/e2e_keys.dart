@@ -2,10 +2,16 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' as hash;
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 
 /// Name of the key file, directly under the sync base path.
 const e2eKeyFileName = '.abelnotes-keys';
+
+/// Left in its place when encryption is turned off: proof, which only a
+/// device with the library key can write, that a user asked for it.
+const e2eOffFileName = '.abelnotes-keys-off';
 
 /// Where the library stands. Design: lib/core/e2e/README.md.
 enum E2eState {
@@ -91,8 +97,35 @@ class E2eKeyFile {
   E2eState get state =>
       E2eState.of(json['state'] as String?) ?? E2eState.migrating;
 
-  E2eKeyFile withState(E2eState s) =>
-      E2eKeyFile._({...json, 'state': s.wire});
+  /// The same file in state [s], signed with the library key.
+  E2eKeyFile withState(E2eState s, E2eLibraryKey key) => E2eKeyFile._({
+        ...json,
+        'state': s.wire,
+        'state_mac': _stateMac(key, s),
+        'off_hash': offHashOf(offProof(key)),
+      });
+
+  /// Whether a device with the library key wrote this state. The server can
+  /// write any state, but not this.
+  bool stateSignedBy(E2eLibraryKey key) {
+    final mac = json['state_mac'];
+    return mac is String &&
+        listEquals(utf8.encode(mac), utf8.encode(_stateMac(key, state)));
+  }
+
+  static String _mac(E2eLibraryKey key, String what) => _hex(hash.Hmac(
+          hash.sha256, key.key)
+      .convert(utf8.encode('abelnotes $what|${key.idHex}'))
+      .bytes);
+  static String _stateMac(E2eLibraryKey key, E2eState s) =>
+      _mac(key, 'state v1|${s.wire}');
+
+  /// What [e2eOffFileName] holds. [offHash] lets a device without the key
+  /// check it too.
+  static String offProof(E2eLibraryKey key) => _mac(key, 'off v1');
+  static String offHashOf(String proof) =>
+      hash.sha256.convert(utf8.encode(proof)).toString();
+  String? get offHash => json['off_hash'] as String?;
 
   Uint8List encode() => Uint8List.fromList(
       utf8.encode(const JsonEncoder.withIndent('  ').convert(json)));
@@ -129,10 +162,9 @@ class E2eKeyFile {
     final file = E2eKeyFile._({
       'format': format,
       'key_id': key.idHex,
-      'state': E2eState.migrating.wire,
       'passphrase': await _wrapPassphrase(key, passphrase, bytes),
       'recovery': await _wrapRecovery(key, recovery, bytes),
-    });
+    }).withState(E2eState.migrating, key);
     return (file: file, key: key, recovery: encodeRecoveryKey(recovery));
   }
 

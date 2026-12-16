@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:abelnotes/core/e2e/e2e_format.dart';
 import 'package:abelnotes/core/e2e/e2e_keys.dart';
 import 'package:abelnotes/core/e2e/e2e_migrator.dart';
+import 'package:abelnotes/core/e2e/e2e_names.dart';
 import 'package:abelnotes/core/e2e/encrypted_remote_store.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -367,7 +368,8 @@ void main() {
     s.failUploads.add('${tree}folders.json');
     await E2eMigrator(s, key).encrypt();
     expect(s.files['$tree$p']!.length, lessThan(page.length ~/ 3));
-    expect(s.files['$tree$a']!.length, E2eFormat.cipherLength(page.length));
+    expect(s.files['$tree${E2eNames(key).sealPath(a)}']!.length,
+        E2eFormat.cipherLength(page.length));
     s.failUploads.clear();
     for (final f in s.files.keys) {
       s.lastModified[f] =

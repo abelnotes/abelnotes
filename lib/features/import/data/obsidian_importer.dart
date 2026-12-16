@@ -1,10 +1,10 @@
+import 'package:abelnotes/core/notebook/asset_key.dart';
 import 'package:abelnotes/core/platform/io.dart';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
-import 'package:uuid/uuid.dart';
 
 import 'package:abelnotes/features/import/data/frontmatter.dart';
 import 'package:abelnotes/features/import/data/import_limits.dart';
@@ -28,7 +28,6 @@ class ObsidianImporter {
 
   static const _maxInlineTags = 50;
 
-  final _uuid = const Uuid();
 
   static String _decodeTarget(String target) {
     try {
@@ -211,7 +210,7 @@ class ObsidianImporter {
           final hash = sha1.convert(bytes).toString();
           var key = assetKeyByHash[hash];
           if (key == null) {
-            key = '${_uuid.v4()}_${p.basename(f.path)}';
+            key = newAssetKey(p.basename(f.path));
             assetKeyByHash[hash] = key;
             assets[key] = bytes;
           }

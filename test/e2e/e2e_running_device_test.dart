@@ -17,11 +17,21 @@ import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart';
 
+import 'package:abelnotes/core/services/remote_store.dart';
+
 import '../support/fake_remote_store.dart';
 import '../support/sync_devices.dart';
 import 'e2e_controller_test.dart' show MemoryVault;
 
 const pass = 'correct horse battery';
+
+/// WebDAV answers 404 for the version of a missing file; the fake, null.
+class _DavLike extends DeviceStore {
+  _DavLike(super.inner);
+  @override
+  Future<String?> getVersion(String p) async =>
+      await super.getVersion(p) ?? (throw RemoteStoreException('missing', 404));
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +50,7 @@ void main() {
     server = FakeRemoteStore();
     await server.ensureBaseDirectory();
     syncDevices.clear();
-    b = SyncDevice('b', DeviceStore(server));
+    b = SyncDevice('b', _DavLike(server));
     syncDevices.add(b);
     await b.init();
     // Real wiring: backend -> key file check -> plain or encrypting store.
@@ -176,7 +186,7 @@ void main() {
     await b.run(() async {
       await b.library.refresh();
       expect(e2eOf(b).value.mode, E2eMode.off);
-      expect(b.c.read(remoteStoreProvider), same(b.store));
+      expect(b.c.read(remoteStoreProvider), isNot(isA<EncryptedRemoteStore>()));
       // Folder ids cached before the move are dropped (Drive).
       expect(server.forgotten, contains(server.basePath));
       await b.library.refresh();

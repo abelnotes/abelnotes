@@ -7,6 +7,7 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/e2e/e2e_keys.dart';
 import 'package:abelnotes/core/e2e/e2e_migrator.dart';
 import 'package:abelnotes/core/e2e/encrypted_remote_store.dart';
+import 'package:abelnotes/core/e2e/plain_store_guard.dart';
 import 'package:abelnotes/core/services/google_drive_store.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:flutter/foundation.dart';
@@ -29,7 +30,8 @@ enum E2eMode {
 
 @immutable
 class E2eStatus {
-  const E2eStatus(this.mode, {this.key, this.file, this.error});
+  const E2eStatus(this.mode,
+      {this.key, this.file, this.error, this.missing = false});
 
   final E2eMode mode;
   final E2eLibraryKey? key;
@@ -38,7 +40,19 @@ class E2eStatus {
   /// Last failure to read the key file (offline, server error), if any.
   final Object? error;
 
-  E2eState get state => file?.state ?? E2eState.on;
+  /// Locked because the key file vanished and nothing proves the user turned
+  /// encryption off: only they can say so ([E2eController.acceptMissing]).
+  final bool missing;
+
+  /// `disabling` counts only with our signature: the server must not be able
+  /// to ask for the library in the clear.
+  E2eState get state {
+    final f = file, k = key;
+    if (f == null) return E2eState.on;
+    return f.state == E2eState.disabling && k != null && !f.stateSignedBy(k)
+        ? E2eState.on
+        : f.state;
+  }
 }
 
 /// Where a device keeps the library key: the OS keyring, or the app's
@@ -94,7 +108,157 @@ class E2eController extends ValueNotifier<E2eStatus> {
   final E2eKeyVault vault;
 
   String get _keyPath => '${remote!.basePath}$e2eKeyFileName';
+  String get _offPath => '${remote!.basePath}$e2eOffFileName';
   static String _cacheName(String account) => 'e2e_mode_$account';
+
+  /// The key file as last read (the server has it too, nothing secret).
+  static String _fileName(String account) => 'e2e_file_$account';
+
+  /// Key id and [E2eKeyFile.offHash] as first seen with that key.
+  static String _offHashName(String account) => 'e2e_off_hash_$account';
+
+  /// Key id of a library this device has seen fully encrypted: any plain
+  /// file beside it is a stray from then on, whatever the state says.
+  static String _sealedName(String account) => 'e2e_sealed_$account';
+
+  /// What the app syncs with while encryption is off.
+  late final RemoteStore? plainStore =
+      remote == null ? null : PlainStoreGuard(remote!, requireOff);
+  DateTime _offSeen = DateTime.fromMillisecondsSinceEpoch(0);
+  Future<void>? _confirmingOff;
+
+  /// Throws unless the server was seen without a key file just now.
+  Future<void> requireOff() async {
+    if (value.mode != E2eMode.off) throw E2eLockedException();
+    if (DateTime.now().difference(_offSeen) < recheckEvery) return;
+    await (_confirmingOff ??= () async {
+      if (await _readKeyFile() != null) {
+        debugPrint('[E2E] plain write stopped: the library is encrypted now');
+        await recheck(force: true);
+        throw E2eLockedException();
+      }
+      _offSeen = DateTime.now();
+    }()
+        .whenComplete(() => _confirmingOff = null));
+    if (value.mode != E2eMode.off) throw E2eLockedException();
+  }
+
+  /// The key file, null when the server has none.
+  Future<E2eKeyFile?> _readKeyFile() async {
+    final r = remote!;
+    try {
+      return E2eKeyFile.parse(await r.downloadFile(_keyPath));
+    } on RemoteStoreException catch (e) {
+      if (e.statusCode == 404) return null;
+      // Some servers refuse every dotfile, there or not: ask the folder.
+      if (!const {400, 403, 405, 406}.contains(e.statusCode)) rethrow;
+      try {
+        final items = await r.listDirectory(r.basePath);
+        if (items.any((i) => i.name == e2eKeyFileName)) rethrow;
+      } on RemoteStoreException catch (l) {
+        if (l.statusCode != 404) rethrow;
+      }
+      return null;
+    }
+  }
+
+  Future<void> _remember(
+      String account, SharedPreferences prefs, E2eKeyFile file) async {
+    await prefs.setString(_cacheName(account), file.keyIdHex);
+    // Not one the server made up: this copy is what gets put back.
+    final key = E2eLibraryKey.decode(await vault.read(account));
+    if (file.state != E2eState.disabling ||
+        key == null ||
+        key.idHex != file.keyIdHex ||
+        file.stateSignedBy(key)) {
+      await prefs.setString(_fileName(account), utf8.decode(file.encode()));
+    }
+    final hash = file.offHash, known = prefs.getString(_offHashName(account));
+    if (hash != null && !(known?.startsWith('${file.keyIdHex}:') ?? false)) {
+      await prefs.setString(_offHashName(account), '${file.keyIdHex}:$hash');
+    }
+    if (file.state == E2eState.on) {
+      await prefs.setString(_sealedName(account), file.keyIdHex);
+    }
+  }
+
+  E2eKeyFile? _remembered(String account, SharedPreferences prefs) {
+    final raw = prefs.getString(_fileName(account));
+    if (raw == null) return null;
+    try {
+      final f = E2eKeyFile.parse(utf8.encode(raw));
+      return f.keyIdHex == prefs.getString(_cacheName(account)) ? f : null;
+    } on E2eKeyException {
+      return null;
+    }
+  }
+
+  Future<void> _forgetLibrary(String account, SharedPreferences prefs,
+      {bool key = true}) async {
+    if (key) await vault.delete(account);
+    for (final name in [_fileName, _offHashName, _sealedName]) {
+      await prefs.remove(name(account));
+    }
+    await prefs.setString(_cacheName(account), 'off');
+    await _setTrashNote(false);
+  }
+
+  /// No key file where there was one. Off only with the proof a turning off
+  /// leaves; a file lost while `.e2e/` is still there is put back; anything
+  /// else locks the device and asks.
+  Future<E2eStatus> _withoutKeyFile(
+      String account, SharedPreferences prefs, String keyId) async {
+    final r = remote!;
+    if (await _treeHasFiles(r)) {
+      final file = _remembered(account, prefs);
+      if (file != null) {
+        await r.uploadFileConditional(_keyPath, file.encode(), ifAbsent: true);
+        debugPrint('[E2E] the key file was gone: put back');
+        final key = E2eLibraryKey.decode(await vault.read(account));
+        return key != null && key.idHex == keyId
+            ? E2eStatus(E2eMode.unlocked, key: key, file: file)
+            : E2eStatus(E2eMode.locked, file: file);
+      }
+    } else if (await _offProven(account, prefs, keyId)) {
+      debugPrint('[E2E] encryption was turned off elsewhere');
+      await _forgetLibrary(account, prefs);
+      return const E2eStatus(E2eMode.off);
+    }
+    debugPrint('[E2E] the key file is gone and nothing says why: locked');
+    return const E2eStatus(E2eMode.locked, missing: true);
+  }
+
+  Future<bool> _offProven(
+      String account, SharedPreferences prefs, String keyId) async {
+    final String proof;
+    try {
+      proof = utf8.decode(await remote!.downloadFile(_offPath)).trim();
+    } on RemoteStoreException catch (e) {
+      if (e.statusCode == 404) return false;
+      rethrow;
+    } on FormatException {
+      return false;
+    }
+    final key = E2eLibraryKey.decode(await vault.read(account));
+    if (key != null && key.idHex == keyId) {
+      return proof == E2eKeyFile.offProof(key);
+    }
+    return prefs.getString(_offHashName(account)) ==
+        '$keyId:${E2eKeyFile.offHashOf(proof)}';
+  }
+
+  /// The user says the missing library is their doing: sync in the clear.
+  /// The key stays in the vault, in case the key file turns up again. Called
+  /// by NotebookListNotifier.syncWithoutEncryption, which keeps the notebooks.
+  Future<void> acceptMissing() async {
+    if (!value.missing) return;
+    final account = await _account();
+    if (account != null) {
+      await _forgetLibrary(account, await SharedPreferences.getInstance(),
+          key: false);
+    }
+    value = const E2eStatus(E2eMode.off);
+  }
 
   /// Bumped whenever mode, state or library key changes: a sync pass that
   /// started under another generation must not trust its listing.
@@ -190,14 +354,17 @@ class E2eController extends ValueNotifier<E2eStatus> {
     final cur = value;
     String? version;
     if (cur.file != null) {
-      version = await r.getVersion(_keyPath);
+      try {
+        version = await r.getVersion(_keyPath);
+      } on RemoteStoreException catch (e) {
+        // WebDAV answers a missing file with 404, Drive with null.
+        if (e.statusCode != 404) rethrow;
+      }
       if (version != null && version == _keyVersion) return;
     }
     E2eKeyFile? file;
     try {
-      file = E2eKeyFile.parse(await r.downloadFile(_keyPath));
-    } on RemoteStoreException catch (e) {
-      if (e.statusCode != 404) rethrow;
+      file = await _readKeyFile();
     } on E2eKeyException catch (e) {
       if (cur.mode != E2eMode.locked) {
         _replace(cur, E2eStatus(E2eMode.locked, error: e));
@@ -208,21 +375,22 @@ class E2eController extends ValueNotifier<E2eStatus> {
     final prefs = await SharedPreferences.getInstance();
     if (file == null) {
       _keyVersion = null;
-      if (cur.mode == E2eMode.off) return;
-      // Turning off removes `.e2e/` before the key file: files still in it
-      // mean a key file lost some other way, so stay as we are.
-      if (await _treeHasFiles(r)) return;
-      if (!identical(value, cur)) return;
-      debugPrint('[E2E] key file gone: encryption was turned off elsewhere');
-      if (account != null) {
-        await vault.delete(account);
-        await prefs.setString(_cacheName(account), 'off');
+      if (cur.mode == E2eMode.off) {
+        _offSeen = DateTime.now();
+        return;
       }
-      _replace(cur, const E2eStatus(E2eMode.off));
+      final known = account == null ? null : prefs.getString(_cacheName(account));
+      final next = known == null || known == 'off'
+          ? const E2eStatus(E2eMode.locked, missing: true)
+          : await _withoutKeyFile(account!, prefs, known);
+      if (next.missing && cur.missing) return;
+      _replace(cur, next);
       return;
     }
     _keyVersion = version ?? await r.getVersion(_keyPath);
-    if (cur.file != null && listEquals(cur.file!.encode(), file.encode())) {
+    if (cur.file != null &&
+        cur.error == null &&
+        listEquals(cur.file!.encode(), file.encode())) {
       return;
     }
     if (cur.file == null) {
@@ -232,13 +400,15 @@ class E2eController extends ValueNotifier<E2eStatus> {
       _replace(cur, E2eStatus(E2eMode.locked, file: file));
       return;
     }
-    await prefs.setString(_cacheName(account), file.keyIdHex);
+    await _remember(account, prefs, file);
     final key = E2eLibraryKey.decode(await vault.read(account));
     _replace(
         cur,
         key != null && key.idHex == file.keyIdHex
             ? E2eStatus(E2eMode.unlocked, key: key, file: file)
             : E2eStatus(E2eMode.locked, file: file));
+    // Back online after a start without the server: a pass cut short goes on.
+    if (cur.file == null || cur.error != null) _resume();
   }
 
   Future<bool> _treeHasFiles(RemoteStore r) async {
@@ -281,15 +451,14 @@ class E2eController extends ValueNotifier<E2eStatus> {
       } else if (cached != null) {
         final key = E2eLibraryKey.decode(await vault.read(account));
         if (key != null && key.idHex == cached) {
-          value = E2eStatus(E2eMode.unlocked, key: key);
+          value = E2eStatus(E2eMode.unlocked,
+              key: key, file: _remembered(account, prefs));
         }
       }
     }
     E2eKeyFile? file;
     try {
-      file = E2eKeyFile.parse(await r.downloadFile(_keyPath));
-    } on RemoteStoreException catch (e) {
-      if (e.statusCode != 404) return _fallback(account, prefs, e);
+      file = await _readKeyFile();
     } on E2eKeyException catch (e) {
       // A key file this build can't read: stay locked, never sync plain.
       value = E2eStatus(E2eMode.locked, error: e);
@@ -298,11 +467,22 @@ class E2eController extends ValueNotifier<E2eStatus> {
       return _fallback(account, prefs, e);
     }
     if (file == null) {
-      await prefs.setString(_cacheName(account), 'off');
-      value = const E2eStatus(E2eMode.off);
+      final cached = prefs.getString(_cacheName(account));
+      if (cached == null || cached == 'off') {
+        await prefs.setString(_cacheName(account), 'off');
+        _offSeen = DateTime.now();
+        value = const E2eStatus(E2eMode.off);
+        return;
+      }
+      try {
+        value = await _withoutKeyFile(account, prefs, cached);
+        _resume();
+      } catch (e) {
+        return _fallback(account, prefs, e);
+      }
       return;
     }
-    await prefs.setString(_cacheName(account), file.keyIdHex);
+    await _remember(account, prefs, file);
     final key = E2eLibraryKey.decode(await vault.read(account));
     if (key != null && key.idHex == file.keyIdHex) {
       value = E2eStatus(E2eMode.unlocked, key: key, file: file);
@@ -316,12 +496,12 @@ class E2eController extends ValueNotifier<E2eStatus> {
   /// remembered or unlocked.
   Future<void> _checkWithoutAccount(RemoteStore r) async {
     try {
-      final file = E2eKeyFile.parse(await r.downloadFile(_keyPath));
-      value = E2eStatus(E2eMode.locked, file: file);
-    } on RemoteStoreException catch (e) {
-      value = e.statusCode == 404
+      final file = await _readKeyFile();
+      value = file == null
           ? const E2eStatus(E2eMode.off)
-          : E2eStatus(E2eMode.checking, error: e);
+          : E2eStatus(E2eMode.locked, file: file);
+    } on RemoteStoreException catch (e) {
+      value = E2eStatus(E2eMode.checking, error: e);
     } catch (e) {
       value = E2eStatus(E2eMode.locked, error: e);
     }
@@ -338,7 +518,8 @@ class E2eController extends ValueNotifier<E2eStatus> {
     if (cached != null && key != null && key.idHex == cached) {
       // Encrypted and unlocked last time: keep going on what we know; the
       // state comes back with the next successful read.
-      value = E2eStatus(E2eMode.unlocked, key: key, error: error);
+      value = E2eStatus(E2eMode.unlocked,
+          key: key, file: _remembered(account, prefs), error: error);
       return;
     }
     value = E2eStatus(
@@ -386,7 +567,11 @@ class E2eController extends ValueNotifier<E2eStatus> {
     if (wait > _maxRetryDelay) wait = _maxRetryDelay;
     _retryIn = wait * 2;
     _retryTimer?.cancel();
-    _retryTimer = Timer(wait, _resume);
+    // Another device may have finished the pass meanwhile: look first.
+    _retryTimer = Timer(wait, () async {
+      await recheck(force: true);
+      if (!_disposed) _resume();
+    });
   }
 
   /// Makes a library key and its recovery key, uploading nothing: the
@@ -408,8 +593,10 @@ class E2eController extends ValueNotifier<E2eStatus> {
       await r.uploadFileConditional(_keyPath, made.file.encode(),
           ifAbsent: true);
       await vault.write(account, made.key.encode());
-      await (await SharedPreferences.getInstance())
-          .setString(_cacheName(account), made.key.idHex);
+      await _remember(
+          account, await SharedPreferences.getInstance(), made.file);
+      // The proof of an earlier turning off, good for another key only.
+      unawaited(r.delete(_offPath).catchError((_) {}));
     } catch (_) {
       progress.value = null;
       rethrow;
@@ -425,7 +612,8 @@ class E2eController extends ValueNotifier<E2eStatus> {
   }
 
   /// Writes a new state into the key file (migration progress).
-  Future<void> setState(E2eState state) => _rewrite((f) async => f.withState(state));
+  Future<void> setState(E2eState state) => 
+      _rewrite((f) async => f.withState(state, _unlockedKey));
 
   Future<void> changePassphrase(String passphrase) =>
       _rewrite((f) => f.withPassphrase(_unlockedKey, passphrase));
@@ -470,15 +658,30 @@ class E2eController extends ValueNotifier<E2eStatus> {
 
   /// Rewrites the library as plaintext and removes the key file.
   Future<E2eMigration> disable() async {
+    try {
+      await _migrating;
+    } catch (_) {}
+    return _migrating ??= _disable().whenComplete(() => _migrating = null);
+  }
+
+  Future<E2eMigration> _disable() async {
     progress.value = (0, 0, 0);
     try {
+      // Plain files still beside `.e2e/` (a removal cut short, an older
+      // build) would pass for pages already copied out: they go in first.
+      if (value.state == E2eState.on) {
+        final m =
+            await E2eMigrator(remote!, _unlockedKey).encrypt(keepExisting: true);
+        if (!m.complete) {
+          throw StateError('not copied: ${m.pending.take(3).join(', ')}');
+        }
+      }
       await setState(E2eState.disabling);
     } catch (_) {
-      progress.value = null;
+      if (!_disposed) progress.value = null;
       rethrow;
     }
-    return _migrating ??=
-        _pass(encrypt: false).whenComplete(() => _migrating = null);
+    return _pass(encrypt: false);
   }
 
   /// How long plain files beside `.e2e/` must stay unchanged before
@@ -528,6 +731,7 @@ class E2eController extends ValueNotifier<E2eStatus> {
         if (dir == base &&
             (name == e2eTreeName ||
                 name == e2eKeyFileName ||
+                name == e2eOffFileName ||
                 name == AppConfig.sharedDirName)) {
           continue;
         }
@@ -554,7 +758,7 @@ class E2eController extends ValueNotifier<E2eStatus> {
     _retryTimer?.cancel();
     final m = E2eMigrator(remote!, _unlockedKey);
     // Already on: these are files an older build left beside `.e2e/`.
-    final adopting = encrypt && value.state == E2eState.on;
+    final adopting = encrypt && (value.state == E2eState.on || await _wasSealed());
     var progressed = false;
     var finished = false;
     try {
@@ -573,6 +777,11 @@ class E2eController extends ValueNotifier<E2eStatus> {
             keepExisting: adopting,
             beforeRemove: () async {
               if (value.state != E2eState.on) await setState(E2eState.on);
+              final account = await _account();
+              if (account != null) {
+                await (await SharedPreferences.getInstance())
+                    .setString(_sealedName(account), _unlockedKey.idHex);
+              }
             });
       } else {
         r = await m.decrypt(progress: tick);
@@ -587,13 +796,12 @@ class E2eController extends ValueNotifier<E2eStatus> {
         await _setTrashNote(true);
       }
       if (!encrypt) {
-        await _setTrashNote(false);
+        await remote!.uploadFile(_offPath,
+            Uint8List.fromList(utf8.encode(E2eKeyFile.offProof(_unlockedKey))));
         await remote!.delete(_keyPath);
         final account = await _account();
         if (account != null) {
-          await vault.delete(account);
-          await (await SharedPreferences.getInstance())
-              .setString(_cacheName(account), 'off');
+          await _forgetLibrary(account, await SharedPreferences.getInstance());
         }
         value = const E2eStatus(E2eMode.off);
       }
@@ -603,10 +811,18 @@ class E2eController extends ValueNotifier<E2eStatus> {
       if (!_disposed) progress.value = null;
       if (finished) {
         _retryIn = null;
-      } else if (!adopting) {
+      } else if (value.state != E2eState.on) {
         _retryLater(progressed: progressed);
       }
     }
+  }
+
+  Future<bool> _wasSealed() async {
+    final account = await _account();
+    return account != null &&
+        (await SharedPreferences.getInstance())
+                .getString(_sealedName(account)) ==
+            _unlockedKey.idHex;
   }
 
   final Set<String> _toSeal = {};
@@ -667,6 +883,10 @@ class E2eController extends ValueNotifier<E2eStatus> {
         await r.uploadFileConditional(_keyPath, next.encode(),
             ifMatchVersion: version);
         value = E2eStatus(E2eMode.unlocked, key: value.key, file: next);
+        final account = await _account();
+        if (account != null) {
+          await _remember(account, await SharedPreferences.getInstance(), next);
+        }
         return;
       } on RemoteStoreException catch (e) {
         if (e.statusCode != 412 || attempt >= 3) rethrow;

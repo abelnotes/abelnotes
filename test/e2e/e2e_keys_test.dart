@@ -59,7 +59,7 @@ void main() {
     final r = await f2.withNewRecovery(c.key);
     expect((await r.file.unlockWithRecovery(r.recovery)).key, c.key.key);
     await expectLater(r.file.unlockWithRecovery(c.recovery), throwsA(isA<E2eKeyException>()));
-    expect(r.file.withState(E2eState.on).state, E2eState.on);
+    expect(r.file.withState(E2eState.on, c.key).state, E2eState.on);
   });
 
   test('short passphrases are refused', () async {

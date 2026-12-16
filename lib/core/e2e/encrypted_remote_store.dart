@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/e2e/e2e_format.dart';
 import 'package:abelnotes/core/e2e/e2e_keys.dart';
+import 'package:abelnotes/core/e2e/e2e_names.dart';
 import 'package:abelnotes/core/platform/io.dart' as io;
 import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:abelnotes/core/services/server_reach.dart';
@@ -80,12 +81,14 @@ abstract final class E2eCipher {
 /// failure rules: lib/core/e2e/README.md.
 class EncryptedRemoteStore
     implements RemoteStore, BatchingStore, ReachableStore {
-  EncryptedRemoteStore(this.inner, this.key, {required this.state});
+  EncryptedRemoteStore(this.inner, this.key, {required this.state})
+      : _names = key == null ? null : E2eNames(key);
 
   final RemoteStore inner;
 
   /// Null: locked. Every call that touches content or listings throws.
   final E2eLibraryKey? key;
+  final E2eNames? _names;
 
   /// Only `on` syncs: while a pass rewrites the library everything waits,
   /// so no device takes a half-copied library for deletions.
@@ -115,14 +118,28 @@ class EncryptedRemoteStore
   /// App path -> backend path. The key file stays where unlocking finds it.
   String _map(String path) {
     if (_isKeyFile(path) || !path.startsWith(basePath)) return path;
-    return '$treePath${path.substring(basePath.length)}';
+    final rel = path.substring(basePath.length);
+    return '$treePath${_names?.sealPath(E2eNames.untitled(rel)) ?? rel}';
+  }
+
+  bool _inAssets(String path) =>
+      path.startsWith(basePath) &&
+      E2eNames.inAssets(path.substring(basePath.length));
+
+  /// Where a build that left asset names readable put [path]; null if that
+  /// is where it goes now too.
+  String? _readable(String path) {
+    if (!_inAssets(path)) return null;
+    final old = '$treePath${path.substring(basePath.length)}';
+    return old == _map(path) ? null : old;
   }
 
   /// Backend path or href -> app path, for listings.
   String _unmap(String path) {
     final i = path.indexOf(treePath);
     if (i < 0) return path;
-    return path.replaceRange(i, i + treePath.length, basePath);
+    final rel = path.substring(i + treePath.length);
+    return '${path.substring(0, i)}$basePath${_names?.openPath(rel) ?? rel}';
   }
 
   /// Throws unless this device can sync the library now; the key file is
@@ -199,11 +216,19 @@ class EncryptedRemoteStore
       }
       rethrow;
     }
+    final names = remotePath == basePath
+        ? await _rootNames(items)
+        : _inAssets(remotePath)
+            ? await _assetNames(remotePath, items)
+            : null;
     return [
       for (final i in items)
+        if (names == null || names.containsKey(i.name))
         RemoteItem(
-          path: _unmap(i.path),
-          name: i.name,
+          path: names == null || names[i.name] == i.name
+              ? _unmap(i.path)
+              : '$remotePath${names[i.name]}',
+          name: names?[i.name] ?? i.name,
           isDirectory: i.isDirectory,
           contentLength: i.isDirectory
               ? i.contentLength
@@ -215,12 +240,74 @@ class EncryptedRemoteStore
     ];
   }
 
+  /// Listed name -> the app's name at the top of the library. A notebook
+  /// whose name still has its title (sent by a device that knew it from
+  /// before) loses it here. With both names there, the titled one is left out.
+  Future<Map<String, String>> _rootNames(List<RemoteItem> items) async {
+    final all = {for (final i in items) i.name};
+    final out = <String, String>{};
+    for (final i in items) {
+      final name = i.isDirectory ? i.name : E2eNames.untitled(i.name);
+      if (name != i.name) {
+        if (!all.add(name)) continue;
+        await inner.rename('$treePath${i.name}', '$treePath$name');
+      }
+      out[i.name] = name;
+    }
+    return out;
+  }
+
+  /// Listed name -> the app's name for the files of an assets folder. A name
+  /// still readable is encrypted on the spot. Left out: unfinished uploads,
+  /// and the readable twin of a file that is there under both names.
+  Future<Map<String, String>> _assetNames(
+      String dir, List<RemoteItem> items) async {
+    final out = <String, String>{};
+    final sealed = <String, RemoteItem>{};
+    final readable = <RemoteItem>[];
+    for (final i in items) {
+      final name = _names!.open(i.name);
+      if (name != null) {
+        out[i.name] = name;
+        sealed[name] = i;
+      } else if (i.isDirectory || _readable('$dir${i.name}') == null) {
+        out[i.name] = i.name;
+      } else if (!i.name.contains(atomicUploadMarker)) {
+        readable.add(i);
+      }
+    }
+    for (var at = 0; at < readable.length; at += 6) {
+      await Future.wait(readable.skip(at).take(6).map((i) async {
+        final path = '$dir${i.name}', twin = sealed[i.name];
+        if (twin == null) out[i.name] = i.name;
+        try {
+          if (twin == null) {
+            await inner.rename(_readable(path)!, _map(path));
+          } else if (twin.contentLength == i.contentLength) {
+            await inner.delete(_readable(path)!);
+          }
+        } on Exception catch (_) {
+          // The next listing tries again; downloads look under both names.
+        }
+      }));
+    }
+    return out;
+  }
+
   @override
   Future<Uint8List> downloadFile(String remotePath,
       {int? timeoutSeconds, bool criticalVerify = false}) async {
     _ready(remotePath);
-    final data = await inner.downloadFile(_map(remotePath),
+    Future<Uint8List> get(String path) => inner.downloadFile(path,
         timeoutSeconds: timeoutSeconds, criticalVerify: criticalVerify);
+    Uint8List data;
+    try {
+      data = await get(_map(remotePath));
+    } on RemoteStoreException catch (e) {
+      final old = _readable(remotePath);
+      if (e.statusCode != 404 || old == null) rethrow;
+      data = await get(old);
+    }
     return _open(remotePath, data);
   }
 

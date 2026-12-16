@@ -5,8 +5,8 @@ import 'package:crypto/crypto.dart';
 import 'package:csv/csv.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
-import 'package:uuid/uuid.dart';
 
+import 'package:abelnotes/core/notebook/asset_key.dart';
 import 'package:abelnotes/features/import/data/frontmatter.dart';
 import 'package:abelnotes/features/import/data/import_limits.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
@@ -27,7 +27,6 @@ class NotionImporter {
     '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg'
   };
 
-  final _uuid = const Uuid();
 
   /// Decodes a URL-encoded path and drops Notion's id suffixes so warnings
   /// read like the page tree the user knows.
@@ -231,7 +230,7 @@ class NotionImporter {
         final hash = sha1.convert(bytes).toString();
         var key = assetKeyByHash[hash];
         if (key == null) {
-          key = '${_uuid.v4()}_${p.basename(shown)}';
+          key = newAssetKey(p.basename(shown));
           assetKeyByHash[hash] = key;
           assets[key] = bytes;
         }

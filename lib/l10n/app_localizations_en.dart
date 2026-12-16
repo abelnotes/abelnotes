@@ -4646,6 +4646,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Paused: some files could not be copied yet. It tries again by itself; nothing is lost.';
 
   @override
+  String get e2eMissingDesc =>
+      'This library was encrypted, but its key file is no longer on the server. Sync is paused, so nothing goes up readable.';
+
+  @override
+  String get e2eMissingGo => 'Sync without encryption';
+
+  @override
+  String get e2eMissingBody =>
+      'Continue only if you turned encryption off or deleted the library on the server yourself. Your notes will be uploaded in a form the server can read.';
+
+  @override
+  String get e2eShareNote =>
+      'Encryption is on, but this PDF stays readable on your server until you revoke the link.';
+
+  @override
   String get e2eTrashTitle =>
       'The library is encrypted. One step is left for you.';
 

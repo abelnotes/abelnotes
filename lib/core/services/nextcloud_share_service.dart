@@ -130,6 +130,14 @@ class NextcloudShareService {
     }
   }
 
+  /// Revokes the link and, if it was the last one, deletes the PDF behind
+  /// it: in an encrypted library that is the only readable file left.
+  Future<void> revokeAndDelete(String shareId, String safeName) async {
+    await revokeShare(shareId);
+    final path = remotePathFor(safeName);
+    if ((await listPublicLinks(path)).isEmpty) await webdav.delete(path);
+  }
+
   /// Revokes (deletes) a public share by its OCS id. Throws on failure.
   Future<void> revokeShare(String shareId) async {
     final uri = Uri.parse(
