@@ -18,6 +18,7 @@ import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/vault/named_folder.dart';
 import 'package:abelnotes/core/vault/vault_cells.dart';
 import 'package:abelnotes/shared/utils/stamp.dart';
+import 'package:abelnotes/core/services/crash_logger.dart';
 
 /// A committed write to a notebook's store, for listeners such as the search
 /// indexer. [all] = the whole store may have changed; [removed] = the
@@ -868,7 +869,11 @@ class FileService {
       if (!await Directory(dir).exists() && await Directory(oldDir).exists()) {
         await Directory(oldDir).rename(dir);
       }
-    } catch (_) {}
+    } catch (e) {
+      // The parked store is put back at the next start.
+      unawaited(CrashLogger.append(
+          '[Store] undoing a swap FAILED: ${e.runtimeType}'));
+    }
     try {
       final t = Directory(tmpDir);
       if (await t.exists()) await t.delete(recursive: true);
@@ -1502,7 +1507,10 @@ class FileService {
           deletedAt: DateTime.tryParse(json['deletedAt'] as String? ?? '') ?? DateTime.now(),
           meta: (json['meta'] as Map?)?.cast<String, dynamic>(),
         ));
-      } catch (_) {}
+      } catch (e) {
+        unawaited(CrashLogger.append('[Trash] ${p.basename(entry.path)} '
+            'FAILED to read: ${e.runtimeType}'));
+      }
     }
     out.sort((a, b) => b.deletedAt.compareTo(a.deletedAt));
     return out;
@@ -1583,7 +1591,12 @@ class FileService {
     final dir = Directory(_trashDir);
     if (!await dir.exists()) return;
     await for (final entry in dir.list()) {
-      try { await entry.delete(recursive: true); } catch (_) {}
+      try {
+        await entry.delete(recursive: true);
+      } catch (e) {
+        unawaited(CrashLogger.append('[Trash] ${p.basename(entry.path)} '
+            'FAILED to delete: ${e.runtimeType}'));
+      }
     }
   }
 

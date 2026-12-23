@@ -106,7 +106,10 @@ class SecureE2eKeyVault implements E2eKeyVault {
   Future<void> delete(String account) async {
     try {
       await _secure.delete(key: _name(account));
-    } catch (_) {}
+    } catch (e) {
+      unawaited(CrashLogger.append(
+          '[E2E] removing the key from the keyring FAILED: ${e.runtimeType}'));
+    }
     await (await SharedPreferences.getInstance()).remove(_name(account));
   }
 }

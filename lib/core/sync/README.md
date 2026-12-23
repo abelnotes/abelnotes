@@ -179,6 +179,10 @@ another device meanwhile drops the chunk and raises
 it does today. document.json and metadata.json then go up as today:
 metadata stays the commit marker that wakes the other devices.
 
+A page file that is missing while document.json still names it is not a
+deletion: the server lost it, or the new list has not landed yet. A pull keeps
+the page and the next save offers it again.
+
 ### Compaction
 
 A whole-page write while chunks are live is a compaction: the snapshot is

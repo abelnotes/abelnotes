@@ -413,6 +413,7 @@ extension NotebookListUpload on NotebookListNotifier {
               storageFull.value = true;
             }
             unawaited(CrashLogger.append('[Unpushed] $id push failed: $e'));
+            continue; // still pending: pages may be missing with no mark left
           }
           // Clear the dirty flag since the delta folder IS the committed
           // _st; the DB's 'modified' flag was a vestige from an earlier

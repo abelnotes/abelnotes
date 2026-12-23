@@ -381,6 +381,8 @@ class SyncPull {
     //      the previous detector missed, causing iPad edits to existing
     //      pages to be invisible on PC forever when the iPad's save hit
     //      the ordered-commit race.
+    //   4. A page we know is missing from the folder: lost by the server
+    //      while replacing it (see _keepLostPages).
     // Skipped on the cheap path (no full PROPFIND) since meta-ETag is
     // matching our cache → the safety-net cycle every
     // [_propfindSafetyNetEvery] ticks will catch any rare divergence.
@@ -395,7 +397,9 @@ class SyncPull {
             (_sync.lastPageEtags.isNotEmpty &&
                 remoteState.pageEtags.entries.any((e) =>
                     _sync.lastPageEtags[e.key] != null &&
-                    _sync.lastPageEtags[e.key] != e.value)));
+                    _sync.lastPageEtags[e.key] != e.value)) ||
+            _sync.lastPageEtags.keys
+                .any((k) => !remoteState!.pageEtags.containsKey(k)));
     if (fastMetaEtag != null &&
         _sync.remoteMetaEtag != null &&
         fastMetaEtag == _sync.remoteMetaEtag &&

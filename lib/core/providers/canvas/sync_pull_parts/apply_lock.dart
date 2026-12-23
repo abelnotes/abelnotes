@@ -81,7 +81,9 @@ extension _SyncPullApplyLock on SyncPull {
           (_sync.lastPageEtags.isNotEmpty &&
               changeState.pageEtags.entries.any((e) =>
                   _sync.lastPageEtags[e.key] != null &&
-                  _sync.lastPageEtags[e.key] != e.value));
+                  _sync.lastPageEtags[e.key] != e.value)) ||
+          _sync.lastPageEtags.keys
+              .any((k) => !changeState.pageEtags.containsKey(k));
       if (changeState.metaEtag != null &&
           (changeState.metaEtag != _sync.remoteMetaEtag || innerInconsistent)) {
         // Real work detected → reset idle counter so the next ticks
@@ -152,6 +154,31 @@ extension _SyncPullApplyLock on SyncPull {
         }();
       }
     }
+  }
+
+  /// A page file gone while the server's own page list still names it was lost
+  /// (a replacement that failed half way), or is being deleted and the new
+  /// list is about to land. Neither is a deletion yet: the page stays, and the
+  /// next save offers it again. The push puts it back only once the file has
+  /// been missing for a while with the list unchanged (_putPageIfUnchanged).
+  void _keepLostPages(_PullRun run) {
+    final listed = {
+      for (final e in run.remoteMeta.document.pages) e.fileName,
+    };
+    final lost = run.deletedRemotelyByEtag.where(listed.contains).toList();
+    if (lost.isEmpty) return;
+    run.deletedRemotelyByEtag.removeAll(lost);
+    run.remotePageEtags = {
+      ...run.remotePageEtags,
+      // The version it had: a later listing still tells it is missing.
+      for (final fn in lost) fn: _sync.lastPageEtags[fn]!,
+    };
+    final here = lost.where(_core.hasPage).toList();
+    unawaited(CrashLogger.append('[Pull] ${lost.length} pages missing on the '
+        'server but still in its list: kept, ${here.length} to send again'));
+    if (here.isEmpty) return;
+    _sync.compactNext.addAll(here);
+    if (!_state!.isDirty) _state = _state!.copyWith(isDirty: true);
   }
 
   /// Stage 5: pages the server dropped; a locally edited one becomes a conflict.

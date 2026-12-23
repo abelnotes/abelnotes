@@ -308,6 +308,7 @@ extension _SyncPullDeltaPull on SyncPull {
     _alive();
     if (_sync.pullAbandoned) return _abandon(run);
     _dropUnreceivedEtags(run);
+    _keepLostPages(run);
     await _downloadAssets(run);
     _alive();
     final deletionConflicts = _detectRemoteDeletions(run);

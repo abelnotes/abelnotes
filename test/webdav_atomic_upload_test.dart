@@ -22,6 +22,8 @@ void main() {
   var missingIfTarget404 = false;
   // Temp-file PUTs the server keeps cut short, as a stalled link left them.
   var truncateTmpPuts = 0;
+  // MOVEs that remove the old file, then fail, as seen on a busy Nextcloud.
+  var moveFailsHalfWay = 0;
 
   setUp(() async {
     store.clear();
@@ -31,6 +33,7 @@ void main() {
     failPutsTo = '';
     missingIfTarget404 = false;
     truncateTmpPuts = 0;
+    moveFailsHalfWay = 0;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((req) async {
       final body = await req.fold<List<int>>([], (a, b) => a..addAll(b));
@@ -65,6 +68,12 @@ void main() {
           }
           if (req.headers.value('overwrite') == 'F' && store.containsKey(dest)) {
             req.response.statusCode = 412;
+            break;
+          }
+          if (moveFailsHalfWay > 0) {
+            moveFailsHalfWay--;
+            store.remove(dest);
+            req.response.statusCode = 500;
             break;
           }
           final src = store.remove(path)!;
@@ -225,4 +234,17 @@ void main() {
     expect(at('/p.json'), isNull, reason: 'a deleted page stays deleted');
     expect(tmpLeft(), isFalse);
   });
+
+  for (final header in [true, false]) {
+    test('a move that fails after removing the old page is finished '
+        '(${header ? 'app' : 'web'})', () async {
+      final d = dav(preconditionHeader: header);
+      final v1 = await seed(d);
+      moveFailsHalfWay = 1;
+
+      await d.uploadFileAtomic('/p.json', bytes('newer'), ifMatchVersion: v1);
+      expect(at('/p.json'), 'newer');
+      expect(tmpLeft(), isFalse);
+    });
+  }
 }

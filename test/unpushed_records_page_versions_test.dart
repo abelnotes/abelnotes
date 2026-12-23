@@ -4,12 +4,16 @@
 // change made elsewhere and downloaded it again (or re-uploaded it as a
 // ghost page).
 
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart'
     show CanvasSaveOps, CanvasSyncBookkeeping;
+import 'package:abelnotes/core/providers/notebook_provider.dart'
+    show NotebookEntry;
 import 'package:abelnotes/core/services/sync_baselines.dart';
 
 import 'support/fake_remote_store.dart';
@@ -39,9 +43,8 @@ void main() {
     syncDevices.clear();
   });
 
-  test('a library push with the server unchanged records the page versions',
-      () async {
-    final e = await a.run(() async {
+  /// A notebook with one stroke, sent and closed.
+  Future<NotebookEntry> sentNotebook() => a.run(() async {
       final e = await a.library.createNotebook(title: 'Unpushed');
       for (var i = 0; i < 100; i++) {
         if (server.files.keys
@@ -57,6 +60,10 @@ void main() {
       await a.canvas.closeNotebook();
       return e;
     });
+
+  test('a library push with the server unchanged records the page versions',
+      () async {
+    final e = await sentNotebook();
     final id = e.metadata.id;
     final pagePath =
         '${server.basePath}${AppConfig.deltaSyncDir}$id/pages/$kPageFile';
@@ -79,6 +86,34 @@ void main() {
       expect(after.pageEtags[kPageFile], await server.getVersion(pagePath),
           reason: 'the page this device just sent is not news to it');
       expect(after.metaEtag, isNot(before.metaEtag));
+    });
+  });
+
+  // No page is marked here, so the row's status is the only trace of the debt.
+  test('a page the server never got stays pending when the check fails',
+      () async {
+    final id = (await sentNotebook()).metadata.id;
+    final pages = '${server.basePath}${AppConfig.deltaSyncDir}$id/pages/';
+
+    await a.run(() async {
+      final dir = a.fs.notebookStoreDir(id);
+      final key = await SyncBaselines.identityOf(a.store);
+      final known = await SyncBaselines.read(dir, id, key);
+      await SyncBaselines.write(dir, id, key,
+          metaEtag: known.metaEtag, pageEtags: {'other.json': 'v0'});
+      server.files.remove('$pages$kPageFile');
+      await server.uploadFile('${pages}other.json', Uint8List(1));
+      await a.fs.markNotebookDirty(id);
+      expect(await a.fs.dirtyPagesOf(id), isEmpty);
+
+      server.failLists.add(pages);
+      await a.library.retryPendingUploads();
+      expect((await a.fs.getNotebookMeta(id))!['sync_status'], 'modified');
+
+      server.failLists.clear();
+      await a.library.retryPendingUploads();
+      expect(server.files.keys, contains('$pages$kPageFile'));
+      expect((await a.fs.getNotebookMeta(id))!['sync_status'], 'synced');
     });
   });
 }

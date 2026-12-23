@@ -92,6 +92,30 @@ class SyncPush {
     state = st.copyWith(isDirty: true); // the editor autosaves on this edge
   }
 
+  /// Records what the server did not get, so that reopening pushes it: the
+  /// state in memory dies with the editor. [pages] null records only that the
+  /// notebook is not in sync.
+  Future<void> _rememberUnsent(String id,
+      {Iterable<String>? pages,
+      Iterable<String> assets = const [],
+      bool markRow = true}) async {
+    try {
+      final files = _core.ref.read(fileServiceProvider);
+      if (markRow) await files.markNotebookDirty(id);
+      if (pages != null) {
+        // 'doc': every save carries the page list and metadata, so a failed
+        // one leaves those (deletions, moves, renames) unpushed even when no
+        // page content changed.
+        await files.addDirtyPages(
+            id, [...pages, for (final k in assets) 'asset:$k', 'doc']);
+      }
+    } catch (e) {
+      unawaited(CrashLogger.append(
+          '[Sync] $id: recording unsent changes FAILED: ${e.runtimeType}'));
+    }
+    if (pages != null) await _records.saveUnpushedBase(id);
+  }
+
   void scheduleRemoteRetry() {
     if (_core.isDisposed) return;
     _sync.remoteRetryTimer?.cancel();
@@ -230,7 +254,6 @@ class SyncPush {
   ) {
     final s = plan.s;
     final syncService = plan.syncService;
-    final fileService = plan.fileService;
     final updatedMeta = plan.updatedMeta;
     final changedPages = plan.changedPages;
     final conflictHold = plan.conflictHold;
@@ -345,22 +368,13 @@ class SyncPush {
         scheduleMetaCommitRetry();
         _sync.consecutiveSyncFailures++;
         _status.recompute();
-        try {
-          await fileService.markNotebookDirty(updatedMeta.id);
-        } catch (_) {}
+        await _rememberUnsent(updatedMeta.id);
       } on _ServerMovedException {
         _sync.serverMovedStreak++;
         debugPrint('[Canvas] Server changed since the last pull — merging '
             'before pushing');
-        try {
-          await fileService.markNotebookDirty(updatedMeta.id);
-          await fileService.addDirtyPages(updatedMeta.id, [
-            ...changedPages.keys,
-            for (final k in snapshotDirtyAssetKeys) 'asset:$k',
-            'doc',
-          ]);
-          await _records.saveUnpushedBase(updatedMeta.id);
-        } catch (_) {}
+        await _rememberUnsent(updatedMeta.id,
+            pages: changedPages.keys, assets: snapshotDirtyAssetKeys);
         _pullThenPush();
       } on _RemoteGoneException {
         await onRemoteNotebookGone();
@@ -380,22 +394,12 @@ class SyncPush {
         scheduleRemoteRetry();
         // Leave _sync.lastSyncedPages and _sync.dirtyAssetKeys untouched so the
         // failed pages are detected as dirty again on the next save.
-        try {
-          await fileService.markNotebookDirty(updatedMeta.id);
-          // In-memory state dies with the editor: persist what failed so
-          // reopening pushes it instead of treating it as synced.
-          if (!syncService.isOffline) {
-            // 'doc': every save carries the page list and metadata, so a
-            // failed one leaves those (deletions, moves, renames) unpushed
-            // even when no page content changed.
-            await fileService.addDirtyPages(updatedMeta.id, [
-              ...changedPages.keys,
-              for (final k in snapshotDirtyAssetKeys) 'asset:$k',
-              'doc',
-            ]);
-            await _records.saveUnpushedBase(updatedMeta.id);
-          }
-        } catch (_) {}
+        if (syncService.isOffline) {
+          await _rememberUnsent(updatedMeta.id);
+        } else {
+          await _rememberUnsent(updatedMeta.id,
+              pages: changedPages.keys, assets: snapshotDirtyAssetKeys);
+        }
       } finally {
         lease.release();
         remoteSaveInFlight.value = false;
@@ -589,14 +593,10 @@ class SyncPush {
           'notebook is kept on this device only');
       // Remember what the server never got: reconnecting or resuming sync
       // pushes it, instead of reading the local copy as already uploaded.
-      try {
-        await fileService.addDirtyPages(updatedMeta.id, [
-          ...dirtyPages.keys,
-          for (final k in dirtyAssets?.keys ?? const <String>[]) 'asset:$k',
-          'doc',
-        ]);
-        await _records.saveUnpushedBase(updatedMeta.id);
-      } catch (_) {}
+      await _rememberUnsent(updatedMeta.id,
+          pages: dirtyPages.keys,
+          assets: dirtyAssets?.keys ?? const [],
+          markRow: false);
       return false;
     }
 
@@ -745,7 +745,10 @@ class SyncPush {
         if (state?.metadata.id != id) return;
         final newer = <String>[
           for (final e in _save.storedPages.entries)
-            if (!identical(e.value, pages[e.key])) e.key,
+            // Not in the upload but on its baseline: only read back from disk.
+            if (!identical(e.value, pages[e.key]) &&
+                !identical(e.value, _sync.lastSyncedPages[e.key]))
+              e.key,
           for (final k in _sync.dirtyAssetKeys)
             if (_save.storedAssets.contains(k)) 'asset:$k',
           if ((_save.storedDoc != null &&

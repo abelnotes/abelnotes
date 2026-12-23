@@ -464,65 +464,10 @@ class SyncService {
         });
         continue;
       }
-      // compactPageJson() rounds doubles to 3 decimals — cuts the per-
-      // page wire payload by ~60% with zero deserializer changes (it
-      // already accepts any numeric precision via `as num`). On a
-      // Tailscale link this is the biggest single win for sync speed.
-      // preEncodedPages (from the save path's per-identity cache) skips
-      // re-running that encode on the UI isolate — the save already
-      // produced the exact same bytes for the local ZIP build.
-      var bytes = preEncodedPages?[e.key] ??
-          encodePageBytes(e.value);
-      final path = '${dir}pages/${e.key}';
-      var base =
-          _conditionalPagePuts ? (pageBaseVersions?[e.key]) : null;
-      // With stroke chunks, a page write folds the chunks of its base.
-      final folded = StrokeOps.read
-          ? strokeOps.foldedBy(notebookId, e.key, pageBaseVersions?[e.key])
-          : const <ChunkId>{};
-      if (StrokeOps.read) {
-        bytes = withFoldedOps(bytes, folded);
-        if (base != null) base = splitPageVersion(base).snapshot;
-      }
-      final Future<String?> upload;
-      if (base == null && createOnly && _conditionalPagePuts) {
-        // Never synced from here: only where no page is yet, else merge first.
-        final fn = e.key, b = bytes;
-        upload = gate
-            .run<String?>(() => _remote.uploadFileAtomic(path, b,
-                ifAbsent: true, timeoutSeconds: dt))
-            .catchError((Object err, StackTrace st) {
-          if (err is! RemoteStoreException || err.statusCode != 412) {
-            Error.throwWithStackTrace(err, st);
-          }
-          movedPages.add(fn);
-          return null;
-        });
-      } else if (base == null) {
-        // Atomic even without a precondition: the page overwritten here
-        // may be the only good copy anywhere.
-        final b = bytes;
-        upload = gate.run(
-            () => _remote.uploadFileAtomic(path, b, timeoutSeconds: dt));
-      } else {
-        final fn = e.key, b = bytes, v = base;
-        upload = gate
-            .run(() => _putPageIfUnchanged(path, b, v, dt))
-            .catchError((Object err, StackTrace st) {
-          if (err is! _PageMovedOnServer) Error.throwWithStackTrace(err, st);
-          movedPages.add(fn);
-          return null;
-        });
-      }
-      pageUploads[e.key] = !StrokeOps.read
-          ? upload
-          : upload.then((etag) async {
-              if (etag == null) return etag;
-              await strokeOps.deleteChunks(notebookId, dir, e.key, folded);
-              strokeOps.wroteSnapshot(notebookId, e.key,
-                  etag.replaceAll('"', ''), e.value, folded, bytes.length);
-              return etag;
-            });
+      pageUploads[e.key] = _uploadPage(
+          notebookId, dir, e.key, e.value, preEncodedPages?[e.key],
+          pageBaseVersions?[e.key], gate, dt,
+          createOnly: createOnly, onMoved: movedPages.add);
     }
 
     // Track expected sizes of asset uploads for the batched post-PUT
@@ -564,115 +509,15 @@ class SyncService {
     // Another device rewrote some of these pages: nothing may be committed
     // over them until they are merged.
     if (movedPages.isNotEmpty) {
-      final uploaded = <String, String>{};
-      for (final entry in pageUploads.entries) {
-        final etag = await entry.value;
-        if (etag != null && etag.isNotEmpty) {
-          uploaded[entry.key] = etag.replaceAll('"', '');
-        }
-      }
+      final uploaded = await _etagsOf(pageUploads);
       throw RemotePagesChangedException(
         fileNames: movedPages,
         uploadedEtags: uploaded,
       );
     }
 
-    // ── Phase 1.4: Batched asset-size verification ──
-    //
-    // Replaces N per-PUT PROPFINDs with one directory listing. On a
-    // 50-asset save (PDF re-import) this turns ~4s of serialised RTTs
-    // into ~80ms. For each verified-truncated asset we re-upload with
-    // criticalVerify (single-PROPFIND fallback) so the safety net is
-    // identical to the prior per-asset path. Listing failure (network
-    // blip on the PROPFIND) falls back to "trusting the PUT" — same
-    // semantics as the per-PUT verify did when its own PROPFIND timed
-    // out.
-    //
-    // Failure handling is split deliberately: a listDirectory hiccup is
-    // transient and we fall through (PUTs probably stuck — best effort).
-    // But a WebDavSizeMismatchException out of the retry path means we
-    // ALREADY confirmed truncation and exhausted retries — that asset's
-    // bytes on the server are corrupt and we must NOT proceed to
-    // document.json / metadata.json (committing those would advertise
-    // broken assets to every other device, exactly the May 2026
-    // incident). Rethrow so syncDelta aborts before the commit markers.
     if (expectedAssetSizes.isNotEmpty) {
-      Map<String, int>? remoteSizes;
-      try {
-        final items = await _remote
-            .listDirectory('${dir}assets/')
-            .timeout(const Duration(seconds: 30));
-        remoteSizes = <String, int>{};
-        for (final it in items) {
-          if (it.contentLength != null) {
-            remoteSizes[it.name] = it.contentLength!;
-          }
-        }
-      } catch (e) {
-        // ignore: avoid_print
-        print('[Sync] Batched asset listDirectory failed '
-            '(${expectedAssetSizes.length} assets) — falling back to '
-            'per-asset size checks: $e');
-      }
-
-      final retriesNeeded = <String>[];
-      if (remoteSizes != null) {
-        for (final entry in expectedAssetSizes.entries) {
-          final remote = remoteSizes[entry.key];
-          if (remote == null) {
-            // PROPFIND didn't list it (some Nextcloud installations
-            // miss freshly-PUT files in the listing for a moment).
-            // Treat as "couldn't verify" → retry with single check.
-            retriesNeeded.add(entry.key);
-          } else if (remote != entry.value) {
-            // ignore: avoid_print
-            print('[Sync] Asset ${entry.key} TRUNCATED on server: '
-                'sent ${entry.value}B, server has ${remote}B — retry');
-            retriesNeeded.add(entry.key);
-          }
-        }
-      } else {
-        // A single listDirectory blip must NOT skip verification for the
-        // WHOLE batch — that was how a truncated asset could slip through to
-        // the commit markers (the May 2026 incident). Verify each asset with
-        // an individual PROPFIND instead; on a per-asset error, conservatively
-        // schedule a criticalVerify re-upload rather than trusting the PUT.
-        final sizes = await Future.wait(
-          expectedAssetSizes.keys.map((k) async {
-            try {
-              final sz = await _remote
-                  .getContentLength('${dir}assets/$k')
-                  .timeout(const Duration(seconds: 15));
-              return MapEntry(k, sz);
-            } catch (_) {
-              return MapEntry(k, null);
-            }
-          }),
-        );
-        for (final e in sizes) {
-          final expected = expectedAssetSizes[e.key];
-          if (e.value == null || e.value != expected) {
-            if (e.value != null) {
-              // ignore: avoid_print
-              print('[Sync] Asset ${e.key} size mismatch on server: '
-                  'sent ${expected}B, server has ${e.value}B — retry');
-            }
-            retriesNeeded.add(e.key);
-          }
-        }
-      }
-
-      if (retriesNeeded.isNotEmpty) {
-        // Re-upload only the broken ones with criticalVerify (the
-        // strict per-file PROPFIND-with-retries path). A
-        // WebDavSizeMismatchException out of here means retries
-        // exhausted — propagate, do NOT continue to commit markers.
-        await Future.wait(retriesNeeded.map((k) {
-          final bytes = dirtyAssets![k]!;
-          return _remote.uploadFile('${dir}assets/$k', bytes,
-              timeoutSeconds: dt, criticalVerify: true);
-        }));
-      }
+      await _verifyAssets(dir, expectedAssetSizes, dirtyAssets!, dt);
     }
 
     // ── Phase 1.5: document.json (only after every page/asset succeeded) ──
@@ -696,13 +541,7 @@ class SyncService {
             : await _putPageIfUnchanged(
                 '${dir}document.json', docBytes, docBase, dt);
       } on _PageMovedOnServer {
-        final uploaded = <String, String>{};
-        for (final entry in pageUploads.entries) {
-          final etag = await entry.value;
-          if (etag != null && etag.isNotEmpty) {
-            uploaded[entry.key] = etag.replaceAll('"', '');
-          }
-        }
+        final uploaded = await _etagsOf(pageUploads);
         _docGates.remove(notebookId);
         _docSeen.remove(notebookId);
         throw RemotePagesChangedException(
@@ -739,18 +578,7 @@ class SyncService {
       );
     }
 
-    // Harvest per-page ETags from successful PUT responses.
-    final pageEtags = <String, String>{};
-    for (final entry in pageUploads.entries) {
-      try {
-        final etag = await entry.value;
-        if (etag != null && etag.isNotEmpty) {
-          pageEtags[entry.key] = etag.replaceAll('"', '');
-        }
-      } catch (_) {
-        // Already surfaced via Future.wait above; ignore here.
-      }
-    }
+    final pageEtags = await _etagsOf(pageUploads);
 
     debugPrint('[Sync] Delta sync: ${dirtyPages.length} pages, '
         '${dirtyAssets?.length ?? 0} assets → $dir');
@@ -762,6 +590,187 @@ class SyncService {
       failedAssetDeletes: failedAssetDeletes,
       docVersion: docVersion?.replaceAll('"', ''),
     );
+  }
+
+  /// Writes one page whole. A page another device moved meanwhile is reported
+  /// to [onMoved] and gives null.
+  Future<String?> _uploadPage(
+      String notebookId,
+      String dir,
+      String fn,
+      PageData page,
+      Uint8List? encoded,
+      String? baseVersion,
+      RequestGate gate,
+      int dt,
+      {required bool createOnly,
+      required void Function(String fileName) onMoved}) {
+    // compactPageJson() rounds doubles to 3 decimals — cuts the per-
+    // page wire payload by ~60% with zero deserializer changes (it
+    // already accepts any numeric precision via `as num`). On a
+    // Tailscale link this is the biggest single win for sync speed.
+    // preEncodedPages (from the save path's per-identity cache) skips
+    // re-running that encode on the UI isolate — the save already
+    // produced the exact same bytes for the local ZIP build.
+    var bytes = encoded ?? encodePageBytes(page);
+    final path = '${dir}pages/$fn';
+    var base = _conditionalPagePuts ? baseVersion : null;
+    // With stroke chunks, a page write folds the chunks of its base.
+    final folded = StrokeOps.read
+        ? strokeOps.foldedBy(notebookId, fn, baseVersion)
+        : const <ChunkId>{};
+    if (StrokeOps.read) {
+      bytes = withFoldedOps(bytes, folded);
+      if (base != null) base = splitPageVersion(base).snapshot;
+    }
+    final Future<String?> upload;
+    if (base == null && createOnly && _conditionalPagePuts) {
+      // Never synced from here: only where no page is yet, else merge first.
+      final b = bytes;
+      upload = gate
+          .run<String?>(() => _remote.uploadFileAtomic(path, b,
+              ifAbsent: true, timeoutSeconds: dt))
+          .catchError((Object err, StackTrace st) {
+        if (err is! RemoteStoreException || err.statusCode != 412) {
+          Error.throwWithStackTrace(err, st);
+        }
+        onMoved(fn);
+        return null;
+      });
+    } else if (base == null) {
+      // Atomic even without a precondition: the page overwritten here
+      // may be the only good copy anywhere.
+      final b = bytes;
+      upload = gate.run(
+          () => _remote.uploadFileAtomic(path, b, timeoutSeconds: dt));
+    } else {
+      final b = bytes, v = base;
+      upload = gate
+          .run(() => _putPageIfUnchanged(path, b, v, dt))
+          .catchError((Object err, StackTrace st) {
+        if (err is! _PageMovedOnServer) Error.throwWithStackTrace(err, st);
+        onMoved(fn);
+        return null;
+      });
+    }
+    if (!StrokeOps.read) return upload;
+    return upload.then((etag) async {
+      if (etag == null) return etag;
+      await strokeOps.deleteChunks(notebookId, dir, fn, folded);
+      strokeOps.wroteSnapshot(notebookId, fn, etag.replaceAll('"', ''), page,
+          folded, bytes.length);
+      return etag;
+    });
+  }
+
+  /// Batched asset-size verification.
+  ///
+  /// Replaces N per-PUT PROPFINDs with one directory listing. On a
+  /// 50-asset save (PDF re-import) this turns ~4s of serialised RTTs
+  /// into ~80ms. For each verified-truncated asset we re-upload with
+  /// criticalVerify (single-PROPFIND fallback) so the safety net is
+  /// identical to the prior per-asset path. Listing failure (network
+  /// blip on the PROPFIND) falls back to "trusting the PUT" — same
+  /// semantics as the per-PUT verify did when its own PROPFIND timed
+  /// out.
+  ///
+  /// Failure handling is split deliberately: a listDirectory hiccup is
+  /// transient and we fall through (PUTs probably stuck — best effort).
+  /// But a WebDavSizeMismatchException out of the retry path means we
+  /// ALREADY confirmed truncation and exhausted retries — that asset's
+  /// bytes on the server are corrupt and we must NOT proceed to
+  /// document.json / metadata.json (committing those would advertise
+  /// broken assets to every other device, exactly the May 2026
+  /// incident). Rethrow so syncDelta aborts before the commit markers.
+  Future<void> _verifyAssets(String dir, Map<String, int> expectedAssetSizes,
+      Map<String, Uint8List> dirtyAssets, int dt) async {
+    Map<String, int>? remoteSizes;
+    try {
+      final items = await _remote
+          .listDirectory('${dir}assets/')
+          .timeout(const Duration(seconds: 30));
+      remoteSizes = <String, int>{};
+      for (final it in items) {
+        if (it.contentLength != null) {
+          remoteSizes[it.name] = it.contentLength!;
+        }
+      }
+    } catch (e) {
+      // ignore: avoid_print
+      print('[Sync] Batched asset listDirectory failed '
+          '(${expectedAssetSizes.length} assets) — falling back to '
+          'per-asset size checks: $e');
+    }
+
+    final retriesNeeded = <String>[];
+    if (remoteSizes != null) {
+      for (final entry in expectedAssetSizes.entries) {
+        final remote = remoteSizes[entry.key];
+        if (remote == null) {
+          // PROPFIND didn't list it (some Nextcloud installations
+          // miss freshly-PUT files in the listing for a moment).
+          // Treat as "couldn't verify" → retry with single check.
+          retriesNeeded.add(entry.key);
+        } else if (remote != entry.value) {
+          // ignore: avoid_print
+          print('[Sync] Asset ${entry.key} TRUNCATED on server: '
+              'sent ${entry.value}B, server has ${remote}B — retry');
+          retriesNeeded.add(entry.key);
+        }
+      }
+    } else {
+      // A single listDirectory blip must NOT skip verification for the
+      // WHOLE batch — that was how a truncated asset could slip through to
+      // the commit markers (the May 2026 incident). Verify each asset with
+      // an individual PROPFIND instead; on a per-asset error, conservatively
+      // schedule a criticalVerify re-upload rather than trusting the PUT.
+      final sizes = await Future.wait(
+        expectedAssetSizes.keys.map((k) async {
+          try {
+            final sz = await _remote
+                .getContentLength('${dir}assets/$k')
+                .timeout(const Duration(seconds: 15));
+            return MapEntry(k, sz);
+          } catch (_) {
+            return MapEntry(k, null);
+          }
+        }),
+      );
+      for (final e in sizes) {
+        final expected = expectedAssetSizes[e.key];
+        if (e.value == null || e.value != expected) {
+          if (e.value != null) {
+            // ignore: avoid_print
+            print('[Sync] Asset ${e.key} size mismatch on server: '
+                'sent ${expected}B, server has ${e.value}B — retry');
+          }
+          retriesNeeded.add(e.key);
+        }
+      }
+    }
+
+    if (retriesNeeded.isNotEmpty) {
+      // Re-upload only the broken ones with criticalVerify (the
+      // strict per-file PROPFIND-with-retries path). A
+      // WebDavSizeMismatchException out of here means retries
+      // exhausted — propagate, do NOT continue to commit markers.
+      await Future.wait(retriesNeeded.map((k) {
+        final bytes = dirtyAssets[k]!;
+        return _remote.uploadFile('${dir}assets/$k', bytes,
+            timeoutSeconds: dt, criticalVerify: true);
+      }));
+    }
+  }
+
+  /// The ETags of page uploads that already succeeded.
+  static Future<Map<String, String>> _etagsOf(
+      Map<String, Future<String?>> uploads) async {
+    final out = <String, String>{};
+    for (final e in uploads.entries) {
+      final etag = await e.value;
+      if (etag != null && etag.isNotEmpty) out[e.key] = etag.replaceAll('"', '');
+    }
+    return out;
   }
 
   /// Fetch metadata ETag + page ETags in one parallel call.

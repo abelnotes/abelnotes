@@ -1032,19 +1032,16 @@ class WebDavService
           throw WebDavException('precondition failed: $remotePath', 412);
         }
       }
-      final request = http.Request('MOVE', Uri.parse(_fullUrl(tmp)));
-      request.headers.addAll({
-        ..._authHeaders,
-        'Destination': _fullUrl(remotePath),
-        // F: create-only, the server answers 412 when the target exists.
-        'Overwrite': ifAbsent ? 'F' : 'T',
-        if (ifMatchVersion != null && _preconditionHeader)
-          'If': '<${Uri.parse(_fullUrl(remotePath)).path}> '
-              '(["${ifMatchVersion.replaceAll('"', '')}"])',
-      });
-      final response = await _client.send(request).timeout(Duration(
-          seconds: timeoutSeconds ?? AppConfig.webdavTimeoutSeconds));
-      _drainStream(response);
+      var response = await _moveUpload(tmp, remotePath,
+          onlyIfAbsent: ifAbsent,
+          ifMatchVersion: _preconditionHeader ? ifMatchVersion : null,
+          timeoutSeconds: timeoutSeconds);
+      // Nextcloud removes the old file before it moves the new one in: failing
+      // in between leaves the page nowhere. The upload is whole: put it there.
+      if (response.statusCode >= 500 && await _isAbsent(remotePath)) {
+        response = await _moveUpload(tmp, remotePath,
+            onlyIfAbsent: true, timeoutSeconds: timeoutSeconds);
+      }
       var status = response.statusCode;
       // Nextcloud answers 404, not 412, when the If header names a file
       // that is gone; retrying that 404 kept a page stuck forever.
@@ -1065,10 +1062,33 @@ class WebDavService
       _recordSuccess();
       // Nextcloud keeps the ETag across the rename and returns it.
       return response.headers['etag']?.replaceAll('"', '') ?? putEtag;
-    } catch (_) {
+    } on WebDavException {
       unawaited(delete(tmp).catchError((Object _) {}));
       rethrow;
     }
+    // No answer: the move may still be running, and deleting its source then
+    // could lose both files. The sweep removes what is left behind.
+  }
+
+  /// Moves an uploaded temp file over [remotePath].
+  Future<http.StreamedResponse> _moveUpload(String tmp, String remotePath,
+      {required bool onlyIfAbsent,
+      String? ifMatchVersion,
+      int? timeoutSeconds}) async {
+    final request = http.Request('MOVE', Uri.parse(_fullUrl(tmp)));
+    request.headers.addAll({
+      ..._authHeaders,
+      'Destination': _fullUrl(remotePath),
+      // F: create-only, the server answers 412 when the target exists.
+      'Overwrite': onlyIfAbsent ? 'F' : 'T',
+      if (ifMatchVersion != null)
+        'If': '<${Uri.parse(_fullUrl(remotePath)).path}> '
+            '(["${ifMatchVersion.replaceAll('"', '')}"])',
+    });
+    final response = await _client.send(request).timeout(
+        Duration(seconds: timeoutSeconds ?? AppConfig.webdavTimeoutSeconds));
+    _drainStream(response);
+    return response;
   }
 
   Future<bool> _isAbsent(String remotePath) async {

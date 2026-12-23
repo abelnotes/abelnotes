@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -90,7 +91,10 @@ class SyncSession {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_attemptedKey(id), jsonEncode(attemptedPages));
-    } catch (_) {}
+    } catch (e) {
+      unawaited(CrashLogger.append(
+          '[Sync] saving attempted pages FAILED: ${e.runtimeType}'));
+    }
   }
 
   Future<void> restoreAttempted(String id) async {

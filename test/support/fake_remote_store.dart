@@ -36,6 +36,9 @@ class FakeRemoteStore implements RemoteStore, VersionedFolders {
   /// Paths that must fail on upload, to exercise half-failed syncs.
   final Set<String> failUploads = {};
 
+  /// Folders whose listing must fail.
+  final Set<String> failLists = {};
+
   /// Whether folders have a version, as on Nextcloud.
   bool versionsFolders = false;
 
@@ -61,6 +64,9 @@ class FakeRemoteStore implements RemoteStore, VersionedFolders {
   @override
   Future<List<RemoteItem>> listDirectory(String remotePath) async {
     calls.add('list $remotePath');
+    if (failLists.contains(remotePath)) {
+      throw RemoteStoreException('listing refused: $remotePath', 500);
+    }
     if (!directories.contains(remotePath)) {
       throw RemoteStoreException('no such directory: $remotePath', 404);
     }

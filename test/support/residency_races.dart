@@ -447,6 +447,29 @@ void residencyRaces(int part, {int parts = 3}) {
     });
   });
 
+  test('pages read from disk during an upload are not marked as unsent',
+      () async {
+    final c = await create20();
+    await a.run(() async {
+      await openWindowed(a, await entryOn(a, c.id), from: 0);
+      final fns = [for (final e in a.state!.document.pages) e.fileName];
+      a.canvas.goToPage(0); // it opens where it was left
+      await until(a, () => a.state!.pages.containsKey(fns[0]), 'first page');
+      a.draw('mine', file: fns[0]);
+      hs.holdPut = Completer<void>();
+      final f = a.canvas.save();
+      await until(a, () => hs.heldPuts > 0, 'the upload is running');
+      a.canvas.goToPage(10);
+      await until(a, () => a.state!.pages.containsKey(fns[10]), 'page read');
+      hs.holdPut!.complete();
+      hs.holdPut = null;
+      await f;
+      await until(a, () => !a.canvas.remoteSaveInFlight.value, 'pushed');
+      await a.canvas.flushPendingWork();
+      expect(await a.fs.dirtyPagesOf(c.id), isEmpty);
+    });
+  });
+
   test('a page read before a pull rewrote it is read again', () async {
     final c = await create20();
     final f7 = c.fns[7];
