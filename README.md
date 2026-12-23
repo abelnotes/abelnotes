@@ -124,8 +124,8 @@ Short version, being honest rather than impressive:
 - WebDAV connections use TLS with **certificate pinning** (trust-on-first-use). A certificate change without re-authenticating fails the connection instead of silently trusting it.
 - Your Nextcloud password is stored in the OS secure keystore (Keychain / Android Keystore / DPAPI / Secret Service), never in plain prefs.
 - Google Drive sync asks for the **`drive.file` scope only**: the app can see and manage the files it created, and nothing else in your Drive. No password reaches the app: mobile hands the tokens to the platform, desktop keeps a refresh token in the same OS keystore as the WebDAV password.
-- **Notebook content is not encrypted at rest.** It's plain JSON/ZIP, on-device and on your server. End-to-end encryption is on the roadmap, not yet built.
-- Known gap: headless Linux with no Secret Service daemon falls back to storing the credential in plaintext.
+- **End-to-end encryption is there, and off until you turn it on** (Settings → Sync). With it on, notes, titles, folders, pictures and PDFs are encrypted on the device before upload, and the copy on the device is encrypted too, except in the browser and on systems without a keyring. With it off, notebooks are plain JSON/ZIP, on-device and on your server. It has not been audited by a third party.
+- Known gap: headless Linux with no Secret Service daemon falls back to storing the credential, and the encryption key if you use one, in plaintext.
 
 Full details and known limitations: see [SECURITY.md](SECURITY.md).
 

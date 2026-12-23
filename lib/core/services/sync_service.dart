@@ -18,6 +18,8 @@ import 'package:abelnotes/core/sync/stroke_ops.dart';
 import 'package:abelnotes/core/sync/device_id.dart';
 import 'package:abelnotes/core/sync/stroke_ops_remote.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
+import 'package:abelnotes/core/vault/local_vault.dart';
+import 'package:abelnotes/core/vault/named_folder.dart';
 
 /// A whole notebook as read from its delta folder.
 typedef ExplodedNotebook = ({
@@ -1991,10 +1993,10 @@ LooseStoreStart? _loadLooseStoreStartImpl((String, String?, int) args) {
   final (dir, savedChapter, savedPage) = args;
   try {
     final metadata = NotebookMetadata.fromJson(jsonDecode(utf8.decode(
-            File(p.join(dir, AppConfig.metadataFile)).readAsBytesSync()))
+            File(p.join(dir, AppConfig.metadataFile)).openBytesSync()))
         as Map<String, dynamic>);
     final document = DocumentStructure.fromJson(jsonDecode(utf8.decode(
-            File(p.join(dir, AppConfig.documentFile)).readAsBytesSync()))
+            File(p.join(dir, AppConfig.documentFile)).openBytesSync()))
         as Map<String, dynamic>);
     final pos = CanvasNotifier.startPosition(
         metadata, document, savedChapter, savedPage);
@@ -2005,6 +2007,7 @@ LooseStoreStart? _loadLooseStoreStartImpl((String, String?, int) args) {
     final page = _decodePageFiles(
         [p.join(dir, AppConfig.pagesDir, fileName)]).values.single;
     final assets = <String, Uint8List>{};
+    final folder = NamedFolder(p.join(dir, AppConfig.assetsDir));
     for (final key in {
       ...page.assetReferences,
       if (page.layers.background.pdfAsset != null)
@@ -2012,8 +2015,8 @@ LooseStoreStart? _loadLooseStoreStartImpl((String, String?, int) args) {
       for (final e in page.layers.content)
         if (e is ImageElement && e.data.assetPath.isNotEmpty) e.data.assetPath,
     }) {
-      final f = File(p.joinAll([dir, AppConfig.assetsDir, ...key.split('/')]));
-      if (f.existsSync()) assets[key] = f.readAsBytesSync();
+      final f = folder.file(key);
+      if (f.existsSync()) _readAsset(f, key, assets);
     }
     return (
       metadata: metadata,
@@ -2026,6 +2029,13 @@ LooseStoreStart? _loadLooseStoreStartImpl((String, String?, int) args) {
   } catch (_) {
     return null; // missing or unreadable: the full load decides what to do
   }
+}
+
+/// A damaged asset is left out, so it is fetched again like a missing one.
+void _readAsset(File f, String key, Map<String, Uint8List> into) {
+  try {
+    into[key] = f.openBytesSync();
+  } on LocalVaultDamagedException catch (_) {}
 }
 
 /// Isolate entry point for [SyncService.loadLooseStoreFromDisk]. Reads every
@@ -2048,11 +2058,13 @@ Future<LooseStoreContents?> _loadLooseStoreImpl(String dir) async {
   final DocumentStructure document;
   try {
     metadata = NotebookMetadata.fromJson(
-        jsonDecode(utf8.decode(metaFile.readAsBytesSync()))
+        jsonDecode(utf8.decode(metaFile.openBytesSync()))
             as Map<String, dynamic>);
     document = DocumentStructure.fromJson(
-        jsonDecode(utf8.decode(docFile.readAsBytesSync()))
+        jsonDecode(utf8.decode(docFile.openBytesSync()))
             as Map<String, dynamic>);
+  } on LocalVaultLockedException {
+    rethrow; // fine, only not readable now: nothing to recover from
   } catch (_) {
     return null;
   }
@@ -2069,6 +2081,8 @@ Future<LooseStoreContents?> _loadLooseStoreImpl(String dir) async {
   final Map<String, PageData> pages;
   try {
     pages = await _decodePageFilesParallel(pagePaths);
+  } on LocalVaultLockedException {
+    rethrow;
   } catch (_) {
     return null; // corrupt page → full fallback, see note above
   }
@@ -2076,15 +2090,9 @@ Future<LooseStoreContents?> _loadLooseStoreImpl(String dir) async {
   // Assets: keyed by the sub-path after `assets/` (matches extractAllAssets),
   // normalised to forward slashes so nested keys stay stable.
   final assets = <String, Uint8List>{};
-  final assetsDir = Directory(p.join(dir, AppConfig.assetsDir));
-  if (assetsDir.existsSync()) {
-    for (final e in assetsDir.listSync(recursive: true)) {
-      if (e is File && !e.path.endsWith('.tmp')) {
-        final key =
-            p.split(p.relative(e.path, from: assetsDir.path)).join('/');
-        assets[key] = e.readAsBytesSync();
-      }
-    }
+  final stored = NamedFolder(p.join(dir, AppConfig.assetsDir)).listSync();
+  for (final MapEntry(key: name, value: f) in stored.entries) {
+    _readAsset(f, name, assets);
   }
 
   var symbols = <Map<String, dynamic>>[];
@@ -2093,7 +2101,7 @@ Future<LooseStoreContents?> _loadLooseStoreImpl(String dir) async {
     // Same tolerance as extractSymbolLibraries: malformed symbols must not
     // abort the open — fall back to an empty library.
     try {
-      symbols = (jsonDecode(utf8.decode(symFile.readAsBytesSync())) as List)
+      symbols = (jsonDecode(utf8.decode(symFile.openBytesSync())) as List)
           .cast<Map<String, dynamic>>();
     } catch (_) {}
   }
@@ -2149,7 +2157,7 @@ Future<Map<String, PageData>> _decodePageFilesParallel(
 
 Map<String, PageData> _decodePageFiles(List<String> paths) => {
       for (final path in paths)
-        p.basename(path): decodePageBytes(File(path).readAsBytesSync()),
+        p.basename(path): decodePageBytes(File(path).openBytesSync()),
     };
 
 /// Shared implementation for [SyncService.extractNotebookContents] and its

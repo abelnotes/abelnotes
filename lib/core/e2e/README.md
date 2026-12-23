@@ -6,7 +6,8 @@ before upload and decrypted after download. The server keeps doing what it
 does today (store files, report versions, refuse a stale If-Match) but can no
 longer read notes, titles, folders, pictures or PDFs.
 
-Local files stay as they are: the device is trusted, the cloud is not.
+The files a device keeps are encrypted separately, with a key of its own:
+[`../vault/README.md`](../vault/README.md).
 
 ## What the server still sees
 
@@ -63,6 +64,8 @@ versions are what the server reports, so change detection keeps working.
   so HKDF-SHA256 is enough, no slow KDF.
 - **On each device** the unwrapped library key is kept in the platform
   secure storage (`flutter_secure_storage`), next to the sync credentials.
+  Where there is no keyring (headless Linux) both are kept in the app's
+  preferences, readable, and move to the keyring once there is one.
   On the web that storage is the same one that already holds the WebDAV
   password or Drive session.
 - Changing the passphrase rewraps the library key only: no file is

@@ -42,13 +42,14 @@ An incremental save touches only the pages/assets that actually changed — it d
 
 ### Remote (WebDAV) layout
 
-The server mirrors the loose store's shape under a per-notebook sync folder, not the `.abelnote` ZIP:
+The server mirrors the loose store's shape under a per-notebook sync folder, not the `.abelnote` ZIP (with end-to-end encryption on, the same tree sits under `.e2e/`, every file sealed):
 
 ```
-.sync/<notebookId>/
+_delta/<notebookId>/
 ├── metadata.json     # uploaded last — acts as the commit marker
 ├── document.json
 ├── pages/*.json
+├── ops/*.abop        # strokes added since a page file was written (lib/core/sync/README.md)
 ├── assets/*
 └── symbols.json
 ```

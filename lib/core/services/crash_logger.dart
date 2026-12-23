@@ -121,6 +121,7 @@ class CrashLogger {
   static Future<void> append(String message) async {
     final file = _logFile;
     if (file == null) return;
+    message = withoutTitles(message);
     if (!verboseEnabled && _isVerboseRoutine(message)) return;
     if (kIsWeb) {
       _webPending.write('[${DateTime.now().toIso8601String()}] $message\n');
@@ -144,6 +145,26 @@ class CrashLogger {
     } catch (_) {
       // Never let logging failures propagate.
     }
+  }
+
+  static final _titled = RegExp(
+      r'[^/\s]+_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})');
+
+  /// Server file names start with the notebook's title. The log is a plain
+  /// file people also send around: only the id goes in.
+  static String withoutTitles(String text) =>
+      text.replaceAllMapped(_titled, (m) => '…_${m[1]}');
+
+  /// [withoutTitles] on what older builds already logged.
+  static Future<void> scrub() async {
+    final file = _logFile;
+    if (file == null || kIsWeb) return;
+    try {
+      if (!await file.exists()) return;
+      final old = file.readAsStringSync();
+      final next = withoutTitles(old);
+      if (next != old) file.writeAsStringSync(next, flush: true);
+    } catch (_) {}
   }
 
   static Future<void> _flushWeb() async {

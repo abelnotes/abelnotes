@@ -14,6 +14,9 @@ import 'package:sqflite/sqflite.dart';
 
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/features/search/search_index.dart' show SearchIndex;
+import 'package:abelnotes/core/vault/local_vault.dart';
+import 'package:abelnotes/core/vault/named_folder.dart';
+import 'package:abelnotes/core/vault/vault_cells.dart';
 
 /// A committed write to a notebook's store, for listeners such as the search
 /// indexer. [all] = the whole store may have changed; [removed] = the
@@ -260,6 +263,23 @@ class FileService {
     }
   }
 
+  /// Runs [body] while nobody writes the notebook [path] belongs to, for the
+  /// vault's conversion. Other files are not guarded by a lock.
+  Future<T> guardPath<T>(String path, Future<T> Function() body) {
+    if (!p.isWithin(_notebooksDir, path)) return body();
+    final first = p.split(p.relative(path, from: _notebooksDir)).first;
+    return _locked(AppConfig.notebookStem(first), body);
+  }
+
+  /// Where this app keeps content of its own, for the vault's conversion.
+  List<String> get vaultRoots => [
+        _notebooksDir,
+        _snapshotsDir,
+        _trashDir,
+        globalSymbolsPath,
+        p.join(_basePath, AppConfig.thumbnailsDir),
+      ];
+
   static final _swapLeftover = RegExp(r'^(.+)\.[0-9a-z-]+\.(tmpdir|olddir)$');
 
   /// A crash in the middle of [_explodeZipUnlocked]'s swap leaves the old
@@ -360,7 +380,7 @@ class FileService {
     final tmpPath = '$path.$ts-$seq-$rand.tmp';
     final tmpFile = File(tmpPath);
     try {
-      await tmpFile.writeAsBytes(data, flush: true);
+      await tmpFile.sealBytes(data, flush: true);
       await tmpFile.rename(path);
       debugPrint('[FileService] Saved $notebookId (${data.length} bytes)');
     } catch (e) {
@@ -452,7 +472,7 @@ class FileService {
   Future<void> restoreSnapshot(String notebookId, String snapshotPath) async {
     final src = File(snapshotPath);
     if (!await src.exists()) throw StateError('Snapshot not found: $snapshotPath');
-    final data = await src.readAsBytes();
+    final data = await src.openBytes();
     await saveNotebookFile(notebookId, data); // will also snapshot the current version
   }
 
@@ -478,7 +498,7 @@ class FileService {
     }
     final file = File(localPath(notebookId));
     if (!await file.exists()) return null;
-    return file.readAsBytes();
+    return file.openBytes();
   }
 
   // ══════════════════════════════════════════════════════════════════════
@@ -510,9 +530,11 @@ class FileService {
   /// One asset's bytes from the notebook's loose store, null if absent.
   Future<Uint8List?> readStoreAsset(String notebookId, String assetId) async {
     if (assetId.contains('/') || assetId.contains('..')) return null;
-    final f = File(p.join(notebookStoreDir(notebookId), AppConfig.assetsDir, assetId));
+    final f =
+        NamedFolder(p.join(notebookStoreDir(notebookId), AppConfig.assetsDir))
+            .file(assetId);
     try {
-      return await f.exists() ? await f.readAsBytes() : null;
+      return await f.exists() ? await f.openBytes() : null;
     } catch (_) {
       return null;
     }
@@ -536,7 +558,7 @@ class FileService {
     try {
       final f = File(globalSymbolsPath);
       if (!await f.exists()) return null;
-      return await f.readAsBytes();
+      return await f.openBytes();
     } catch (e) {
       debugPrint('[FileService] global symbols read failed: $e');
       return null;
@@ -561,7 +583,7 @@ class FileService {
     final seq = (++_tmpCounter).toRadixString(36);
     final tmp = File('$path.$ts-$seq.tmp');
     try {
-      await tmp.writeAsBytes(data, flush: true);
+      await tmp.sealBytes(data, flush: true);
       await tmp.rename(path);
     } catch (e) {
       try { if (await tmp.exists()) await tmp.delete(); } catch (_) {}
@@ -601,7 +623,7 @@ class FileService {
       }
       final dir = notebookStoreDir(notebookId);
       final pagesDir = p.join(dir, AppConfig.pagesDir);
-      final assetsDir = p.join(dir, AppConfig.assetsDir);
+      final assets = NamedFolder(p.join(dir, AppConfig.assetsDir));
 
       if (metadataJson != null) {
         await _writeStoreFileAtomic(p.join(dir, AppConfig.metadataFile), metadataJson);
@@ -615,7 +637,8 @@ class FileService {
         await _writeStoreFileAtomic(p.join(pagesDir, e.key), e.value);
       }
       for (final e in changedAssets.entries) {
-        await _writeStoreFileAtomic(p.join(assetsDir, e.key), e.value);
+        await _writeStoreFileAtomic(assets.target(e.key).path, e.value);
+        await assets.dropOther(e.key);
       }
       if (documentJson != null) {
         await _writeStoreFileAtomic(p.join(dir, AppConfig.documentFile), documentJson);
@@ -624,7 +647,9 @@ class FileService {
         await _deleteStoreFile(p.join(pagesDir, fn));
       }
       for (final aid in deletedAssets) {
-        await _deleteStoreFile(p.join(assetsDir, aid));
+        try {
+          await assets.delete(aid);
+        } catch (_) {/* best effort */}
       }
       if (removeSymbols) {
         await _deleteStoreFile(p.join(dir, 'symbols.json'));
@@ -656,7 +681,7 @@ class FileService {
         {bool compress = true}) async {
       final f = File(absPath);
       if (!await f.exists()) return;
-      final bytes = await f.readAsBytes();
+      final bytes = await f.openBytes();
       archive.addFile(
         ArchiveFile(archiveName, bytes.length, bytes)..compress = compress,
       );
@@ -679,26 +704,19 @@ class FileService {
         }
       }
     }
-    final assetsDir = Directory(p.join(dir, AppConfig.assetsDir));
-    if (await assetsDir.exists()) {
-      await for (final e in assetsDir.list(recursive: true)) {
-        if (e is File && !e.path.endsWith('.tmp')) {
-          await addFile(archiveName(e.path), e.path, compress: false);
-        }
+    Future<void> addNamed(String folder) async {
+      final files = NamedFolder(p.join(dir, folder)).listSync();
+      for (final MapEntry(key: name, value: f) in files.entries) {
+        await addFile('$folder/$name', f.path, compress: false);
       }
     }
+
+    await addNamed(AppConfig.assetsDir);
     final symbols = File(p.join(dir, 'symbols.json'));
     if (await symbols.exists()) {
       await addFile('symbols.json', symbols.path);
     }
-    final sourcesDir = Directory(p.join(dir, kPdfSourcesDir));
-    if (await sourcesDir.exists()) {
-      await for (final e in sourcesDir.list()) {
-        if (e is File && !e.path.endsWith('.tmp')) {
-          await addFile(archiveName(e.path), e.path, compress: false);
-        }
-      }
-    }
+    await addNamed(kPdfSourcesDir);
 
     final encoded = ZipEncoder().encode(archive);
     if (encoded == null) return null;
@@ -749,25 +767,25 @@ class FileService {
         // that would escape the tmp dir (malicious/corrupt .abelnote).
         final entryPath = p.normalize(p.join(tmpDir, f.name));
         if (p.isAbsolute(f.name) || !p.isWithin(tmpDir, entryPath)) continue;
-        final out = File(entryPath);
+        final out = File(p.join(
+            tmpDir,
+            NamedFolder.converted(
+                p.relative(entryPath, from: tmpDir), LocalVault.sealing)));
         final parent = Directory(p.dirname(out.path));
         if (!await parent.exists()) await parent.create(recursive: true);
         // Flushed: after a power cut the swap below must not expose a store
         // of empty files in place of the old one.
-        await out.writeAsBytes(f.content as List<int>, flush: true);
+        await out.sealBytes(f.content as List<int>, flush: true);
       }
       // Source PDFs outlive packages that don't carry them (older builds,
       // packages rebuilt from memory): keep the ones already on disk.
-      final keptSources = Directory(p.join(dir, kPdfSourcesDir));
-      if (await keptSources.exists()) {
-        final into = Directory(p.join(tmpDir, kPdfSourcesDir));
-        await for (final e in keptSources.list()) {
-          if (e is! File || e.path.endsWith('.tmp')) continue;
-          final target = File(p.join(into.path, p.basename(e.path)));
-          if (await target.exists()) continue;
-          await into.create(recursive: true);
-          await e.copy(target.path);
-        }
+      final kept = NamedFolder(p.join(dir, kPdfSourcesDir)).listSync();
+      final into = NamedFolder(p.join(tmpDir, kPdfSourcesDir));
+      for (final MapEntry(key: name, value: f) in kept.entries) {
+        if (await into.file(name).exists()) continue;
+        await Directory(into.path).create(recursive: true);
+        // As it stands, name included: the vault turns both over later.
+        await f.copy(p.join(into.path, p.basename(f.path)));
       }
       // Rebuilds keep the pull baselines, as prefs did before they moved here.
       final baseline = File(p.join(dir, AppConfig.syncBaselineFile));
@@ -811,7 +829,7 @@ class FileService {
       final f = File(
           p.join(notebookStoreDir(notebookId), AppConfig.metadataFile));
       if (!await f.exists()) return null;
-      final meta = (jsonDecode(utf8.decode(await f.readAsBytes())) as Map)
+      final meta = (jsonDecode(await f.openString()) as Map)
           .cast<String, dynamic>();
       final next = patch(meta);
       await _writeStoreFileAtomic(f.path, utf8.encode(jsonEncode(next)));
@@ -857,7 +875,7 @@ class FileService {
     final legacy = File(localPath(notebookId));
     if (!await legacy.exists()) return false;
     try {
-      final bytes = await legacy.readAsBytes();
+      final bytes = await legacy.openBytes();
       await explodeZipToLooseStore(notebookId, bytes);
       debugPrint('[FileService] Migrated $notebookId to loose store');
       return true;
@@ -929,8 +947,8 @@ class FileService {
         'id': id,
         'local_only': (flags['local_only'] as int?) ?? 0,
         'download_skipped': (flags['download_skipped'] as int?) ?? 0,
-        'title': title,
-        'remote_path': remotePath,
+        'title': sealCell(title),
+        'remote_path': sealCell(remotePath),
         'etag': etag,
         'local_modified_at': localModifiedAt.toIso8601String(),
         'remote_modified_at': remoteModifiedAt?.toIso8601String(),
@@ -963,7 +981,7 @@ class FileService {
     await _db.update(
       'notebooks',
       {
-        'title': title,
+        'title': sealCell(title),
         'local_modified_at': localModifiedAt.toIso8601String(),
         'cover_color': coverColor,
         if (coverStyle != null) 'cover_style': coverStyle,
@@ -976,15 +994,29 @@ class FileService {
     );
   }
 
+  /// Rows as callers expect them, whatever form title and path are kept in.
+  static List<Map<String, dynamic>> _openRows(List<Map<String, dynamic>> rows) =>
+      [
+        for (final r in rows)
+          r['title'] is String && r['remote_path'] is String
+              ? r
+              : {
+                  ...r,
+                  'title': openCell(r['title']),
+                  'remote_path': openCell(r['remote_path']),
+                }
+      ];
+
   /// Returns all locally-tracked notebook metadata rows.
   Future<List<Map<String, dynamic>>> getAllNotebookMeta() async {
-    return _db.query('notebooks', orderBy: 'local_modified_at DESC');
+    return _openRows(
+        await _db.query('notebooks', orderBy: 'local_modified_at DESC'));
   }
 
   /// Returns metadata for a single notebook, or null.
   Future<Map<String, dynamic>?> getNotebookMeta(String id) async {
     final rows = await _db.query('notebooks', where: 'id = ?', whereArgs: [id]);
-    return rows.isNotEmpty ? rows.first : null;
+    return rows.isNotEmpty ? _openRows(rows).first : null;
   }
 
   /// Marks a notebook as dirty (needs sync).
@@ -1076,7 +1108,7 @@ class FileService {
   Future<void> setNotebookRemotePath(String id, String remotePath) async {
     await _db.update(
       'notebooks',
-      {'remote_path': remotePath},
+      {'remote_path': sealCell(remotePath)},
       where: 'id = ?',
       whereArgs: [id],
     );
@@ -1142,7 +1174,7 @@ class FileService {
     );
     return [
       for (final r in rows)
-        (id: r['id'] as String, remotePath: r['remote_path'] as String? ?? ''),
+        (id: r['id'] as String, remotePath: openCell(r['remote_path']) ?? ''),
     ];
   }
 
@@ -1230,13 +1262,13 @@ class FileService {
 
   /// Returns all notebook IDs that need syncing.
   Future<List<Map<String, dynamic>>> getDirtyNotebooks() async {
-    return _db.query(
+    return _openRows(await _db.query(
       'notebooks',
       // local_only rows are never "pending upload": there is nowhere they
       // are meant to go.
       where: 'sync_status != ? AND local_only = 0',
       whereArgs: ['synced'],
-    );
+    ));
   }
 
   /// Tracks a dirty page for a notebook.
@@ -1260,7 +1292,11 @@ class FileService {
     for (final k in keys) {
       batch.insert(
         'dirty_pages',
-        {'notebook_id': notebookId, 'page_id': k, 'modified_at': now},
+        {
+          'notebook_id': notebookId,
+          'page_id': sealDirtyKey(k),
+          'modified_at': now
+        },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
@@ -1272,7 +1308,7 @@ class FileService {
         columns: ['page_id'],
         where: 'notebook_id = ?',
         whereArgs: [notebookId]);
-    return {for (final r in rows) r['page_id'] as String};
+    return {for (final r in rows) openDirtyKey(r['page_id'] as String)};
   }
 
   /// Clears all dirty pages for a notebook (after successful sync).
@@ -1281,8 +1317,8 @@ class FileService {
     for (final k in keys) {
       await _db.delete(
         'dirty_pages',
-        where: 'notebook_id = ? AND page_id = ?',
-        whereArgs: [notebookId, k],
+        where: 'notebook_id = ? AND page_id IN (?, ?)',
+        whereArgs: [notebookId, k, sealDirtyKey(k)],
       );
     }
   }
@@ -1385,7 +1421,7 @@ class FileService {
     await for (final entry in dir.list()) {
       if (entry is! File || !entry.path.endsWith('.meta.json')) continue;
       try {
-        final json = jsonDecode(await entry.readAsString()) as Map<String, dynamic>;
+        final json = jsonDecode(await entry.openString()) as Map<String, dynamic>;
         final trashId = p.basenameWithoutExtension(entry.path).replaceAll('.meta', '');
         final data = File(p.join(_trashDir, '$trashId${AppConfig.storageExtension}'));
         if (!await data.exists()) continue;
@@ -1408,11 +1444,11 @@ class FileService {
     final metaFile = File(p.join(_trashDir, '$trashId.meta.json'));
     if (!await dataFile.exists() || !await metaFile.exists()) return null;
 
-    final json = jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
+    final json = jsonDecode(await metaFile.openString()) as Map<String, dynamic>;
     final originalId = json['originalId'] as String;
     final meta = (json['meta'] as Map?)?.cast<String, dynamic>();
 
-    final bytes = await dataFile.readAsBytes();
+    final bytes = await dataFile.openBytes();
     // Under the per-notebook lock: purge any leftover loose store BEFORE
     // writing the legacy file. readNotebookFile always prefers the store, so
     // an orphaned/partial store (e.g. from a pre-lock trash race) would

@@ -4829,6 +4829,49 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get vaultOn => 'Las notas de este dispositivo también están cifradas.';
+
+  @override
+  String vaultWorking(int done, int total) {
+    return 'Cifrando las notas de este dispositivo: $done de $total archivos. Puedes seguir trabajando.';
+  }
+
+  @override
+  String get vaultPending =>
+      'Algunos archivos de este dispositivo aún no están cifrados. AbelNotes lo intentará de nuevo.';
+
+  @override
+  String get vaultNoKeyring =>
+      'Las notas de este dispositivo no están cifradas: el sistema no ofrece un lugar seguro para la clave.';
+
+  @override
+  String get vaultWeb => 'La copia guardada en este navegador no está cifrada.';
+
+  @override
+  String get vaultLockedTitle => 'Tus notas están bloqueadas';
+
+  @override
+  String get vaultLockedBody =>
+      'Las notas de este dispositivo están cifradas y el sistema no ha dado la clave a AbelNotes. Introduce la frase de contraseña de tu biblioteca, o desbloquea el llavero del sistema e inténtalo de nuevo.';
+
+  @override
+  String get vaultLockedNoCard =>
+      'Las notas de este dispositivo están cifradas y el sistema no ha dado la clave a AbelNotes. Desbloquea el llavero del sistema e inténtalo de nuevo.';
+
+  @override
+  String get vaultStillLocked => 'La clave sigue sin estar disponible.';
+
+  @override
+  String get vaultRetry => 'Reintentar';
+
+  @override
+  String get vaultSetAside => 'Empezar sin estas notas';
+
+  @override
+  String get vaultSetAsideBody =>
+      'Los archivos cifrados se guardan en una carpeta aparte de este dispositivo y AbelNotes empieza vacío. Lo que está en tu servidor se puede descargar de nuevo. Los cambios que nunca se subieron quedan ilegibles sin la clave.';
+
+  @override
   String get updateGateTitle => 'Actualiza para continuar';
 
   @override

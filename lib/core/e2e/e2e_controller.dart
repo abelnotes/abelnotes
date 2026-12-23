@@ -8,6 +8,7 @@ import 'package:abelnotes/core/e2e/e2e_keys.dart';
 import 'package:abelnotes/core/e2e/e2e_migrator.dart';
 import 'package:abelnotes/core/e2e/encrypted_remote_store.dart';
 import 'package:abelnotes/core/e2e/plain_store_guard.dart';
+import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/core/services/google_drive_store.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:flutter/foundation.dart';
@@ -70,21 +71,35 @@ class SecureE2eKeyVault implements E2eKeyVault {
 
   @override
   Future<String?> read(String account) async {
+    final name = _name(account);
+    final prefs = await SharedPreferences.getInstance();
+    final kept = prefs.getString(name);
     try {
-      final v = await _secure.read(key: _name(account));
-      if (v != null) return v;
-    } catch (_) {}
-    return (await SharedPreferences.getInstance()).getString(_name(account));
+      final v = await _secure.read(key: name);
+      if (v == null && kept == null) return null;
+      // Kept there by a run without a keyring: moved, once it reads back.
+      if (v == null) await _secure.write(key: name, value: kept);
+      final stored = v ?? await _secure.read(key: name);
+      if (kept != null && stored != null) await prefs.remove(name);
+      return stored ?? kept;
+    } catch (_) {
+      return kept;
+    }
   }
 
   @override
   Future<void> write(String account, String value) async {
+    final name = _name(account);
+    final prefs = await SharedPreferences.getInstance();
     try {
-      await _secure.write(key: _name(account), value: value);
+      await _secure.write(key: name, value: value);
+    } catch (e) {
+      unawaited(CrashLogger.append(
+          '[E2E] no keyring (${e.runtimeType}): key kept in the preferences'));
+      await prefs.setString(name, value);
       return;
-    } catch (_) {}
-    await (await SharedPreferences.getInstance())
-        .setString(_name(account), value);
+    }
+    await prefs.remove(name);
   }
 
   @override
@@ -99,13 +114,17 @@ class SecureE2eKeyVault implements E2eKeyVault {
 /// Reads the key file of the current account and holds this device's key.
 /// Design: lib/core/e2e/README.md.
 class E2eController extends ValueNotifier<E2eStatus> {
-  E2eController(this.remote, {E2eKeyVault? vault})
+  E2eController(this.remote, {E2eKeyVault? vault, this.onTurnedOff})
       : vault = vault ?? const SecureE2eKeyVault(),
         super(const E2eStatus(E2eMode.checking));
 
   /// The backend itself, not the encrypting wrapper.
   final RemoteStore? remote;
   final E2eKeyVault vault;
+
+  /// Encryption was turned off for good, here or on another device. Not a
+  /// sign-out, nor a library that went missing.
+  final void Function()? onTurnedOff;
 
   String get _keyPath => '${remote!.basePath}$e2eKeyFileName';
   String get _offPath => '${remote!.basePath}$e2eOffFileName';
@@ -201,6 +220,7 @@ class E2eController extends ValueNotifier<E2eStatus> {
     }
     await prefs.setString(_cacheName(account), 'off');
     await _setTrashNote(false);
+    if (key) onTurnedOff?.call();
   }
 
   /// No key file where there was one. Off only with the proof a turning off

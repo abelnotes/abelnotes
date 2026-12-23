@@ -4846,6 +4846,50 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get vaultOn => 'Les notes sur cet appareil sont aussi chiffrées.';
+
+  @override
+  String vaultWorking(int done, int total) {
+    return 'Chiffrement des notes sur cet appareil : $done fichiers sur $total. Vous pouvez continuer à travailler.';
+  }
+
+  @override
+  String get vaultPending =>
+      'Certains fichiers sur cet appareil ne sont pas encore chiffrés. AbelNotes réessaiera tout seul.';
+
+  @override
+  String get vaultNoKeyring =>
+      'Les notes sur cet appareil ne sont pas chiffrées : le système n’offre pas d’endroit sûr pour la clé.';
+
+  @override
+  String get vaultWeb =>
+      'La copie gardée dans ce navigateur n’est pas chiffrée.';
+
+  @override
+  String get vaultLockedTitle => 'Vos notes sont verrouillées';
+
+  @override
+  String get vaultLockedBody =>
+      'Les notes sur cet appareil sont chiffrées et le système n’a pas donné leur clé à AbelNotes. Saisissez la phrase secrète de votre bibliothèque, ou déverrouillez le trousseau du système et réessayez.';
+
+  @override
+  String get vaultLockedNoCard =>
+      'Les notes sur cet appareil sont chiffrées et le système n’a pas donné leur clé à AbelNotes. Déverrouillez le trousseau du système et réessayez.';
+
+  @override
+  String get vaultStillLocked => 'La clé n’est toujours pas disponible.';
+
+  @override
+  String get vaultRetry => 'Réessayer';
+
+  @override
+  String get vaultSetAside => 'Démarrer sans ces notes';
+
+  @override
+  String get vaultSetAsideBody =>
+      'Les fichiers chiffrés sont gardés dans un dossier à part sur cet appareil et AbelNotes démarre vide. Ce qui est sur votre serveur peut être téléchargé à nouveau. Les modifications jamais envoyées restent illisibles sans la clé.';
+
+  @override
   String get updateGateTitle => 'Mettez à jour pour continuer';
 
   @override

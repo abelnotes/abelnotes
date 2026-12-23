@@ -12,7 +12,7 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/services/desktop_window.dart';
 import 'package:abelnotes/core/services/ocr_service.dart';
 import 'dart:math';
-import 'package:file_picker/file_picker.dart';
+import 'package:abelnotes/ui/services/pick_files.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -1816,7 +1816,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       final l = AppLocalizations.of(context);
       _toast(opened ? l.csOpeningLink : l.csCannotOpenLink);
     } catch (e) {
-      CrashLogger.append('[Link] failed to open $url: $e');
+      CrashLogger.append('[Link] failed to open: ${e.runtimeType}');
       if (!mounted) return;
       _toast(AppLocalizations.of(context).csCannotOpenLink);
     }
@@ -1932,13 +1932,11 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   }
 
   Future<void> _pickAndInsertImage(Offset pagePos) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
+    final files = await pickFilesInMemory(
       allowedExtensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'pdf'],
-      withData: true,
     );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
+    if (files.isEmpty) return;
+    final file = files.first;
     final bytes = file.bytes;
     if (bytes == null) return;
 

@@ -72,3 +72,15 @@ Measured on an i5-8600K (busy with other jobs), the phase-1 photo-ink net
 over a 1250x1800 input in 512 px tiles: 2.45 s -> 1.46 s on one thread,
 1.76 s -> 0.92 s on six; the shipped photo-ink net through `abnn_inkseg`:
 1.0 s / 0.5 s. The OCR and router run at the same speed or faster.
+
+## vault.c
+
+XChaCha20-Poly1305 (RFC 8439, draft-irtf-cfrg-xchacha) for the files AbelNotes
+keeps on the device. It lives here because this is the one native library every
+platform already ships. The key is a process global, so all isolates share it.
+Eight ChaCha blocks at a time with GNU vectors (AVX2 chosen at run time on
+Linux, NEON on ARM64), Poly1305 in 44-bit limbs, 26-bit ones without `__int128`
+(MSVC, 32-bit ARM). About 1.2 GB/s on one core of a desktop PC, 345 MB/s on the
+portable path. Checked on 60,000 random messages, tampered ones included,
+against libsodium; `test/vault` checks it against package `cryptography`.
+Format and use: `lib/core/vault/README.md`.

@@ -16,6 +16,7 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/shared/utils/chapter_title.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
+import 'package:abelnotes/core/vault/local_vault.dart';
 
 /// What the chooser returns when the user wants the library instead.
 const String kChooserLibrary = '__library__';
@@ -41,7 +42,7 @@ Future<int?> _chapterCount(WidgetRef ref, String id) async {
   try {
     final dir = ref.read(fileServiceProvider).notebookStoreDir(id);
     final m = NotebookMetadata.fromJson(jsonDecode(
-            await File(p.join(dir, AppConfig.metadataFile)).readAsString())
+            await File(p.join(dir, AppConfig.metadataFile)).openString())
         as Map<String, dynamic>);
     return m.chapters.length;
   } catch (_) {

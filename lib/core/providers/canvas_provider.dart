@@ -56,6 +56,8 @@ import 'package:abelnotes/core/sync/page_merge.dart' as page_merge;
 import 'package:abelnotes/core/sync/stroke_ops.dart' show StrokeOps, splitPageVersion;
 import 'package:abelnotes/core/sync/page_merge.dart'
     hide placeByLocalOrder;
+import 'package:abelnotes/core/vault/local_vault.dart';
+import 'package:abelnotes/core/vault/vault_cells.dart';
 // Re-export so all existing import canvas_provider.dart files keep getting
 // CanvasState, CanvasTool, PaperType, etc. without any change.
 export 'package:abelnotes/core/providers/canvas_state.dart';
@@ -430,6 +432,9 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
       _push.retryUnpushed();
     });
   }
+  static String? _opened(String? stored) =>
+      stored == null ? null : LocalVault.openText(stored);
+
   static String _unpushedBaseDocKey(String id) => 'unpushed_base_doc_$id';
   static String _unpushedBaseMetaKey(String id) => 'unpushed_base_meta_$id';
 
@@ -442,11 +447,11 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
       final meta = _sync.lastSyncedMetadata;
       if (doc != null && !prefs.containsKey(_unpushedBaseDocKey(id))) {
         await prefs.setString(
-            _unpushedBaseDocKey(id), jsonEncode(doc.toJson()));
+            _unpushedBaseDocKey(id), LocalVault.sealText(jsonEncode(doc.toJson())));
       }
       if (meta != null && !prefs.containsKey(_unpushedBaseMetaKey(id))) {
         await prefs.setString(
-            _unpushedBaseMetaKey(id), jsonEncode(meta.toJson()));
+            _unpushedBaseMetaKey(id), LocalVault.sealText(jsonEncode(meta.toJson())));
       }
     } catch (_) {}
   }
@@ -477,8 +482,8 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     // change" and the remote order won.
     try {
       final prefs = await SharedPreferences.getInstance();
-      final doc = prefs.getString(_unpushedBaseDocKey(notebookId));
-      final meta = prefs.getString(_unpushedBaseMetaKey(notebookId));
+      final doc = _opened(prefs.getString(_unpushedBaseDocKey(notebookId)));
+      final meta = _opened(prefs.getString(_unpushedBaseMetaKey(notebookId)));
       if (doc != null) {
         _sync.lastSyncedDocument = DocumentStructure.fromJson(
             jsonDecode(doc) as Map<String, dynamic>);
@@ -1388,13 +1393,15 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     try {
       final prefs = await SharedPreferences.getInstance();
       final p = prefs.getStringList(_pendingPageDeletesPrefsKey(notebookId));
-      final a = prefs.getStringList(_pendingAssetDeletesPrefsKey(notebookId));
+      final a = openNames(
+          prefs.getStringList(_pendingAssetDeletesPrefsKey(notebookId)) ??
+              const []);
       _sync.pendingPageDeletes
         ..clear()
         ..addAll(p ?? const []);
       _sync.pendingAssetDeletes
         ..clear()
-        ..addAll(a ?? const []);
+        ..addAll(a);
       if (_sync.pendingPageDeletes.isNotEmpty || _sync.pendingAssetDeletes.isNotEmpty) {
         debugPrint('[Canvas] Loaded pending deletes: '
             '${_sync.pendingPageDeletes.length} pages, '
@@ -1405,7 +1412,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
       // upload failed). Pick up where we left off — retry every minute
       // until it lands. Other devices' meta-ETag won't advance until
       // this commits, so cross-device sync is stuck without it.
-      final metaB64 = prefs.getString(_pendingMetaCommitPrefsKey(notebookId));
+      final metaB64 = _opened(prefs.getString(_pendingMetaCommitPrefsKey(notebookId)));
       if (metaB64 != null && metaB64.isNotEmpty) {
         try {
           _sync.pendingMetaCommitBytes = base64Decode(metaB64);
@@ -1427,7 +1434,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
           _sync.pendingPageDeletes.toList());
       await prefs.setStringList(
           _pendingAssetDeletesPrefsKey(notebookId),
-          _sync.pendingAssetDeletes.toList());
+          sealNames(_sync.pendingAssetDeletes));
     } catch (_) {}
   }
 
@@ -1439,7 +1446,8 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
         await prefs.remove(_pendingMetaCommitPrefsKey(notebookId));
       } else {
         await prefs.setString(
-            _pendingMetaCommitPrefsKey(notebookId), base64Encode(bytes));
+            _pendingMetaCommitPrefsKey(notebookId),
+            LocalVault.sealText(base64Encode(bytes)));
       }
     } catch (_) {}
   }

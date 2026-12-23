@@ -4800,6 +4800,49 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get vaultOn => 'The notes on this device are encrypted too.';
+
+  @override
+  String vaultWorking(int done, int total) {
+    return 'Encrypting the notes on this device: $done of $total files. You can keep working.';
+  }
+
+  @override
+  String get vaultPending =>
+      'Some files on this device are not encrypted yet. AbelNotes will try again on its own.';
+
+  @override
+  String get vaultNoKeyring =>
+      'The notes on this device are not encrypted: this system offers no secure place for the key.';
+
+  @override
+  String get vaultWeb => 'The copy kept in this browser is not encrypted.';
+
+  @override
+  String get vaultLockedTitle => 'Your notes are locked';
+
+  @override
+  String get vaultLockedBody =>
+      'The notes on this device are encrypted, and the system did not give AbelNotes their key. Enter the passphrase of your library, or try again after unlocking the system keyring.';
+
+  @override
+  String get vaultLockedNoCard =>
+      'The notes on this device are encrypted, and the system did not give AbelNotes their key. Unlock the system keyring and try again.';
+
+  @override
+  String get vaultStillLocked => 'The key is still not available.';
+
+  @override
+  String get vaultRetry => 'Try again';
+
+  @override
+  String get vaultSetAside => 'Start without these notes';
+
+  @override
+  String get vaultSetAsideBody =>
+      'The encrypted files are kept in a separate folder on this device, and AbelNotes starts empty. What is on your server can be downloaded again. Changes never uploaded stay unreadable without the key.';
+
+  @override
   String get updateGateTitle => 'Update to continue';
 
   @override

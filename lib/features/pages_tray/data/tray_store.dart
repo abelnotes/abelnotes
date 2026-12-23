@@ -8,6 +8,8 @@ import 'package:abelnotes/core/providers/canvas_provider.dart'
     show decodePageBytes, encodePageBytes;
 import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
+import 'package:abelnotes/core/vault/local_vault.dart';
+import 'package:abelnotes/core/vault/named_folder.dart';
 
 /// Disk persistence of the tray (layout in ../README.md).
 class TrayStore {
@@ -28,16 +30,16 @@ class TrayStore {
     await tmp.create(recursive: true);
     for (var i = 0; i < tray.pages.length; i++) {
       await _file(p.join(_tmp, 'pages', '$i.json'))
-          .writeAsBytes(encodePageBytes(tray.pages[i].data), flush: true);
+          .sealBytes(encodePageBytes(tray.pages[i].data), flush: true);
     }
     for (final e in assets.entries) {
-      await _file(p.join(_tmp, 'assets', e.key)).writeAsBytes(e.value);
+      await _file(NamedFolder(p.join(_tmp, 'assets')).target(e.key).path).sealBytes(e.value);
     }
     for (var i = 0; i < tray.thumbs.length; i++) {
       await _file(p.join(_tmp, 'thumbs', '$i.png'))
-          .writeAsBytes(tray.thumbs[i]);
+          .sealBytes(tray.thumbs[i]);
     }
-    await _file(p.join(_tmp, 'tray.json')).writeAsString(
+    await _file(p.join(_tmp, 'tray.json')).sealString(
         jsonEncode(_manifestJson(tray, assets.keys.toList())),
         flush: true);
     final old = Directory(_old);
@@ -53,10 +55,10 @@ class TrayStore {
   /// Rewrites only the manifest (journal, mode, deleted-source note).
   Future<void> updateManifest(PagesTray tray) async {
     final f = File(_manifest);
-    final prev = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+    final prev = jsonDecode(await f.openString()) as Map<String, dynamic>;
     final out = _manifestJson(tray, (prev['assetIds'] as List).cast<String>());
     final tmp = File('$_manifest.tmp');
-    await tmp.writeAsString(jsonEncode(out), flush: true);
+    await tmp.sealString(jsonEncode(out), flush: true);
     await tmp.rename(_manifest);
   }
 
@@ -83,7 +85,7 @@ class TrayStore {
       }
       final f = File(_manifest);
       if (!await f.exists()) return null;
-      final m = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+      final m = jsonDecode(await f.openString()) as Map<String, dynamic>;
       if (m['version'] != _version) return null;
       final entries = (m['entries'] as List)
           .map((e) => PageEntry.fromJson(e as Map<String, dynamic>))
@@ -91,13 +93,13 @@ class TrayStore {
       final pages = <TrayPage>[];
       for (var i = 0; i < entries.length; i++) {
         final bytes =
-            await File(p.join(root, 'pages', '$i.json')).readAsBytes();
+            await File(p.join(root, 'pages', '$i.json')).openBytes();
         pages.add(TrayPage(entries[i], decodePageBytes(bytes)));
       }
       final thumbs = <List<int>>[];
       for (var i = 0; i < (m['thumbs'] as int? ?? 0); i++) {
         final tf = File(p.join(root, 'thumbs', '$i.png'));
-        if (await tf.exists()) thumbs.add(await tf.readAsBytes());
+        if (await tf.exists()) thumbs.add(await tf.openBytes());
       }
       return PagesTray(
         id: m['id'] as String,
@@ -124,8 +126,8 @@ class TrayStore {
   Future<Map<String, Uint8List>> readAssets(Iterable<String> ids) async {
     final out = <String, Uint8List>{};
     for (final id in ids) {
-      final f = File(p.join(root, 'assets', id));
-      if (await f.exists()) out[id] = await f.readAsBytes();
+      final f = NamedFolder(p.join(root, 'assets')).file(id);
+      if (await f.exists()) out[id] = await f.openBytes();
     }
     return out;
   }

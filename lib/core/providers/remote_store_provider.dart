@@ -16,6 +16,7 @@ import 'package:abelnotes/core/services/google_oauth.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:abelnotes/core/services/native_google_auth.dart';
 import 'package:abelnotes/core/services/secure_google_token_storage.dart';
+import 'package:abelnotes/core/vault/vault_keeper.dart';
 
 /// Backend names as persisted in settings. Strings rather than an enum
 /// because they are written to disk and read back by older builds.
@@ -122,7 +123,18 @@ final backendStoreProvider = Provider<RemoteStore?>((ref) {
 /// Encryption status of the current account; checks the key file as soon as
 /// the backend is known. Design: lib/core/e2e/README.md.
 final e2eControllerProvider = ChangeNotifierProvider<E2eController>((ref) {
-  final c = E2eController(ref.watch(backendStoreProvider));
+  // This device's own files follow: lib/core/vault/README.md.
+  final c = E2eController(ref.watch(backendStoreProvider),
+      onTurnedOff: () => unawaited(VaultKeeper.instance.turnOff()));
+  c.addListener(() {
+    final E2eStatus(:mode, :state, :key, :file) = c.value;
+    if (mode == E2eMode.unlocked &&
+        state == E2eState.on &&
+        key != null &&
+        file != null) {
+      unawaited(VaultKeeper.instance.turnOn(key, file));
+    }
+  });
   unawaited(c.check().catchError((Object e) {
     debugPrint('[E2E] key file check failed: $e');
   }));

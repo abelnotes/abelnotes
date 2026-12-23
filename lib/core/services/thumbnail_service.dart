@@ -15,6 +15,8 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/notebook/page_codec.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
+import 'package:abelnotes/core/vault/local_vault.dart';
+import 'package:abelnotes/core/vault/named_folder.dart';
 
 /// Caches small PNG previews of notebook pages on disk.
 ///
@@ -83,7 +85,7 @@ class ThumbnailService {
     if (png == null) return null;
     try {
       final file = File(thumbnailPath(notebookId));
-      await file.writeAsBytes(png, flush: true);
+      await file.sealBytes(png, flush: true);
       _rendered[notebookId] = (page, imageCache.length);
       return file.path;
     } catch (e) {
@@ -126,12 +128,12 @@ class ThumbnailService {
     try {
       final doc = DocumentStructure.fromJson(jsonDecode(await File(
                   p.join(dir, AppConfig.documentFile))
-              .readAsString())
+              .openString())
           as Map<String, dynamic>);
       if (doc.pages.isEmpty) return false;
       final bytes = await File(
               p.join(dir, AppConfig.pagesDir, doc.pages.first.fileName))
-          .readAsBytes();
+          .openBytes();
       final page = await compute(decodePageBytes, bytes);
       if (page.width < AppConfig.scratchPageSize) return false;
       final assets = <String, Uint8List>{};
@@ -141,8 +143,8 @@ class ThumbnailService {
           if (el is ImageElement && el.data.assetPath.isNotEmpty)
             el.data.assetPath,
       }) {
-        final f = File(p.join(dir, AppConfig.assetsDir, ref));
-        if (await f.exists()) assets[ref] = await f.readAsBytes();
+        final f = NamedFolder(p.join(dir, AppConfig.assetsDir)).file(ref);
+        if (await f.exists()) assets[ref] = await f.openBytes();
       }
       return await renderAndCache(id, page, assetBytes: assets) != null;
     } catch (e) {

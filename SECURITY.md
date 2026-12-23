@@ -20,9 +20,15 @@ These are already known and intentionally not treated as new vulnerability repor
 
 **Credentials at rest** — the WebDAV/Nextcloud password goes through `flutter_secure_storage`: Android Keystore (AES-256/GCM, hardware-backed where available), iOS/macOS Keychain (`WhenUnlocked`, not iCloud-synced), Windows DPAPI, Linux Secret Service (GNOME Keyring/KWallet). Server URL, username and the pinned fingerprint live in plain `SharedPreferences` — not secrets.
 
-**Notebook content at rest — not encrypted.** Notes are plain JSON/ZIP, on-device and on your server. Protect them the way you protect the rest of your self-hosted data (full-disk encryption, a trusted server). End-to-end encryption of note content is on the roadmap, not yet built — if it matters to you, weigh in on the tracking issue.
+**Notebook content at rest: encrypted only if you turn it on.** End-to-end encryption is opt-in, per sync account (Settings → Sync), and off by default. While it is off, notes are plain JSON/ZIP, on-device and on your server: protect them the way you protect the rest of your self-hosted data (full-disk encryption, a trusted server).
 
-**Headless Linux with no Secret Service daemon** — `flutter_secure_storage` falls back to storing the credential in plaintext. This is a known limitation of the platform/plugin, not silently hidden — see `lib/core/providers/auth_provider.dart`. Use full-disk encryption or a keyring provider if you run headless.
+With it on, files are encrypted on the device before upload (AES-256-GCM). The server still sees how many files there are, their sizes, when they change, and notebook ids. It can delete files or serve old copies. Readable originals uploaded earlier can remain in the server's trash and backups. PDFs shared with a public link stay readable by design. Losing both the passphrase and the recovery key makes the cloud copy unreadable for good.
+
+The copy on the device is encrypted as well (XChaCha20-Poly1305, key in the OS keystore), except in the browser and on systems without a keyring; the settings say so there. It does not protect against someone using the unlocked device.
+
+The design has not been audited by a third party. Details and limits: [`lib/core/e2e/README.md`](lib/core/e2e/README.md) and [`lib/core/vault/README.md`](lib/core/vault/README.md).
+
+**Headless Linux with no Secret Service daemon** — `flutter_secure_storage` falls back to storing the credential in plaintext, and so does the key of an encrypted library. This is a known limitation of the platform/plugin, not silently hidden — see `lib/core/providers/auth_provider.dart` and `lib/core/e2e/e2e_controller.dart`. Both move to the keyring once there is one. Use full-disk encryption or a keyring provider if you run headless.
 
 ## Supported versions
 

@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'donation_client.dart';
 import 'donation_sample.dart';
+import 'package:abelnotes/core/vault/local_vault.dart';
 
 /// The queue takes no more than this until it is sent.
 const int kMaxQueuedSamples = 200;
@@ -139,7 +140,7 @@ class DonationNotifier extends StateNotifier<DonationState> {
       if (dir != null) {
         final stateFile = File('${dir.path}${Platform.pathSeparator}state.json');
         if (stateFile.existsSync()) {
-          final j = jsonDecode(await stateFile.readAsString());
+          final j = jsonDecode(await stateFile.openString());
           if (j is Map) {
             next = next.copyWith(
               consent: DonationConsent.fromJson(j['consent']),
@@ -160,7 +161,7 @@ class DonationNotifier extends StateNotifier<DonationState> {
               continue;
             }
             try {
-              final s = DonationSample.fromJson(jsonDecode(await f.readAsString()));
+              final s = DonationSample.fromJson(jsonDecode(await f.openString()));
               if (s != null) samples.add(s);
             } catch (e) {
               debugPrint('[donate] unreadable sample ${f.path}: $e');
@@ -319,7 +320,7 @@ class DonationNotifier extends StateNotifier<DonationState> {
   Future<void> _atomicWrite(File f, String text) async {
     await f.parent.create(recursive: true);
     final tmp = File('${f.path}.tmp');
-    await tmp.writeAsString(text, flush: true);
+    await tmp.sealString(text, flush: true);
     await tmp.rename(f.path);
   }
 

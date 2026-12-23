@@ -17,6 +17,7 @@ import 'package:abelnotes/features/search/page_text.dart';
 import 'package:abelnotes/features/search/region_router.dart';
 import 'package:abelnotes/features/search/search_index.dart';
 import 'package:abelnotes/shared/utils/text_fold.dart';
+import 'package:abelnotes/core/vault/local_vault.dart';
 
 /// How much indexing work is waiting, for the "Indexing notes" line.
 class IndexStatus {
@@ -315,6 +316,21 @@ class SearchIndexer {
     }
   }
 
+  /// Whether only the file's form changed since [old]: sealing it, or the
+  /// other way, changes its size and keeps its date, to the second.
+  static bool _sealedSince(String old, int size, String stamp) {
+    final a = old.split(':'), b = stamp.split(':');
+    final was = int.tryParse(a[0]);
+    if (was == null || was == size || a.length != b.length || a.length < 2) {
+      return false;
+    }
+    int second(String ms) => (int.tryParse(ms) ?? 0) ~/ 1000;
+    return second(a[1]) == second(b[1]) &&
+        listEquals(a.sublist(2), b.sublist(2)) &&
+        (LocalVault.sealedLength(was) == size ||
+            LocalVault.sealedLength(size) == was);
+  }
+
   /// Brings the rows of one notebook up to date with its store.
   @visibleForTesting
   Future<void> indexNotebook(String id,
@@ -332,9 +348,9 @@ class SearchIndexer {
     final ink = await _inkModel();
     final dir = files.notebookStoreDir(id);
     final document = jsonDecode(utf8
-        .decode(await File(p.join(dir, AppConfig.documentFile)).readAsBytes()));
+        .decode(await File(p.join(dir, AppConfig.documentFile)).openBytes()));
     final metadata = jsonDecode(utf8
-        .decode(await File(p.join(dir, AppConfig.metadataFile)).readAsBytes()));
+        .decode(await File(p.join(dir, AppConfig.metadataFile)).openBytes()));
     final entries = (document['pages'] as List? ?? const []);
     final stored = await index.stored(id);
     final keep = <String>{};
@@ -371,7 +387,9 @@ class SearchIndexer {
           '${ink == null ? '' : ':${ink.version}'}'
           '${ink?.router == null ? '' : '+$regionRouterVersion'}';
       final row = stored[fileName];
-      if (row != null && row.stamp == stamp && !force.contains(fileName)) {
+      if (row != null &&
+          (row.stamp == stamp || _sealedSince(row.stamp, st.size, stamp)) &&
+          !force.contains(fileName)) {
         if (row.pageIndex != i || row.chapterId != chapterId) {
           moved[fileName] =
               (pageIndex: i, chapterId: chapterId, pageId: pageId);
@@ -394,7 +412,7 @@ class SearchIndexer {
       final read = <({_Todo t, Uint8List bytes})>[];
       for (final t in part) {
         try {
-          read.add((t: t, bytes: await File(t.path).readAsBytes()));
+          read.add((t: t, bytes: await File(t.path).openBytes()));
         } catch (_) {
           // Unreadable now (mid-swap?): keep the row, a later write retries.
         }

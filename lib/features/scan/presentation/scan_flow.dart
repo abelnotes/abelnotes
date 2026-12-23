@@ -3,7 +3,7 @@
 
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
+import 'package:abelnotes/ui/services/pick_files.dart';
 import 'package:flutter/material.dart';
 
 import 'package:abelnotes/ui/primitives/hw_glass.dart';
@@ -42,12 +42,9 @@ Future<ScanOutcome?> scanNotes(BuildContext context, {ScanGoal goal = ScanGoal.p
 }
 
 Future<Uint8List?> pickScanPicture() async {
-  final r = await FilePicker.platform.pickFiles(
-    type: FileType.custom,
-    allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'],
-    withData: true,
-  );
-  return r?.files.firstOrNull?.bytes;
+  final files = await pickFilesInMemory(
+      allowedExtensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp']);
+  return files.firstOrNull?.bytes;
 }
 
 /// Round glass button of the scanner's chrome.

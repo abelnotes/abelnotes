@@ -4649,6 +4649,47 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get vaultOn => 'この端末のノートも暗号化されています。';
+
+  @override
+  String vaultWorking(int done, int total) {
+    return 'この端末のノートを暗号化しています: $total ファイル中 $done。作業を続けられます。';
+  }
+
+  @override
+  String get vaultPending => 'この端末の一部のファイルはまだ暗号化されていません。AbelNotes が自動で再試行します。';
+
+  @override
+  String get vaultNoKeyring => 'この端末のノートは暗号化されていません。システムに鍵を安全に保管する場所がありません。';
+
+  @override
+  String get vaultWeb => 'このブラウザに保存されたコピーは暗号化されていません。';
+
+  @override
+  String get vaultLockedTitle => 'ノートはロックされています';
+
+  @override
+  String get vaultLockedBody =>
+      'この端末のノートは暗号化されていますが、システムから鍵を取得できませんでした。ライブラリのパスフレーズを入力するか、システムのキーリングのロックを解除してもう一度お試しください。';
+
+  @override
+  String get vaultLockedNoCard =>
+      'この端末のノートは暗号化されていますが、システムから鍵を取得できませんでした。システムのキーリングのロックを解除してもう一度お試しください。';
+
+  @override
+  String get vaultStillLocked => '鍵はまだ利用できません。';
+
+  @override
+  String get vaultRetry => '再試行';
+
+  @override
+  String get vaultSetAside => 'これらのノートなしで開始';
+
+  @override
+  String get vaultSetAsideBody =>
+      '暗号化されたファイルはこの端末の別のフォルダに残り、AbelNotes は空の状態で起動します。サーバーにあるものは再びダウンロードできます。アップロードされていない変更は、鍵がなければ読めません。';
+
+  @override
   String get updateGateTitle => '続けるにはアップデートしてください';
 
   @override

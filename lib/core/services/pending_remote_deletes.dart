@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:abelnotes/core/vault/local_vault.dart';
+
 /// Notebooks deleted here whose remote copy is not yet confirmed gone.
 ///
 /// Keyed by notebook id, valued by the root remote path: the local row is
@@ -17,7 +19,7 @@ class PendingRemoteDeletes {
     final raw = prefs.getString(_prefsKey);
     if (raw == null) return {};
     try {
-      return (jsonDecode(raw) as Map<String, dynamic>)
+      return (jsonDecode(LocalVault.openText(raw)) as Map<String, dynamic>)
           .map((k, v) => MapEntry(k, v as String));
     } catch (_) {
       return {};
@@ -36,6 +38,6 @@ class PendingRemoteDeletes {
     await prefs.reload();
     final map = await load();
     change(map);
-    await prefs.setString(_prefsKey, jsonEncode(map));
+    await prefs.setString(_prefsKey, LocalVault.sealText(jsonEncode(map)));
   }
 }

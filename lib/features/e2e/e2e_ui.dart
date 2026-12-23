@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:abelnotes/core/e2e/e2e_controller.dart';
 import 'package:abelnotes/core/e2e/e2e_keys.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart';
+import 'package:abelnotes/core/vault/vault_keeper.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/primitives/hw_button.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
@@ -61,7 +63,7 @@ class E2eSettingsBlock extends ConsumerWidget {
                 onPressed: () => showE2eUnlockDialog(context, ref)));
           case E2eMode.unlocked:
             if (prog != null && prog.$2 == 0) {
-              desc = st.state == E2eState.on
+              desc = st.state == E2eState.on || st.state == E2eState.disabling
                   ? l10n.e2eDisablingPendingDesc
                   : l10n.e2ePendingDesc;
             } else if (prog != null) {
@@ -126,6 +128,8 @@ class E2eSettingsBlock extends ConsumerWidget {
                 Text(l10n.e2ePassHint,
                     style: TextStyle(fontSize: 12, color: p.ink2, height: 1.5)),
               ],
+              if (st.mode == E2eMode.unlocked && st.state == E2eState.on)
+                const _VaultLine(),
               if (actions.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Wrap(spacing: 8, runSpacing: 8, children: actions),
@@ -186,6 +190,33 @@ Future<void> _acceptMissing(BuildContext context, WidgetRef ref) async {
   if (await _confirm(context, l10n.e2eMissingGo, l10n.e2eMissingBody,
       l10n.e2eMissingGo)) {
     await library.syncWithoutEncryption();
+  }
+}
+
+/// Whether the notes kept on this device are encrypted too.
+class _VaultLine extends StatelessWidget {
+  const _VaultLine();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = HwThemeScope.of(context);
+    final l10n = AppLocalizations.of(context);
+    return ValueListenableBuilder<VaultStatus>(
+      valueListenable: VaultKeeper.instance,
+      builder: (context, s, _) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+            switch (s.mode) {
+              _ when kIsWeb => l10n.vaultWeb,
+              VaultMode.sealed => l10n.vaultOn,
+              VaultMode.working when s.total > 0 =>
+                l10n.vaultWorking(s.done, s.total),
+              VaultMode.working => l10n.vaultPending,
+              _ => l10n.vaultNoKeyring,
+            },
+            style: TextStyle(fontSize: 12, color: p.ink2, height: 1.5)),
+      ),
+    );
   }
 }
 
@@ -661,13 +692,15 @@ class _RecoveryDialogState extends State<_RecoveryDialog> {
             ),
             if (widget.confirm) ...[
               const SizedBox(height: 8),
+              // Above the field: as its label it is cut on a phone.
+              Text(l10n.e2eRecoveryConfirm),
+              const SizedBox(height: 8),
               TextField(
                 controller: _check,
                 autocorrect: false,
                 enableSuggestions: false,
                 maxLength: 4,
                 decoration: InputDecoration(
-                    labelText: l10n.e2eRecoveryConfirm,
                     errorText: _error,
                     errorMaxLines: 2),
                 onSubmitted: (_) => _submit(),

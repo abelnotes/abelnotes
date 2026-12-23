@@ -3831,6 +3831,28 @@
       }
     }
   },
+  "vaultOn": "Anche le note su questo dispositivo sono cifrate.",
+  "vaultWorking": "Cifratura delle note su questo dispositivo: {done} file su {total}. Puoi continuare a lavorare.",
+  "@vaultWorking": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultPending": "Alcuni file su questo dispositivo non sono ancora cifrati. AbelNotes riproverà da solo.",
+  "vaultNoKeyring": "Le note su questo dispositivo non sono cifrate: il sistema non offre un posto sicuro per la chiave.",
+  "vaultWeb": "La copia tenuta in questo browser non è cifrata.",
+  "vaultLockedTitle": "Le tue note sono bloccate",
+  "vaultLockedBody": "Le note su questo dispositivo sono cifrate e il sistema non ha dato la chiave ad AbelNotes. Inserisci la passphrase della libreria, oppure sblocca il portachiavi di sistema e riprova.",
+  "vaultLockedNoCard": "Le note su questo dispositivo sono cifrate e il sistema non ha dato la chiave ad AbelNotes. Sblocca il portachiavi di sistema e riprova.",
+  "vaultStillLocked": "La chiave non è ancora disponibile.",
+  "vaultRetry": "Riprova",
+  "vaultSetAside": "Inizia senza queste note",
+  "vaultSetAsideBody": "I file cifrati restano in una cartella separata su questo dispositivo e AbelNotes parte vuoto. Ciò che è sul server si può scaricare di nuovo. Le modifiche mai caricate restano illeggibili senza la chiave.",
   "updateGateTitle": "Aggiorna per continuare",
   "updateGateBody": "Questo aggiornamento risolve un problema importante. Le tue note restano dove sono.",
   "updateGateButton": "Aggiorna",

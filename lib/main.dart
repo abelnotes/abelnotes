@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:abelnotes/core/config/japanese_font.dart';
+import 'package:abelnotes/config/app_config.dart';
+import 'package:abelnotes/core/platform/app_dirs.dart';
 import 'package:abelnotes/core/platform/io.dart';
+import 'package:path/path.dart' as p;
 import 'package:abelnotes/ui/services/snackbar_route_observer.dart';
 
 import 'package:flutter/foundation.dart';
@@ -25,7 +28,10 @@ import 'package:abelnotes/core/services/session_health.dart';
 import 'package:abelnotes/features/review/review_prompt.dart';
 import 'package:abelnotes/core/services/file_open_receiver.dart';
 import 'package:abelnotes/core/services/file_service.dart';
+import 'package:abelnotes/core/services/temp_copies.dart';
 import 'package:abelnotes/core/services/thumbnail_service.dart';
+import 'package:abelnotes/core/vault/vault_keeper.dart';
+import 'package:abelnotes/features/e2e/vault_gate.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
 import 'package:abelnotes/features/eink/eink_binding.dart';
 import 'package:abelnotes/features/eink/eink_providers.dart';
@@ -125,8 +131,22 @@ void main(List<String> args) async {
       databaseFactory = databaseFactoryFfi;
     }
     unawaited(ReviewPrompter.app?.recordLaunch());
+    unawaited(TempCopies.sweep());
+    final docs = await getApplicationDocumentsDirectory();
+    final support = await getApplicationSupportDirectory();
+    final ownDirs = [
+      for (final s in const ['', '.old', '.discarded'])
+        p.join(support.path, 'pages_tray$s'),
+      p.join(support.path, 'donations'),
+    ];
+    // Before anything reads a note: without its key a sealed store must not
+    // look like a broken one.
+    await openVault(p.join(docs.path, AppConfig.appDirName), ownDirs);
+
     final fileService = FileService();
     await fileService.init();
+    VaultKeeper.instance.attach([...fileService.vaultRoots, ...ownDirs],
+        kIsWeb ? null : fileService.database, fileService.guardPath);
 
     final thumbnailService = ThumbnailService();
     await thumbnailService.init();

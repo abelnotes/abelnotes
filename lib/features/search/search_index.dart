@@ -2,6 +2,8 @@ import 'package:sqflite/sqflite.dart';
 
 import 'package:abelnotes/features/search/ink_text.dart';
 import 'package:abelnotes/features/search/page_text.dart';
+import 'package:abelnotes/core/vault/local_vault.dart';
+import 'package:abelnotes/core/vault/vault_cells.dart';
 
 /// One indexed unit: a page, or a chapter title (`page_file` `#chapter:<id>`).
 class PageRow {
@@ -91,7 +93,7 @@ class SearchIndex {
     return {
       for (final r in rows)
         r['page_file'] as String: (
-          stamp: r['stamp'] as String,
+          stamp: openCell(r['stamp']) ?? '',
           pageIndex: r['page_index'] as int,
           chapterId: r['chapter_id'] as String?,
         ),
@@ -134,12 +136,12 @@ class SearchIndex {
               'page_id': r.pageId,
               'page_index': r.pageIndex,
               'chapter_id': r.chapterId,
-              'folded': r.text.folded,
-              'raw': r.text.raw,
+              'folded': sealCell(r.text.folded),
+              'raw': sealCell(r.text.raw),
               'sources': r.text.sources,
               'parts': r.text.parts,
-              'ink': r.text.ink,
-              'stamp': r.stamp,
+              'ink': sealCell(r.text.ink),
+              'stamp': sealCell(r.stamp),
             },
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
@@ -167,7 +169,7 @@ class SearchIndex {
         whereArgs: [notebookId]);
     return {
       for (final r in rows)
-        r['page_file'] as String: InkLine.decodeAll(r['ink'] as String?),
+        r['page_file'] as String: InkLine.decodeAll(openCell(r['ink'])),
     };
   }
 
@@ -190,6 +192,7 @@ class SearchIndex {
     final rank = first.isEmpty
         ? ''
         : 'p.notebook_id IN (${List.filled(first.length, '?').join(',')}) DESC, ';
+    if (LocalVault.hasKey) return _matchSealed(foldedTokens, limit, first);
     // Sort and limit on small keys first; the text columns are read for the
     // winners only.
     const order = 'ORDER BY';
@@ -206,21 +209,67 @@ class SearchIndex {
         LIMIT ?)
       $order ${rank}n.local_modified_at DESC, p.notebook_id, p.page_index
     ''', [for (final t in foldedTokens) _like(t), ...first, limit, ...first]);
-    return [
-      for (final r in rows)
-        RawMatch(
-          notebookId: r['notebook_id'] as String,
-          notebookTitle: r['title'] as String? ?? '',
-          modifiedAt: r['local_modified_at'] as String? ?? '',
-          pageFile: r['page_file'] as String,
-          pageId: r['page_id'] as String?,
-          pageIndex: r['page_index'] as int,
-          chapterId: r['chapter_id'] as String?,
-          folded: r['folded'] as String,
-          raw: r['raw'] as String,
-          sources: r['sources'] as int,
-          parts: r['parts'] as String,
-        ),
-    ];
+    return [for (final r in rows) _toMatch(r)];
+  }
+
+  static RawMatch _toMatch(Map<String, Object?> r) => RawMatch(
+        notebookId: r['notebook_id'] as String,
+        notebookTitle: openCell(r['title']) ?? '',
+        modifiedAt: r['local_modified_at'] as String? ?? '',
+        pageFile: r['page_file'] as String,
+        pageId: r['page_id'] as String?,
+        pageIndex: r['page_index'] as int,
+        chapterId: r['chapter_id'] as String?,
+        folded: openCell(r['folded']) ?? '',
+        raw: openCell(r['raw']) ?? '',
+        sources: r['sources'] as int,
+        parts: r['parts'] as String,
+      );
+
+  static const _scan = 256;
+
+  /// [match] over sealed rows: SQL can only order them, the text is opened
+  /// and searched here, a few hundred rows at a time, in the same order and
+  /// only until [limit] are found.
+  Future<List<RawMatch>> _matchSealed(
+      List<String> tokens, int limit, List<String> first) async {
+    final order = await db.rawQuery('''
+      SELECT p.rowid AS rid FROM page_text p JOIN notebooks n ON n.id = p.notebook_id
+      ORDER BY ${first.isEmpty ? '' : 'p.notebook_id IN (${List.filled(first.length, '?').join(',')}) DESC, '}
+        n.local_modified_at DESC, p.notebook_id, p.page_index
+    ''', first);
+    final out = <RawMatch>[];
+    for (var i = 0; i < order.length && out.length < limit; i += _scan) {
+      final ids = [for (final r in order.skip(i).take(_scan)) r['rid'] as int];
+      final marks = List.filled(ids.length, '?').join(',');
+      final texts = await db.rawQuery(
+          'SELECT rowid AS rid, folded FROM page_text WHERE rowid IN ($marks)',
+          ids);
+      final hits = <int>{
+        for (final r in texts)
+          if (_holds(openCell(r['folded']) ?? '', tokens)) r['rid'] as int
+      };
+      if (hits.isEmpty) continue;
+      final rows = await db.rawQuery('''
+        SELECT p.rowid AS rid, p.notebook_id, p.page_file, p.page_id,
+               p.page_index, p.chapter_id, p.folded, p.raw, p.sources, p.parts,
+               n.title, n.local_modified_at
+        FROM page_text p JOIN notebooks n ON n.id = p.notebook_id
+        WHERE p.rowid IN (${List.filled(hits.length, '?').join(',')})
+      ''', hits.toList());
+      final byId = {for (final r in rows) r['rid'] as int: r};
+      for (final id in ids) {
+        final r = byId[id];
+        if (r != null && out.length < limit) out.add(_toMatch(r));
+      }
+    }
+    return out;
+  }
+
+  static bool _holds(String text, List<String> tokens) {
+    for (final t in tokens) {
+      if (!text.contains(t)) return false;
+    }
+    return true;
   }
 }

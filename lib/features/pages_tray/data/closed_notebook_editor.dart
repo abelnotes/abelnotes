@@ -12,6 +12,8 @@ import 'package:abelnotes/core/services/thumbnail_service.dart';
 import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
 import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
+import 'package:abelnotes/core/vault/local_vault.dart';
+import 'package:abelnotes/core/vault/named_folder.dart';
 
 /// The notebook is open in the editor, which owns it.
 class NotebookBusyException implements Exception {
@@ -63,10 +65,10 @@ class ClosedNotebookEditor {
     final dir = files.notebookStoreDir(id);
     try {
       final meta = NotebookMetadata.fromJson(jsonDecode(
-              await File(p.join(dir, AppConfig.metadataFile)).readAsString())
+              await File(p.join(dir, AppConfig.metadataFile)).openString())
           as Map<String, dynamic>);
       final doc = DocumentStructure.fromJson(jsonDecode(
-              await File(p.join(dir, AppConfig.documentFile)).readAsString())
+              await File(p.join(dir, AppConfig.documentFile)).openString())
           as Map<String, dynamic>);
       return (meta: meta, doc: doc);
     } catch (_) {
@@ -81,7 +83,7 @@ class ClosedNotebookEditor {
     try {
       final dir = files.notebookStoreDir(id);
       final doc = DocumentStructure.fromJson(jsonDecode(
-              await File(p.join(dir, AppConfig.documentFile)).readAsString())
+              await File(p.join(dir, AppConfig.documentFile)).openString())
           as Map<String, dynamic>);
       final byId = {for (final e in doc.pages) e.pageId: e};
       for (final pid in pageIds) {
@@ -134,11 +136,11 @@ class ClosedNotebookEditor {
       final prefs = await SharedPreferences.getInstance();
       if (!hadUnpushed) {
         if (!prefs.containsKey(_baseDocKey(id))) {
-          await prefs.setString(_baseDocKey(id), jsonEncode(before.toJson()));
+          await prefs.setString(_baseDocKey(id), LocalVault.sealText(jsonEncode(before.toJson())));
         }
         if (!prefs.containsKey(_baseMetaKey(id))) {
           await prefs.setString(
-              _baseMetaKey(id), jsonEncode(metaBefore.toJson()));
+              _baseMetaKey(id), LocalVault.sealText(jsonEncode(metaBefore.toJson())));
         }
       }
       if (deletedFiles.isNotEmpty) {
@@ -294,7 +296,9 @@ class ClosedNotebookEditor {
     final dir = files.notebookStoreDir(id);
     final missing = <String, Uint8List>{};
     for (final e in assets.entries) {
-      if (!await File(p.join(dir, AppConfig.assetsDir, e.key)).exists()) {
+      if (!await NamedFolder(p.join(dir, AppConfig.assetsDir))
+          .file(e.key)
+          .exists()) {
         missing[e.key] = e.value;
       }
     }
@@ -342,12 +346,12 @@ class ClosedNotebookEditor {
       final first = after.pages.first;
       final page = decodePageBytes(await File(
               p.join(dir, AppConfig.pagesDir, first.fileName))
-          .readAsBytes());
+          .openBytes());
       final tp = TrayPage(first, page);
       final assets = <String, Uint8List>{};
       for (final a in tp.assetIds) {
-        final f = File(p.join(dir, AppConfig.assetsDir, a));
-        if (await f.exists()) assets[a] = await f.readAsBytes();
+        final f = NamedFolder(p.join(dir, AppConfig.assetsDir)).file(a);
+        if (await f.exists()) assets[a] = await f.openBytes();
       }
       await t.renderAndCache(id, page, assetBytes: assets);
     } catch (e) {

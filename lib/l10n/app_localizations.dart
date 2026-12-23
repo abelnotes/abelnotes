@@ -7642,6 +7642,78 @@ abstract class AppLocalizations {
   /// **'Impossibile completare: {error}'**
   String e2eFailed(String error);
 
+  /// No description provided for @vaultOn.
+  ///
+  /// In it, this message translates to:
+  /// **'Anche le note su questo dispositivo sono cifrate.'**
+  String get vaultOn;
+
+  /// No description provided for @vaultWorking.
+  ///
+  /// In it, this message translates to:
+  /// **'Cifratura delle note su questo dispositivo: {done} file su {total}. Puoi continuare a lavorare.'**
+  String vaultWorking(int done, int total);
+
+  /// No description provided for @vaultPending.
+  ///
+  /// In it, this message translates to:
+  /// **'Alcuni file su questo dispositivo non sono ancora cifrati. AbelNotes riproverà da solo.'**
+  String get vaultPending;
+
+  /// No description provided for @vaultNoKeyring.
+  ///
+  /// In it, this message translates to:
+  /// **'Le note su questo dispositivo non sono cifrate: il sistema non offre un posto sicuro per la chiave.'**
+  String get vaultNoKeyring;
+
+  /// No description provided for @vaultWeb.
+  ///
+  /// In it, this message translates to:
+  /// **'La copia tenuta in questo browser non è cifrata.'**
+  String get vaultWeb;
+
+  /// No description provided for @vaultLockedTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Le tue note sono bloccate'**
+  String get vaultLockedTitle;
+
+  /// No description provided for @vaultLockedBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Le note su questo dispositivo sono cifrate e il sistema non ha dato la chiave ad AbelNotes. Inserisci la passphrase della libreria, oppure sblocca il portachiavi di sistema e riprova.'**
+  String get vaultLockedBody;
+
+  /// No description provided for @vaultLockedNoCard.
+  ///
+  /// In it, this message translates to:
+  /// **'Le note su questo dispositivo sono cifrate e il sistema non ha dato la chiave ad AbelNotes. Sblocca il portachiavi di sistema e riprova.'**
+  String get vaultLockedNoCard;
+
+  /// No description provided for @vaultStillLocked.
+  ///
+  /// In it, this message translates to:
+  /// **'La chiave non è ancora disponibile.'**
+  String get vaultStillLocked;
+
+  /// No description provided for @vaultRetry.
+  ///
+  /// In it, this message translates to:
+  /// **'Riprova'**
+  String get vaultRetry;
+
+  /// No description provided for @vaultSetAside.
+  ///
+  /// In it, this message translates to:
+  /// **'Inizia senza queste note'**
+  String get vaultSetAside;
+
+  /// No description provided for @vaultSetAsideBody.
+  ///
+  /// In it, this message translates to:
+  /// **'I file cifrati restano in una cartella separata su questo dispositivo e AbelNotes parte vuoto. Ciò che è sul server si può scaricare di nuovo. Le modifiche mai caricate restano illeggibili senza la chiave.'**
+  String get vaultSetAsideBody;
+
   /// No description provided for @updateGateTitle.
   ///
   /// In it, this message translates to:

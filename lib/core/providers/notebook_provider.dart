@@ -37,6 +37,8 @@ import 'package:abelnotes/core/services/server_reach.dart';
 
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:uuid/uuid.dart';
+import 'package:abelnotes/core/vault/local_vault.dart';
+import 'package:abelnotes/core/vault/vault_cells.dart';
 
 /// Full-text search across all notebooks, from the search index.
 final searchServiceProvider = Provider<SearchService>(
@@ -522,7 +524,7 @@ class NotebookListNotifier
         seenRemotePaths.add(AppConfig.notebookStem(oldPath));
       }
       localByPath[stem] = moved;
-      unawaited(CrashLogger.append('[Library] $id renamed on server: $oldPath -> $remotePath'));
+      unawaited(CrashLogger.append('[Library] $id renamed on server'));
     }
     var changed = false;
     final skipped = <String>[];
@@ -876,7 +878,7 @@ class NotebookListNotifier
           p.join(fileService.notebookStoreDir(remote.id), AppConfig.metadataFile));
       if (!await f.exists()) return;
       final local = NotebookMetadata.fromJson(
-          jsonDecode(utf8.decode(await f.readAsBytes())) as Map<String, dynamic>);
+          jsonDecode(await f.openString()) as Map<String, dynamic>);
       if (!remote.modifiedAt.isAfter(local.modifiedAt) ||
           (local.title == remote.title &&
               local.coverColor == remote.coverColor &&
@@ -1749,7 +1751,7 @@ class NotebookListNotifier
       try {
         await remote.rename(
             '${remote.basePath}${f.name}', '${remote.basePath}$next');
-        unawaited(CrashLogger.append('[Ext] renamed ${f.name}'));
+        unawaited(CrashLogger.append('[Ext] renamed a file'));
         out.add(RemoteItem(
           path: '${remote.basePath}$next',
           name: next,
@@ -2097,7 +2099,7 @@ class NotebookListNotifier
     final pageDeletes =
         prefs.getStringList('pending_page_deletes_$id') ?? const <String>[];
     final assetDeletes =
-        prefs.getStringList('pending_asset_deletes_$id') ?? const <String>[];
+        openNames(prefs.getStringList('pending_asset_deletes_$id') ?? const []);
     final knownPageEtags = base.pageEtags;
     final ({
       String? metaEtag,
@@ -2139,7 +2141,7 @@ class NotebookListNotifier
     await prefs.setStringList(
         'pending_page_deletes_$id', res.failedPageDeletes);
     await prefs.setStringList(
-        'pending_asset_deletes_$id', res.failedAssetDeletes);
+        'pending_asset_deletes_$id', sealNames(res.failedAssetDeletes));
     await prefs.remove('unpushed_base_doc_$id');
     await prefs.remove('unpushed_base_meta_$id');
     if (serverMoved) {
@@ -2233,19 +2235,21 @@ class NotebookListNotifier
       LooseStoreContents local,
       Map<String, String> knownPages) async {
     try {
-      final baseDocRaw = prefs.getString('unpushed_base_doc_$id');
-      final baseMetaRaw = prefs.getString('unpushed_base_meta_$id');
+      final baseDocRaw = LocalVault.openText(
+          prefs.getString('unpushed_base_doc_$id') ?? '');
+      final baseMetaRaw = LocalVault.openText(
+          prefs.getString('unpushed_base_meta_$id') ?? '');
       final server = await syncService.downloadDeltaMeta(id);
       return serverMoveIsDisjoint(
         dirtyPageKeys: keys,
         knownPageEtags: knownPages,
         serverPageEtags: await syncService.getRemotePageEtags(id),
-        baseDocument: baseDocRaw != null
+        baseDocument: baseDocRaw.isNotEmpty
             ? DocumentStructure.fromJson(
                 jsonDecode(baseDocRaw) as Map<String, dynamic>)
             : local.document,
         serverDocument: server.document,
-        baseMetadata: baseMetaRaw != null
+        baseMetadata: baseMetaRaw.isNotEmpty
             ? NotebookMetadata.fromJson(
                 jsonDecode(baseMetaRaw) as Map<String, dynamic>)
             : local.metadata,

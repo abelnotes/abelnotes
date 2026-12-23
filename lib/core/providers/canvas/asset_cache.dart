@@ -10,6 +10,7 @@ import 'package:abelnotes/core/platform/device_class.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart' show syncServiceProvider;
+import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/features/canvas/data/math_rasterizer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
@@ -703,7 +704,7 @@ class AssetCache {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_incurableAssetsPrefsKey(notebookId));
       if (raw == null || raw.isEmpty) return;
-      final list = (jsonDecode(raw) as List).cast<String>();
+      final list = (jsonDecode(LocalVault.openText(raw)) as List).cast<String>();
       _knownIncurableAssets
         ..clear()
         ..addAll(list);
@@ -722,7 +723,7 @@ class AssetCache {
         await prefs.remove(_incurableAssetsPrefsKey(notebookId));
       } else {
         await prefs.setString(_incurableAssetsPrefsKey(notebookId),
-            jsonEncode(_knownIncurableAssets.toList()));
+            LocalVault.sealText(jsonEncode(_knownIncurableAssets.toList())));
       }
     } catch (_) {}
   }

@@ -169,6 +169,31 @@ void main() {
     expect(utf8.decode(fake.files['/AbelNotes/folders.json']!), '{"f":["Segreti"]}');
   });
 
+  test('this device is told when encryption is turned off, not on a sign-out',
+      () async {
+    final fake = FakeRemoteStore();
+    var off = 0;
+    final a = E2eController(fake, vault: MemoryVault(), onTurnedOff: () => off++);
+    await a.check();
+    await a.enable('correct horse battery');
+    await a.migrate();
+    final b = E2eController(fake, vault: MemoryVault(), onTurnedOff: () => off++);
+    await b.check();
+    await b.unlockWithPassphrase('correct horse battery');
+    await b.forgetKeyOnThisDevice();
+    expect(off, 0);
+    await b.unlockWithPassphrase('correct horse battery');
+    // Each device has preferences of its own.
+    final prefs = await SharedPreferences.getInstance();
+    final ofB = {for (final k in prefs.getKeys()) k: prefs.get(k)!};
+    await a.disable();
+    expect(off, 1);
+    SharedPreferences.setMockInitialValues(ofB);
+    await b.recheck(force: true); // proven off on the other device
+    expect(b.value.mode, E2eMode.off);
+    expect(off, 2);
+  });
+
   test('a plaintext file found in the encrypted folder is sealed in place',
       () async {
     final fake = FakeRemoteStore();

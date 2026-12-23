@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:abelnotes/ui/services/pick_files.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, compute, debugPrint, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
@@ -76,6 +77,7 @@ import 'package:abelnotes/ui/primitives/sync_badge.dart';
 import 'package:abelnotes/ui/screens/local_only_explainer.dart';
 import 'package:uuid/uuid.dart';
 import 'package:abelnotes/ui/primitives/hw_progress.dart';
+import 'package:abelnotes/core/vault/local_vault.dart';
 
 /// HandWriter library screen, "warm paper" redesign.
 class LibraryScreenV2 extends ConsumerStatefulWidget {
@@ -939,12 +941,10 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
       final mobile = !kIsWeb &&
           (defaultTargetPlatform == TargetPlatform.android ||
               defaultTargetPlatform == TargetPlatform.iOS);
-      final picked = (await FilePicker.platform.pickFiles(
+      final picked = (await pickFilesInMemory(
         type: mobile ? FileType.any : FileType.custom,
         allowedExtensions: mobile ? null : ['sdocx'],
-        withData: true,
       ))
-          ?.files
           .firstOrNull;
       if (picked == null) return;
       bytes = picked.bytes;
@@ -1026,14 +1026,13 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
       final mobile = !kIsWeb &&
           (defaultTargetPlatform == TargetPlatform.android ||
               defaultTargetPlatform == TargetPlatform.iOS);
-      final picked = await FilePicker.platform.pickFiles(
+      final picked = await pickFilesInMemory(
         type: mobile ? FileType.any : FileType.custom,
         allowedExtensions: mobile ? null : ['squidnote', 'zip', 'manifest'],
         allowMultiple: true,
-        withData: true,
       );
-      if (picked == null || picked.files.isEmpty) return;
-      for (final f in picked.files) {
+      if (picked.isEmpty) return;
+      for (final f in picked) {
         final bytes = f.bytes;
         if (bytes == null) {
           _toast(l10n.libImportCannotReadFile);
@@ -1154,17 +1153,10 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
       }
       zipName = dropped.split(RegExp(r'[\\/]')).last;
     } else {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['zip'],
-        withData: true,
-      );
-      final file = result?.files.firstOrNull;
+      final file =
+          (await pickFilesInMemory(allowedExtensions: ['zip'])).firstOrNull;
       if (file == null) return;
-      zipBytes = file.bytes ??
-          (file.path != null
-              ? await File(file.path!).readAsBytes()
-              : null);
+      zipBytes = file.bytes;
       if (zipBytes == null) {
         _toast(l10n.libImportCannotReadFile);
         return;
@@ -1243,17 +1235,15 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
   /// title collision, registers a new notebook and refreshes the library.
   Future<void> _importNotebookFile() async {
     final l10n = AppLocalizations.of(context);
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
+    final files = await pickFilesInMemory(
       // Legacy spelling stays selectable: exports made before the rename.
       allowedExtensions: ['abelnote', 'zip'],
       allowMultiple: true,
-      withData: true,
     );
-    if (result == null || result.files.isEmpty) return;
-    final single = result.files.length == 1;
+    if (files.isEmpty) return;
+    final single = files.length == 1;
     var imported = 0;
-    for (final file in result.files) {
+    for (final file in files) {
       final bytes = file.bytes;
       if (bytes == null) {
         _toast(l10n.libImportCannotReadFile);
@@ -3682,7 +3672,7 @@ class SketchPreviewState extends ConsumerState<SketchPreview> {
   /// sketch thumbnails framed the whole sheet (portrait, ink a speck).
   Future<Uint8List?> _landscapeThumb(ThumbnailService thumbs, String id) async {
     if (!await thumbs.hasThumbnail(id)) return null;
-    final bytes = await File(thumbs.thumbnailPath(id)).readAsBytes();
+    final bytes = await File(thumbs.thumbnailPath(id)).openBytes();
     if (bytes.length < 24) return null;
     final d = ByteData.sublistView(bytes);
     return d.getUint32(16) > d.getUint32(20) ? bytes : null;

@@ -11,7 +11,10 @@ import 'package:crypto/crypto.dart';
 /// gives the same result: devices find each other's files without an index.
 /// Design: lib/core/e2e/README.md, "File names".
 class E2eNames {
-  E2eNames(E2eLibraryKey key)
+  E2eNames(E2eLibraryKey key) : this.raw(key.key);
+
+  /// Under any other 32-byte key (this device's own, see core/vault).
+  E2eNames.raw(List<int> key)
       : _mac = Hmac(sha256, _derive(key, 'abelnotes name tag v1')),
         _stream = Hmac(sha256, _derive(key, 'abelnotes name stream v1'));
 
@@ -23,8 +26,8 @@ class E2eNames {
   /// Servers stop at 250-255 bytes, and an atomic upload adds a suffix.
   static const maxSealedLength = 230;
 
-  static List<int> _derive(E2eLibraryKey key, String purpose) =>
-      Hmac(sha256, key.key).convert(utf8.encode(purpose)).bytes;
+  static List<int> _derive(List<int> key, String purpose) =>
+      Hmac(sha256, key).convert(utf8.encode(purpose)).bytes;
 
   static final _uuid = RegExp(
       r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}');

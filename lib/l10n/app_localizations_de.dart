@@ -4845,6 +4845,49 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get vaultOn => 'Auch die Notizen auf diesem Gerät sind verschlüsselt.';
+
+  @override
+  String vaultWorking(int done, int total) {
+    return 'Notizen auf diesem Gerät werden verschlüsselt: $done von $total Dateien. Du kannst weiterarbeiten.';
+  }
+
+  @override
+  String get vaultPending =>
+      'Einige Dateien auf diesem Gerät sind noch nicht verschlüsselt. AbelNotes versucht es von selbst erneut.';
+
+  @override
+  String get vaultNoKeyring =>
+      'Die Notizen auf diesem Gerät sind nicht verschlüsselt: Das System bietet keinen sicheren Ort für den Schlüssel.';
+
+  @override
+  String get vaultWeb => 'Die Kopie in diesem Browser ist nicht verschlüsselt.';
+
+  @override
+  String get vaultLockedTitle => 'Deine Notizen sind gesperrt';
+
+  @override
+  String get vaultLockedBody =>
+      'Die Notizen auf diesem Gerät sind verschlüsselt, und das System hat AbelNotes den Schlüssel nicht gegeben. Gib die Passphrase deiner Bibliothek ein oder entsperre den Schlüsselbund des Systems und versuche es erneut.';
+
+  @override
+  String get vaultLockedNoCard =>
+      'Die Notizen auf diesem Gerät sind verschlüsselt, und das System hat AbelNotes den Schlüssel nicht gegeben. Entsperre den Schlüsselbund des Systems und versuche es erneut.';
+
+  @override
+  String get vaultStillLocked => 'Der Schlüssel ist noch nicht verfügbar.';
+
+  @override
+  String get vaultRetry => 'Erneut versuchen';
+
+  @override
+  String get vaultSetAside => 'Ohne diese Notizen starten';
+
+  @override
+  String get vaultSetAsideBody =>
+      'Die verschlüsselten Dateien bleiben in einem eigenen Ordner auf diesem Gerät, und AbelNotes startet leer. Was auf deinem Server liegt, kann erneut geladen werden. Nie hochgeladene Änderungen bleiben ohne den Schlüssel unlesbar.';
+
+  @override
   String get updateGateTitle => 'Zum Fortfahren aktualisieren';
 
   @override

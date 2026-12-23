@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:abelnotes/core/platform/io.dart';
+import 'package:abelnotes/core/vault/local_vault.dart';
+import 'package:abelnotes/core/vault/named_folder.dart';
 
 /// Folder, next to `pages/` and `assets/`, holding the PDFs that imported
 /// pages were rendered from. Builds before 0.37.10 never list it, so they
@@ -107,14 +109,18 @@ class PdfSourceStore {
   final String dir;
   PdfSourceStore(String storeDir) : dir = p.join(storeDir, kPdfSourcesDir);
 
+  NamedFolder get _files => NamedFolder(dir);
+
   Future<void> writeFile(String name, Uint8List bytes) async {
     if (!PdfSourceIndex.isSafeName(name)) {
       throw ArgumentError.value(name, 'name', 'not a plain file name');
     }
     await Directory(dir).create(recursive: true);
-    final tmp = File(p.join(dir, '$name.tmp'));
-    await tmp.writeAsBytes(bytes, flush: true);
-    await tmp.rename(p.join(dir, name));
+    final to = _files.target(name).path;
+    final tmp = File('$to.tmp');
+    await tmp.sealBytes(bytes, flush: true);
+    await tmp.rename(to);
+    await _files.dropOther(name);
   }
 
   /// PDF first: an index on disk always has its PDF.
@@ -125,19 +131,12 @@ class PdfSourceStore {
 
   Future<Uint8List?> read(String name) async {
     if (!PdfSourceIndex.isSafeName(name)) return null;
-    final f = File(p.join(dir, name));
-    return await f.exists() ? f.readAsBytes() : null;
+    final f = _files.file(name);
+    return await f.exists() ? f.openBytes() : null;
   }
 
   /// Names of the finished files in the folder.
-  Future<Set<String>> list() async {
-    final d = Directory(dir);
-    if (!await d.exists()) return {};
-    return {
-      await for (final e in d.list())
-        if (e is File && !e.path.endsWith('.tmp')) p.basename(e.path),
-    };
-  }
+  Future<Set<String>> list() async => _files.listSync().keys.toSet();
 
   Future<List<PdfSourceIndex>> loadIndexes() async {
     final out = <PdfSourceIndex>[];
@@ -148,7 +147,7 @@ class PdfSourceStore {
       final idx = PdfSourceIndex.tryParse(
           name.substring(0, name.length - '.json'.length), bytes);
       // An index whose PDF hasn't arrived yet is skipped until it does.
-      if (idx != null && await File(p.join(dir, idx.pdf)).exists()) {
+      if (idx != null && await _files.file(idx.pdf).exists()) {
         out.add(idx);
       }
     }
@@ -176,7 +175,6 @@ class PdfSourceStore {
 
   Future<void> delete(String name) async {
     if (!PdfSourceIndex.isSafeName(name)) return;
-    final f = File(p.join(dir, name));
-    if (await f.exists()) await f.delete();
+    await _files.delete(name);
   }
 }

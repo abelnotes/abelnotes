@@ -4598,6 +4598,47 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get vaultOn => '此设备上的笔记也已加密。';
+
+  @override
+  String vaultWorking(int done, int total) {
+    return '正在加密此设备上的笔记：$done/$total 个文件。您可以继续使用。';
+  }
+
+  @override
+  String get vaultPending => '此设备上的部分文件尚未加密。AbelNotes 会自动重试。';
+
+  @override
+  String get vaultNoKeyring => '此设备上的笔记未加密：系统没有可安全存放密钥的位置。';
+
+  @override
+  String get vaultWeb => '保存在此浏览器中的副本未加密。';
+
+  @override
+  String get vaultLockedTitle => '您的笔记已锁定';
+
+  @override
+  String get vaultLockedBody =>
+      '此设备上的笔记已加密，但系统没有把密钥交给 AbelNotes。请输入笔记库的密码短语，或解锁系统密钥环后重试。';
+
+  @override
+  String get vaultLockedNoCard =>
+      '此设备上的笔记已加密，但系统没有把密钥交给 AbelNotes。请解锁系统密钥环后重试。';
+
+  @override
+  String get vaultStillLocked => '密钥仍不可用。';
+
+  @override
+  String get vaultRetry => '重试';
+
+  @override
+  String get vaultSetAside => '不使用这些笔记并开始';
+
+  @override
+  String get vaultSetAsideBody =>
+      '加密文件会保留在此设备的单独文件夹中，AbelNotes 将以空白状态启动。服务器上的内容可以重新下载。从未上传的更改没有密钥将无法读取。';
+
+  @override
   String get updateGateTitle => '更新后即可继续';
 
   @override

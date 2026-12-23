@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/platform/io.dart' as io;
 import 'package:abelnotes/core/services/remote_store.dart';
+import 'package:abelnotes/core/vault/local_vault.dart';
 
 /// What this device last saw of a notebook on one server.
 typedef SyncBaseline = ({String? metaEtag, Map<String, String> pageEtags});
@@ -90,7 +91,7 @@ class SyncBaselines {
     try {
       final f = io.File(path);
       if (!await f.exists()) return {};
-      final j = jsonDecode(utf8.decode(await f.readAsBytes()));
+      final j = jsonDecode(await f.openString());
       if (j is! Map || j['v'] != _format) return {};
       final b = j['backends'];
       return b is Map ? Map<String, dynamic>.from(b) : {};
@@ -116,7 +117,7 @@ class SyncBaselines {
     final ts = DateTime.now().microsecondsSinceEpoch;
     final tmp = io.File('$path.$ts-${_seq++}.tmp');
     try {
-      await tmp.writeAsBytes(bytes, flush: true);
+      await tmp.sealBytes(bytes, flush: true);
       try {
         await tmp.rename(path); // replaces the target on every platform
       } on io.FileSystemException {

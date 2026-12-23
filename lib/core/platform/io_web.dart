@@ -251,6 +251,7 @@ class FileStat {
   FileStat._(this.size, this.modified, this.exists);
   final int size;
   final DateTime modified;
+  DateTime get changed => modified;
   final bool exists;
   io.FileSystemEntityType get type =>
       exists ? io.FileSystemEntityType.file : io.FileSystemEntityType.notFound;

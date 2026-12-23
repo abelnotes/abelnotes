@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/canvas/presentation/missing_page_view.dart';
@@ -35,6 +36,9 @@ class _FakeCanvas extends CanvasNotifier {
 }
 
 void main() {
+  // Not the backend another file of the same run may have left.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   late _FakeCanvas canvas;
   late ValueNotifier<bool> show;
 

@@ -4970,6 +4970,49 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get vaultOn => 'Заметки на этом устройстве тоже зашифрованы.';
+
+  @override
+  String vaultWorking(int done, int total) {
+    return 'Шифрование заметок на этом устройстве: $done из $total файлов. Можно продолжать работу.';
+  }
+
+  @override
+  String get vaultPending =>
+      'Некоторые файлы на этом устройстве ещё не зашифрованы. AbelNotes повторит попытку сам.';
+
+  @override
+  String get vaultNoKeyring =>
+      'Заметки на этом устройстве не зашифрованы: в системе нет надёжного места для ключа.';
+
+  @override
+  String get vaultWeb => 'Копия в этом браузере не зашифрована.';
+
+  @override
+  String get vaultLockedTitle => 'Ваши заметки заблокированы';
+
+  @override
+  String get vaultLockedBody =>
+      'Заметки на этом устройстве зашифрованы, и система не передала AbelNotes их ключ. Введите парольную фразу библиотеки или разблокируйте системное хранилище ключей и повторите попытку.';
+
+  @override
+  String get vaultLockedNoCard =>
+      'Заметки на этом устройстве зашифрованы, и система не передала AbelNotes их ключ. Разблокируйте системное хранилище ключей и повторите попытку.';
+
+  @override
+  String get vaultStillLocked => 'Ключ всё ещё недоступен.';
+
+  @override
+  String get vaultRetry => 'Повторить';
+
+  @override
+  String get vaultSetAside => 'Начать без этих заметок';
+
+  @override
+  String get vaultSetAsideBody =>
+      'Зашифрованные файлы останутся в отдельной папке на этом устройстве, а AbelNotes запустится пустым. То, что есть на сервере, можно скачать снова. Изменения, которые не были отправлены, без ключа прочитать нельзя.';
+
+  @override
   String get updateGateTitle => 'Обновите, чтобы продолжить';
 
   @override

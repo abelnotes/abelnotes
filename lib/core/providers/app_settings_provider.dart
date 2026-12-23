@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:abelnotes/core/services/pen_key_channel.dart';
 import 'package:abelnotes/features/eink/eink_display.dart';
+import 'package:abelnotes/core/vault/local_vault.dart';
 
 export 'package:abelnotes/features/eink/eink_display.dart' show EinkSetting;
 
@@ -427,7 +428,8 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_prefsKey);
       if (raw == null || raw.isEmpty) return;
-      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final map =
+          jsonDecode(LocalVault.openText(raw)) as Map<String, dynamic>;
 
       final favIds = (map['fav'] as List?)?.cast<String>().toSet() ?? <String>{};
       final openedRaw = (map['opened'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -543,7 +545,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
   Future<void> _persist() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefsKey, jsonEncode({
+      await prefs.setString(_prefsKey, LocalVault.sealText(jsonEncode({
         'fav': state.favoriteNotebookIds.toList(),
         // Plain lists stay for older builds; folder_doc is what this one reads.
         'folders': state.folders.map((f) => f.toJson()).toList(),
@@ -592,7 +594,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         'show_page_strip': state.showPageStrip,
         'show_page_strip_phone': state.showPageStripPhone,
         'locale': state.localeCode,
-      }));
+      })));
     } catch (_) {}
   }
 
