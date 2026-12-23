@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:abelnotes/core/platform/touch_platform.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/onenote_importer.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
@@ -96,6 +97,8 @@ class ImportInvite extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = HwThemeScope.of(context);
     final l10n = AppLocalizations.of(context);
+    // A phone gets one row; the sources open in the usual chooser.
+    if (isPhoneLayout(context)) return _compact(context, p, l10n);
     Widget source(String icon, Color tint, String label, ImportSourceType t) =>
         Material(
           color: p.paper0,
@@ -165,6 +168,40 @@ class ImportInvite extends StatelessWidget {
                 ImportSourceType.obsidianVault),
           ]),
         ],
+      ),
+    );
+  }
+
+  Widget _compact(BuildContext context, HwPalette p, AppLocalizations l10n) {
+    return Material(
+      color: p.paper2,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () async {
+          final t = await showImportSourceSheet(context);
+          if (t != null) onPick(t);
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 4, 2),
+          child: Row(children: [
+            Expanded(
+              child: Text(l10n.libImportInviteTitle,
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: p.ink0)),
+            ),
+            TextButton(
+              onPressed: onDismiss,
+              style: TextButton.styleFrom(foregroundColor: p.ink2),
+              child: Text(l10n.libImportInviteLater,
+                  style: const TextStyle(fontSize: 12)),
+            ),
+            Icon(Icons.chevron_right_rounded, color: p.ink2),
+            const SizedBox(width: 8),
+          ]),
+        ),
       ),
     );
   }

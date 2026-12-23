@@ -43,13 +43,12 @@ void main() {
         reason: 'More sits at the edge whatever the title');
     expect(_tip('Redo'), findsNothing);
     expect(_tip('Add page'), findsNothing);
-    expect(find.byType(HwBottomPageStrip), findsNothing);
-    await h.tester.tap(find.byType(HwPageStripHandle));
+    expect(find.byType(HwPagePanel), findsNothing);
+    await h.tester.tap(find.byType(HwPageChip));
     await _settle(h);
-    expect(find.byType(HwBottomPageStrip), findsOneWidget);
-    final s = h.container.read(appSettingsProvider);
-    expect(s.showPageStripPhone, isTrue);
-    expect(s.showPageStrip, isTrue, reason: 'other layouts keep their own');
+    final panel = h.tester.widget<HwPagePanel>(find.byType(HwPagePanel));
+    expect(panel.strip, isFalse, reason: 'a phone gets the grid');
+    expect(panel.onPin, isNull, reason: 'no room for a column beside the page');
   });
 
   _touch('the phone sheet redoes, adds pages and switches the finger', _phone,
@@ -108,13 +107,13 @@ void main() {
       final r = h.tester.getRect(_tip(tool).hitTestable());
       expect(bar.contains(r.center), isTrue, reason: tool);
     }
-    expect(find.byType(HwBottomPageStrip), findsNothing);
+    expect(find.byType(HwPagePanel), findsNothing);
   });
 
-  _touch('a tablet keeps the full bar and the strip', _tablet, (h) async {
+  _touch('a tablet keeps the full bar and the page chip', _tablet, (h) async {
     expect(_tip('Redo'), findsOneWidget);
     expect(_tip('Add page'), findsOneWidget);
-    expect(find.byType(HwBottomPageStrip), findsOneWidget);
+    expect(find.byType(HwPageChip), findsOneWidget);
     await h.tester.tap(_tip('More'));
     await _settle(h);
     expect(find.byType(PhoneQuickActions), findsNothing);

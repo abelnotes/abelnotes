@@ -116,37 +116,36 @@ extension _RenderEngineElements on CanvasRenderEngine {
         canvas.restore();
       }
     } else {
-      // Placeholder
-      final placeholderPaint = Paint()..color = Colors.grey.shade200..style = PaintingStyle.fill;
-      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(4)), placeholderPaint);
-
-      final borderPaint = Paint()
-        ..color = Colors.grey.shade400
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1;
-      canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(4)), borderPaint);
-
-      // Image icon in center
-      final iconSize = min(imageData.width, imageData.height) * 0.3;
-      final iconPaint = Paint()..color = Colors.grey.shade500..style = PaintingStyle.stroke..strokeWidth = 2;
-      final center = rect.center;
-      canvas.drawCircle(center, iconSize * 0.3, iconPaint);
-      // Mountain icon
-      final path = _newPath()
-        ..moveTo(center.dx - iconSize * 0.4, center.dy + iconSize * 0.3)
-        ..lineTo(center.dx - iconSize * 0.1, center.dy - iconSize * 0.1)
-        ..lineTo(center.dx + iconSize * 0.1, center.dy + iconSize * 0.15)
-        ..lineTo(center.dx + iconSize * 0.3, center.dy - iconSize * 0.2)
-        ..lineTo(center.dx + iconSize * 0.5, center.dy + iconSize * 0.3);
-      canvas.drawPath(path, iconPaint);
-
-      // File name text
-      final nameStyle = ui.TextStyle(color: const Color(0xFF757575), fontSize: 10);
-      final nameBuilder = ui.ParagraphBuilder(ui.ParagraphStyle(textAlign: TextAlign.center))
-        ..pushStyle(nameStyle)
-        ..addText(imageData.assetPath.length > 20 ? '${imageData.assetPath.substring(0, 17)}...' : imageData.assetPath);
-      final nameParagraph = nameBuilder.build()..layout(ui.ParagraphConstraints(width: imageData.width - 8));
-      canvas.drawParagraph(nameParagraph, Offset(imageData.x + 4, imageData.y + imageData.height - 16));
+      // Not decoded yet: a faint box only, it fills in when the decode lands.
+      // A picture that will not come (missing or broken) gets a small
+      // crossed-out picture glyph; never the asset's file name.
+      final r = RRect.fromRectAndRadius(rect, const Radius.circular(4));
+      canvas.drawRRect(r, Paint()..color = const Color(0x12808080));
+      if (corruptAssetIds.contains(imageData.assetPath)) {
+        final s = min(48.0, min(rect.width, rect.height) * 0.25);
+        final c = rect.center;
+        final pen = Paint()
+          ..color = const Color(0x66808080)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = max(1.0, s / 16)
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
+        canvas.drawRRect(
+            RRect.fromRectAndRadius(
+                Rect.fromCenter(center: c, width: s, height: s * 0.8),
+                Radius.circular(s / 10)),
+            pen);
+        canvas.drawPath(
+            _newPath()
+              ..moveTo(c.dx - s * 0.35, c.dy + s * 0.25)
+              ..lineTo(c.dx - s * 0.1, c.dy - s * 0.05)
+              ..lineTo(c.dx + s * 0.08, c.dy + s * 0.12)
+              ..lineTo(c.dx + s * 0.2, c.dy)
+              ..lineTo(c.dx + s * 0.35, c.dy + s * 0.25),
+            pen);
+        canvas.drawLine(c.translate(-s * 0.55, -s * 0.5),
+            c.translate(s * 0.55, s * 0.5), pen);
+      }
     }
 
     canvas.restore();

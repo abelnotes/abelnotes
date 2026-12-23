@@ -404,6 +404,13 @@ class _HwIconPainter extends CustomPainter {
         p('M7.5 10h10');
         p('M13.5 6l4 4-4 4');
         break;
+      case 'side-panel':
+        // A window with its left column: pages beside the page.
+        canvas.drawRRect(
+            RRect.fromLTRBR(2.5, 4, 17.5, 16, const Radius.circular(2)), stroke);
+        p('M7.5 4v12');
+        p('M4.4 7.2h1.3M4.4 10h1.3');
+        break;
       case 'pin':
         p('M10 17.5s6-5 6-9.2a6 6 0 1 0-12 0c0 4.2 6 9.2 6 9.2z');
         circle(10, 8.3, 2);

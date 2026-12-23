@@ -48,7 +48,8 @@ typedef PhotoInkPicture = ({Uint8List png, ImageData data});
 Future<(({List<StrokeData> strokes, List<PhotoInkPicture> pictures})?, String)> photoInkStrokes(
     Uint8List bytes, ImageData d) async {
   final watch = Stopwatch()..start();
-  final pixels = await decodeRgba(bytes);
+  // The web works at most 3200 px a side: decoding more only costs memory.
+  final pixels = await decodeRgba(bytes, maxSide: kIsWeb ? 3200 : null);
   if (pixels == null) return (null, 'image not decoded');
   final tDecode = watch.elapsedMilliseconds;
   final (ink, how) = await tracePhotoInk(pixels.$1, pixels.$2, pixels.$3, await _photoInkModel(),

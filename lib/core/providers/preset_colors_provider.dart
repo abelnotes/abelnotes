@@ -87,3 +87,42 @@ final presetColorsProvider =
     StateNotifierProvider<PresetColorsNotifier, List<int>>((ref) {
   return PresetColorsNotifier();
 });
+
+/// Colours picked outside the palette, newest first: the custom picker's
+/// choices stay one tap away instead of being lost on the next pick.
+/// Palette colours are never listed (they already have a slot).
+class RecentColorsNotifier extends StateNotifier<List<int>> {
+  static const _prefsKey = 'recent_colors_v1';
+  static const max = 6;
+
+  RecentColorsNotifier() : super(const []) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_prefsKey);
+      if (raw == null || raw.isEmpty) return;
+      state = (jsonDecode(raw) as List).cast<int>().take(max).toList();
+    } catch (_) {}
+  }
+
+  /// Notes [color] as used; [palette] colours are skipped.
+  void use(int color, List<int> palette) {
+    if (palette.contains(color)) return;
+    if (state.isNotEmpty && state.first == color) return;
+    state = recentWith(state, color);
+    SharedPreferences.getInstance()
+        .then((p) => p.setString(_prefsKey, jsonEncode(state)))
+        .catchError((_) => false);
+  }
+
+  /// [list] with [color] moved (or added) to the front, at most [max].
+  static List<int> recentWith(List<int> list, int color) =>
+      [color, ...list.where((c) => c != color)].take(max).toList();
+}
+
+final recentColorsProvider =
+    StateNotifierProvider<RecentColorsNotifier, List<int>>(
+        (ref) => RecentColorsNotifier());

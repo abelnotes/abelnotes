@@ -107,7 +107,6 @@ class _SettingsScreenV2State extends ConsumerState<SettingsScreenV2> {
                 },
                 child: _phoneMenuOpen
                   ? _PhoneMenu(
-                      section: _section,
                       hasModules: hasModules,
                       hasAdvanced: hasAdvanced,
                       onSelect: (s) => setState(() {
@@ -166,13 +165,11 @@ List<(String, String, String)> _sectionItems(AppLocalizations l10n,
     ];
 
 class _PhoneMenu extends StatelessWidget {
-  final String section;
   final bool hasModules;
   final bool hasAdvanced;
   final ValueChanged<String> onSelect;
   final VoidCallback onClose;
   const _PhoneMenu({
-    required this.section,
     required this.hasModules,
     required this.hasAdvanced,
     required this.onSelect,
@@ -185,18 +182,10 @@ class _PhoneMenu extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
-          child: Row(
-            children: [
-              IconButton(
-                icon: HwIcon('chevron-left', size: 20, color: p.accent),
-                onPressed: onClose,
-              ),
-              Text(l10n.setSettingsTitle,
-                  style: HwType.title.copyWith(color: p.ink0, fontSize: 18)),
-            ],
-          ),
+        _PhoneBackBar(
+          onBack: onClose,
+          title: Text(l10n.setSettingsTitle,
+              style: HwType.title.copyWith(color: p.ink0, fontSize: 18)),
         ),
         Expanded(
           child: ListView(
@@ -207,7 +196,6 @@ class _PhoneMenu extends StatelessWidget {
                 _PhoneMenuItem(
                   label: item.$2,
                   icon: item.$3,
-                  selected: section == item.$1,
                   onTap: () => onSelect(item.$1),
                 ),
             ],
@@ -218,14 +206,36 @@ class _PhoneMenu extends StatelessWidget {
   }
 }
 
+/// Back arrow row shared by the phone list and its sections, so the arrow
+/// is identical on both.
+class _PhoneBackBar extends StatelessWidget {
+  final VoidCallback onBack;
+  final Widget? title;
+  const _PhoneBackBar({required this.onBack, this.title});
+  @override
+  Widget build(BuildContext context) {
+    final p = HwThemeScope.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+      child: Row(
+        children: [
+          IconButton(
+            icon: HwIcon('chevron-left', size: 20, color: p.accent),
+            onPressed: onBack,
+          ),
+          if (title != null) title!,
+        ],
+      ),
+    );
+  }
+}
+
 class _PhoneMenuItem extends StatelessWidget {
   final String label, icon;
-  final bool selected;
   final VoidCallback onTap;
   const _PhoneMenuItem({
     required this.label,
     required this.icon,
-    required this.selected,
     required this.onTap,
   });
   @override
@@ -237,19 +247,19 @@ class _PhoneMenuItem extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 2),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
-          color: selected ? p.accentSoft : Colors.transparent,
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(HwTheme.rMd),
         ),
         child: Row(
           children: [
-            HwIcon(icon, size: 18, color: selected ? p.accent : p.ink2),
+            HwIcon(icon, size: 18, color: p.ink2),
             const SizedBox(width: 14),
             Expanded(
               child: Text(label,
                   style: TextStyle(
                     fontSize: 15,
-                    color: selected ? p.accentDeep : p.ink0,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: p.ink0,
+                    fontWeight: FontWeight.w500,
                   )),
             ),
             HwIcon('chevron-right', size: 14, color: p.ink3),
@@ -269,17 +279,7 @@ class _PhoneSectionView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
-          child: Row(
-            children: [
-              IconButton(
-                icon: const HwIcon('chevron-left', size: 18),
-                onPressed: onBack,
-              ),
-            ],
-          ),
-        ),
+        _PhoneBackBar(onBack: onBack),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
@@ -453,8 +453,10 @@ class _Row extends StatelessWidget {
       // A label and a labelled button side by side don't fit a phone (worse
       // at a large font scale), so below this width the control drops onto
       // its own line instead of being pushed off the screen.
+      // A switch is narrow, so it stays beside the title on any width.
       child: LayoutBuilder(builder: (ctx, c) {
-        if (c.maxWidth < 380) {
+        final isSwitch = control is HwSwitch || control is _DetailedLogSwitch;
+        if (c.maxWidth < 380 && !isSwitch) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

@@ -1647,6 +1647,10 @@
   "chromeRedo": "Ripeti",
   "@chromeRedo": {},
   "chromeAllPages": "Tutte le pagine",
+  "chromePrevPage": "Pagina precedente",
+  "chromeNextPage": "Pagina successiva",
+  "chromePinPages": "Fissa accanto alla pagina",
+  "chromeUnpinPages": "Sblocca le pagine",
   "@chromeAllPages": {},
   "chromePageIndicator": "{current} / {total}",
   "@chromePageIndicator": {
@@ -1720,6 +1724,7 @@
   "@chromeColorSection": {},
   "chromeColorEditHint": "Tieni premuto un colore per cambiarlo",
   "@chromeColorEditHint": {},
+  "chromeRecentColors": "Recenti",
   "chromeThicknessSection": "Spessore",
   "@chromeThicknessSection": {},
   "chromeThicknessPx": "{value} px",
@@ -1746,10 +1751,6 @@
   "@chromePresetReset": {},
   "chromeNoPages": "Nessuna pagina",
   "@chromeNoPages": {},
-  "chromeHidePageBar": "Nascondi la barra delle pagine",
-  "@chromeHidePageBar": {},
-  "chromeShowPageBar": "Mostra la barra delle pagine",
-  "@chromeShowPageBar": {},
   "chromePrevPageTooltip": "Pagina precedente {number}. Tocca per tornare indietro",
   "@chromePrevPageTooltip": {
     "placeholders": {
@@ -3573,6 +3574,7 @@
   "findHint": "Trova nel taccuino…",
   "@findHint": {},
   "findInNotebook": "Trova nel taccuino",
+  "findShort": "Trova",
   "@findInNotebook": {},
   "findInNotebookSub": "Testo, formule e PDF",
   "@findInNotebookSub": {},

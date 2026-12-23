@@ -50,6 +50,11 @@ class ClipboardFlow {
   /// instead of what was just copied in-app. Awaited at the top of paste.
   Future<void>? _seenSnapshotInFlight;
 
+  /// Web: an in-app copy is newer than whatever the system clipboard holds.
+  /// The browser cannot be read without asking (iPad shows its Paste bubble,
+  /// which swallowed the tap on Duplicate/Copy), so it is not snapshotted.
+  bool _webInternalNewer = false;
+
   // ── Clipboard paste (system image or internal) ──
 
   /// Formats we accept from the system clipboard, in priority order.
@@ -88,6 +93,12 @@ class ClipboardFlow {
     // below sees the correct seen-sigs, not stale ones.
     if (_seenSnapshotInFlight != null) {
       await _seenSnapshotInFlight;
+    }
+    if (_webInternalNewer &&
+        !preferSystemImage &&
+        ref.read(canvasProvider)?.clipboard != null) {
+      _pasteInternal(at);
+      return;
     }
 
     final sysImg = await _readSystemImageRaw();
@@ -299,6 +310,10 @@ class ClipboardFlow {
   /// Ctrl+V doesn't resurrect a leftover external image instead of the
   /// strokes/text the user just copied. Cheap when no image is present.
   Future<void> markSystemImageSeen() {
+    if (kIsWeb) {
+      _webInternalNewer = true;
+      return Future.value();
+    }
     final future = () async {
       final r = await _readSystemImageRaw();
       _seenSystemImageSig = r?.sig;

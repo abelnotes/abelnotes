@@ -1,5 +1,6 @@
-// The bottom page strip shows the page as it is: it follows new ink.
+// The pages panel shows each page as it is: it follows new ink.
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,7 +12,7 @@ import 'support/editor_harness.dart';
 
 int inkInStrip(EditorHarness h) {
   final paints = find.descendant(
-      of: find.byType(HwBottomPageStrip), matching: find.byType(CustomPaint));
+      of: find.byType(HwPagePanel), matching: find.byType(CustomPaint));
   var n = 0;
   for (final w in h.tester.widgetList<CustomPaint>(paints)) {
     final painter = w.painter;
@@ -24,27 +25,39 @@ int inkInStrip(EditorHarness h) {
 
 bool paperInStrip(EditorHarness h) => h.tester
     .widgetList<CustomPaint>(find.descendant(
-        of: find.byType(HwBottomPageStrip), matching: find.byType(CustomPaint)))
+        of: find.byType(HwPagePanel), matching: find.byType(CustomPaint)))
     .any((w) => w.painter.runtimeType.toString() == '_PaperPatternPainter');
+
+Future<void> togglePanel(EditorHarness h) async {
+  // A mouse: a finger right after the pen would be taken for a palm.
+  await h.tester.tapAt(
+      h.tester.getCenter(find.byType(HwPageChip)), kind: PointerDeviceKind.mouse);
+  await h.tester.pump(const Duration(milliseconds: 300));
+}
 
 void main() {
   testEditor('a notebook with one chapter shows no chapter chip', (h) async {
     expect(h.state.metadata.chapters.length, lessThanOrEqualTo(1));
     expect(find.byIcon(Icons.expand_more_rounded), findsNothing);
-    expect(find.byType(HwBottomPageStrip), findsOneWidget);
-    final strip = h.tester.widget<HwBottomPageStrip>(find.byType(HwBottomPageStrip));
-    expect(strip.chapterLabel, isNull);
+    await togglePanel(h);
+    expect(find.byType(HwPagePanel), findsOneWidget);
+    final panel = h.tester.widget<HwPagePanel>(find.byType(HwPagePanel));
+    expect(panel.model.chapterLabel, isNull);
   });
 
-  testEditor('the strip thumbnail of a lined page draws its ruling', (h) async {
+  testEditor('the panel thumbnail of a lined page draws its ruling', (h) async {
+    await togglePanel(h);
     expect(paperInStrip(h), isTrue);
   }, paperType: 'lined');
 
-  testEditor('the strip thumbnail gains the stroke just written', (h) async {
+  testEditor('the panel thumbnail gains the stroke just written', (h) async {
+    await togglePanel(h);
     expect(inkInStrip(h), 0);
+    await togglePanel(h);
     await h.drag([for (var i = 0; i <= 12; i++) h.canvasCenter + Offset(i * 8.0, 0)]);
     await h.tester.pump(const Duration(milliseconds: 300));
     expect(h.strokeCount, 1);
+    await togglePanel(h);
     expect(inkInStrip(h), 1);
   });
 }

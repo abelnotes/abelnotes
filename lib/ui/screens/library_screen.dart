@@ -47,6 +47,7 @@ import 'package:abelnotes/features/import/data/squid/squid_note_reader.dart';
 import 'package:abelnotes/features/import/presentation/import_messages.dart';
 import 'package:abelnotes/features/import/presentation/import_progress_dialog.dart';
 import 'package:abelnotes/features/import/presentation/import_report_dialog.dart';
+import 'package:abelnotes/core/platform/touch_platform.dart';
 import 'package:abelnotes/features/import/presentation/import_source_sheet.dart';
 import 'package:abelnotes/features/import/presentation/shared_import_sheet.dart';
 import 'package:abelnotes/core/providers/pending_import_provider.dart';
@@ -241,19 +242,22 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
         child: LayoutBuilder(builder: (context, c) {
           // Wide windows get a sidebar; phones keep the folder chip row.
           final wide = c.maxWidth >= 900;
+          final phone = isPhoneLayout(context);
           final headerSlivers = <Widget>[
-            SliverToBoxAdapter(
-              child: _LargeTitle(
-                title: folderName,
-                // Same total as the sidebar: sketches count too.
-                subtitle: searchHits.isEmpty
-                    ? l10n.libItemsCount(filtered.length)
-                    : '${l10n.libItemsCount(filtered.length)} · '
-                        '${l10n.srchHitsCount(searchHits.length)}',
-                scroll: _scroll,
-                hPad: wide ? 32 : 16,
+            // The selected chip already names the folder on a phone.
+            if (!phone)
+              SliverToBoxAdapter(
+                child: _LargeTitle(
+                  title: folderName,
+                  // Same total as the sidebar: sketches count too.
+                  subtitle: searchHits.isEmpty
+                      ? l10n.libItemsCount(filtered.length)
+                      : '${l10n.libItemsCount(filtered.length)} · '
+                          '${l10n.srchHitsCount(searchHits.length)}',
+                  scroll: _scroll,
+                  hPad: wide ? 32 : 16,
+                ),
               ),
-            ),
             if (tray != null)
               SliverToBoxAdapter(
                 child: _TrayHint(tray: tray, hPad: wide ? 32 : 16),

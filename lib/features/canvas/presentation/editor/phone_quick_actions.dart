@@ -57,7 +57,7 @@ class PhoneQuickActions extends ConsumerWidget {
           ),
           _QuickAction(
             icon: 'search',
-            label: l10n.findInNotebook,
+            label: l10n.findShort,
             onTap: () {
               close();
               onFind();

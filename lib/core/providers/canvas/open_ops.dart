@@ -87,7 +87,8 @@ extension CanvasOpenOps on CanvasNotifier {
     }));
   }
 
-  void setViewportSize(Size size) {
+  void setViewportSize(Size size, {double bottomReserve = 0}) {
+    _bottomReserve = bottomReserve;
     final wasNull = _viewportSize == null;
     final old = _viewportSize;
     _viewportSize = size;
@@ -135,7 +136,8 @@ extension CanvasOpenOps on CanvasNotifier {
     Offset centered(Size vp) => s.isScratch
         ? Offset(vp.width / 2 - AppConfig.scratchPageSize * s.zoom / 2,
             vp.height / 2 - AppConfig.scratchPageSize * s.zoom / 2)
-        : CanvasNotifier.centeredPanIn(vp, s.zoom, Size(page.width, page.height));
+        : CanvasNotifier.centeredPanIn(vp, s.zoom, Size(page.width, page.height),
+            bottomReserve: _bottomReserve);
     double base(Size vp) =>
         s.isScratch ? 1.0 : min(vp.width / page.width, vp.height / page.height);
     // Still showing the page width fitted: keep it fitted (rotation).
@@ -143,7 +145,9 @@ extension CanvasOpenOps on CanvasNotifier {
       final size = Size(page.width, page.height);
       if ((s.zoom - CanvasNotifier.fitWidthZoom(from, size)).abs() < 0.02) {
         final z = CanvasNotifier.fitWidthZoom(to, size);
-        _core.state = s.copyWith(zoom: z, panOffset: CanvasNotifier.centeredPanIn(to, z, size));
+        _core.state = s.copyWith(zoom: z,
+            panOffset: CanvasNotifier.centeredPanIn(to, z, size,
+                bottomReserve: _bottomReserve));
         return;
       }
     }

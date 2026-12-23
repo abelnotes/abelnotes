@@ -2003,6 +2003,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chromeAllPages => 'すべてのページ';
 
   @override
+  String get chromePrevPage => '前のページ';
+
+  @override
+  String get chromeNextPage => '次のページ';
+
+  @override
+  String get chromePinPages => 'ページの横に固定';
+
+  @override
+  String get chromeUnpinPages => 'ページの固定を解除';
+
+  @override
   String chromePageIndicator(String current, int total) {
     return '$current / $total';
   }
@@ -2094,6 +2106,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chromeColorEditHint => '色を長押しして変更します';
 
   @override
+  String get chromeRecentColors => '最近使った色';
+
+  @override
   String get chromeThicknessSection => '線の太さ';
 
   @override
@@ -2124,12 +2139,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chromeNoPages => 'ページがありません';
-
-  @override
-  String get chromeHidePageBar => 'ページバーを非表示にする';
-
-  @override
-  String get chromeShowPageBar => 'ページバーを表示する';
 
   @override
   String chromePrevPageTooltip(int number) {
@@ -4233,6 +4242,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get findInNotebook => 'ノートブック内を検索';
+
+  @override
+  String get findShort => '検索';
 
   @override
   String get findInNotebookSub => '入力テキスト、数式、PDF';

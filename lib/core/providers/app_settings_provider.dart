@@ -260,15 +260,9 @@ class AppSettings {
   /// Null until the user picks one: the editor then starts with the pen.
   final String? lastTool;
 
-  /// Whether the bottom page-strip (chapter label + page thumbnails) is
-  /// shown. Defaults to true; the user can collapse it via its own
-  /// chevron to reclaim canvas height, and bring it back with the thin
-  /// handle left in its place.
-  final bool showPageStrip;
-
-  /// The same on a phone, where it starts collapsed: the strip takes a third
-  /// of the height left to the page in landscape.
-  final bool showPageStripPhone;
+  /// Page thumbnails pinned as a column beside the page (wide screens);
+  /// otherwise they open from the page chip.
+  final bool pageRail;
 
   /// UI language override: 'system' (default) follows the OS locale;
   /// otherwise a supported language code — keep in sync with
@@ -317,8 +311,7 @@ class AppSettings {
     this.disabledModules = const {},
     this.lastTool,
     this.syncBackend,
-    this.showPageStrip = true,
-    this.showPageStripPhone = false,
+    this.pageRail = false,
     this.localeCode = 'system',
   }) : _folderDoc = folderDoc;
 
@@ -382,8 +375,7 @@ class AppSettings {
     /// to local-only has to be expressible. Same trick as CanvasState's
     /// clear* flags.
     bool clearSyncBackend = false,
-    bool? showPageStrip,
-    bool? showPageStripPhone,
+    bool? pageRail,
     String? localeCode,
   }) =>
       AppSettings(
@@ -429,8 +421,7 @@ class AppSettings {
         lastTool: lastTool ?? this.lastTool,
         syncBackend:
             clearSyncBackend ? null : (syncBackend ?? this.syncBackend),
-        showPageStrip: showPageStrip ?? this.showPageStrip,
-        showPageStripPhone: showPageStripPhone ?? this.showPageStripPhone,
+        pageRail: pageRail ?? this.pageRail,
         localeCode: localeCode ?? this.localeCode,
       );
 }
@@ -564,8 +555,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         },
         lastTool: map['last_tool'] as String?,
         syncBackend: map['sync_backend'] as String?,
-        showPageStrip: map['show_page_strip'] as bool? ?? true,
-        showPageStripPhone: map['show_page_strip_phone'] as bool? ?? false,
+        pageRail: map['page_rail'] as bool? ?? false,
         localeCode: map['locale'] as String? ?? 'system',
       );
       if (migrated) await _persist();
@@ -624,8 +614,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         'modules_disabled': state.disabledModules.toList(),
         if (state.lastTool != null) 'last_tool': state.lastTool,
         if (state.syncBackend != null) 'sync_backend': state.syncBackend,
-        'show_page_strip': state.showPageStrip,
-        'show_page_strip_phone': state.showPageStripPhone,
+        'page_rail': state.pageRail,
         'locale': state.localeCode,
       })));
     } catch (_) {}
@@ -834,10 +823,8 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     _persist();
   }
 
-  void setShowPageStrip(bool v, {bool phone = false}) {
-    state = phone
-        ? state.copyWith(showPageStripPhone: v)
-        : state.copyWith(showPageStrip: v);
+  void setPageRail(bool v) {
+    state = state.copyWith(pageRail: v);
     _persist();
   }
 

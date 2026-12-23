@@ -460,6 +460,11 @@ class EditorPointerController {
   /// A pen touched or hovered over this editor since it opened.
   bool get penUsedHere => _lastPenActivity != DateTime(0);
 
+  /// The pen is on the glass or was a moment ago: a finger now is a palm.
+  bool get penRecentlyActive =>
+      stylusDown ||
+      DateTime.now().difference(_lastPenActivity) < const Duration(seconds: 1);
+
   // Hides the hover preview when the pen leaves proximity or the canvas
   // without a MouseRegion exit (e.g. over the dock).
   void onGlobalPointerEvent(PointerEvent event) {

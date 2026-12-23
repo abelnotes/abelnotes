@@ -44,7 +44,9 @@ extension _CanvasScreenMenus on _CanvasScreenState {
             l10n.csDarkPage,
             l10n.csDarkPageSub,
             () => ref.read(appSettingsProvider.notifier).setDarkPage(!darkPage)),
-        if (!state.isScratch)
+        // A side pane has no room on a phone; closing a leftover one stays.
+        if (!state.isScratch &&
+            (!phone || ref.read(referenceNotebookProvider) != null))
           ref.read(referenceNotebookProvider) == null
               ? tile(
                   const Icon(Icons.vertical_split_outlined),

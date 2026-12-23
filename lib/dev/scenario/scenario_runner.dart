@@ -9,6 +9,10 @@ import 'scenarios/big_open.dart';
 import 'scenarios/dark_deep.dart';
 import 'scenarios/dark_perf.dart';
 import 'scenarios/lasso_tool.dart';
+import 'scenarios/page_chip.dart';
+import 'scenarios/phone_library.dart';
+import 'scenarios/phone_settings.dart';
+import 'scenarios/phone_tour.dart';
 import 'scenarios/photo_ink.dart';
 import 'scenarios/big_image.dart';
 import 'scenarios/sel_drag.dart';
@@ -27,6 +31,10 @@ const Map<String, Scenario> scenarios = {
   'dark_deep': darkDeep,
   'dark_perf': darkPerf,
   'lasso_tool': lassoTool,
+  'page_chip': pageChip,
+  'phone_library': phoneLibrary,
+  'phone_settings': phoneSettings,
+  'phone_tour': phoneTour,
   'photo_ink': photoInk,
   'big_image': bigImage,
   'sel_drag': selDrag,

@@ -2077,6 +2077,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chromeAllPages => 'Toutes les pages';
 
   @override
+  String get chromePrevPage => 'Page précédente';
+
+  @override
+  String get chromeNextPage => 'Page suivante';
+
+  @override
+  String get chromePinPages => 'Épingler à côté de la page';
+
+  @override
+  String get chromeUnpinPages => 'Détacher les pages';
+
+  @override
   String chromePageIndicator(String current, int total) {
     return '$current / $total';
   }
@@ -2171,6 +2183,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Appui long sur une couleur pour la modifier';
 
   @override
+  String get chromeRecentColors => 'Récents';
+
+  @override
   String get chromeThicknessSection => 'Épaisseur';
 
   @override
@@ -2201,12 +2216,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get chromeNoPages => 'Aucune page';
-
-  @override
-  String get chromeHidePageBar => 'Masquer la barre des pages';
-
-  @override
-  String get chromeShowPageBar => 'Afficher la barre des pages';
 
   @override
   String chromePrevPageTooltip(int number) {
@@ -4404,6 +4413,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get findInNotebook => 'Rechercher dans le carnet';
+
+  @override
+  String get findShort => 'Chercher';
 
   @override
   String get findInNotebookSub => 'Texte, formules et PDF';

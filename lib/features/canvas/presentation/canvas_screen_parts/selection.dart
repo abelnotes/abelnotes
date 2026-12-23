@@ -6,6 +6,10 @@ extension _CanvasScreenSelection on _CanvasScreenState {
   /// UI had via the toolbar palette.
   Future<void> _showSelectionColorPicker() async {
     final presets = ref.read(presetColorsProvider);
+    final recents = [
+      for (final c in ref.read(recentColorsProvider))
+        if (!presets.contains(c)) c,
+    ];
     if (!mounted) return;
     final picked = await showModalBottomSheet<int>(
       context: context,
@@ -31,7 +35,7 @@ extension _CanvasScreenSelection on _CanvasScreenState {
                 spacing: 10,
                 runSpacing: 10,
                 children: [
-                  for (final c in presets)
+                  for (final c in [...presets, ...recents])
                     GestureDetector(
                       onTap: () => Navigator.of(ctx).pop(c),
                       child: Container(
@@ -79,6 +83,7 @@ extension _CanvasScreenSelection on _CanvasScreenState {
     );
     if (picked != null) {
       ref.read(canvasProvider.notifier).changeSelectionColor(picked);
+      ref.read(recentColorsProvider.notifier).use(picked, presets);
     }
   }
 

@@ -1,5 +1,7 @@
-// The strip of page thumbnails under the page, or its handle when collapsed.
+// The page chip with its pages panel, and the pages pinned beside the page.
 // Nothing for an infinite scratch page.
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,9 +15,13 @@ import 'package:abelnotes/features/canvas/data/thumbnail_simplify.dart';
 import 'package:abelnotes/features/search/notebook_find_bar.dart';
 import 'package:abelnotes/ui/editor/hw_editor_chrome.dart';
 
-class EditorPageStrip extends ConsumerWidget {
-  const EditorPageStrip({
-    super.key,
+/// Wide enough to pin the pages beside the page (iPad landscape, desktop).
+bool pageRailFits(BuildContext context) =>
+    !isPhoneLayout(context) && MediaQuery.sizeOf(context).width >= 900;
+
+/// What the page chip, its panel and the side column are built from.
+class _EditorPages {
+  const _EditorPages({
     required this.find,
     required this.chapterLabel,
     required this.chapterShortLabel,
@@ -31,14 +37,11 @@ class EditorPageStrip extends ConsumerWidget {
   final void Function(int pageNumber, Offset globalPosition) onPageSecondary;
   final VoidCallback onAllPagesTap;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  /// Null for an infinite scratch page or no notebook.
+  CanvasState? watch(WidgetRef ref) {
     final isScratch =
         ref.watch(canvasProvider.select((s) => s?.isScratch ?? false));
-    final phone = isPhoneLayout(context);
-    final show = ref.watch(appSettingsProvider
-        .select((s) => phone ? s.showPageStripPhone : s.showPageStrip));
-    // The strip's inputs; the page lists are derived from them below.
+    // The inputs; the page lists are derived from them below.
     ref.watch(canvasProvider.select((s) => s == null
         ? null
         : (
@@ -51,54 +54,207 @@ class EditorPageStrip extends ConsumerWidget {
             s.imageCache,
           )));
     final state = ref.read(canvasProvider);
-    // Infinite scratch canvas: no page strip chrome at all.
-    if (state == null || isScratch) return const SizedBox.shrink();
-    if (!show) {
-      return HwPageStripHandle(
-        onExpand: () =>
-            ref.read(appSettingsProvider.notifier).setShowPageStrip(true, phone: phone),
-      );
-    }
+    if (state == null || isScratch) return null;
+    return state;
+  }
+
+  HwPagesModel model(BuildContext context, WidgetRef ref, CanvasState state) {
     final notifier = ref.read(canvasProvider.notifier);
     final dark = ref.watch(appSettingsProvider.select((s) => s.darkPage));
+    final chapters = state.metadata.chapters.length > 1;
+    return HwPagesModel(
+      markedPages: find.isOpen
+          ? {for (final i in find.pagesWithMatches) i + 1}
+          : const {},
+      // One chapter is no choice to offer; more are added in the Pages grid.
+      chapterLabel: chapters ? chapterLabel(state) : null,
+      chapterShortLabel: chapters ? chapterShortLabel(state) : null,
+      onChapterTap: onChapterTap,
+      // Only pages of the active chapter (or all when no filter is active).
+      pageNumbers: [for (final i in state.filteredPageIndices) i + 1],
+      // Thumbnails look like the pages: dark when the page is.
+      pagePreview: (n) => DarkPage(
+          on: dark, child: EditorPageStrip._preview(context, ref, state, n - 1)),
+      currentPage: state.currentPageIndex + 1,
+      previousPage: (() {
+        final prev = state.previousPageIndex;
+        if (prev == null) return null;
+        if (prev < 0 || prev >= state.document.pages.length) return null;
+        return prev + 1;
+      })(),
+      onPageTap: (n) => notifier.goToPage(n - 1),
+      onPageSecondary: onPageSecondary,
+      onAllPagesTap: onAllPagesTap,
+      onAddPage: notifier.editBlocked ? null : notifier.addPage,
+    );
+  }
+}
+
+/// The pages pinned as a column beside the page, on wide screens.
+class EditorPageRail extends ConsumerWidget {
+  const EditorPageRail({
+    super.key,
+    required this.palmActive,
+    required this.find,
+    required this.chapterLabel,
+    required this.chapterShortLabel,
+    required this.onChapterTap,
+    required this.onPageSecondary,
+    required this.onAllPagesTap,
+  });
+
+  final NotebookFindController find;
+  final String Function(CanvasState state) chapterLabel;
+  final String? Function(CanvasState state) chapterShortLabel;
+  final ValueChanged<Rect> onChapterTap;
+  final void Function(int pageNumber, Offset globalPosition) onPageSecondary;
+  final VoidCallback onAllPagesTap;
+
+  /// The pen is writing: finger taps on the pages are palms.
+  final bool Function() palmActive;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pinned = ref.watch(appSettingsProvider.select((s) => s.pageRail));
+    if (!pinned || !pageRailFits(context)) return const SizedBox.shrink();
+    final pages = _EditorPages(
+        find: find,
+        chapterLabel: chapterLabel,
+        chapterShortLabel: chapterShortLabel,
+        onChapterTap: onChapterTap,
+        onPageSecondary: onPageSecondary,
+        onAllPagesTap: onAllPagesTap);
+    final state = pages.watch(ref);
+    if (state == null) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: find,
-      builder: (_, __) => HwBottomPageStrip(
-        markedPages: find.isOpen
-            ? {for (final i in find.pagesWithMatches) i + 1}
-            : const {},
-        // One chapter is no choice to offer; more are added in the Pages grid.
-        chapterLabel:
-            state.metadata.chapters.length > 1 ? chapterLabel(state) : null,
-        chapterShortLabel: state.metadata.chapters.length > 1
-            ? chapterShortLabel(state)
-            : null,
-        onChapterTap: onChapterTap,
-        // Only pages of the active chapter (or all when no filter is active).
-        pageNumbers: [
-          for (final i in state.filteredPageIndices) i + 1,
-        ],
-        // Thumbnails look like the pages: dark when the page is.
-        pagePreview: (n) =>
-            DarkPage(on: dark, child: _preview(context, ref, state, n - 1)),
-        currentPage: state.currentPageIndex + 1,
-        previousPage: (() {
-          final prev = state.previousPageIndex;
-          if (prev == null) return null;
-          if (prev < 0 || prev >= state.document.pages.length) return null;
-          return prev + 1;
-        })(),
-        onPageTap: (n) => notifier.goToPage(n - 1),
-        onPageSecondary: onPageSecondary,
-        onAllPagesTap: onAllPagesTap,
-        onCollapse: () =>
-            ref.read(appSettingsProvider.notifier).setShowPageStrip(false, phone: phone),
+      builder: (_, __) => HwPalmShield(
+        palmActive: palmActive,
+        child: HwPageRail(
+          model: pages.model(context, ref, state),
+          onUnpin: () =>
+              ref.read(appSettingsProvider.notifier).setPageRail(false),
+        ),
       ),
     );
   }
+}
 
+/// The `‹ 4 / 8 ›` chip over the page's bottom-left corner and the pages
+/// panel it opens; nothing while the pages are pinned beside the page.
+class EditorPageChip extends ConsumerStatefulWidget {
+  const EditorPageChip({
+    super.key,
+    required this.palmActive,
+    required this.find,
+    required this.chapterLabel,
+    required this.chapterShortLabel,
+    required this.onChapterTap,
+    required this.onPageSecondary,
+    required this.onAllPagesTap,
+    required this.bottom,
+    required this.panelOpen,
+  });
+
+  final NotebookFindController find;
+  final String Function(CanvasState state) chapterLabel;
+  final String? Function(CanvasState state) chapterShortLabel;
+  final ValueChanged<Rect> onChapterTap;
+  final void Function(int pageNumber, Offset globalPosition) onPageSecondary;
+  final VoidCallback onAllPagesTap;
+
+  /// The pen is writing: finger taps on the chip are palms.
+  final bool Function() palmActive;
+
+  /// Gap below the chip, clear of the dock.
+  final double bottom;
+
+  /// The pages panel is shown; the screen's Back and Escape close it too.
+  final ValueNotifier<bool> panelOpen;
+
+  @override
+  ConsumerState<EditorPageChip> createState() => _EditorPageChipState();
+}
+
+class _EditorPageChipState extends ConsumerState<EditorPageChip> {
+  bool get _open => widget.panelOpen.value;
+
+  void _close() => widget.panelOpen.value = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = pageRailFits(context);
+    final pinned = ref.watch(appSettingsProvider.select((s) => s.pageRail));
+    final pages = _EditorPages(
+        find: widget.find,
+        chapterLabel: widget.chapterLabel,
+        chapterShortLabel: widget.chapterShortLabel,
+        onChapterTap: widget.onChapterTap,
+        onPageSecondary: widget.onPageSecondary,
+        onAllPagesTap: widget.onAllPagesTap);
+    final state = pages.watch(ref);
+    if (state == null || (pinned && wide)) return const SizedBox.shrink();
+    final size = MediaQuery.sizeOf(context);
+    // Narrow: a grid; a row would show three pages.
+    final narrow = isPhoneLayout(context) || size.width < 600;
+    return ListenableBuilder(
+      listenable: Listenable.merge([widget.find, widget.panelOpen]),
+      builder: (_, __) {
+        final model = pages.model(context, ref, state);
+        return HwPalmShield(
+          palmActive: widget.palmActive,
+          child: Stack(children: [
+          if (_open)
+            // A tap beside the panel closes it, as for the tool popups.
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _close,
+              ),
+            ),
+          if (_open)
+            Positioned(
+              left: 12,
+              bottom: widget.bottom + 52,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: narrow
+                      ? math.min(360, size.width - 24)
+                      : math.min(820, size.width - 24),
+                  maxHeight: math.max(160, size.height * 0.6),
+                ),
+                child: HwPagePanel(
+                  model: model,
+                  strip: !narrow,
+                  onDone: _close,
+                  onPin: wide
+                      ? () {
+                          _close();
+                          ref.read(appSettingsProvider.notifier).setPageRail(true);
+                        }
+                      : null,
+                ),
+              ),
+            ),
+          Positioned(
+            left: 12,
+            bottom: widget.bottom,
+            child: HwPageChip(
+              model: model,
+              open: _open,
+              onOpen: () => widget.panelOpen.value = !_open,
+            ),
+          ),
+        ]));
+      },
+    );
+  }
+}
+
+/// Page thumbnails drawn for the chip's panel and the side column.
+abstract final class EditorPageStrip {
   /// The page at document index [i] drawn small, as it is now.
-  Widget _preview(BuildContext context, WidgetRef ref, CanvasState state, int i) {
+  static Widget _preview(BuildContext context, WidgetRef ref, CanvasState state, int i) {
     if (i < 0 || i >= state.document.pages.length) return const SizedBox.shrink();
     final fileName = state.document.pages[i].fileName;
     final page = state.pages[fileName];
@@ -144,10 +300,10 @@ class EditorPageStrip extends ConsumerWidget {
 
   /// A page not in memory (page residency): the raster tile
   /// [DiskPageThumbs] painted once from the store copy, or nothing — the
-  /// ruled mini sketch [HwBottomPageStrip] draws today for a missing page —
+  /// ruled mini sketch [HwPageTile] draws for a missing page —
   /// with a request for its raster queued after the frame. Flag off:
   /// unchanged, nothing only.
-  Widget _diskPreview(BuildContext context, WidgetRef ref, String fileName) {
+  static Widget _diskPreview(BuildContext context, WidgetRef ref, String fileName) {
     if (!CanvasNotifier.pageResidency) return const SizedBox.shrink();
     final notifier = ref.read(canvasProvider.notifier);
     if (!notifier.hasPage(fileName)) return const SizedBox.shrink();
@@ -156,10 +312,10 @@ class EditorPageStrip extends ConsumerWidget {
       builder: (_, __, ___) {
         final img = notifier.diskThumbs.imageFor(fileName);
         if (img == null) {
-          // The strip tile's logical width at the device pixel ratio,
+          // The widest tile's logical width at the device pixel ratio,
           // capped at 240 (the same cap the grid tiles use).
           final dpr = MediaQuery.devicePixelRatioOf(context);
-          final widthPx = (50 * dpr).round().clamp(1, 240);
+          final widthPx = (72 * dpr).round().clamp(1, 240);
           // The cache is captured before the frame: the post-frame callback
           // must never touch `ref` — the strip can be rebuilt away (editor
           // closed) before it runs, and `ref.read` would then throw.

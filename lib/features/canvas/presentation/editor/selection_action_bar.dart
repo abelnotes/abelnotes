@@ -88,14 +88,17 @@ class SelectionActionBar extends ConsumerWidget {
     final screenBottom = view.toScreen(scaledBounds.bottomCenter);
     var below = screenBottom.dy + 12;
     final dock = dockRect();
-    if (dock != null &&
+    // Below is out when it lands on a horizontal dock or past its top (a
+    // selection reaching under the dock put the bar behind it) or off screen.
+    final bottomDock = dock != null &&
         dock.width > dock.height &&
-        below + barH > dock.top &&
-        below < dock.bottom) {
+        dock.center.dy > canvasSize.height / 2;
+    final floor = bottomDock ? dock.top : canvasSize.height;
+    if (below + barH > floor) {
       // 48: clear of the rotation handle above the selection.
       final above = view.toScreen(scaledBounds.topCenter).dy -
           48 - barH;
-      below = above >= 0 ? above : dock.top - barH - 8;
+      below = above >= 0 ? above : floor - barH - 8;
     }
 
     // Clamp to stay within view

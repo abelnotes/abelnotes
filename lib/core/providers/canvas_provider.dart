@@ -368,6 +368,9 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
 
   Size? _viewportSize;
 
+  /// Bottom strip covered by the dock and page chip (see [setViewportSize]).
+  double _bottomReserve = 0;
+
   bool _disposed = false;
 
   /// Incremented every time [openNotebook] runs. A deferred [closeNotebook]
@@ -623,20 +626,23 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     final vp = _viewportSize;
     if (vp == null) return Offset.zero;
     final p = page ?? state?.currentPage;
-    return centeredPanIn(vp, zoom, p == null ? null : Size(p.width, p.height));
+    return centeredPanIn(vp, zoom, p == null ? null : Size(p.width, p.height),
+        bottomReserve: _bottomReserve);
   }
 
   // screen = (page * fit + fitCentre) * zoom + pan; a zero vertical pan
   // scaled the fit's centring too, leaving a band above short pages.
   @visibleForTesting
-  static Offset centeredPanIn(Size vp, double zoom, Size? page) {
+  static Offset centeredPanIn(Size vp, double zoom, Size? page,
+      {double bottomReserve = 0}) {
     final dx = vp.width * (1 - zoom) / 2;
     if (page == null || page.width <= 0 || page.height <= 0) {
       return Offset(dx, 0);
     }
     final fit = min(vp.width / page.width, vp.height / page.height);
     final fitTop = (vp.height - page.height * fit) / 2;
-    final top = max(0.0, (vp.height - page.height * fit * zoom) / 2);
+    final top =
+        max(0.0, (vp.height - bottomReserve - page.height * fit * zoom) / 2);
     return Offset(dx, top - fitTop * zoom);
   }
 

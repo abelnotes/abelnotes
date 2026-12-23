@@ -3430,6 +3430,30 @@ abstract class AppLocalizations {
   /// **'Tutte le pagine'**
   String get chromeAllPages;
 
+  /// No description provided for @chromePrevPage.
+  ///
+  /// In it, this message translates to:
+  /// **'Pagina precedente'**
+  String get chromePrevPage;
+
+  /// No description provided for @chromeNextPage.
+  ///
+  /// In it, this message translates to:
+  /// **'Pagina successiva'**
+  String get chromeNextPage;
+
+  /// No description provided for @chromePinPages.
+  ///
+  /// In it, this message translates to:
+  /// **'Fissa accanto alla pagina'**
+  String get chromePinPages;
+
+  /// No description provided for @chromeUnpinPages.
+  ///
+  /// In it, this message translates to:
+  /// **'Sblocca le pagine'**
+  String get chromeUnpinPages;
+
   /// No description provided for @chromePageIndicator.
   ///
   /// In it, this message translates to:
@@ -3604,6 +3628,12 @@ abstract class AppLocalizations {
   /// **'Tieni premuto un colore per cambiarlo'**
   String get chromeColorEditHint;
 
+  /// No description provided for @chromeRecentColors.
+  ///
+  /// In it, this message translates to:
+  /// **'Recenti'**
+  String get chromeRecentColors;
+
   /// No description provided for @chromeThicknessSection.
   ///
   /// In it, this message translates to:
@@ -3663,18 +3693,6 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Nessuna pagina'**
   String get chromeNoPages;
-
-  /// No description provided for @chromeHidePageBar.
-  ///
-  /// In it, this message translates to:
-  /// **'Nascondi la barra delle pagine'**
-  String get chromeHidePageBar;
-
-  /// No description provided for @chromeShowPageBar.
-  ///
-  /// In it, this message translates to:
-  /// **'Mostra la barra delle pagine'**
-  String get chromeShowPageBar;
 
   /// No description provided for @chromePrevPageTooltip.
   ///
@@ -6855,6 +6873,12 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Trova nel taccuino'**
   String get findInNotebook;
+
+  /// No description provided for @findShort.
+  ///
+  /// In it, this message translates to:
+  /// **'Trova'**
+  String get findShort;
 
   /// No description provided for @findInNotebookSub.
   ///

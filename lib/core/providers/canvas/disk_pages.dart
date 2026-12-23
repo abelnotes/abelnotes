@@ -279,6 +279,9 @@ extension CanvasDiskPages on CanvasNotifier {
       _diskThumbs?.forget(e.key);
       _residency.loaded(e.key, pagePointCount(e.value));
     }
+    // Their pictures: without this they stayed placeholders until the next
+    // page turn decoded the window.
+    _assets.ensureForCurrentWindow();
     return merged;
   }
 

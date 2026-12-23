@@ -159,8 +159,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     toast: _toast,
     isPresentationMode: () => _presentationMode,
     exitPresentationMode: _exitPresentationMode,
-    isPopupOpen: () => _popupOpen,
-    closePopup: _closePopup,
+    isPopupOpen: () => _popupOpen || _pagePanelOpen.value,
+    closePopup: _closePanels,
   );
 
   late final PdfImportFlow _pdfImport = PdfImportFlow(
@@ -202,6 +202,15 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   final ValueNotifier<({bool open, ({Offset tip, Rect area})? at})> _popup =
       ValueNotifier((open: false, at: null));
   bool get _popupOpen => _popup.value.open;
+
+  /// The pages panel over the page chip.
+  final ValueNotifier<bool> _pagePanelOpen = ValueNotifier(false);
+
+  void _closePanels() {
+    _closePopup();
+    _pagePanelOpen.value = false;
+  }
+
   void _closePopup() {
     if (_popup.value.open) _popup.value = (open: false, at: _popup.value.at);
   }
@@ -475,6 +484,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     _dock.dispose();
     _pageHint.dispose();
     _popup.dispose();
+    _pagePanelOpen.dispose();
     _hintMessenger?.hideCurrentSnackBar();
     WidgetsBinding.instance.removeObserver(this);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(
@@ -765,15 +775,30 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     final toolDock = ref.watch(appSettingsProvider.select((s) => s.toolDock));
     final barFits = DockController.barFits(context);
     final phone = isPhoneLayout(context);
-    final stripOpen = ref.watch(appSettingsProvider
-        .select((s) => phone ? s.showPageStripPhone : s.showPageStrip));
-    _dock.bottomInset = phone && (!stripOpen || canvasState.isScratch)
-        ? DockController.handleInset
-        : DockController.stripInset;
+    // No page bar under the page any more: the dock sits near the edge.
+    _dock.bottomInset = DockController.handleInset;
     final dockPosition = toolDock.edge == 'bar'
         ? (barFits ? DockPosition.bar : DockPosition.top)
         : DockController.edgePosition(toolDock.edge);
     final dockInBar = dockPosition == DockPosition.bar;
+    // The page chip shares the bottom edge with the dock: above it where the
+    // dock could reach the left corner (phone width, or docked to the left).
+    final chipOverDock = dockPosition == DockPosition.bottom &&
+        (phone || MediaQuery.sizeOf(context).width < 600 || toolDock.align < 0.3);
+    final chipBottom = chipOverDock
+        ? DockController.handleInset + 62
+        : DockController.handleInset + 6;
+    // Notices sit above whatever is docked at the bottom edge.
+    final noticeBottom = _presentationMode
+        ? 0.0
+        : phone || chipOverDock
+            ? chipBottom + 46
+            : dockPosition == DockPosition.bottom
+                ? DockController.handleInset + 62
+                : 0.0;
+
+    _pageBottomReserve = phone ? noticeBottom : 0;
+    final safe = MediaQuery.paddingOf(context);
 
     return PopScope(
       canPop: false,
@@ -784,6 +809,11 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         // actually leaves once we're back to windowed.
         if (_presentationMode) {
           _exitPresentationMode();
+          return;
+        }
+        // An open panel takes the first Back, as a sheet would.
+        if (_popupOpen || _pagePanelOpen.value) {
+          _closePanels();
           return;
         }
         final navigator = Navigator.of(context);
@@ -798,11 +828,23 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
           value: systemBarsFor(palette, bottom: palette.paper0),
           child: Scaffold(
             backgroundColor: palette.paper1,
+            // An empty bar the body runs under: it only lifts the snackbars.
+            extendBody: true,
+            bottomNavigationBar:
+                IgnorePointer(child: SizedBox(height: noticeBottom + safe.bottom)),
             // System bars stay visible while writing (immersive only when
             // presenting): their strips take the top bar's paper.
             body: ColoredBox(
               color: palette.paper0,
-              child: SafeArea(
+              // SafeArea by hand: it would count the empty bar above as unsafe.
+              child: Padding(
+                padding: safe,
+                child: Builder(builder: (context) => MediaQuery.removePadding(
+                  context: context,
+                  removeLeft: true,
+                  removeTop: true,
+                  removeRight: true,
+                  removeBottom: true,
                 child: LayoutBuilder(builder: (context, constraints) {
                   _onBodyLayout(constraints.biggest);
                   EditorDock buildDock(Key? key, DockPosition position) =>
@@ -852,25 +894,30 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
                           if (notifier.isPreview)
                             NotebookPreviewBar(onChoice: _leavePreview),
                           Expanded(
-                            // Any touch on the page (tap or stroke) closes the tool
-                            // popup so it never covers what the user is writing.
-                            child: Listener(
-                              behavior: HitTestBehavior.translucent,
-                              onPointerDown: (_) {
-                                _closePopup();
-                              },
-                              child: _buildCanvas(canvasState, currentPage),
-                            ),
+                            child: Row(children: [
+                              if (!_presentationMode)
+                                EditorPageRail(
+                                  find: _find,
+                                  chapterLabel: _currentChapterLabel,
+                                  chapterShortLabel: _currentChapterTitle,
+                                  onChapterTap: _showChapterMenu,
+                                  onPageSecondary: _showPageStripContextMenu,
+                                  onAllPagesTap: () => _showPageManager(_live),
+                                  palmActive: () => _ptr.penRecentlyActive,
+                                ),
+                              Expanded(
+                                // Any touch on the page (tap or stroke) closes the tool
+                                // popup so it never covers what the user is writing.
+                                child: Listener(
+                                  behavior: HitTestBehavior.translucent,
+                                  onPointerDown: (_) {
+                                    _closePopup();
+                                  },
+                                  child: _buildCanvas(canvasState, currentPage),
+                                ),
+                              ),
+                            ]),
                           ),
-                          if (!_presentationMode)
-                            EditorPageStrip(
-                              find: _find,
-                              chapterLabel: _currentChapterLabel,
-                              chapterShortLabel: _currentChapterTitle,
-                              onChapterTap: _showChapterMenu,
-                              onPageSecondary: _showPageStripContextMenu,
-                              onAllPagesTap: () => _showPageManager(_live),
-                            ),
                         ],
                       ),
                       // Movable tool dock: while dragging it follows the finger at a
@@ -894,6 +941,20 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
                                   : _dock.dockedPositioned(
                                       dockPosition, toolDock.align, dock!),
                         ),
+                      if (!_presentationMode)
+                        Positioned.fill(
+                          child: EditorPageChip(
+                            find: _find,
+                            chapterLabel: _currentChapterLabel,
+                            chapterShortLabel: _currentChapterTitle,
+                            onChapterTap: _showChapterMenu,
+                            onPageSecondary: _showPageStripContextMenu,
+                            onAllPagesTap: () => _showPageManager(_live),
+                            palmActive: () => _ptr.penRecentlyActive,
+                            bottom: chipBottom,
+                            panelOpen: _pagePanelOpen,
+                          ),
+                        ),
                       if (_presentationMode)
                         PresentationOverlay(onExit: _exitPresentationMode),
                       if (!_presentationMode && !notifier.editBlocked)
@@ -906,7 +967,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
                           onClose: _closePopup,
                         ),
                       const RemoteChangesBanner(),
-                      const BackToContentPill(),
+                      BackToContentPill(bottom: noticeBottom),
                       PullProgressPill(
                         isPulling: notifier.isPullingFromRemote,
                         progress: notifier.pullProgress,
@@ -915,6 +976,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
                     ],
                   );
                 }),
+                )),
               ),
             ),
           ),
@@ -927,7 +989,8 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   /// centres and refits the page) take it from here.
   void _onCanvasLayout(Size size) {
     _ptr.lastCanvasSize = size;
-    ref.read(canvasProvider.notifier).setViewportSize(size);
+    ref.read(canvasProvider.notifier)
+        .setViewportSize(size, bottomReserve: _pageBottomReserve);
   }
 
   /// The editor area, for the dock's edge-snap zones and drag clamping.
@@ -935,6 +998,10 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
 
   /// The live state; the editor only builds with a notebook open.
   CanvasState get _live => ref.read(canvasProvider)!;
+
+  /// Height at the bottom that the dock and the page chip cover on a phone;
+  /// a page shorter than the screen is centred above it.
+  double _pageBottomReserve = 0;
 
   Widget _buildCanvas(CanvasState canvasState, PageData currentPage) {
     final darkPage = ref.watch(appSettingsProvider.select((s) => s.darkPage));

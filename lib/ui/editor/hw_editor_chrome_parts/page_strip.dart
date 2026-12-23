@@ -1,79 +1,384 @@
 part of '../hw_editor_chrome.dart';
 
-/// Bottom strip with chapter label + horizontally scrolling page thumbnails.
-///
-/// Shows the pages whose 1-based numbers are in [pageNumbers] (typically
-/// just the active chapter's pages). Auto-scrolls to keep the current page
-/// roughly centered. Each thumbnail shows [pagePreview] (the page as it is
-/// now), or a mini sketch of 4 ruled lines when none is given.
-class HwBottomPageStrip extends StatefulWidget {
-  final String? chapterLabel;
+/// Drops finger taps on the page controls while the pen is writing: a palm
+/// resting on the chip or the column must not turn the page.
+class HwPalmShield extends StatefulWidget {
+  final bool Function() palmActive;
+  final Widget child;
+  const HwPalmShield({super.key, required this.palmActive, required this.child});
 
-  /// The chapter title alone, for phone widths where [chapterLabel] with its
-  /// page count doesn't fit.
-  final String? chapterShortLabel;
+  /// The touch now on the controls is a palm.
+  static bool isPalm(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_PalmScope>()?.state._palm ?? false;
 
-  /// Opens the chapter menu, anchored on the chapter button (global rect).
-  final ValueChanged<Rect>? onChapterTap;
+  /// [onTap], skipped when the touch that led to it was a palm.
+  static VoidCallback? guard(BuildContext context, VoidCallback? onTap) {
+    if (onTap == null) return null;
+    return () {
+      if (!isPalm(context)) onTap();
+    };
+  }
 
-  /// 1-based page numbers to show. The strip mirrors the active chapter
-  /// filter — when no filter is active this should be 1..totalPages.
+  @override
+  State<HwPalmShield> createState() => _HwPalmShieldState();
+}
+
+class _HwPalmShieldState extends State<HwPalmShield> {
+  bool _palm = false;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) =>
+            _palm = e.kind == PointerDeviceKind.touch && widget.palmActive(),
+        child: _PalmScope(state: this, child: widget.child),
+      );
+}
+
+class _PalmScope extends InheritedWidget {
+  final _HwPalmShieldState state;
+  const _PalmScope({required this.state, required super.child});
+  @override
+  bool updateShouldNotify(_PalmScope old) => false;
+}
+
+/// What the page chip, its panel and the side column show: the pages of the
+/// active chapter, which one is open and how each looks.
+class HwPagesModel {
+  /// 1-based page numbers shown (the active chapter, or all pages).
   final List<int> pageNumbers;
 
-  /// 1-based page number of the currently open page. May or may not be
-  /// present in [pageNumbers] (if the user is on a page outside the
-  /// filter, no thumbnail is highlighted).
+  /// 1-based number of the open page; may be outside [pageNumbers].
   final int currentPage;
 
-  /// 1-based page number of the page visited immediately before
-  /// [currentPage]. The strip highlights it with a dashed/dotted outline
-  /// so the user can flip between two pages with a single tap. `null`
-  /// when there's no prior page (fresh notebook open).
+  /// The page visited right before, for a one-tap way back.
   final int? previousPage;
 
-  /// Tapping a thumbnail emits the underlying 1-based page number.
-  final ValueChanged<int> onPageTap;
-  /// Right-click / long-press on a thumbnail — opens a contextual menu.
-  /// Receives the 1-based page number and the global tap position so the
-  /// caller can position a popup menu correctly.
-  final void Function(int pageNumber, Offset globalPosition)? onPageSecondary;
-  final VoidCallback onAllPagesTap;
-  /// Collapses the strip down to a thin handle (see [HwPageStripHandle]),
-  /// reclaiming its height for the canvas. Null hides the affordance.
-  final VoidCallback? onCollapse;
-
-  /// 1-based pages holding find matches: they show a marker swipe.
+  /// Pages holding find matches.
   final Set<int> markedPages;
 
-  /// The picture of a page (1-based number) for its thumbnail.
+  /// The picture of a page (1-based) for its tile.
   final Widget Function(int pageNumber)? pagePreview;
 
-  const HwBottomPageStrip({
-    super.key,
-    this.chapterLabel,
-    this.chapterShortLabel,
-    this.onChapterTap,
+  /// Chapter switcher label when there is more than one chapter.
+  final String? chapterLabel;
+  final String? chapterShortLabel;
+  final ValueChanged<Rect>? onChapterTap;
+
+  final ValueChanged<int> onPageTap;
+  final void Function(int pageNumber, Offset globalPosition)? onPageSecondary;
+  final VoidCallback onAllPagesTap;
+
+  /// Null where pages cannot be added (view-only).
+  final VoidCallback? onAddPage;
+
+  const HwPagesModel({
     required this.pageNumbers,
     required this.currentPage,
     this.previousPage,
+    this.markedPages = const {},
+    this.pagePreview,
+    this.chapterLabel,
+    this.chapterShortLabel,
+    this.onChapterTap,
     required this.onPageTap,
     this.onPageSecondary,
     required this.onAllPagesTap,
-    this.onCollapse,
-    this.markedPages = const {},
-    this.pagePreview,
+    this.onAddPage,
+  });
+
+  /// Position of the open page in [pageNumbers] (1-based), 0 when outside.
+  int get position => pageNumbers.indexOf(currentPage) + 1;
+}
+
+/// The floating `‹ 4 / 8 ›` pill: steps one page either way, and its number
+/// opens the pages panel.
+class HwPageChip extends StatelessWidget {
+  final HwPagesModel model;
+  final bool open;
+  final VoidCallback onOpen;
+
+  const HwPageChip(
+      {super.key, required this.model, required this.open, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = HwThemeScope.of(context);
+    final l10n = AppLocalizations.of(context);
+    final pages = model.pageNumbers;
+    final at = pages.indexOf(model.currentPage);
+    final total = pages.length;
+    return HwGlass(
+      borderRadius: BorderRadius.circular(999),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        HwButton.icon(
+          icon: const HwIcon('chevron-left', size: 14),
+          tooltip: l10n.chromePrevPage,
+          onPressed: HwPalmShield.guard(context,
+              at > 0 ? () => model.onPageTap(pages[at - 1]) : null),
+        ),
+        Semantics(
+          button: true,
+          label: l10n.chromeAllPages,
+          child: Tooltip(
+            message: l10n.chromeAllPages,
+            waitDuration: const Duration(milliseconds: 400),
+            child: Material(
+              color: open ? p.accentSoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: HwPalmShield.guard(context, onOpen),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  child: Text(
+                    l10n.chromePageIndicator(
+                        (at < 0 ? '–' : '${at + 1}')
+                            .padLeft(total.toString().length, ' '),
+                        total),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: open ? p.accent : p.ink1,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        HwButton.icon(
+          icon: const HwIcon('chevron-right', size: 14),
+          tooltip: l10n.chromeNextPage,
+          onPressed: HwPalmShield.guard(
+              context,
+              at >= 0 && at < total - 1
+                  ? () => model.onPageTap(pages[at + 1])
+                  : null),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The pages above the chip: a grid on narrow screens, a strip on wide ones,
+/// with adding a page, the full pages view and (wide) pinning beside the page.
+class HwPagePanel extends StatefulWidget {
+  final HwPagesModel model;
+
+  /// A row of pages (tablet, desktop) instead of a grid (phone).
+  final bool strip;
+
+  /// Turns the pages into a column beside the page; null where it can't.
+  final VoidCallback? onPin;
+
+  /// Closes the panel after a page is chosen.
+  final VoidCallback onDone;
+
+  const HwPagePanel({
+    super.key,
+    required this.model,
+    required this.strip,
+    this.onPin,
+    required this.onDone,
   });
 
   @override
-  State<HwBottomPageStrip> createState() => _HwBottomPageStripState();
+  State<HwPagePanel> createState() => _HwPagePanelState();
 }
 
-class _HwBottomPageStripState extends State<HwBottomPageStrip> {
-  static const double _itemWidth = 50;
-  static const double _itemSpacing = 8;
-  static const double _stride = _itemWidth + _itemSpacing;
+class _HwPagePanelState extends State<HwPagePanel> {
+  final _ctrl = ScrollController();
 
-  final ScrollController _ctrl = ScrollController();
+  static const double _stripTile = 62;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToCurrent());
+  }
+
+  void _scrollToCurrent() {
+    if (!_ctrl.hasClients) return;
+    final i = widget.model.position - 1;
+    if (i < 0) return;
+    final pos = _ctrl.position;
+    final double target;
+    if (widget.strip) {
+      const stride = _stripTile + 10;
+      target = i * stride - (pos.viewportDimension - _stripTile) / 2;
+    } else {
+      const perRow = 4;
+      final rowH = pos.maxScrollExtent <= 0
+          ? 1.0
+          : (pos.maxScrollExtent + pos.viewportDimension) /
+              ((widget.model.pageNumbers.length + 1 + perRow - 1) ~/ perRow);
+      target = (i ~/ perRow) * rowH - pos.viewportDimension / 2 + rowH / 2;
+    }
+    _ctrl.jumpTo(target.clamp(0.0, pos.maxScrollExtent).toDouble());
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _tap(int n) {
+    widget.model.onPageTap(n);
+    widget.onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = HwThemeScope.of(context);
+    final l10n = AppLocalizations.of(context);
+    final m = widget.model;
+    Widget tile(int i, double w) => HwPageTile(
+          width: w,
+          model: m,
+          index: i,
+          onTap: () => _tap(m.pageNumbers[i]),
+        );
+    final add = m.onAddPage == null
+        ? null
+        : _AddPageTile(
+            width: _stripTile,
+            onTap: () {
+              m.onAddPage!();
+              widget.onDone();
+            });
+    final actions = [
+      HwButton.icon(
+        icon: const HwIcon('grid', size: 16),
+        tooltip: l10n.chromeAllPages,
+        onPressed: () {
+          widget.onDone();
+          m.onAllPagesTap();
+        },
+      ),
+      if (widget.onPin != null)
+        HwButton.icon(
+          icon: const HwIcon('side-panel', size: 16),
+          tooltip: l10n.chromePinPages,
+          onPressed: widget.onPin,
+        ),
+    ];
+    final chapter = m.chapterLabel == null || m.chapterLabel!.isEmpty
+        ? null
+        : _ChapterPullDown(
+            label: widget.strip
+                ? m.chapterLabel!
+                : (m.chapterShortLabel ?? m.chapterLabel!),
+            maxWidth: widget.strip ? 220 : 180,
+            onTap: m.onChapterTap,
+          );
+    final empty = m.pageNumbers.isEmpty
+        ? Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(l10n.chromeNoPages,
+                style: TextStyle(fontSize: 12, color: p.ink2)))
+        : null;
+    return HwGlass(
+      strong: true,
+      borderRadius: BorderRadius.circular(18),
+      padding: const EdgeInsets.all(10),
+      child: widget.strip
+          ? Column(mainAxisSize: MainAxisSize.min, children: [
+              if (chapter != null)
+                Align(alignment: Alignment.centerLeft, child: chapter),
+              if (chapter != null) const SizedBox(height: 8),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(
+                  child: SizedBox(
+                    height: _stripTile * 1.3 +
+                        4 +
+                        MediaQuery.textScalerOf(context).scale(11) * 1.5 +
+                        6,
+                    child: empty ??
+                        ListView.separated(
+                          controller: _ctrl,
+                          shrinkWrap: true,
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.all(3),
+                          itemCount: m.pageNumbers.length + (add == null ? 0 : 1),
+                          separatorBuilder: (_, __) => const SizedBox(width: 10),
+                          itemBuilder: (_, i) => i < m.pageNumbers.length
+                              ? tile(i, _stripTile)
+                              : add!,
+                        ),
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: _stripTile * 1.3 - 10,
+                  margin: const EdgeInsets.symmetric(horizontal: 8),
+                  color: p.glassLine,
+                ),
+                Column(mainAxisSize: MainAxisSize.min, children: actions),
+              ]),
+            ])
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                if (chapter != null) Flexible(child: chapter),
+                const Spacer(),
+                ...actions,
+              ]),
+              const SizedBox(height: 6),
+              Flexible(
+                child: empty ??
+                    LayoutBuilder(builder: (context, c) {
+                      // Row height from the tile width and the number under
+                      // it, so large text never overflows the cell.
+                      final w = (c.maxWidth - 6 - 3 * 10) / 4;
+                      final label =
+                          MediaQuery.textScalerOf(context).scale(11) * 1.5;
+                      return GridView.builder(
+                        controller: _ctrl,
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.all(3),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 4,
+                          mainAxisSpacing: 10,
+                          crossAxisSpacing: 10,
+                          mainAxisExtent: w * 1.3 + 4 + label,
+                        ),
+                        itemCount:
+                            m.pageNumbers.length + (add == null ? 0 : 1),
+                        itemBuilder: (_, i) => i < m.pageNumbers.length
+                            ? tile(i, w)
+                            : Align(
+                                alignment: Alignment.topCenter,
+                                child: _AddPageTile(width: w, onTap: add!.onTap)),
+                      );
+                    }),
+              ),
+            ]),
+    );
+  }
+}
+
+/// The pages as a column beside the page, pinned from the panel.
+class HwPageRail extends StatefulWidget {
+  final HwPagesModel model;
+  final VoidCallback onUnpin;
+
+  const HwPageRail({super.key, required this.model, required this.onUnpin});
+
+  static const double width = 112;
+
+  @override
+  State<HwPageRail> createState() => _HwPageRailState();
+}
+
+class _HwPageRailState extends State<HwPageRail> {
+  final _ctrl = ScrollController();
+  static const double _tile = 72;
+  // Tile, number under it and gap; set from the text size in build.
+  double _stride = _tile * 1.3 + 22 + 12;
 
   @override
   void initState() {
@@ -82,28 +387,25 @@ class _HwBottomPageStripState extends State<HwBottomPageStrip> {
   }
 
   @override
-  void didUpdateWidget(covariant HwBottomPageStrip old) {
+  void didUpdateWidget(covariant HwPageRail old) {
     super.didUpdateWidget(old);
-    final pagesChanged = old.pageNumbers.length != widget.pageNumbers.length;
-    if (old.currentPage != widget.currentPage || pagesChanged) {
+    if (old.model.currentPage != widget.model.currentPage ||
+        old.model.pageNumbers.length != widget.model.pageNumbers.length) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToCurrent());
     }
   }
 
   void _scrollToCurrent() {
     if (!_ctrl.hasClients) return;
-    final viewport = _ctrl.position.viewportDimension;
-    if (viewport <= 0) return;
-    final pos = widget.pageNumbers.indexOf(widget.currentPage);
-    if (pos < 0) return; // current page is outside the filter — no scroll
-    final desired = pos * _stride - (viewport - _itemWidth) / 2;
-    final clamped =
-        desired.clamp(0.0, _ctrl.position.maxScrollExtent).toDouble();
-    _ctrl.animateTo(
-      clamped,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-    );
+    final i = widget.model.position - 1;
+    if (i < 0) return;
+    final pos = _ctrl.position;
+    final top = i * _stride, bottom = top + _stride;
+    // Only when the open page is out of sight: no jump while browsing.
+    if (top >= pos.pixels && bottom <= pos.pixels + pos.viewportDimension) return;
+    final target = top - (pos.viewportDimension - _stride) / 2;
+    _ctrl.animateTo(target.clamp(0.0, pos.maxScrollExtent).toDouble(),
+        duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
   }
 
   @override
@@ -116,125 +418,253 @@ class _HwBottomPageStripState extends State<HwBottomPageStrip> {
   Widget build(BuildContext context) {
     final p = HwThemeScope.of(context);
     final l10n = AppLocalizations.of(context);
-    return LayoutBuilder(builder: (ctx, c) {
-    // Phone width: the chapter label (160px) plus a labelled "all pages"
-    // button leaves the thumbnails nothing and overflows the row, so the
-    // label goes and the button turns icon-only.
-    final isCompact = c.maxWidth < 600;
+    final m = widget.model;
+    final count = m.pageNumbers.length + (m.onAddPage == null ? 0 : 1);
+    _stride =
+        _tile * 1.3 + 4 + MediaQuery.textScalerOf(context).scale(11) * 1.5 + 14;
     return Container(
-      height: 84,
+      width: HwPageRail.width,
       decoration: BoxDecoration(
         color: p.paper0,
-        border: Border(top: BorderSide(color: p.glassLine)),
+        border: Border(right: BorderSide(color: p.glassLine)),
       ),
-      padding: EdgeInsets.symmetric(
-          horizontal: isCompact ? 10 : 20, vertical: 10),
-      child: Row(
-        children: [
-          if (widget.chapterLabel != null &&
-              widget.chapterLabel!.isNotEmpty) ...[
-            // A pull-down, not a caption: it is where chapters are switched.
-            _ChapterPullDown(
-              label: isCompact
-                  ? (widget.chapterShortLabel ?? widget.chapterLabel!)
-                  : widget.chapterLabel!,
-              maxWidth: isCompact ? 120 : 220,
-              onTap: widget.onChapterTap,
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            HwButton.icon(
+              icon: const HwIcon('grid', size: 16),
+              tooltip: l10n.chromeAllPages,
+              onPressed: m.onAllPagesTap,
             ),
-            SizedBox(width: isCompact ? 6 : 12),
-          ],
-          Expanded(
-            child: widget.pageNumbers.isEmpty
-                ? Center(
-                    child: Text(l10n.chromeNoPages,
-                        style:
-                            TextStyle(fontSize: 12, color: p.ink2)))
-                : Listener(
-                    // Mouse-wheel translates vertical wheel ticks into
-                    // horizontal scroll on the strip, so a desktop user
-                    // can flick through pages with the wheel without
-                    // touching the trackpad.
-                    onPointerSignal: (signal) {
-                      if (signal is PointerScrollEvent &&
-                          _ctrl.hasClients) {
-                        final dy = signal.scrollDelta.dy;
-                        final dx = signal.scrollDelta.dx;
-                        final delta = dy.abs() > dx.abs() ? dy : dx;
-                        final next = (_ctrl.offset + delta).clamp(
-                          0.0,
-                          _ctrl.position.maxScrollExtent,
-                        );
-                        _ctrl.jumpTo(next);
-                      }
-                    },
-                    child: ListView.separated(
-                    controller: _ctrl,
-                    scrollDirection: Axis.horizontal,
-                    itemCount: widget.pageNumbers.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(width: _itemSpacing),
-                    itemBuilder: (_, i) {
-                      // n = global 1-based page number (used for navigation
-                      // and right-click menu); displayLabel = position
-                      // within the chapter (1..N). Showing the chapter
-                      // position avoids confusing "gaps" in the displayed
-                      // numbers when a chapter's pages are not contiguous
-                      // in the overall notebook (e.g. simulations 185–207
-                      // followed by 212+ when 208–211 belong elsewhere).
-                      final n = widget.pageNumbers[i];
-                      final selected = n == widget.currentPage;
-                      final isPrevious = !selected &&
-                          widget.previousPage != null &&
-                          n == widget.previousPage;
-                      final displayLabel = i + 1;
-                      return _PageThumb(
-                        number: displayLabel,
-                        selected: selected,
-                        previous: isPrevious,
-                        marked: widget.markedPages.contains(n),
-                        preview: widget.pagePreview?.call(n),
-                        globalPageNumber: n,
-                        onTap: () => widget.onPageTap(n),
-                        onSecondary: widget.onPageSecondary == null
-                            ? null
-                            : (pos) => widget.onPageSecondary!(n, pos),
-                      );
-                    },
-                  ),
-                  ),
+            HwButton.icon(
+              icon: const HwIcon('chevron-left', size: 16),
+              tooltip: l10n.chromeUnpinPages,
+              onPressed: widget.onUnpin,
+            ),
+          ]),
+        ),
+        if (m.chapterLabel != null && m.chapterLabel!.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
+            child: _ChapterPullDown(
+              label: m.chapterShortLabel ?? m.chapterLabel!,
+              maxWidth: HwPageRail.width - 12,
+              onTap: m.onChapterTap,
+            ),
           ),
-          SizedBox(width: isCompact ? 6 : 12),
-          if (isCompact)
-            Tooltip(
-              message: l10n.chromeAllPages,
-              waitDuration: const Duration(milliseconds: 400),
-              child: HwButton.icon(
-                icon: const HwIcon('grid', size: 14),
-                onPressed: widget.onAllPagesTap,
+        Expanded(
+          child: m.pageNumbers.isEmpty
+              ? Center(
+                  child: Text(l10n.chromeNoPages,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: p.ink2)))
+              : ListView.builder(
+                    controller: _ctrl,
+                    padding: const EdgeInsets.fromLTRB(0, 4, 0, 16),
+                    itemCount: count,
+                    itemExtent: _stride,
+                    itemBuilder: (_, i) => Align(
+                      alignment: Alignment.topCenter,
+                      child: i < m.pageNumbers.length
+                          ? HwPageTile(
+                              width: _tile,
+                              model: m,
+                              index: i,
+                              onTap: () => m.onPageTap(m.pageNumbers[i]))
+                          : _AddPageTile(width: _tile, onTap: m.onAddPage!),
+                    ),
+                  ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// One page: its picture with a thin accent outline when open, the number
+/// (chapter position) underneath.
+class HwPageTile extends StatelessWidget {
+  final HwPagesModel model;
+
+  /// Position in [HwPagesModel.pageNumbers].
+  final int index;
+  final double width;
+  final VoidCallback onTap;
+
+  const HwPageTile({
+    super.key,
+    required this.model,
+    required this.index,
+    required this.width,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = HwThemeScope.of(context);
+    final l10n = AppLocalizations.of(context);
+    final n = model.pageNumbers[index];
+    final number = index + 1;
+    final selected = n == model.currentPage;
+    final previous = !selected && n == model.previousPage;
+    final marked = model.markedPages.contains(n);
+    final preview = model.pagePreview?.call(n);
+    final tooltip = previous
+        ? l10n.chromePrevPageTooltip(number)
+        : (n != number
+            ? l10n.chromePageOfChapterTooltip(number, n)
+            : l10n.chromePageTooltip(number));
+    final secondary = model.onPageSecondary;
+    return Tooltip(
+      message: tooltip,
+      waitDuration: const Duration(milliseconds: 600),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: HwPalmShield.guard(context, onTap),
+          onSecondaryTapDown:
+              secondary == null ? null : (d) => secondary(n, d.globalPosition),
+          onLongPressStart: secondary == null
+              ? null
+              : (d) {
+                  if (!HwPalmShield.isPalm(context)) {
+                    secondary(n, d.globalPosition);
+                  }
+                },
+          child: SizedBox(
+            width: width,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                width: width,
+                height: width * 1.3,
+                decoration: BoxDecoration(
+                  color: p.paper0,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: selected
+                        ? p.accent
+                        : previous
+                            ? p.accentDeep.withValues(alpha: 0.6)
+                            : p.glassLine,
+                    width: selected ? 2 : (previous ? 1.5 : 1),
+                  ),
+                  boxShadow: selected ? hwShadow1(p) : null,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4.5),
+                  child: Stack(fit: StackFit.expand, children: [
+                    if (preview != null)
+                      Padding(padding: const EdgeInsets.all(1), child: preview)
+                    else
+                      Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: CustomPaint(
+                          painter: _MiniPagePainter(
+                            lineColor: p.ink3.withValues(alpha: 0.5),
+                            marker: null,
+                          ),
+                        ),
+                      ),
+                    if (marked)
+                      Positioned(
+                        top: 4,
+                        left: 4,
+                        child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                                color: p.accent, shape: BoxShape.circle)),
+                      ),
+                    // The quick way back to the page visited before.
+                    if (previous)
+                      Positioned(
+                        top: 3,
+                        right: 3,
+                        child: Icon(Icons.history_rounded,
+                            size: 12, color: p.accentDeep),
+                      ),
+                  ]),
+                ),
               ),
-            )
-          else
-            HwButton(
-              leading: const HwIcon('grid', size: 14),
-              label: l10n.chromeAllPages,
-              onPressed: widget.onAllPagesTap,
-            ),
-          if (widget.onCollapse != null) ...[
-            const SizedBox(width: 6),
-            Tooltip(
-              message: l10n.chromeHidePageBar,
-              waitDuration: const Duration(milliseconds: 400),
-              child: HwButton.icon(
-                icon: const HwIcon('chevron-down', size: 14),
-                onPressed: widget.onCollapse,
+              const SizedBox(height: 4),
+              Text(
+                '$number',
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.3,
+                  color: selected ? p.accent : p.ink2,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
-            ),
-          ],
-        ],
+            ]),
+          ),
+        ),
       ),
     );
-    });
   }
+}
+
+/// A dashed empty page: adds one after the last.
+class _AddPageTile extends StatelessWidget {
+  final double width;
+  final VoidCallback onTap;
+  const _AddPageTile({required this.width, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = HwThemeScope.of(context);
+    final l10n = AppLocalizations.of(context);
+    return Tooltip(
+      message: l10n.chromeAddPage,
+      waitDuration: const Duration(milliseconds: 400),
+      child: Semantics(
+        button: true,
+        label: l10n.chromeAddPage,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: HwPalmShield.guard(context, onTap),
+            child: CustomPaint(
+              painter: _DashedBoxPainter(color: p.ink3.withValues(alpha: 0.6)),
+              child: SizedBox(
+                width: width,
+                height: width * 1.3,
+                child: Center(child: HwIcon('plus', size: 18, color: p.ink2)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBoxPainter extends CustomPainter {
+  final Color color;
+  _DashedBoxPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(0.7), const Radius.circular(6)));
+    for (final metric in path.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 9) {
+        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBoxPainter old) => old.color != color;
 }
 
 class _ChapterPullDown extends StatelessWidget {
@@ -285,206 +715,6 @@ class _ChapterPullDown extends StatelessWidget {
         ),
       );
     });
-  }
-}
-
-/// Thin collapsed placeholder shown in place of [HwBottomPageStrip] once
-/// the user hides it — a one-tap handle to bring it back, so hiding the
-/// strip never costs more than a tap to undo.
-class HwPageStripHandle extends StatelessWidget {
-  final VoidCallback onExpand;
-  const HwPageStripHandle({super.key, required this.onExpand});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = HwThemeScope.of(context);
-    final l10n = AppLocalizations.of(context);
-    return Semantics(
-      button: true,
-      label: l10n.chromeShowPageBar,
-      child: Tooltip(
-        message: l10n.chromeShowPageBar,
-        waitDuration: const Duration(milliseconds: 400),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onExpand,
-            child: Container(
-              height: 16,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: p.paper0,
-                border: Border(top: BorderSide(color: p.paper3)),
-              ),
-              child: Center(
-                child: HwIcon('chevron-up', size: 12, color: p.ink2),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Single thumbnail in the bottom strip — renders a mini ruled "page" so the
-/// strip reads as content rather than empty boxes.
-class _PageThumb extends StatelessWidget {
-  /// Label shown inside the thumbnail (chapter-local position, 1..N).
-  final int number;
-  /// Real notebook page number (1-based) — used only for the tooltip
-  /// so the user can still find the page in the global numbering.
-  final int? globalPageNumber;
-  final bool selected;
-  /// Highlights the page the user was on right before the current one,
-  /// so they can flip back with a single tap.
-  final bool previous;
-  /// Holds a find match.
-  final bool marked;
-
-  /// The page's picture; the mini ruled sketch when null.
-  final Widget? preview;
-  final VoidCallback onTap;
-  /// Right-click / long-press → contextual menu. Receives the global
-  /// pointer position so the caller can anchor the menu correctly.
-  final void Function(Offset globalPosition)? onSecondary;
-  const _PageThumb({
-    required this.number,
-    required this.selected,
-    required this.onTap,
-    this.previous = false,
-    this.marked = false,
-    this.preview,
-    this.globalPageNumber,
-    this.onSecondary,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = HwThemeScope.of(context);
-    final l10n = AppLocalizations.of(context);
-    final tooltip = previous
-        ? l10n.chromePrevPageTooltip(number)
-        : (globalPageNumber != null && globalPageNumber != number
-            ? l10n.chromePageOfChapterTooltip(number, globalPageNumber!)
-            : l10n.chromePageTooltip(number));
-    final Color borderColor;
-    final double borderWidth;
-    if (selected) {
-      borderColor = p.accent;
-      borderWidth = 1.8;
-    } else if (previous) {
-      borderColor = p.accentDeep;
-      borderWidth = 1.6;
-    } else {
-      borderColor = p.paper3;
-      borderWidth = 1;
-    }
-    return Tooltip(
-      message: tooltip,
-      waitDuration: const Duration(milliseconds: 600),
-      child: MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        onSecondaryTapDown: onSecondary == null
-            ? null
-            : (d) => onSecondary!(d.globalPosition),
-        onLongPressStart: onSecondary == null
-            ? null
-            : (d) => onSecondary!(d.globalPosition),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          width: 50,
-          decoration: BoxDecoration(
-            color: previous && !selected ? p.accentSoft : p.paper0,
-            border: Border.all(
-              color: borderColor,
-              width: borderWidth,
-            ),
-            borderRadius: BorderRadius.circular(3),
-            boxShadow: selected ? hwShadow1(p) : null,
-          ),
-          child: Stack(
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: preview != null
-                          ? const EdgeInsets.fromLTRB(2, 2, 2, 1)
-                          : const EdgeInsets.fromLTRB(5, 5, 5, 2),
-                      child: preview == null
-                          ? CustomPaint(
-                              painter: _MiniPagePainter(
-                                lineColor: p.ink3.withValues(alpha: 0.5),
-                                marker: marked
-                                    ? p.accent.withValues(alpha: 0.55)
-                                    : null,
-                              ),
-                            )
-                          : Stack(fit: StackFit.expand, children: [
-                              preview!,
-                              if (marked)
-                                Align(
-                                  alignment: Alignment.topLeft,
-                                  child: Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                          color: p.accent,
-                                          shape: BoxShape.circle)),
-                                ),
-                            ]),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 1),
-                    alignment: Alignment.center,
-                    color: selected
-                        ? p.accent
-                        : previous
-                            ? p.accentDeep
-                            : Colors.transparent,
-                    child: Text(
-                      number.toString(),
-                      style: TextStyle(
-                        fontSize: 9,
-                        color: selected || previous ? p.paper0 : p.ink3,
-                        fontFamily: HwTheme.fontMono,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              // "↺" badge on the previously visited page — visual cue that
-              // this thumbnail is the quick way back.
-              if (previous && !selected)
-                Positioned(
-                  top: 2,
-                  right: 2,
-                  child: Container(
-                    padding: const EdgeInsets.all(1.5),
-                    decoration: BoxDecoration(
-                      color: p.accentDeep,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.history_rounded,
-                      size: 9,
-                      color: p.paper0,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    ),
-    );
   }
 }
 

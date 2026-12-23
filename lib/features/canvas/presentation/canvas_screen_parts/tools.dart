@@ -24,6 +24,10 @@ extension _CanvasScreenTools on _CanvasScreenState {
   /// `mouseDraws` always tracks the user's last deliberate choice instead of
   /// being a separate hidden toggle the toolbar selection can contradict.
   void _pickTool(CanvasTool tool) {
+    // A pen-button lasso left its selection up with the pre-button tool to
+    // come back on deselect; this pick deselects and must not be undone by it.
+    if (_ptr.activeNativeBarrel == null) _ptr.nativeBarrelPreviousTool = null;
+    if (!_ptr.barrelButtonOverride) _ptr.barrelButtonPreviousTool = null;
     ref.read(canvasProvider.notifier).setTool(tool);
     _ptr.notePickedTool(tool);
     ref.read(appSettingsProvider.notifier).setHandHintSeen();

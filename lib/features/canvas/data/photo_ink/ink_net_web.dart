@@ -6,6 +6,11 @@ import 'package:abelnotes/features/canvas/data/circuit_recognizer/engine_worker_
 
 import 'photo_ink.dart';
 
+/// Working side on the web: at 4800 a phone photo grew the engine worker's
+/// memory to ~1.6 GB and the iPad tab died; 3200 is ~0.7 GB and reads the
+/// photos as well.
+const kWebPhotoInkMaxSide = 3200;
+
 Future<int?>? _handle, _printHandle, _sheetHandle;
 
 Future<int?> _loadOn(EngineWorker w, Uint8List model) async {
@@ -87,7 +92,7 @@ Future<(Uint8List, int, int)> scanPage(Uint8List rgba, int w, int h, List<(doubl
 /// The whole trace in the engine, in a worker of its own; null when it fails
 /// (the Dart code then does it).
 Future<PhotoInk?> _engineInk(Uint8List rgba, int w, int h, Uint8List model, Uint8List? print, SheetRegion? sheet) async {
-  const o = PhotoInkOptions();
+  const o = PhotoInkOptions(maxSide: kWebPhotoInkMaxSide);
   final plan = PhotoPlan.of(rgba, w, h, o, sheet);
   final worker = plan == null ? null : await EngineWorker.start();
   if (plan == null || worker == null) return null;
@@ -145,7 +150,8 @@ Future<(PhotoInk, String)> tracePhotoInk(Uint8List rgba, int w, int h, Uint8List
     photoInkLaps?['engine'] = t.elapsedMilliseconds;
     if (ink != null) return (ink, printModel == null ? 'net' : 'net + print');
   }
-  final st = photoInkStage(rgba, w, h, net: m != null, sheet: sheet);
+  final st = photoInkStage(rgba, w, h,
+      o: const PhotoInkOptions(maxSide: kWebPhotoInkMaxSide), net: m != null, sheet: sheet);
   if (m == null) {
     return (st.finish(null), model == null ? 'heuristic: no model' : 'heuristic: engine did not load');
   }

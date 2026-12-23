@@ -125,15 +125,24 @@ void main() {
           );
 
           await pump(
-            'PageStrip',
-            HwBottomPageStrip(
-              chapterLabel: 'Capitolo 3 — Serie di Fourier',
-              pageNumbers: List.generate(30, (i) => i + 1),
-              currentPage: 4,
-              previousPage: 2,
-              onPageTap: (_) {},
-              onAllPagesTap: () {},
-              onCollapse: () {},
+            'PagePanel',
+            // The editor bounds the panel to part of the screen height.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 480),
+              child: HwPagePanel(
+              model: HwPagesModel(
+                chapterLabel: 'Capitolo 3 — Serie di Fourier',
+                pageNumbers: List.generate(30, (i) => i + 1),
+                currentPage: 4,
+                previousPage: 2,
+                onPageTap: (_) {},
+                onAllPagesTap: () {},
+                onAddPage: () {},
+              ),
+              strip: false,
+              onPin: () {},
+              onDone: () {},
+            ),
             ),
           );
 
@@ -253,39 +262,37 @@ void main() {
     });
   });
 
-  testWidgets('wide page strip gives the thumbnails the whole row',
-      (tester) async {
-    // Regression: a loose Flexible chapter label was allotted half the free
-    // width and left the unused half as a hole, so the thumbnails only got
-    // half the bar on desktop.
+  testWidgets('wide page panel lays the pages in one row', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_app(
       1.0,
       Scaffold(
-        body: Column(children: [
-          HwBottomPageStrip(
-            chapterLabel: 'ESAMI (24 PAGES)',
-            pageNumbers: List.generate(24, (i) => i + 1),
-            currentPage: 24,
-            onPageTap: (_) {},
-            onAllPagesTap: () {},
+        body: Align(
+          alignment: Alignment.bottomLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820, maxHeight: 500),
+            child: HwPagePanel(
+              model: HwPagesModel(
+                chapterLabel: 'ESAMI (24 PAGES)',
+                pageNumbers: List.generate(24, (i) => i + 1),
+                currentPage: 24,
+                onPageTap: (_) {},
+                onAllPagesTap: () {},
+              ),
+              strip: true,
+              onDone: () {},
+            ),
           ),
-        ]),
+        ),
       ),
     ));
-    collect(tester, 'PageStripWide', 1400, 1.0);
-    final strip = tester.getRect(find.byType(HwBottomPageStrip));
-    final list = tester.getRect(find.byType(ListView));
-    final button = tester.getRect(find.text('All pages'));
-    // The thumbnails run from just after the label to just before the
-    // button, and the button itself sits against the right edge — a hole
-    // anywhere in between would show up in one of these two.
-    expect(list.width, greaterThan(strip.width * 0.6),
-        reason: 'thumbnail strip is not using the available width');
-    expect(strip.right - button.right, lessThan(60),
-        reason: 'the row ends in dead space instead of the button');
+    collect(tester, 'PagePanelWide', 1400, 1.0);
+    expect(tester.takeException(), isNull);
+    final list = tester.widget<ListView>(find.byType(ListView));
+    expect(list.scrollDirection, Axis.horizontal);
+    expect(tester.getSize(find.byType(ListView)).width, greaterThan(600));
   });
 
   testWidgets('text editor dialog', (tester) async {

@@ -10,7 +10,10 @@ import 'package:abelnotes/ui/theme/hw_icons.dart';
 /// Positioned: put it straight in a Stack. Watches the full provider: the
 /// enclosing build select()s pan and zoom away, so the pill tracks them itself.
 class BackToContentPill extends ConsumerWidget {
-  const BackToContentPill({super.key});
+  const BackToContentPill({super.key, required this.bottom});
+
+  /// Height taken by the dock at the bottom edge.
+  final double bottom;
 
   bool _offScreen(CanvasNotifier notifier, CanvasState s) {
     if (!s.isScratch || s.zoom <= 0) return false;
@@ -38,7 +41,7 @@ class BackToContentPill extends ConsumerWidget {
     return Positioned(
       left: 0,
       right: 0,
-      bottom: 28,
+      bottom: bottom + 28,
       child: Center(
         child: Material(
           color: Colors.black.withValues(alpha: 0.72),

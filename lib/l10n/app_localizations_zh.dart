@@ -1994,6 +1994,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chromeAllPages => '全部页面';
 
   @override
+  String get chromePrevPage => '上一页';
+
+  @override
+  String get chromeNextPage => '下一页';
+
+  @override
+  String get chromePinPages => '固定在页面旁';
+
+  @override
+  String get chromeUnpinPages => '取消固定页面';
+
+  @override
   String chromePageIndicator(String current, int total) {
     return '$current / $total';
   }
@@ -2085,6 +2097,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chromeColorEditHint => '长按某个颜色即可更改';
 
   @override
+  String get chromeRecentColors => '最近使用';
+
+  @override
   String get chromeThicknessSection => '粗细';
 
   @override
@@ -2115,12 +2130,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chromeNoPages => '没有页面';
-
-  @override
-  String get chromeHidePageBar => '隐藏页面栏';
-
-  @override
-  String get chromeShowPageBar => '显示页面栏';
 
   @override
   String chromePrevPageTooltip(int number) {
@@ -4190,6 +4199,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get findInNotebook => '在笔记本中查找';
+
+  @override
+  String get findShort => '查找';
 
   @override
   String get findInNotebookSub => '文本、公式和 PDF';

@@ -102,9 +102,20 @@ Future<(ImageCircuit?, String)> imageCircuitStrokes(CircuitRecognizer recognizer
 
 /// RGBA (straight alpha) through the engine's own decoder; package:image
 /// only where that fails (it is ten times slower on a photo).
-Future<(Uint8List, int, int)?> decodeRgba(Uint8List bytes) async {
+/// [maxSide] decodes a larger picture straight to that longest side.
+Future<(Uint8List, int, int)?> decodeRgba(Uint8List bytes, {int? maxSide}) async {
   try {
-    final codec = await ui.instantiateImageCodec(bytes);
+    final codec = maxSide == null
+        ? await ui.instantiateImageCodec(bytes)
+        : await ui.instantiateImageCodecWithSize(
+            await ui.ImmutableBuffer.fromUint8List(bytes),
+            getTargetSize: (w, h) {
+              final side = w > h ? w : h;
+              if (side <= maxSide) return ui.TargetImageSize(width: w, height: h);
+              return w >= h
+                  ? ui.TargetImageSize(width: maxSide)
+                  : ui.TargetImageSize(height: maxSide);
+            });
     final frame = await codec.getNextFrame();
     final image = frame.image;
     final data = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);

@@ -2122,6 +2122,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chromeAllPages => 'Все страницы';
 
   @override
+  String get chromePrevPage => 'Предыдущая страница';
+
+  @override
+  String get chromeNextPage => 'Следующая страница';
+
+  @override
+  String get chromePinPages => 'Закрепить рядом со страницей';
+
+  @override
+  String get chromeUnpinPages => 'Открепить страницы';
+
+  @override
   String chromePageIndicator(String current, int total) {
     return '$current / $total';
   }
@@ -2215,6 +2227,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Нажмите и удерживайте цвет, чтобы изменить его';
 
   @override
+  String get chromeRecentColors => 'Недавние';
+
+  @override
   String get chromeThicknessSection => 'Толщина';
 
   @override
@@ -2245,12 +2260,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get chromeNoPages => 'Нет страниц';
-
-  @override
-  String get chromeHidePageBar => 'Скрыть панель страниц';
-
-  @override
-  String get chromeShowPageBar => 'Показать панель страниц';
 
   @override
   String chromePrevPageTooltip(int number) {
@@ -4534,6 +4543,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get findInNotebook => 'Найти в блокноте';
+
+  @override
+  String get findShort => 'Найти';
 
   @override
   String get findInNotebookSub => 'Печатный текст, формулы и PDF';

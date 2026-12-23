@@ -13,6 +13,8 @@ class HwToolPopup extends StatelessWidget {
   final double thickness;
   final ValueChanged<double> onThicknessChanged;
   final List<Color> presetColors;
+  /// Colours used outside the palette, newest first; a row under it.
+  final List<Color> recentColors;
   final EraserSize? eraserSize;
   final ValueChanged<EraserSize>? onEraserSizeChanged;
   final double? eraserDiameterPt;
@@ -38,6 +40,7 @@ class HwToolPopup extends StatelessWidget {
     required this.thickness,
     required this.onThicknessChanged,
     required this.presetColors,
+    this.recentColors = const [],
     required this.onClose,
     this.eraserSize,
     this.onEraserSizeChanged,
@@ -171,6 +174,19 @@ class HwToolPopup extends StatelessWidget {
                 l10n.chromeColorEditHint,
                 style: TextStyle(fontSize: 10, color: p.ink3),
               ),
+            if (recentColors.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              _section(l10n.chromeRecentColors, p),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final c in recentColors.take(_chipsPerRow))
+                    _colorChip(c, -1, p, context),
+                ],
+              ),
+            ],
             const SizedBox(height: 14),
           ],
           if (_showThickness) ...[
@@ -368,7 +384,7 @@ class HwToolPopup extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => onColorChanged(c),
-        onLongPress: onPresetColorEdited == null
+        onLongPress: onPresetColorEdited == null || index < 0
             ? null
             : () async {
                 final picked = await showHwColorPicker(context, c);

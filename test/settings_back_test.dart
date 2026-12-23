@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:abelnotes/l10n/app_localizations.dart';
+import 'package:abelnotes/ui/primitives/hw_button.dart';
 import 'package:abelnotes/ui/screens/settings_screen.dart';
 
 Future<void> _open(WidgetTester tester, {String? section}) async {
@@ -50,5 +51,32 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreenV2), findsNothing);
+  });
+
+  testWidgets('the list keeps no section highlighted after Back', (tester) async {
+    await _open(tester);
+    await tester.tap(find.text('General'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    final decorated = find.ancestor(
+        of: find.text('General'), matching: find.byType(Container));
+    final colors = tester
+        .widgetList<Container>(decorated)
+        .map((c) => c.decoration)
+        .whereType<BoxDecoration>()
+        .map((d) => d.color)
+        .whereType<Color>()
+        .where((c) => c.a > 0);
+    expect(colors, isEmpty);
+  });
+
+  testWidgets('a switch sits beside its title on a phone', (tester) async {
+    await _open(tester, section: 'input');
+    final title = tester.getRect(find.text('Stylus only'));
+    final sw = tester.getRect(find.byType(HwSwitch).first);
+    // Beside the text block, not on a line below it.
+    expect(sw.center.dy, lessThan(title.bottom + 30));
+    expect(sw.left, greaterThan(title.right));
   });
 }

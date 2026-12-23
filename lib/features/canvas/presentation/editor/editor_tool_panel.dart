@@ -74,6 +74,7 @@ class _ToolPopupContent extends ConsumerWidget {
     final s = ref.watch(canvasProvider.select((s) =>
         s == null ? null : (tool: s.currentTool, settings: s.toolSettings)));
     final presetColors = ref.watch(presetColorsProvider);
+    final recentColors = ref.watch(recentColorsProvider);
     // The phone's top bar has no finger switch: it is here, where someone whose
     // finger does not write taps first.
     final finger = ref.watch(appSettingsProvider
@@ -86,6 +87,9 @@ class _ToolPopupContent extends ConsumerWidget {
       color: Color(settings.color),
       onColorChanged: (c) {
         notifier.setToolSettings(settings.copyWith(color: c.toARGB32()));
+        ref
+            .read(recentColorsProvider.notifier)
+            .use(c.toARGB32(), presetColors);
       },
       onPresetColorEdited: (index, c) {
         ref.read(presetColorsProvider.notifier).setColor(index, c.toARGB32());
@@ -95,6 +99,10 @@ class _ToolPopupContent extends ConsumerWidget {
         notifier.setToolSettings(settings.copyWith(strokeWidth: v));
       },
       presetColors: presetColors.map((c) => Color(c)).toList(),
+      recentColors: [
+        for (final c in recentColors)
+          if (!presetColors.contains(c)) Color(c),
+      ],
       eraserSize: settings.eraserSize,
       onEraserSizeChanged: (s) => notifier.setEraserSize(s),
       eraserDiameterPt: settings.eraserDiameterPt,

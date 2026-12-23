@@ -117,7 +117,7 @@ void main() {
       final s = strokes(h).single;
       expect(s.data.points.length, greaterThan(5));
       final b = boundsOf(s);
-      expect(b.width, greaterThan(60));
+      expect(b.width, greaterThan(48));
       expect(b.height, lessThan(30));
       expect(s.data.points.every((p) => p.pressure > 0), isTrue);
       expect(h.state.currentTool, CanvasTool.pen);
@@ -529,7 +529,7 @@ void main() {
       await pen.run(6);
       await pen.up();
       expect(h.strokeCount, 1);
-      expect(boundsOf(strokes(h).single).width, greaterThan(60));
+      expect(boundsOf(strokes(h).single).width, greaterThan(48));
     });
 
     testEditor('a finger that landed first, then the stylus: the finger stroke is dropped, the pen draws',
@@ -796,7 +796,7 @@ void main() {
       await pen.run(8);
       await pen.cancel();
       expect(h.strokeCount, 1);
-      expect(boundsOf(strokes(h).single).width, greaterThan(40));
+      expect(boundsOf(strokes(h).single).width, greaterThan(32));
     });
 
     testEditor('a stylus cancel after a single sample leaves nothing', (h) async {

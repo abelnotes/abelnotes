@@ -61,6 +61,7 @@ class EditorTopBar extends ConsumerWidget {
             cover: s.metadata.coverColor,
             page: s.currentPageIndex,
             total: s.document.pages.length,
+            scratch: s.isScratch,
             dirty: s.isDirty,
             conflict: s.pendingConflicts.isNotEmpty,
             canUndo: s.document.pages.isNotEmpty &&
@@ -114,8 +115,9 @@ class EditorTopBar extends ConsumerWidget {
           onBack: onBack,
           onUndo: () => notifier.undo(),
           onRedo: () => notifier.redo(),
-          // Scratch notebooks get the pages/chapters UI too.
-          showPages: true,
+          // The page chip over the page counts and opens the pages; a
+          // scratch notebook has none, so its pages open from here.
+          showPages: s.scratch,
           onPagesTap: onPagesTap,
           onAddPage: () => ref.read(canvasProvider.notifier).addPage(),
           onImportFileTap: onImportFileTap,

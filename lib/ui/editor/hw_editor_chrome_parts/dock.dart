@@ -346,6 +346,10 @@ class HwFloatingDock extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: activeInkColor,
                         borderRadius: BorderRadius.circular(2),
+                        // A thin edge keeps near-black ink visible on a dark dock.
+                        border: _lowContrast(activeInkColor, p.paper0)
+                            ? Border.all(color: p.ink1, width: 1)
+                            : null,
                       ),
                     ),
                   ),
