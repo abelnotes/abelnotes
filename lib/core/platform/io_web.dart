@@ -1,10 +1,13 @@
 // Web replacement for the slice of `dart:io` the app uses for local storage.
 //
-// The whole tree lives in memory (so the synchronous File API keeps working)
-// and every mutation is written through to IndexedDB, which is what makes
-// notebooks survive a reload and stay readable offline. Platform checks all
+// The file index and small files live in memory (so the synchronous File API
+// keeps working on them); notebook pages, assets and packages are read from
+// IndexedDB when needed (see [WebFs]). Every mutation is written through to
+// IndexedDB, which is what makes notebooks survive a reload and stay readable
+// offline. Platform checks all
 // answer "no", so desktop/mobile-only branches are skipped on the web.
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
@@ -37,13 +40,31 @@ class Platform {
 // ───────────────────────── Virtual store ─────────────────────────
 
 class _Entry {
-  _Entry(this.bytes, this.modified);
-  Uint8List bytes;
+  _Entry(this.key, this.size, this.modified, [this.bytes]);
+
+  /// IndexedDB key of the bytes: renames move the index, never the bytes.
+  final String key;
+  int size;
   DateTime modified;
+
+  /// Null when only IndexedDB holds the bytes (a cold file not read lately).
+  Uint8List? bytes;
+
+  /// Writes of this entry's bytes not yet committed: they stay in memory.
+  int pending = 0;
 }
 
-/// In-memory tree + IndexedDB write-through. Call [WebFs.init] once at
-/// startup, before anything touches a [File] or [Directory].
+/// Index in memory + IndexedDB. Small files keep their bytes in memory, so
+/// the synchronous File API works on them; notebook pages, assets, source
+/// PDFs, thumbnails and packages are "cold": in memory only while a recent
+/// read or an uncommitted write needs them (LRU, [coldBudget] bytes), read
+/// back from IndexedDB with the async API. A synchronous read of a cold file
+/// that is not in memory throws. Call [WebFs.init] once at startup, before
+/// anything touches a [File] or [Directory].
+///
+/// Keys: `d:<dir>`; `m:<file>` {s: size, m: millis, k: bytes key};
+/// `b:<id>` {b: bytes}. Builds before the index kept `f:<file>` {b, m}: such
+/// a file is indexed with its `f:` key as bytes key, read in place.
 class WebFs {
   WebFs._();
   static final WebFs instance = WebFs._();
@@ -51,12 +72,41 @@ class WebFs {
   static const _dbName = 'abelnotes_fs';
   static const _store = 'entries';
 
+  /// Bytes of cold files kept in memory after their last use.
+  static int coldBudget = 48 * 1024 * 1024;
+
+  /// Folders whose files are cold, and the package extension.
+  static const _coldFolders = {'pages', 'assets', 'sources', 'thumbnails', 'snapshots'};
+  static const _coldExtension = '.abelnote';
+
+  static bool isCold(String path) =>
+      path.endsWith(_coldExtension) ||
+      path.split('/').any(_coldFolders.contains);
+
   final Map<String, _Entry> files = {};
   final Set<String> dirs = {};
   web.IDBDatabase? _db;
   Future<void> _writes = Future.value();
   int _pending = 0;
   DateTime _lastWrite = DateTime.fromMillisecondsSinceEpoch(0);
+  int _seq = 0;
+  final String _session =
+      DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+
+  /// Cold paths whose bytes are in memory, least recently used first.
+  final LinkedHashSet<String> _coldCached = LinkedHashSet();
+  int _coldBytes = 0;
+
+  /// Bytes handed to IndexedDB and not committed yet.
+  int _pendingBytes = 0;
+
+  /// Async writers wait here while too much is uncommitted, so a download
+  /// faster than IndexedDB cannot pile its pages up in memory.
+  Future<void> backpressure() async {
+    while (_pendingBytes > coldBudget ~/ 2) {
+      await _writes;
+    }
+  }
 
   /// Everything written so far is in IndexedDB, and nothing was for [quiet]:
   /// a reload now loses nothing.
@@ -83,31 +133,60 @@ class WebFs {
     }).toJS;
     _db = await _await<web.IDBDatabase>(req);
 
-    final tx = _db!.transaction(_store.toJS, 'readonly');
-    final cursorReq = tx.objectStore(_store).openCursor();
-    final done = Completer<void>();
-    cursorReq.onsuccess = ((web.Event _) {
-      final cursor = cursorReq.result as web.IDBCursorWithValue?;
-      if (cursor == null) {
-        done.complete();
-        return;
+    final legacy = <String>[];
+    final blobs = <String>{};
+    final index = <String, ({int size, int millis, String key})>{};
+    await _cursor(web.IDBKeyRange.bound('d:'.toJS, 'd;'.toJS), keysOnly: true,
+        (key, _) => dirs.add(key.substring(2)));
+    await _cursor(web.IDBKeyRange.bound('f:'.toJS, 'f;'.toJS), keysOnly: true,
+        (key, _) => legacy.add(key));
+    await _cursor(web.IDBKeyRange.bound('b:'.toJS, 'b;'.toJS), keysOnly: true,
+        (key, _) => blobs.add(key));
+    await _cursor(web.IDBKeyRange.bound('m:'.toJS, 'm;'.toJS), (key, value) {
+      final o = value as JSObject;
+      final k = o['k'];
+      index[key.substring(2)] = (
+        size: (o['s'] as JSNumber).toDartInt,
+        millis: (o['m'] as JSNumber).toDartInt,
+        key: k.isUndefinedOrNull ? 'f:${key.substring(2)}' : (k as JSString).toDart,
+      );
+    });
+
+    final live = {...legacy, ...blobs};
+    final used = <String>{};
+    for (final MapEntry(key: path, value: m) in index.entries) {
+      if (!live.contains(m.key)) {
+        _del('m:$path'); // its bytes are gone
+        continue;
       }
-      final key = (cursor.key as JSString).toDart;
-      final value = cursor.value as JSObject;
-      if (key.startsWith('d:')) {
-        dirs.add(key.substring(2));
-      } else if (key.startsWith('f:')) {
-        final b = value['b'] as JSUint8Array;
-        final m = (value['m'] as JSNumber).toDartInt;
-        files[key.substring(2)] =
-            _Entry(b.toDart, DateTime.fromMillisecondsSinceEpoch(m));
-      }
-      cursor.continue_();
-    }).toJS;
-    cursorReq.onerror = ((web.Event _) {
-      if (!done.isCompleted) done.complete();
-    }).toJS;
-    await done.future;
+      used.add(m.key);
+      files[path] =
+          _Entry(m.key, m.size, DateTime.fromMillisecondsSinceEpoch(m.millis));
+    }
+    // Files of older builds: measured and indexed once, read in place.
+    for (final k in legacy) {
+      if (used.contains(k)) continue;
+      final path = k.substring(2);
+      final v = await _get(k);
+      if (v == null) continue;
+      final bytes = (v['b'] as JSUint8Array).toDart;
+      final millis = (v['m'] as JSNumber).toDartInt;
+      files[path] = _Entry(k, bytes.length,
+          DateTime.fromMillisecondsSinceEpoch(millis),
+          isCold(path) ? null : bytes);
+      _putIndex(path, files[path]!);
+      used.add(k);
+    }
+    // Bytes nobody indexes (a crash between the two writes): dropped.
+    for (final k in blobs) {
+      if (!used.contains(k)) _del(k);
+    }
+    // Hot files bring their bytes into memory.
+    for (final MapEntry(key: path, value: e) in files.entries) {
+      if (isCold(path) || e.bytes != null) continue;
+      final v = await _get(e.key);
+      if (v != null) e.bytes = (v['b'] as JSUint8Array).toDart;
+    }
 
     // Ask the browser not to evict the store under storage pressure. Not
     // awaited: Firefox holds the answer until the user replies to its prompt.
@@ -119,6 +198,34 @@ class WebFs {
     } catch (_) {}
   }
 
+  Future<void> _cursor(web.IDBKeyRange range,
+      void Function(String key, JSAny? value) onEntry,
+      {bool keysOnly = false}) {
+    final store = _db!.transaction(_store.toJS, 'readonly').objectStore(_store);
+    final req = keysOnly ? store.openKeyCursor(range) : store.openCursor(range);
+    final done = Completer<void>();
+    req.onsuccess = ((web.Event _) {
+      final cursor = req.result as web.IDBCursor?;
+      if (cursor == null) {
+        if (!done.isCompleted) done.complete();
+        return;
+      }
+      onEntry((cursor.key as JSString).toDart,
+          keysOnly ? null : (cursor as web.IDBCursorWithValue).value);
+      cursor.continue_();
+    }).toJS;
+    req.onerror = ((web.Event _) {
+      if (!done.isCompleted) done.complete();
+    }).toJS;
+    return done.future;
+  }
+
+  Future<JSObject?> _get(String key) async {
+    final store = _db!.transaction(_store.toJS, 'readonly').objectStore(_store);
+    final v = await _await<JSAny?>(store.get(key.toJS));
+    return v.isUndefinedOrNull ? null : v as JSObject;
+  }
+
   Future<T> _await<T extends JSAny?>(web.IDBRequest req) {
     final c = Completer<T>();
     req.onsuccess = ((web.Event _) => c.complete(req.result as T)).toJS;
@@ -127,12 +234,29 @@ class WebFs {
     return c.future;
   }
 
-  void _persist(void Function(web.IDBObjectStore s) op) {
+  /// Writes waiting for the next transaction: everything queued while one
+  /// runs commits together in the next, so thousands of small writes (a
+  /// download, a store swap) cost a few transactions, not thousands.
+  final List<({void Function(web.IDBObjectStore) op, _Entry? entry, int bytes})>
+      _batch = [];
+
+  void _persist(void Function(web.IDBObjectStore s) op,
+      [_Entry? entry, int bytes = 0]) {
     final db = _db;
     if (db == null) return;
     _pending++;
-    _writes = _writes.then((_) {
-      final c = Completer<void>();
+    _pendingBytes += bytes;
+    entry?.pending++;
+    final first = _batch.isEmpty;
+    _batch.add((op: op, entry: entry, bytes: bytes));
+    if (first) _writes = _writes.then((_) => _flush(db));
+  }
+
+  Future<void> _flush(web.IDBDatabase db) async {
+    final ops = List.of(_batch);
+    _batch.clear();
+    final c = Completer<void>();
+    try {
       final tx = db.transaction(_store.toJS, 'readwrite');
       tx.oncomplete = ((web.Event _) => c.complete()).toJS;
       void failed(web.Event _) {
@@ -142,29 +266,125 @@ class WebFs {
       }
       tx.onerror = failed.toJS;
       tx.onabort = failed.toJS;
-      op(tx.objectStore(_store));
-      return c.future;
-    }).catchError((Object e) {
+      final store = tx.objectStore(_store);
+      for (final o in ops) {
+        o.op(store);
+      }
+      await c.future;
+    } catch (e) {
       // A throw here must not poison the chain: every later write would be skipped.
       persistError.value = '$e';
       print('[WebFs] IndexedDB write failed: $e');
-    }).whenComplete(() {
-      _pending--;
+    } finally {
       _lastWrite = DateTime.now();
-    });
+      for (final o in ops) {
+        _pending--;
+        _pendingBytes -= o.bytes;
+        o.entry?.pending--;
+      }
+      // Committed: cold bytes may now leave memory. A failed write keeps them
+      // (persistError tells the user; a reload would lose them).
+      if (persistError.value == null) _trimCold();
+    }
   }
 
-  void _putFile(String path, _Entry e) => _persist((s) {
-        final o = JSObject();
-        o['b'] = e.bytes.toJS;
-        o['m'] = e.modified.millisecondsSinceEpoch.toJS;
-        s.put(o, 'f:$path'.toJS);
-      });
+  JSObject _indexValue(_Entry e) {
+    final o = JSObject();
+    o['s'] = e.size.toJS;
+    o['m'] = e.modified.millisecondsSinceEpoch.toJS;
+    o['k'] = e.key.toJS;
+    return o;
+  }
+
+  void _putIndex(String path, _Entry e) {
+    final v = _indexValue(e);
+    _persist((s) => s.put(v, 'm:$path'.toJS));
+  }
+
+  /// Bytes first, then the index naming them: a crash in between leaves
+  /// unindexed bytes, which the next start drops.
+  void _putFile(String path, _Entry e) {
+    final bytes = e.bytes!;
+    final v = _indexValue(e);
+    _persist((s) {
+      final o = JSObject();
+      o['b'] = bytes.toJS;
+      s.put(o, e.key.toJS);
+      s.put(v, 'm:$path'.toJS);
+    }, e, bytes.length);
+  }
 
   void _putDir(String path) =>
       _persist((s) => s.put(JSObject(), 'd:$path'.toJS));
 
   void _del(String key) => _persist((s) => s.delete(key.toJS));
+
+  String _newKey() => 'b:$_session-${(++_seq).toRadixString(36)}';
+
+  // ── Cold cache ──
+
+  void _touchCold(String path) {
+    _coldCached.remove(path);
+    _coldCached.add(path);
+  }
+
+  void _forgetCold(String path, _Entry e) {
+    if (_coldCached.remove(path) && e.bytes != null) {
+      _coldBytes -= e.bytes!.length;
+    }
+  }
+
+  void _trimCold() {
+    if (_coldBytes <= coldBudget) return;
+    for (final path in _coldCached.toList()) {
+      if (_coldBytes <= coldBudget) break;
+      final e = files[path];
+      if (e == null || e.bytes == null) {
+        _coldCached.remove(path);
+        continue;
+      }
+      if (e.pending > 0) continue;
+      _coldCached.remove(path);
+      _coldBytes -= e.bytes!.length;
+      e.bytes = null;
+    }
+  }
+
+  /// The bytes of [path], from memory or IndexedDB.
+  Future<Uint8List> load(String path) async {
+    final e = files[path];
+    if (e == null) {
+      throw io.PathNotFoundException(path, const io.OSError('Not found', 2));
+    }
+    final b = e.bytes;
+    if (b != null) {
+      if (isCold(path)) _touchCold(path);
+      return b;
+    }
+    final v = await _get(e.key);
+    if (v == null) throw io.FileSystemException('missing from IndexedDB', path);
+    final bytes = (v['b'] as JSUint8Array).toDart;
+    // Still the same file (not rewritten or moved meanwhile): cache it.
+    if (identical(files[path], e) && e.bytes == null && isCold(path)) {
+      e.bytes = bytes;
+      _coldBytes += bytes.length;
+      _touchCold(path);
+      _trimCold();
+    }
+    return bytes;
+  }
+
+  /// The bytes of [path] if they are in memory; throws for a cold file that
+  /// is not (read it with the async API).
+  Uint8List _bytesSync(String path, _Entry e) {
+    final b = e.bytes;
+    if (b == null) {
+      throw io.FileSystemException(
+          'cold file not in memory: read it asynchronously', path);
+    }
+    if (isCold(path)) _touchCold(path);
+    return b;
+  }
 
   // ── Path helpers ──
 
@@ -201,15 +421,49 @@ class WebFs {
     }
   }
 
+  /// Drops [path]'s entry from memory; its stored bytes go with [dropBytes].
+  void _unlink(String path, {required bool dropBytes}) {
+    final e = files.remove(path);
+    if (e == null) return;
+    _forgetCold(path, e);
+    _del('m:$path');
+    if (dropBytes) _del(e.key);
+  }
+
   void writeFile(String path, Uint8List bytes) {
     mkdirs(parentOf(path));
-    final e = _Entry(bytes, DateTime.now());
+    _unlink(path, dropBytes: true);
+    final e = _Entry(_newKey(), bytes.length, DateTime.now(), bytes);
     files[path] = e;
+    if (isCold(path)) {
+      _coldBytes += bytes.length;
+      _touchCold(path);
+    }
     _putFile(path, e);
   }
 
-  void deleteFile(String path) {
-    if (files.remove(path) != null) _del('f:$path');
+  void deleteFile(String path) => _unlink(path, dropBytes: true);
+
+  /// Rename: the index moves, the stored bytes stay where they are.
+  void moveFile(String from, String to) {
+    final e = files[from];
+    if (e == null || from == to) return;
+    _unlink(to, dropBytes: true);
+    _unlink(from, dropBytes: false);
+    mkdirs(parentOf(to));
+    files[to] = e;
+    _putIndex(to, e);
+    if (e.bytes != null) {
+      if (isCold(to)) {
+        _coldBytes += e.bytes!.length;
+        _touchCold(to);
+      }
+    } else if (!isCold(to)) {
+      // A hot path must hold its bytes for the sync API.
+      unawaited(load(to).then((b) {
+        if (identical(files[to], e)) e.bytes = b;
+      }, onError: (Object _) {}));
+    }
   }
 
   void deleteTree(String path) {
@@ -227,11 +481,7 @@ class WebFs {
   void moveTree(String from, String to) {
     final prefix = '$from/';
     for (final k in files.keys.where((k) => k.startsWith(prefix)).toList()) {
-      final e = files[k]!;
-      deleteFile(k);
-      final nk = '$to/${k.substring(prefix.length)}';
-      files[nk] = e;
-      _putFile(nk, e);
+      moveFile(k, '$to/${k.substring(prefix.length)}');
     }
     for (final d
         in dirs.where((d) => d == from || d.startsWith(prefix)).toList()) {
@@ -290,7 +540,7 @@ class File extends FileSystemEntity {
   bool existsSync() => _e != null;
 
   Future<int> length() async => lengthSync();
-  int lengthSync() => _need().bytes.length;
+  int lengthSync() => _need().size;
 
   Future<DateTime> lastModified() async => _need().modified;
   DateTime lastModifiedSync() => _need().modified;
@@ -300,7 +550,7 @@ class File extends FileSystemEntity {
     final e = _e;
     return e == null
         ? FileStat._(-1, DateTime.fromMillisecondsSinceEpoch(0), false)
-        : FileStat._(e.bytes.length, e.modified, true);
+        : FileStat._(e.size, e.modified, true);
   }
 
   _Entry _need() {
@@ -311,23 +561,26 @@ class File extends FileSystemEntity {
     return e;
   }
 
-  Future<Uint8List> readAsBytes() async => readAsBytesSync();
   // Match dart:io's caller-owned read buffer. ZIP entries can be views into
   // an archive; Flutter's Firefox image-decoder fallback consumes .buffer,
   // so returning that view would decode the whole ZIP instead of the asset.
-  Uint8List readAsBytesSync() => Uint8List.fromList(_need().bytes);
+  Future<Uint8List> readAsBytes() async =>
+      Uint8List.fromList(await _fs.load(path));
+  Uint8List readAsBytesSync() =>
+      Uint8List.fromList(_fs._bytesSync(path, _need()));
 
   Future<String> readAsString({Encoding encoding = utf8}) async =>
-      readAsStringSync(encoding: encoding);
+      encoding.decode(await _fs.load(path));
   String readAsStringSync({Encoding encoding = utf8}) =>
-      encoding.decode(_need().bytes);
+      encoding.decode(_fs._bytesSync(path, _need()));
 
   Future<List<String>> readAsLines({Encoding encoding = utf8}) async =>
-      const LineSplitter().convert(readAsStringSync(encoding: encoding));
+      const LineSplitter().convert(await readAsString(encoding: encoding));
 
   Future<File> writeAsBytes(List<int> bytes,
       {io.FileMode mode = io.FileMode.write, bool flush = false}) async {
     writeAsBytesSync(bytes, mode: mode);
+    await _fs.backpressure();
     return this;
   }
 
@@ -335,7 +588,7 @@ class File extends FileSystemEntity {
       {io.FileMode mode = io.FileMode.write, bool flush = false}) {
     final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
     if (mode == io.FileMode.append && _e != null) {
-      final old = _e!.bytes;
+      final old = _fs._bytesSync(path, _e!);
       final merged = Uint8List(old.length + data.length)
         ..setRange(0, old.length, old)
         ..setRange(old.length, old.length + data.length, data);
@@ -369,19 +622,16 @@ class File extends FileSystemEntity {
   }
 
   Future<File> rename(String newPath) async {
-    final e = _need();
+    _need();
     final dest = WebFs.norm(newPath);
-    _fs.deleteFile(path);
-    _fs.mkdirs(WebFs.parentOf(dest));
-    _fs.files[dest] = e;
-    _fs._putFile(dest, e);
+    _fs.moveFile(path, dest);
     return File(dest);
   }
 
   Future<File> copy(String newPath) async {
-    final e = _need();
+    final bytes = await _fs.load(path);
     final dest = WebFs.norm(newPath);
-    _fs.writeFile(dest, Uint8List.fromList(e.bytes));
+    _fs.writeFile(dest, Uint8List.fromList(bytes));
     return File(dest);
   }
 
@@ -395,8 +645,8 @@ class File extends FileSystemEntity {
     _fs.deleteFile(path);
   }
 
-  Stream<List<int>> openRead([int? start, int? end]) =>
-      Stream.value(_need().bytes.sublist(start ?? 0, end));
+  Stream<List<int>> openRead([int? start, int? end]) => Stream.fromFuture(
+      _fs.load(path).then((b) => b.sublist(start ?? 0, end)));
 }
 
 class Directory extends FileSystemEntity {

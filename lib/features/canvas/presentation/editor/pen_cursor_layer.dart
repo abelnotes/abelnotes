@@ -5,7 +5,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
+import 'package:abelnotes/features/canvas/presentation/editor/dark_page.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/editor_pointer_controller.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/editor_types.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
@@ -22,60 +24,66 @@ class PenCursorLayer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Styled for paper: inverted with a dark page, or the eraser circle is
+    // lost on it.
+    final dark = ref.watch(appSettingsProvider.select((s) => s.darkPage));
     return Positioned.fill(
-      child: IgnorePointer(
-        child: Consumer(
-          builder: (context, ref, _) {
-            final eraserState = ref.watch(canvasProvider.select((s) => s == null
-                ? null
-                : (tool: s.currentTool, pos: s.eraserCursorPos)));
-            if (eraserState == null) return const SizedBox.shrink();
-            final fullState = ref.read(canvasProvider);
-            if (fullState == null) return const SizedBox.shrink();
-            if (eraserState.pos != null &&
-                EditorPointerController.isEraserTool(eraserState.tool)) {
-              return Stack(
-                children: [
-                  _eraserCursor(
-                    context,
-                    fullState,
-                    ptr.toScreenCoords(eraserState.pos!, fullState, canvasSize),
-                    erasing: true,
-                  ),
-                ],
-              );
-            }
-            // Drag cursor wins; otherwise the hovering pen's.
-            return ValueListenableBuilder<Offset?>(
-              valueListenable: ptr.penHoverPos,
-              builder: (context, hoverPos, _) {
-                final hint = ptr.penHoverHint;
-                final toolMatches = switch (hint) {
-                  PenHoverHint.lasso => eraserState.tool == CanvasTool.lasso,
-                  PenHoverHint.hand => false, // only for a held button
-                  PenHoverHint.eraser =>
-                    EditorPointerController.isEraserTool(eraserState.tool),
-                };
-                if (hoverPos == null || !(toolMatches || ptr.penHoverBarrel)) {
-                  return const SizedBox.shrink();
-                }
-                final live = ref.read(canvasProvider) ?? fullState;
+      child: DarkPage(
+        on: dark,
+        child: IgnorePointer(
+          child: Consumer(
+            builder: (context, ref, _) {
+              final eraserState = ref.watch(canvasProvider.select((s) => s == null
+                  ? null
+                  : (tool: s.currentTool, pos: s.eraserCursorPos)));
+              if (eraserState == null) return const SizedBox.shrink();
+              final fullState = ref.read(canvasProvider);
+              if (fullState == null) return const SizedBox.shrink();
+              if (eraserState.pos != null &&
+                  EditorPointerController.isEraserTool(eraserState.tool)) {
                 return Stack(
                   children: [
-                    hint != PenHoverHint.eraser
-                        ? _toolBadge(context, hoverPos, hint.name)
-                        : _eraserCursor(context, live, hoverPos,
-                            erasing: false,
-                            radius: ptr.penHoverButtonTool == null
-                                ? null
-                                : ref
-                                    .read(canvasProvider.notifier)
-                                    .eraserRadiusFor(ptr.penHoverButtonTool!)),
+                    _eraserCursor(
+                      context,
+                      fullState,
+                      ptr.toScreenCoords(eraserState.pos!, fullState, canvasSize),
+                      erasing: true,
+                    ),
                   ],
                 );
-              },
-            );
-          },
+              }
+              // Drag cursor wins; otherwise the hovering pen's.
+              return ValueListenableBuilder<Offset?>(
+                valueListenable: ptr.penHoverPos,
+                builder: (context, hoverPos, _) {
+                  final hint = ptr.penHoverHint;
+                  final toolMatches = switch (hint) {
+                    PenHoverHint.lasso => eraserState.tool == CanvasTool.lasso,
+                    PenHoverHint.hand => false, // only for a held button
+                    PenHoverHint.eraser =>
+                      EditorPointerController.isEraserTool(eraserState.tool),
+                  };
+                  if (hoverPos == null || !(toolMatches || ptr.penHoverBarrel)) {
+                    return const SizedBox.shrink();
+                  }
+                  final live = ref.read(canvasProvider) ?? fullState;
+                  return Stack(
+                    children: [
+                      hint != PenHoverHint.eraser
+                          ? _toolBadge(context, hoverPos, hint.name)
+                          : _eraserCursor(context, live, hoverPos,
+                              erasing: false,
+                              radius: ptr.penHoverButtonTool == null
+                                  ? null
+                                  : ref
+                                      .read(canvasProvider.notifier)
+                                      .eraserRadiusFor(ptr.penHoverButtonTool!)),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
     );

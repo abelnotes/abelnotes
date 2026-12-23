@@ -31,6 +31,10 @@ class ZoomSnapshot extends ChangeNotifier {
   Object? livePage;
   Object? liveKey;
 
+  /// Tiles whose strokes changed (erased): painted as vectors until the
+  /// page rests, then rebuilt.
+  final Set<int> staleTiles = {};
+
   bool bakeDue = false;
   Timer? _bakeTimer;
 
@@ -80,6 +84,7 @@ class ZoomSnapshot extends ChangeNotifier {
       t.dispose();
     }
     liveTiles.clear();
+    staleTiles.clear();
     livePage = null;
     liveKey = null;
   }

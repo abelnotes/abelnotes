@@ -17,21 +17,23 @@ class NotebookSave {
     this._core, {
     required bool Function() writeBlocked,
     required Future<void> Function(String id) persistUnpushedBase,
-    required Future<Map<String, Uint8List>> Function(
-            Map<String, PageData> pages, {bool evictMissing})
+    required Future<Map<String, Uint8List>>
+            Function(Map<String, PageData> pages, {bool evictMissing})
         encodePages,
     required List<Chapter> Function(List<Chapter>, DocumentStructure)
         chaptersWithMembership,
     required String? Function() remoteMetaEtag,
     required Future<void> Function(String id) persistRemoteMetaEtag,
     required Future<void> Function(String id) persistLastPageEtags,
+    required void Function() residencyTick,
   })  : _writeBlocked = writeBlocked,
         _persistUnpushedBase = persistUnpushedBase,
         _encodePagesWithCache = encodePages,
         _chaptersWithMembership = chaptersWithMembership,
         _remoteMetaEtag = remoteMetaEtag,
         _persistRemoteMetaEtag = persistRemoteMetaEtag,
-        _persistLastPageEtags = persistLastPageEtags;
+        _persistLastPageEtags = persistLastPageEtags,
+        _residencyTick = residencyTick;
 
   final CanvasCore _core;
 
@@ -45,6 +47,11 @@ class NotebookSave {
   final String? Function() _remoteMetaEtag;
   final Future<void> Function(String id) _persistRemoteMetaEtag;
   final Future<void> Function(String id) _persistLastPageEtags;
+
+  /// Called after [storedPages] advances, so page residency re-evaluates the
+  /// dirty pins: a page written to disk may now be identical on both
+  /// baselines and becomes evictable even though no state write happened.
+  final void Function() _residencyTick;
 
   /// The user chose to leave without what could not be saved: closing must
   /// neither write nor upload it.
@@ -122,14 +129,18 @@ class NotebookSave {
   Future<void> awaitPendingWrite() async {
     final pending = _pendingLocalSave;
     if (pending != null) {
-      try { await pending; } catch (_) {}
+      try {
+        await pending;
+      } catch (_) {}
     }
     _pendingLocalSave = null;
   }
 
   /// Waits for every queued local write.
   Future<void> awaitWriteQueue() async {
-    try { await _localWriteTail; } catch (_) {}
+    try {
+      await _localWriteTail;
+    } catch (_) {}
   }
 
   /// Runs [body] after every local write queued before it.
@@ -170,9 +181,13 @@ class NotebookSave {
   void persistLocalIfBehind() {
     final st = _core.state;
     if (st == null || _core.isDisposed) return;
-    final behind = st.pages.entries
-            .any((e) => !identical(storedPages[e.key], e.value)) ||
-        storedPages.keys.any((k) => !st.pages.containsKey(k));
+    // A stored page in neither state.pages nor the document counts as gone;
+    // a page that left memory (page residency) counts too.
+    final docFns = st.document.pages.map((e) => e.fileName).toSet();
+    final behind =
+        st.pages.entries.any((e) => !identical(storedPages[e.key], e.value)) ||
+            {...storedPages.keys, ..._core.pagesOnDisk}
+                .any((k) => !st.pages.containsKey(k) && !docFns.contains(k));
     if (behind) unawaited(persistLocal());
   }
 
@@ -188,6 +203,15 @@ class NotebookSave {
           if (!hasStore || !identical(storedPages[e.key], e.value))
             e.key: e.value,
       };
+      // Page residency: the undo stack holds pre-edit copies of pages that
+      // may already be written (a later edit saved while the pen kept going,
+      // then undo). Rewrite them from the in-memory copy, else the store
+      // keeps the newer version and redo resurrects edits the user undid.
+      // Flag off the stack is empty: nothing changes when residency is off.
+      for (final e in s.undoStack) {
+        if (s.pages.containsKey(e.pageFileName)) continue;
+        changed[e.pageFileName] ??= e.pageData;
+      }
       final assets = <String, Uint8List>{
         for (final e in s.assetBytes.entries)
           if (!hasStore ||
@@ -197,20 +221,28 @@ class NotebookSave {
       };
       // A document listing pages not in memory (a pull still filling it in)
       // must not replace the one on disk: pages only, until it is whole.
-      final docWhole =
-          s.document.pages.every((e) => s.pages.containsKey(e.fileName));
+      // On disk counts too: an evicted page is not missing.
+      final docWhole = s.document.pages.every((e) => _core.hasPage(e.fileName));
+      // A stored page in neither state.pages nor the document is deleted;
+      // one the document still lists is an eviction, not a deletion. A page
+      // that left memory (page residency) is a candidate too: the store holds
+      // it even though storedPages may have forgotten it.
+      final docFns = s.document.pages.map((e) => e.fileName).toSet();
       final deleted = hasStore && docWhole
           ? [
-              for (final fn in storedPages.keys)
-                if (!s.pages.containsKey(fn)) fn,
+              for (final fn in {...storedPages.keys, ..._core.pagesOnDisk})
+                if (!s.pages.containsKey(fn) && !docFns.contains(fn)) fn,
             ]
           : const <String>[];
       final docChanged = !hasStore ||
           !identical(s.document, storedDoc) ||
           !identical(s.metadata, storedMeta) ||
           !identical(s.symbolLibraries, storedSymbols);
-      final writeDoc = docWhole && (docChanged || changed.isNotEmpty ||
-          deleted.isNotEmpty || assets.isNotEmpty);
+      final writeDoc = docWhole &&
+          (docChanged ||
+              changed.isNotEmpty ||
+              deleted.isNotEmpty ||
+              assets.isNotEmpty);
       if (changed.isEmpty && assets.isEmpty && deleted.isEmpty && !writeDoc) {
         _onLocalWriteOk(id);
         return true;
@@ -234,8 +266,8 @@ class NotebookSave {
         chapters: _chaptersWithMembership(s.metadata.chapters, s.document),
         modifiedAt: contentChanged ? DateTime.now() : s.metadata.modifiedAt,
       );
-      final encoded = await _encodePagesWithCache(changed,
-          evictMissing: !hasStore);
+      final encoded =
+          await _encodePagesWithCache(changed, evictMissing: !hasStore);
       final hasSymbols = s.symbolLibraries.isNotEmpty;
       // A stroke changes a page and the metadata, not the page list or the
       // symbols: those files stay as they are on disk.
@@ -269,6 +301,9 @@ class NotebookSave {
         for (final fn in deleted) {
           storedPages.remove(fn);
         }
+        // The pages just written are now identical on this baseline; residency
+        // must re-check its dirty pins even though no state write happened.
+        _residencyTick();
         storedAssets.addAll(assets.keys);
         for (final k in assets.keys) {
           if (identical(s.assetBytes[k], _core.state?.assetBytes[k])) {

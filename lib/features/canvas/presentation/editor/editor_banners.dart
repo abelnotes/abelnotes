@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:abelnotes/core/providers/app_settings_provider.dart';
+import 'package:abelnotes/features/canvas/presentation/editor/dark_page.dart';
 
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
@@ -387,35 +389,40 @@ class _NeighbourPageHint extends ConsumerWidget {
       return (page, s.imageCache);
     }));
     final edge = BorderSide(color: p.paperEdge, width: 1);
+    // The neighbour page is shown like the page: inverted when it is dark.
+    final dark = ref.watch(appSettingsProvider.select((s) => s.darkPage));
     return Positioned(
       right: next ? 0 : null,
       left: next ? null : 0,
       top: 0,
       bottom: 0,
       width: MediaQuery.of(context).size.width * 0.35,
-      child: Container(
-        decoration: BoxDecoration(
-          color: p.paper2,
-          border: next ? Border(left: edge) : Border(right: edge),
-          boxShadow: hwShadow2(p),
+      child: DarkPage(
+        on: dark,
+        child: Container(
+          decoration: BoxDecoration(
+            color: p.paper2,
+            border: next ? Border(left: edge) : Border(right: edge),
+            boxShadow: hwShadow2(p),
+          ),
+          child: page != null
+              ? CustomPaint(
+                  painter: CanvasRenderEngine(
+                    pageData: page,
+                    zoom: 1.0,
+                    panOffset: Offset.zero,
+                    imageCache: imageCache,
+                  ),
+                  size: Size.infinite,
+                )
+              : Center(
+                  child: Icon(
+                      next
+                          ? Icons.arrow_forward_rounded
+                          : Icons.arrow_back_rounded,
+                      color: p.paperEdge,
+                      size: 40)),
         ),
-        child: page != null
-            ? CustomPaint(
-                painter: CanvasRenderEngine(
-                  pageData: page,
-                  zoom: 1.0,
-                  panOffset: Offset.zero,
-                  imageCache: imageCache,
-                ),
-                size: Size.infinite,
-              )
-            : Center(
-                child: Icon(
-                    next
-                        ? Icons.arrow_forward_rounded
-                        : Icons.arrow_back_rounded,
-                    color: p.paperEdge,
-                    size: 40)),
       ),
     );
   }

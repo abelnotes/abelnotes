@@ -232,7 +232,15 @@ class ThumbnailService {
         final bytes = assetBytes[ref];
         if (bytes == null) continue;
         try {
-          final codec = await ui.instantiateImageCodec(bytes);
+          // No picture on a thumbnail is wider than the thumbnail.
+          final side = math.max(width, height);
+          final codec = await ui.instantiateImageCodecWithSize(
+              await ui.ImmutableBuffer.fromUint8List(bytes),
+              getTargetSize: (w, h) => math.max(w, h) <= side
+                  ? ui.TargetImageSize(width: w, height: h)
+                  : (w >= h
+                      ? ui.TargetImageSize(width: side)
+                      : ui.TargetImageSize(height: side)));
           final frame = await codec.getNextFrame();
           combinedCache[ref] = frame.image;
           codec.dispose();

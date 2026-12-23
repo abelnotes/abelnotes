@@ -18,6 +18,9 @@ import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'editor_e2e_test.dart' show loopAround, key;
+import 'package:abelnotes/core/providers/canvas_provider.dart'
+    show CanvasEditOps, CanvasElementOps;
+
 import 'support/editor_harness.dart';
 
 final runs = <String>[];

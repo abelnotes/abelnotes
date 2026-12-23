@@ -45,7 +45,11 @@ import 'package:abelnotes/ui/screens/library_screen.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 import 'package:abelnotes/ui/widgets/above_navigator_overlay.dart';
 import 'package:abelnotes/core/sync/device_id.dart';
+import 'package:abelnotes/dev/scenario/scenario_runner.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// In-app scenario to run at startup (see lib/dev/scenario); empty = off.
+const String kScenario = String.fromEnvironment('ABEL_SCENARIO');
 
 /// [args] carries the file the OS asked us to open: on desktop a `.abelnote`
 /// double-click launches the app with the path on the command line, and every
@@ -151,7 +155,13 @@ void main(List<String> args) async {
     final thumbnailService = ThumbnailService();
     await thumbnailService.init();
 
-    runApp(ProviderScope(
+    // Page residency: only the pages near the one shown stay in memory.
+    // ABEL_PAGE_RESIDENCY=false builds the old all-in-memory behaviour, for
+    // comparison runs.
+    CanvasNotifier.pageResidency =
+        const bool.fromEnvironment('ABEL_PAGE_RESIDENCY', defaultValue: true);
+
+    final container = ProviderContainer(
       overrides: [
         fileServiceProvider.overrideWithValue(fileService),
         thumbnailServiceProvider.overrideWithValue(thumbnailService),
@@ -161,8 +171,17 @@ void main(List<String> args) async {
           return receiver;
         }),
       ],
+    );
+    runApp(UncontrolledProviderScope(
+      container: container,
       child: const AbelNotesApp(),
     ));
+    // Const check: with the define empty, release builds drop the runner.
+    if (kScenario.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(runScenario(kScenario, container));
+      });
+    }
   }, (error, stack) {
     SessionHealth.markTrouble();
     CrashLogger.append('ZoneError: $error\n$stack');

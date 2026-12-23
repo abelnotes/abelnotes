@@ -457,7 +457,10 @@ class ClipboardFlow {
     );
     if (imageData == null) return;
 
-    final uiImage = state.imageCache[imageData!.assetPath];
+    // The file's pixels, not the screen-sized copy the web keeps.
+    final uiImage = await ref
+        .read(canvasProvider.notifier)
+        .fullResolutionImage(imageData!.assetPath);
     if (uiImage == null) return;
     try {
       final byteData = await uiImage.toByteData(format: ui.ImageByteFormat.png);
@@ -473,6 +476,8 @@ class ClipboardFlow {
       _seenSystemImageSig = _imageSig(pngBytes);
     } catch (e) {
       debugPrint('[Canvas] System clipboard image write failed: $e');
+    }    finally {
+      uiImage.dispose();
     }
   }
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -9,7 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:abelnotes/core/platform/device_class.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
-import 'package:abelnotes/core/providers/notebook_provider.dart' show syncServiceProvider;
+import 'package:abelnotes/core/providers/notebook_provider.dart'
+    show syncServiceProvider;
+import 'package:abelnotes/core/providers/offline_providers.dart'
+    show fileServiceProvider;
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/features/canvas/data/math_rasterizer.dart';
@@ -186,8 +190,8 @@ class AssetCache {
   void _touch(String assetId) => _imageAccessTime[assetId] = ++_accessClock;
 
   /// Compute the union of asset refs across pages in [center ± radius].
-  Set<String> refsForWindow(
-      int center, int radius, DocumentStructure doc, Map<String, PageData> pages) {
+  Set<String> refsForWindow(int center, int radius, DocumentStructure doc,
+      Map<String, PageData> pages) {
     final lo = (center - radius).clamp(0, doc.pages.length - 1);
     final hi = (center + radius).clamp(0, doc.pages.length - 1);
     final refs = <String>{};
@@ -221,8 +225,8 @@ class AssetCache {
     // Windowed ensure + eviction on every platform (desktop included —
     // it now shares the bounded-cache policy instead of holding every
     // decoded texture for the whole session).
-    final needed = refsForWindow(
-        s.currentPageIndex, assetWindow, s.document, s.pages);
+    final needed =
+        refsForWindow(s.currentPageIndex, assetWindow, s.document, s.pages);
     // Decode missing ones that we already have bytes for.
     for (final ref in needed) {
       if (s.imageCache.containsKey(ref)) {
@@ -243,8 +247,8 @@ class AssetCache {
     final s = state;
     if (s == null) return;
     if (s.imageCache.length <= imageCacheMax) return;
-    final protect = refsForWindow(
-        s.currentPageIndex, assetWindow, s.document, s.pages);
+    final protect =
+        refsForWindow(s.currentPageIndex, assetWindow, s.document, s.pages);
     // Candidates: everything not in the window. Sort oldest first.
     final candidates = s.imageCache.keys
         .where((k) => !protect.contains(k))
@@ -283,8 +287,8 @@ class AssetCache {
     for (final img in s.imageCache.values) {
       gpuBytes += img.width * img.height * 4;
     }
-    final rawAssetBytes = s.assetBytes.values
-        .fold<int>(0, (sum, b) => sum + b.length);
+    final rawAssetBytes =
+        s.assetBytes.values.fold<int>(0, (sum, b) => sum + b.length);
     unawaited(CrashLogger.append(
       '[Mem] $context: imageCache=${s.imageCache.length} '
       '(~${(gpuBytes / (1024 * 1024)).toStringAsFixed(1)} MB GPU), '
@@ -303,12 +307,13 @@ class AssetCache {
     if (page == null) return {};
     final refs = <String>{...page.assetReferences};
     for (final el in page.layers.content) {
-      el.map(unknown: (_) {},
+      el.map(
+        unknown: (_) {},
         stroke: (_) {},
-        text:   (_) {},
-        shape:  (_) {},
-        math:   (_) {},
-        image:  (img) {
+        text: (_) {},
+        shape: (_) {},
+        math: (_) {},
+        image: (img) {
           if (img.data.assetPath.isNotEmpty) refs.add(img.data.assetPath);
         },
       );
@@ -319,8 +324,8 @@ class AssetCache {
   /// Sequentially decodes [assets] that are NOT in [skip], waiting for each
   /// to finish and yielding a ~16 ms frame gap between them so the UI stays
   /// responsive and memory pressure stays bounded.
-  Future<void> decodeThrottled(
-      Map<String, Uint8List> assets, {required Set<String> skip}) async {
+  Future<void> decodeThrottled(Map<String, Uint8List> assets,
+      {required Set<String> skip}) async {
     for (final entry in assets.entries) {
       if (_core.isDisposed) return;
       if (skip.contains(entry.key)) continue;
@@ -463,8 +468,8 @@ class AssetCache {
         _markMissingAsCorrupt(assetId);
         return;
       }
-      final fresh = await syncService.downloadDeltaAsset(
-          ownerNotebookId, assetId);
+      final fresh =
+          await syncService.downloadDeltaAsset(ownerNotebookId, assetId);
       if (_core.isDisposed ||
           state == null ||
           state!.metadata.id != ownerNotebookId) {
@@ -510,8 +515,8 @@ class AssetCache {
     try {
       final syncService = _core.ref.read(syncServiceProvider);
       if (syncService == null) return;
-      final fresh = await syncService.downloadDeltaAsset(
-          ownerNotebookId, assetId);
+      final fresh =
+          await syncService.downloadDeltaAsset(ownerNotebookId, assetId);
       if (_core.isDisposed ||
           state == null ||
           state!.metadata.id != ownerNotebookId) {
@@ -532,8 +537,7 @@ class AssetCache {
       }
       // New bytes — replace and retry decode. decodeAndCache
       // clears _corruptAssetIds on success.
-      final mergedAssets =
-          Map<String, Uint8List>.from(state!.assetBytes);
+      final mergedAssets = Map<String, Uint8List>.from(state!.assetBytes);
       mergedAssets[assetId] = fresh;
       // Mark the notebook dirty so the next save persists the fresh bytes into
       // the on-disk ZIP — otherwise a fresh app launch hits the stale ZIP
@@ -572,8 +576,10 @@ class AssetCache {
     for (final entry in s.assetBytes.entries) {
       if (fired >= cap) break;
       final b = entry.value;
-      if (b.isEmpty || b.length % 1024 != 0) continue; // not a truncation suspect
-      if (!_healAttempted.add(entry.key)) continue; // already tried this session
+      if (b.isEmpty || b.length % 1024 != 0)
+        continue; // not a truncation suspect
+      if (!_healAttempted.add(entry.key))
+        continue; // already tried this session
       fired++;
       unawaited(_healCorruptAsset(entry.key, nb));
     }
@@ -599,6 +605,64 @@ class AssetCache {
   /// without disposing the orphaned ui.Image (silent GPU-memory leak).
   final Set<String> _decodingInFlight = <String>{};
 
+  /// Decodes [bytes] into a fresh [ui.Image]. Throws whatever the codec
+  /// throws when the bytes are not a decodable image. The one decode step,
+  /// shared by [decodeAndCache] and [imagesForPage] so the decoding logic
+  /// lives in a single place.
+  static Future<ui.Image> decodeImageBytes(Uint8List bytes,
+      {int? maxSide}) async {
+    var reduced = false;
+    final codec = maxSide == null
+        ? await ui.instantiateImageCodec(bytes)
+        : await ui.instantiateImageCodecWithSize(
+            await ui.ImmutableBuffer.fromUint8List(bytes),
+            getTargetSize: (w, h) {
+              if (max(w, h) <= maxSide) return ui.TargetImageSize(width: w, height: h);
+              reduced = true;
+              return w >= h
+                  ? ui.TargetImageSize(width: maxSide)
+                  : ui.TargetImageSize(height: maxSide);
+            });
+    try {
+      final frame = await codec.getNextFrame();
+      if (reduced) _reduced[frame.image] = true;
+      return frame.image;
+    } finally {
+      // Dispose the codec to release native decoder resources.
+      // On iPad, leaking codecs quickly exhausts GPU memory and causes the
+      // renderer to be jettisoned by the OS.
+      codec.dispose();
+    }
+  }
+
+  /// Longest side the web keeps a picture decoded at: a 12 MP photo held
+  /// whole costs ~48 MB of browser memory, at this size ~28 MB, still past
+  /// screen density at 2x zoom and ~350 dpi across an A4 export.
+  static const int kWebImageMaxSide = 3072;
+
+  /// Images decoded smaller than their file.
+  static final Expando<bool> _reduced = Expando();
+
+  /// [path] at full resolution, for edits that keep pixels (crop, copy).
+  /// The caller owns and disposes it: a clone of the cached image when that
+  /// one is whole, else a fresh decode.
+  Future<ui.Image?> fullResolution(String path) async {
+    final s = state;
+    if (s == null) return null;
+    final cached = s.imageCache[path];
+    if (cached != null && _reduced[cached] != true) {
+      return cached.clone();
+    }
+    final bytes = s.assetBytes[path] ??
+        await _core.ref.read(fileServiceProvider).readStoreAsset(s.metadata.id, path);
+    if (bytes == null) return null;
+    try {
+      return await decodeImageBytes(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> decodeAndCache(String assetId, Uint8List bytes) async {
     // Remember which notebook this decode belongs to. If the user switches
     // notebooks while we're awaiting the codec, the decoded ui.Image must
@@ -610,11 +674,14 @@ class AssetCache {
     // decode lands the cache will already hold the image, so a subsequent
     // request can re-check via the existing imageCache lookup and skip.
     if (!_decodingInFlight.add(assetId)) return;
-    ui.Codec? codec;
+    final ui.Image image;
     try {
-      codec = await ui.instantiateImageCodec(bytes);
-      final frame = await codec.getNextFrame();
-      final image = frame.image;
+      image = await decodeImageBytes(bytes, maxSide: kIsWeb ? kWebImageMaxSide : null);
+    } catch (e) {
+      _onDecodeFailed(assetId, bytes, ownerNotebookId, e);
+      return;
+    }
+    try {
       // Re-check: still the same notebook, still not disposed, assetBytes
       // still references this asset.
       if (_core.isDisposed ||
@@ -644,46 +711,95 @@ class AssetCache {
       }
       state = state!.copyWith(imageCache: newCache);
       imageCacheVersion.value++;
-    } catch (e) {
-      // Image decoding failed. Most common cause in this codebase is
-      // the historic server-side truncation bug — assets uploaded
-      // before the post-PUT size verification (commit dd43281) sit on
-      // the server and in local mirrors at exactly 1024-aligned byte
-      // boundaries with corrupt PNG/JPG payloads. Detect that
-      // signature and log a one-shot diagnostic so the user knows
-      // why a thumbnail is blank.
-      final isLikelyTruncation = bytes.isNotEmpty && bytes.length % 1024 == 0;
-      if (_corruptAssetIds.add(assetId)) {
-        // ignore: avoid_print
-        print('[Canvas] Asset $assetId failed to decode: $e '
-            '(${bytes.length} B'
-            '${isLikelyTruncation ? ", 1024-aligned → likely truncated server-side" : ""}). '
-            'Re-import the source PDF/image to recover this asset.');
-        if (state != null && state!.metadata.id == ownerNotebookId) {
-          // Bump the version so the painter repaints (corruptAssetIds
-          // membership controls the placeholder render path).
-          imageCacheVersion.value++;
-        }
-        // ── Auto-heal ──
-        // If another device re-uploaded clean bytes for this asset
-        // (after the user manually re-imported the source PDF/image
-        // from a different machine), the server now has good bytes
-        // but our local copy is the truncated leftover. Try a
-        // one-shot fresh fetch from the delta folder; on success
-        // replace the cached bytes and retry the decode.
-        // Throttled to once per asset per session via _healAttempted
-        // so we don't loop on assets the server STILL has corrupt.
-        if (_healAttempted.add(assetId)) {
-          unawaited(_healCorruptAsset(assetId, ownerNotebookId));
-        }
-      }
     } finally {
-      // Dispose the codec to release native decoder resources.
-      // On iPad, leaking codecs quickly exhausts GPU memory and causes the
-      // renderer to be jettisoned by the OS.
-      codec?.dispose();
       _decodingInFlight.remove(assetId);
     }
+  }
+
+  /// The decode-failure path of [decodeAndCache]: the corrupt bookkeeping,
+  /// the one-shot diagnostic and the auto-heal attempt.
+  void _onDecodeFailed(
+      String assetId, Uint8List bytes, String ownerNotebookId, Object error) {
+    // Image decoding failed. Most common cause in this codebase is
+    // the historic server-side truncation bug — assets uploaded
+    // before the post-PUT size verification (commit dd43281) sit on
+    // the server and in local mirrors at exactly 1024-aligned byte
+    // boundaries with corrupt PNG/JPG payloads. Detect that
+    // signature and log a one-shot diagnostic so the user knows
+    // why a thumbnail is blank.
+    final isLikelyTruncation = bytes.isNotEmpty && bytes.length % 1024 == 0;
+    if (_corruptAssetIds.add(assetId)) {
+      // ignore: avoid_print
+      print('[Canvas] Asset $assetId failed to decode: $error '
+          '(${bytes.length} B'
+          '${isLikelyTruncation ? ", 1024-aligned → likely truncated server-side" : ""}). '
+          'Re-import the source PDF/image to recover this asset.');
+      if (state != null && state!.metadata.id == ownerNotebookId) {
+        // Bump the version so the painter repaints (corruptAssetIds
+        // membership controls the placeholder render path).
+        imageCacheVersion.value++;
+      }
+      // ── Auto-heal ──
+      // If another device re-uploaded clean bytes for this asset
+      // (after the user manually re-imported the source PDF/image
+      // from a different machine), the server now has good bytes
+      // but our local copy is the truncated leftover. Try a
+      // one-shot fresh fetch from the delta folder; on success
+      // replace the cached bytes and retry the decode.
+      // Throttled to once per asset per session via _healAttempted
+      // so we don't loop on assets the server STILL has corrupt.
+      if (_healAttempted.add(assetId)) {
+        unawaited(_healCorruptAsset(assetId, ownerNotebookId));
+      }
+    }
+  }
+
+  /// Decoded images for [page]'s image assets: from [CanvasState.imageCache]
+  /// when there, otherwise decoded now from assetBytes or the local store —
+  /// what a page outside the decode window needs for export. The freshly
+  /// decoded ones are listed in `temporary` and NOT put in imageCache: the
+  /// caller disposes them when done.
+  Future<({Map<String, ui.Image> images, List<ui.Image> temporary})>
+      imagesForPage(PageData page) async {
+    final s = state;
+    if (s == null) {
+      return (images: <String, ui.Image>{}, temporary: <ui.Image>[]);
+    }
+    final paths = <String>{...page.assetReferences};
+    final bg = page.layers.background.pdfAsset;
+    if (bg != null) paths.add(bg);
+    for (final el in page.layers.content) {
+      if (el is ImageElement && el.data.assetPath.isNotEmpty) {
+        paths.add(el.data.assetPath);
+      }
+    }
+    final images = <String, ui.Image>{};
+    final temporary = <ui.Image>[];
+    for (final path in paths) {
+      final cached = s.imageCache[path];
+      if (cached != null) {
+        images[path] = cached;
+        continue;
+      }
+      // Page residency: a page outside the window may only have its
+      // asset bytes in the local store.
+      final bytes = s.assetBytes[path] ??
+          await _core.ref
+              .read(fileServiceProvider)
+              .readStoreAsset(s.metadata.id, path);
+      if (bytes == null) continue;
+      ui.Image? img;
+      try {
+        img = await decodeImageBytes(bytes, maxSide: kIsWeb ? kWebImageMaxSide : null);
+      } catch (_) {
+        // Corrupt asset — the engine paints its placeholder as on-canvas.
+        img = null;
+      }
+      if (img == null) continue;
+      images[path] = img;
+      temporary.add(img);
+    }
+    return (images: images, temporary: temporary);
   }
 
   /// Asset ids whose decode failed AND whose server copy was confirmed to be
@@ -704,7 +820,8 @@ class AssetCache {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_incurableAssetsPrefsKey(notebookId));
       if (raw == null || raw.isEmpty) return;
-      final list = (jsonDecode(LocalVault.openText(raw)) as List).cast<String>();
+      final list =
+          (jsonDecode(LocalVault.openText(raw)) as List).cast<String>();
       _knownIncurableAssets
         ..clear()
         ..addAll(list);
@@ -727,7 +844,6 @@ class AssetCache {
       }
     } catch (_) {}
   }
-
 
   /// A notebook opened: forget the last one's heal state, load its incurable ids.
   void resetOnOpen(String notebookId) {
@@ -767,7 +883,9 @@ class AssetCache {
     if (s.imageCache.isEmpty) return;
     final count = s.imageCache.length;
     for (final img in s.imageCache.values) {
-      try { img.dispose(); } catch (_) {}
+      try {
+        img.dispose();
+      } catch (_) {}
     }
     _imageAccessTime.clear();
     // Don't touch `state` — we're shutting down; the empty map means any
@@ -790,7 +908,11 @@ class AssetCache {
       }
       mathCache.clear();
     } catch (_) {}
-    try { imageCacheVersion.dispose(); } catch (_) {}
-    try { mathCacheVersion.dispose(); } catch (_) {}
+    try {
+      imageCacheVersion.dispose();
+    } catch (_) {}
+    try {
+      mathCacheVersion.dispose();
+    } catch (_) {}
   }
 }

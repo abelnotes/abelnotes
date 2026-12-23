@@ -23,6 +23,11 @@ class NotebookFindController extends ChangeNotifier {
   int _current = -1;
   DocumentStructure? _doc;
   Map<String, PageData>? _pages;
+
+  /// Text-only copies (strokes removed) of the pages that are on disk and not
+  /// in memory (page residency, [NotebookFindController.setStubs]). The
+  /// search runs over {...stubs, ...pages}: a resident page always wins.
+  Map<String, PageData> _stubs = const {};
   Map<String, List<InkLine>> _ink = const {};
   Set<int>? _pagesWithMatches;
   PageData? _rectsPage;
@@ -48,9 +53,18 @@ class NotebookFindController extends ChangeNotifier {
   void close() {
     _open = false;
     _query = '';
+    _stubs = const {};
     _setMatches(const []);
     _current = -1;
     notifyListeners();
+  }
+
+  /// The map a search runs over: the on-disk stubs under the resident pages
+  /// ([_pages]), so a resident page wins over its stub.
+  Map<String, PageData> get _searchPages {
+    final pages = _pages;
+    if (pages == null) return _stubs;
+    return _stubs.isEmpty ? pages : {..._stubs, ...pages};
   }
 
   /// New query; the current match is the first one from [fromPage] on.
@@ -59,7 +73,7 @@ class NotebookFindController extends ChangeNotifier {
     _query = query;
     _doc = doc;
     _pages = pages;
-    _setMatches(findInNotebook(doc, pages, query, ink: _ink));
+    _setMatches(findInNotebook(doc, _searchPages, query, ink: _ink));
     final i = _matches.indexWhere((m) => m.pageIndex >= fromPage);
     _current = _matches.isEmpty ? -1 : (i < 0 ? 0 : i);
     notifyListeners();
@@ -73,7 +87,7 @@ class NotebookFindController extends ChangeNotifier {
     _pages = pages;
     if (_query.isEmpty) return;
     final keep = currentMatch;
-    _setMatches(findInNotebook(doc, pages, _query, ink: _ink));
+    _setMatches(findInNotebook(doc, _searchPages, _query, ink: _ink));
     if (_matches.isEmpty) {
       _current = -1;
     } else if (keep == null) {
@@ -85,6 +99,29 @@ class NotebookFindController extends ChangeNotifier {
     }
   }
 
+  /// Text-only copies (strokes removed) of the pages that are on disk and not
+  /// in memory (page residency): stored, and when a query is set the matches
+  /// are recomputed like [sync] does, over {...stubs, ...pages}. Cheap no-op
+  /// when [stubs] is the same map instance as before.
+  void setStubs(Map<String, PageData> stubs) {
+    if (identical(stubs, _stubs)) return;
+    _stubs = stubs;
+    final doc = _doc, pages = _pages;
+    if (doc == null || pages == null || _query.isEmpty) return;
+    final keep = currentMatch;
+    _setMatches(findInNotebook(doc, _searchPages, _query, ink: _ink));
+    if (_matches.isEmpty) {
+      _current = -1;
+    } else if (keep == null) {
+      _current = 0;
+    } else {
+      final same = _matches.indexOf(keep);
+      final next = _matches.indexWhere((m) => m.pageIndex >= keep.pageIndex);
+      _current = same >= 0 ? same : (next >= 0 ? next : _matches.length - 1);
+    }
+    notifyListeners();
+  }
+
   /// Recognised handwriting of the open notebook, per page file (from the
   /// search index). Re-runs the query when it changes.
   /// Returns true when the current match moved (the caller reveals it).
@@ -93,7 +130,7 @@ class NotebookFindController extends ChangeNotifier {
     final doc = _doc, pages = _pages;
     if (doc == null || pages == null || _query.isEmpty) return false;
     final keep = currentMatch;
-    _setMatches(findInNotebook(doc, pages, _query, ink: ink));
+    _setMatches(findInNotebook(doc, _searchPages, _query, ink: ink));
     final same = keep == null ? -1 : _matches.indexOf(keep);
     if (same >= 0) {
       _current = same;

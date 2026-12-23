@@ -107,8 +107,10 @@ class ClipboardActions {
       newIds.add(newId);
       final translated = translateElement(element, pasteOffset);
       final z = baseZ + idx;
-      newElements.add(translated.map(unknown: (u) => u.copyWith(id: newId, zIndex: z),
-        stroke: (e) => ContentElement.stroke(id: newId, zIndex: z, data: e.data),
+      newElements.add(translated.map(
+        unknown: (u) => u.copyWith(id: newId, zIndex: z),
+        stroke: (e) =>
+            ContentElement.stroke(id: newId, zIndex: z, data: e.data),
         text: (e) => ContentElement.text(id: newId, zIndex: z, data: e.data),
         image: (e) => ContentElement.image(id: newId, zIndex: z, data: e.data),
         shape: (e) => ContentElement.shape(id: newId, zIndex: z, data: e.data),
@@ -142,7 +144,9 @@ class ClipboardActions {
       }
     }
 
-    final updatedPage = _core.pageWithContent(page, [...page.layers.content, ...newElements], assetReferences: [...page.assetReferences, ...newRefs]);
+    final updatedPage = _core.pageWithContent(
+        page, [...page.layers.content, ...newElements],
+        assetReferences: [...page.assetReferences, ...newRefs]);
 
     // The cross-notebook clipboard is a one-shot "carry to the next
     // notebook" intent: once the user has pasted ANYWHERE it is consumed.
@@ -214,8 +218,10 @@ class ClipboardActions {
       final newId = const Uuid().v4();
       newIds.add(newId);
       final z = baseZ + idx;
-      newElements.add(translated.map(unknown: (u) => u.copyWith(id: newId, zIndex: z),
-        stroke: (e) => ContentElement.stroke(id: newId, zIndex: z, data: e.data),
+      newElements.add(translated.map(
+        unknown: (u) => u.copyWith(id: newId, zIndex: z),
+        stroke: (e) =>
+            ContentElement.stroke(id: newId, zIndex: z, data: e.data),
         text: (e) => ContentElement.text(id: newId, zIndex: z, data: e.data),
         image: (e) => ContentElement.image(id: newId, zIndex: z, data: e.data),
         shape: (e) => ContentElement.shape(id: newId, zIndex: z, data: e.data),
@@ -223,7 +229,8 @@ class ClipboardActions {
       ));
     }
 
-    final updatedPage = _core.pageWithContent(page, [...page.layers.content, ...newElements]);
+    final updatedPage =
+        _core.pageWithContent(page, [...page.layers.content, ...newElements]);
     final newBounds = sel.bounds.shift(offset);
 
     _core.commitPageEdit(s, fileName, updatedPage,
@@ -295,7 +302,8 @@ class ClipboardActions {
     if (page == null) return;
     final fileName = s.currentPageFileName;
     final baseColor = color ?? 0xFF000000;
-    final colWidth = maxWidth.clamp(40.0, max(40.0, page.width - 24)).toDouble();
+    final colWidth =
+        maxWidth.clamp(40.0, max(40.0, page.width - 24)).toDouble();
     const gap = 10.0;
 
     // Pre-measure (math raster is async) so the y-cursor is exact.
@@ -311,9 +319,15 @@ class ClipboardActions {
           id: const Uuid().v4(),
           zIndex: z++,
           data: TextData(
-            x: x, y: y, width: colWidth, height: h,
-            content: b.content, spans: b.spans,
-            fontSize: b.fontSize, color: baseColor, alignment: b.alignment,
+            x: x,
+            y: y,
+            width: colWidth,
+            height: h,
+            content: b.content,
+            spans: b.spans,
+            fontSize: b.fontSize,
+            color: baseColor,
+            alignment: b.alignment,
           ),
         ));
         y += h + gap;
@@ -321,7 +335,9 @@ class ClipboardActions {
         if (b.latex.trim().isEmpty) continue;
         final fontSize = b.display ? 26.0 : 20.0;
         final size = await _assets.measureMath(b.latex,
-            colorArgb: baseColor, fontSize: fontSize, displayMode: b.display,
+            colorArgb: baseColor,
+            fontSize: fontSize,
+            displayMode: b.display,
             pixelRatio: pixelRatio);
         final w = (size?.width ??
                 (b.latex.length * fontSize * 0.5).clamp(20.0, colWidth))
@@ -331,8 +347,14 @@ class ClipboardActions {
           id: const Uuid().v4(),
           zIndex: z++,
           data: MathData(
-            x: x, y: y, width: w, height: h, latex: b.latex,
-            displayMode: b.display, color: baseColor, fontSize: fontSize,
+            x: x,
+            y: y,
+            width: w,
+            height: h,
+            latex: b.latex,
+            displayMode: b.display,
+            color: baseColor,
+            fontSize: fontSize,
           ),
         ));
         y += h + gap;
@@ -347,6 +369,15 @@ class ClipboardActions {
     // user switched page during the (slow) math rasterization, committing
     // currentPage's data under the old key would clobber the old page.
     page = s.pages[fileName];
+    if (page == null && _core.hasPage(fileName)) {
+      // Page residency: the page left memory during the rasterization.
+      // Load it, then continue on the fresh state.
+      page = await _core.ensurePage(fileName);
+      if (page == null) return;
+      final st = _core.state;
+      if (_core.isDisposed || st == null) return;
+      s = st;
+    }
     if (page == null) return;
 
     // If the column overflows the page bottom, shift the whole stack up to
@@ -361,11 +392,10 @@ class ClipboardActions {
         ? built
         : built.map((e) => translateElement(e, Offset(0, dy))).toList();
 
-    final updatedPage = _core.pageWithContent(page, [...page.layers.content, ...placed]);
+    final updatedPage =
+        _core.pageWithContent(page, [...page.layers.content, ...placed]);
 
-    final ids = placed
-        .map((e) => e.id)
-        .toList();
+    final ids = placed.map((e) => e.id).toList();
 
     if (ids.length == 1) {
       _core.commitPageEdit(s, fileName, updatedPage,

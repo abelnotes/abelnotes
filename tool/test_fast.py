@@ -54,7 +54,10 @@ def main() -> int:
                 + '}\n')
             bundles.append(f)
         return subprocess.call(
-            ['flutter', 'test', '-j', str(JOBS), *sys.argv[1:],
+            # A hung test fails after 2 min instead of stalling the run.
+            ['flutter', 'test', '-j', str(JOBS),
+             *([] if any(a.startswith('--timeout') for a in sys.argv[1:]) else ['--timeout', '120s']),
+             *sys.argv[1:],
              *map(str, alone + bundles)], cwd=ROOT)
     finally:
         shutil.rmtree(OUT, ignore_errors=True)

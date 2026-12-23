@@ -15,6 +15,19 @@ abstract interface class CanvasCore {
   /// True once the notifier is disposed: async work must stop touching it.
   bool get isDisposed;
 
+  /// True when [fileName]'s data exists: in memory, or in the local store but
+  /// not loaded (page residency). Absence from state.pages alone means "not
+  /// loaded", never "missing" or "deleted".
+  bool hasPage(String fileName);
+
+  /// File names of pages that left memory but are known to be in the local
+  /// store (page residency). Unmodifiable view.
+  Set<String> get pagesOnDisk;
+
+  /// [fileName]'s page, loading it from the local store when it is not in
+  /// memory (page residency). Null when no such page exists.
+  Future<PageData?> ensurePage(String fileName);
+
   /// [page] with [content] swapped in, its PDF text layer carried over.
   PageData pageWithContent(PageData page, List<ContentElement> content,
       {List<String>? assetReferences});

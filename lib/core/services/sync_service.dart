@@ -21,7 +21,17 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/vault/named_folder.dart';
 
+part 'sync_service_parts/remote.dart';
+part 'sync_service_parts/upload.dart';
+part 'sync_service_parts/download.dart';
+
 /// A whole notebook as read from its delta folder.
+/// Receives one downloaded page; see [SyncService.downloadWhole].
+typedef PageSink = Future<void> Function(String fileName, PageData page);
+
+/// Receives one downloaded asset; see [SyncService.downloadWhole].
+typedef AssetSink = Future<void> Function(String name, Uint8List bytes);
+
 typedef ExplodedNotebook = ({
   NotebookMetadata metadata,
   DocumentStructure document,
@@ -67,39 +77,6 @@ class SyncService {
   /// True when no server is connected (local-only mode): every pure ZIP /
   /// loose-store helper still works, only genuine network calls are blocked.
   bool get isOffline => _remoteOrNull == null;
-
-  /// [downloadExplodedFull], or the package of a notebook nobody edited since
-  /// it was uploaded: that one has no delta folder yet.
-  Future<ExplodedNotebook> downloadWhole(
-      String notebookId, String remotePath,
-      {DownloadProgress? onProgress}) async {
-    try {
-      return await downloadExplodedFull(notebookId, onProgress: onProgress);
-    } on RemoteStoreException catch (e) {
-      if (e.statusCode != 404 ||
-          remotePath.isEmpty ||
-          await deltaFolderExists(notebookId, fresh: true)) {
-        rethrow;
-      }
-    }
-    final c = parsePackage(await _remote.downloadFile(remotePath,
-        timeoutSeconds: AppConfig.webdavLargeDownloadTimeoutSeconds));
-    if (c.metadata.id != notebookId) {
-      throw RemoteStoreException('$remotePath holds another notebook', 404);
-    }
-    return (
-      metadata: c.metadata,
-      document: c.document,
-      pages: c.pages,
-      assets: c.assets,
-      symbolLibraries: c.symbolLibraries,
-      pageEtags: const <String, String>{},
-    );
-  }
-
-  /// [downloadExplodedFull], given up as soon as the server is found silent.
-  Future<ExplodedNotebook> downloadWhileReachable(String notebookId) =>
-      whileReachable(_remoteOrNull, downloadExplodedFull(notebookId));
 
   /// Network client. Throws [NoRemoteException] in local-only mode. Pure
   /// helpers (createNotebookPackage, extractNotebookContents,
@@ -174,73 +151,6 @@ class SyncService {
     return false;
   }
 
-  /// Crea un pacchetto .abelnote da metadata, document e pagine.
-  ///
-  /// [preEncodedPages] è una cache opzionale di `fileName -> jsonBytes`: se la
-  /// pagina è presente qui, i suoi byte verranno riusati senza rifare
-  /// `jsonEncode`, che per pagine con molti stroke è l'overhead dominante.
-  /// Le pagine non presenti nella cache vengono codificate normalmente.
-  Uint8List createNotebookPackage({
-    required NotebookMetadata metadata,
-    required DocumentStructure document,
-    required Map<String, PageData> pages,
-    Map<String, Uint8List>? assets,
-    List<Map<String, dynamic>>? symbolLibraries,
-    Map<String, Uint8List>? preEncodedPages,
-  }) {
-    final archive = Archive();
-
-    // metadata.json
-    final metadataBytes = utf8.encode(jsonEncode(metadata.toJson()));
-    archive.addFile(ArchiveFile(
-      AppConfig.metadataFile,
-      metadataBytes.length,
-      metadataBytes,
-    ));
-
-    // document.json
-    final documentBytes = utf8.encode(jsonEncode(document.toJson()));
-    archive.addFile(ArchiveFile(
-      AppConfig.documentFile,
-      documentBytes.length,
-      documentBytes,
-    ));
-
-    // pages/
-    for (final entry in pages.entries) {
-      final cached = preEncodedPages?[entry.key];
-      final pageBytes = cached ?? encodePageBytes(entry.value);
-      archive.addFile(ArchiveFile(
-        '${AppConfig.pagesDir}/${entry.key}',
-        pageBytes.length,
-        pageBytes,
-      ));
-    }
-
-    // assets/
-    if (assets != null) {
-      for (final entry in assets.entries) {
-        archive.addFile(ArchiveFile(
-          '${AppConfig.assetsDir}/${entry.key}',
-          entry.value.length,
-          entry.value,
-        )..compress = !isPrecompressedAsset(entry.key));
-      }
-    }
-
-    // symbols.json
-    if (symbolLibraries != null && symbolLibraries.isNotEmpty) {
-      final symbolsBytes = utf8.encode(jsonEncode(symbolLibraries));
-      archive.addFile(ArchiveFile(
-        'symbols.json',
-        symbolsBytes.length,
-        symbolsBytes,
-      ));
-    }
-
-    return Uint8List.fromList(ZipEncoder().encode(archive)!);
-  }
-
   /// Parsa un archivio .abelnote scaricato.
   ({NotebookMetadata metadata, DocumentStructure document})
       _parseNotebookArchive(Uint8List data) {
@@ -291,31 +201,6 @@ class SyncService {
     return NotebookMetadata.fromJson(json as Map<String, dynamic>);
   }
 
-  /// Lista i notebook .abelnote presenti sul server nella cartella base.
-  /// Throws on network/server errors so the UI can show them.
-  Future<List<RemoteItem>> listRemoteNotebooks() async =>
-      notebooksIn(await listRemoteRoot());
-
-  /// Everything directly under the remote base directory.
-  Future<List<RemoteItem>> listRemoteRoot() async {
-    // List first: an unconditional MKCOL logs a 405 on the server every sync.
-    try {
-      return _noteDeltaRoot(await _remote.listDirectory(_remote.basePath));
-    } on RemoteStoreException catch (e) {
-      if (e.statusCode != 404) rethrow;
-    }
-    await _remote.ensureBaseDirectory();
-    return _noteDeltaRoot(await _remote.listDirectory(_remote.basePath));
-  }
-
-  List<RemoteItem> _noteDeltaRoot(List<RemoteItem> root) {
-    const name = AppConfig.deltaSyncDir;
-    _deltaRootReady = root.any((i) =>
-        i.isDirectory &&
-        i.name.replaceAll('/', '') == name.replaceAll('/', ''));
-    return root;
-  }
-
   /// Accepts both spellings even though uploads still write
   /// storageExtension: a notebook put there by hand, or by a future version
   /// that renames remote files, must not go missing.
@@ -323,266 +208,9 @@ class SyncService {
       .where((item) => !item.isDirectory && AppConfig.isNotebookPath(item.name))
       .toList();
 
-  /// Upload di un notebook completo sul server.
-  /// Extract symbol libraries from an .abelnote archive.
-  List<Map<String, dynamic>> extractSymbolLibraries(Uint8List data) {
-    final archive = decodeNotebookArchive(data);
-    final symbolsFile = archive.findFile('symbols.json');
-    if (symbolsFile == null) return [];
-    try {
-      final json = jsonDecode(utf8.decode(symbolsFile.content as List<int>));
-      return (json as List).cast<Map<String, dynamic>>();
-    } catch (_) {
-      return [];
-    }
-  }
-
-  Future<String?> uploadNotebook({
-    required String remotePath,
-    required NotebookMetadata metadata,
-    required DocumentStructure document,
-    required Map<String, PageData> pages,
-    Map<String, Uint8List>? assets,
-    List<Map<String, dynamic>>? symbolLibraries,
-  }) async {
-    final package = createNotebookPackage(
-      metadata: metadata,
-      document: document,
-      pages: pages,
-      assets: assets,
-      symbolLibraries: symbolLibraries,
-    );
-
-    // ── Pre-upload validation ──
-    validateNotebookArchive(package, context: 'pre-upload ${metadata.title}');
-    debugPrint('[Sync] Validated package for "${metadata.title}": '
-        '${package.length} bytes, uploading...');
-
-    final etag = await _remote.uploadFile(remotePath, package);
-
-    // ── Post-upload size verification ──
-    try {
-      final remoteSize = await _remote.getContentLength(remotePath);
-      if (remoteSize != null && remoteSize != package.length) {
-        debugPrint('[Sync] WARNING: Upload size mismatch for '
-            '"${metadata.title}": local=${package.length}, '
-            'remote=$remoteSize — deleting corrupted upload!');
-        // Remove the corrupted file so other devices don't download it.
-        try {
-          await _remote.delete(remotePath);
-        } catch (_) {}
-        throw CorruptedArchiveException(
-          'Upload size mismatch: expected ${package.length} bytes, '
-          'server has $remoteSize bytes. Upload corrupted and removed.',
-        );
-      }
-      debugPrint('[Sync] Upload verified for "${metadata.title}": '
-          '$remoteSize bytes on server.');
-    } catch (e) {
-      if (e is CorruptedArchiveException) rethrow;
-      // Non-critical: size check failed but upload itself succeeded
-      debugPrint('[Sync] Could not verify upload size: $e');
-    }
-
-    return etag;
-  }
-
-  // ══════════════════════════════════════════════════════════════
-  //  DELTA SYNC — exploded per-page storage on server
-  // ══════════════════════════════════════════════════════════════
-
-  /// Remote folder for a notebook's exploded files.
-  /// Layout:  /HandWriter/.sync/<id>/metadata.json
-  ///          /HandWriter/.sync/<id>/document.json
-  ///          /HandWriter/.sync/<id>/pages/page_001.json
-  ///          /HandWriter/.sync/<id>/assets/images/foo.png
-  ///          /HandWriter/.sync/<id>/symbols.json
-  String _deltaDir(String notebookId) =>
-      '${_remote.basePath}${AppConfig.deltaSyncDir}$notebookId/';
-
-  /// Forgets what this session cached about a notebook's server folder, so
-  /// re-uploading it (a restore after a delete elsewhere) recreates it.
-  void forgetNotebook(String notebookId) {
-    _explodedDirsReady.remove(notebookId);
-    _deltaCommitted.remove(notebookId);
-    _remote.forgetCached(_deltaDir(notebookId));
-    if (StrokeOps.read) strokeOps.forget(notebookId);
-    _docGates.remove(notebookId);
-  }
-
-  /// Creates the exploded folder structure on the server (idempotent).
-  /// Throws if any directory creation fails (except 405 = already exists).
-  Future<void> _ensureDeltaDir(String notebookId) async {
-    if (_explodedDirsReady.contains(notebookId)) return;
-    final dir = _deltaDir(notebookId);
-    debugPrint('[Sync] Ensuring delta dir: $dir');
-
-    // MKCOL tolerates 405 (already exists) inside createDirectory().
-    // Only catch RemoteStoreException with 405 — propagate real errors.
-    // Skipped once the parent is known: each 405 is an error line on the server.
-    if (!_deltaRootReady) {
-      try {
-        await _remote.createDirectory(
-            '${_remote.basePath}${AppConfig.deltaSyncDir}');
-      } on RemoteStoreException catch (e) {
-        if (e.statusCode != 405) rethrow;
-      }
-      _deltaRootReady = true;
-    }
-    // These are critical — propagate real errors.
-    await _remote.createDirectory(dir);
-    await _remote.createDirectory('${dir}pages/');
-    await _remote.createDirectory('${dir}assets/');
-
-    _explodedDirsReady.add(notebookId);
-  }
-
-  /// Mirrors the notebook's `sources/` folder (source PDFs of imported
-  /// pages) with the server. Its files are immutable, so each side just
-  /// gets what the other lacks; PDFs travel before the indexes naming them.
-  /// A `<id>.gone` marker on either side retires that import everywhere.
-  /// Returns whether the local folder changed.
-  Future<bool> syncPdfSources(String notebookId, PdfSourceStore local) async {
-    final dir = '${_deltaDir(notebookId)}$kPdfSourcesDir/';
-    Set<String> remote;
-    try {
-      remote = {
-        for (final i in await _remote.listDirectory(dir))
-          if (!i.isDirectory) i.name,
-      };
-    } on RemoteStoreException catch (e) {
-      if (e.statusCode != 404) rethrow;
-      remote = {};
-    }
-    final mine = await local.list();
-    final gone = {
-      for (final n in {...mine, ...remote})
-        if (n.endsWith(kGoneSuffix)) pdfSourceIdOf(n),
-    };
-    bool retired(String n) =>
-        !n.endsWith(kGoneSuffix) && gone.contains(pdfSourceIdOf(n));
-    int pdfFirst(String a, String b) =>
-        (a.endsWith('.json') ? 1 : 0) - (b.endsWith('.json') ? 1 : 0);
-
-    var changed = false;
-    for (final n in mine.where(retired)) {
-      await local.delete(n);
-      changed = true;
-    }
-    for (final n in remote.where(retired)) {
-      try {
-        await _remote.delete('$dir$n');
-      } on RemoteStoreException catch (e) {
-        if (e.statusCode != 404) rethrow;
-      }
-    }
-
-    final up = mine
-        .where((n) => !retired(n))
-        .toSet()
-        .difference(remote)
-        .toList()
-      ..sort(pdfFirst);
-    if (up.isNotEmpty) {
-      await _ensureDeltaDir(notebookId);
-      try {
-        await _remote.createDirectory(dir);
-      } on RemoteStoreException catch (e) {
-        if (e.statusCode != 405) rethrow;
-      }
-      for (final name in up) {
-        final bytes = await local.read(name);
-        if (bytes != null) await _remote.uploadFile('$dir$name', bytes);
-      }
-    }
-
-    final down = remote
-        .difference(mine)
-        .where((n) =>
-            PdfSourceIndex.isSafeName(n) && !n.endsWith('.tmp') && !retired(n))
-        .toList()
-      ..sort(pdfFirst);
-    for (final name in down) {
-      final bytes = name.endsWith(kGoneSuffix)
-          ? Uint8List(0)
-          : await _remote.downloadFile('$dir$name');
-      await local.writeFile(name, bytes);
-      changed = true;
-    }
-    return changed;
-  }
-
-  /// Whether [remotePath] is on the server. A backend that can't tell
-  /// (WebDAV maps errors to null) reads as absent.
-  Future<bool> remoteFileExists(String remotePath) async =>
-      (await _remote.getFileInfo(remotePath)) != null;
-
-  /// Upload the full .abelnote ZIP to the server at the given remotePath.
-  /// This keeps the ZIP in sync with the delta folder so other devices
-  /// that download the .abelnote can see the latest changes.
-  Future<String?> uploadNotebookZip(String remotePath, Uint8List package) async {
-    return _remote.uploadFile(remotePath, package);
-  }
-
   /// False once the server answered 412 to the very version it holds: it
   /// does not honour If-Match, so page uploads go back to plain PUTs.
   bool _conditionalPagePuts = true;
-
-  /// document.json of a notebook never synced from here: only if absent.
-  Future<String?> _createDocument(
-      String path, Uint8List bytes, int timeoutSeconds) async {
-    try {
-      return await _remote.uploadFileConditional(path, bytes,
-          ifAbsent: true, timeoutSeconds: timeoutSeconds);
-    } on RemoteStoreException catch (e) {
-      if (e.statusCode == 412) throw const _PageMovedOnServer();
-      rethrow;
-    }
-  }
-
-  /// PUT that only lands over [base], the server version this edit started
-  /// from. Throws [_PageMovedOnServer] when another device wrote since.
-  Future<String?> _putPageIfUnchanged(
-      String path, Uint8List bytes, String base, int timeoutSeconds) async {
-    try {
-      return await _remote.uploadFileAtomic(path, bytes,
-          ifMatchVersion: base, timeoutSeconds: timeoutSeconds);
-    } on RemoteStoreException catch (e) {
-      if (e.statusCode != 412) rethrow;
-      String? now;
-      var absent = false;
-      try {
-        now = await _remote.getVersion(path);
-        absent = now == null;
-      } on RemoteStoreException catch (e) {
-        absent = e.statusCode == 404;
-      } catch (_) {/* unreachable: treat as moved */}
-      if (now != null && _sameVersion(now, base)) {
-        _conditionalPagePuts = false;
-        debugPrint('[Sync] Server ignores If-Match on $path; '
-            'page uploads fall back to plain PUT');
-        return _remote.uploadFileAtomic(path, bytes,
-            timeoutSeconds: timeoutSeconds);
-      }
-      // Gone while the page list still names it. A device deleting the page
-      // removes the file a few seconds before its new list lands; a file
-      // still missing after [lostPageGrace] is lost, and merging would never
-      // change that: every retry failed the same way, forever.
-      if (absent) {
-        final since = _absentSince.putIfAbsent(path, DateTime.now);
-        if (DateTime.now().difference(since) >= lostPageGrace &&
-            await _stillListed(path)) {
-          _absentSince.remove(path);
-          debugPrint('[Sync] $path lost on the server: restoring it');
-          return _remote.uploadFileAtomic(path, bytes,
-              timeoutSeconds: timeoutSeconds);
-        }
-      } else {
-        _absentSince.remove(path);
-      }
-      throw const _PageMovedOnServer();
-    }
-  }
 
   /// Chunk baseline fingerprints of [notebookId], to keep for a later session.
   Map<String, ({String version, String print})> opsPrints(String notebookId) =>
@@ -597,12 +225,6 @@ class SyncService {
   /// written here said it (README.md, "Readers gate").
   final Map<String, ({String? version, int? since})> _docGates = {};
 
-  void _recordDocGate(String notebookId, String? version, List<int> docBytes) =>
-      _docGates[notebookId] = (
-        version: version?.replaceAll('"', ''),
-        since: readersSinceOf(docBytes),
-      );
-
   /// Whether this service may write chunks for [notebookId], as far as it
   /// knows without asking the server; null when it does not know yet.
   bool? chunkWritesOpen(String notebookId) {
@@ -611,111 +233,11 @@ class SyncService {
     return g == null ? null : readersGateOpen(g.since);
   }
 
-  /// The gate time of the document.json a push over [docBase] replaces:
-  /// cached when known for that version, else read from the server.
-  Future<int?> _readersSinceFor(
-      String notebookId, String dir, String? docBase) async {
-    final g = _docGates[notebookId];
-    if (g != null &&
-        g.version != null &&
-        docBase != null &&
-        _sameVersion(g.version!, docBase)) {
-      return g.since;
-    }
-    try {
-      final bytes = await _remote.downloadFile('${dir}document.json');
-      _recordDocGate(notebookId, null, bytes);
-      return readersSinceOf(bytes);
-    } on RemoteStoreException catch (e) {
-      if (e.statusCode == 404) return null;
-      rethrow;
-    }
-  }
-
-  /// The chunk for [page] when one may replace the page write (design:
-  /// lib/core/sync/README.md, "Push"); null writes the page.
-  OpChunk? _chunkFor(String notebookId, String fileName, PageData page,
-      String? baseVersion, PageData? baseline) {
-    var rec = strokeOps.baseOf(notebookId, fileName);
-    if (baseVersion != null &&
-        baseline != null &&
-        (rec == null || !identical(rec.page, baseline))) {
-      strokeOps.trySeed(notebookId, fileName, baseVersion, baseline);
-      rec = strokeOps.baseOf(notebookId, fileName);
-    }
-    if (baseVersion == null ||
-        baseline == null ||
-        rec == null ||
-        !identical(rec.page, baseline) ||
-        rec.version != baseVersion) {
-      return null;
-    }
-    if (splitPageVersion(baseVersion).chunks.length >=
-        StrokeOps.maxLiveChunks) {
-      return null;
-    }
-    final chunk = diffPage(baseline, page);
-    if (chunk == null) return null;
-    final snapshot = strokeOps.snapshotBytes(notebookId, fileName);
-    final live = strokeOps.chunkBytes(notebookId, fileName, baseVersion);
-    if (snapshot >= StrokeOps.compactFromBytes &&
-        live + encodeChunk(chunk).length > snapshot) {
-      return null;
-    }
-    return chunk;
-  }
-
-  /// Uploads [chunk] for [fileName] over [baseVersion]; returns the page's
-  /// new version. Throws [_PageMovedOnServer] when the page is gone.
-  Future<String> _putChunk(String notebookId, String dir, String fileName,
-      PageData page, OpChunk chunk, String baseVersion, int timeoutSeconds) async {
-    final base = splitPageVersion(baseVersion);
-    if (chunk.isEmpty && chunk.modifiedAt == strokeOps.baseOf(notebookId, fileName)?.page.modifiedAt) {
-      strokeOps.recordBase(notebookId, fileName, baseVersion, page, wrote: true);
-      return baseVersion;
-    }
-    final id = await strokeOps.write(dir, fileName, chunk,
-        timeoutSeconds: timeoutSeconds);
-    // Deleted on another device meanwhile: the pull must show that.
-    var gone = false;
-    try {
-      gone = await _remote.getVersion('${dir}pages/$fileName') == null &&
-          _remote.nullVersionMeansAbsent;
-    } on RemoteStoreException catch (e) {
-      if (e.statusCode != 404) rethrow;
-      gone = true;
-    }
-    if (gone) {
-      await strokeOps.deleteChunks(notebookId, dir, fileName, [id]);
-      throw const _PageMovedOnServer();
-    }
-    final version = pageVersion(base.snapshot, [...base.chunks, id]);
-    strokeOps.recordBase(notebookId, fileName, version, page, wrote: true);
-    return version;
-  }
-
   /// First time each page upload found its file gone, see [_putPageIfUnchanged].
   final Map<String, DateTime> _absentSince = {};
 
   @visibleForTesting
   Duration lostPageGrace = const Duration(seconds: 15);
-
-  /// Whether the server's page list still names the page at [path].
-  /// Any doubt answers false, which leaves the merge to decide.
-  Future<bool> _stillListed(String path) async {
-    final i = path.lastIndexOf('/pages/');
-    if (i < 0) return false;
-    final fileName = path.substring(i + '/pages/'.length);
-    try {
-      final raw = await _remote
-          .downloadFile('${path.substring(0, i + 1)}${AppConfig.documentFile}');
-      final doc = DocumentStructure.fromJson(
-          jsonDecode(utf8.decode(raw)) as Map<String, dynamic>);
-      return doc.pages.any((e) => e.fileName == fileName);
-    } catch (_) {
-      return false;
-    }
-  }
 
   static bool _sameVersion(String a, String b) {
     String norm(String v) => v.replaceFirst('W/', '').replaceAll('"', '');
@@ -1203,85 +725,6 @@ class SyncService {
     );
   }
 
-  /// Replay-only metadata.json upload, used to recover from a
-  /// half-committed delta where pages + document.json landed on the
-  /// server but [syncDelta]'s final metadata PUT failed
-  /// ([MetadataCommitFailedException]). Returns the new ETag on
-  /// success, throws on failure (caller keeps retrying). Idempotent:
-  /// re-uploading identical bytes is harmless.
-  Future<String?> replayMetadataCommit({
-    required String notebookId,
-    required Uint8List metadataBytes,
-  }) async {
-    final dir = _deltaDir(notebookId);
-    final etag = await _remote.uploadFile(
-      '${dir}metadata.json',
-      metadataBytes,
-      timeoutSeconds: AppConfig.webdavDeltaTimeoutSeconds,
-      criticalVerify: true,
-    );
-    _deltaCommitted.add(notebookId);
-    return etag;
-  }
-
-  /// Gets ETags for all pages in the exploded folder.
-  /// Returns {pageFileName: etag}.
-  ///
-  /// Throws on network failure instead of returning an empty map. Returning
-  /// empty on failure was catastrophic: the pull diff interpreted the zero
-  /// result as 'every locally-cached page was deleted from the server' and
-  /// wiped the local state (observed in production: 183 pages auto-removed
-  /// then restored as BLANK placeholders after a Tailscale hiccup). Callers
-  /// that want a tolerant default can catch and interpret themselves.
-  Future<Map<String, String>> getRemotePageEtags(String notebookId) async {
-    final dir = _deltaDir(notebookId);
-    final List<RemoteItem> items;
-    OpsListing? ops;
-    if (StrokeOps.read) {
-      final both = await Future.wait<Object>([
-        _remote.listDirectory('${dir}pages/'),
-        strokeOps.list(notebookId, dir),
-      ]);
-      items = both[0] as List<RemoteItem>;
-      ops = both[1] as OpsListing;
-    } else {
-      items = await _remote.listDirectory('${dir}pages/');
-    }
-    _sweepAbandonedUploads('${dir}pages/', items);
-    final etags = {
-      for (final item in items)
-        if (!item.isDirectory &&
-            item.name.endsWith('.json') &&
-            item.version != null)
-          item.name: item.version!,
-    };
-    if (ops == null) return etags;
-    // Only writers sweep: README.md, "Read on, write off".
-    if (StrokeOps.writing) {
-      strokeOps.sweepOrphans(notebookId, dir, {
-        for (final item in items)
-          if (!item.isDirectory && item.name.endsWith('.json')) item.name,
-      });
-    }
-    return strokeOps.versions(etags, ops);
-  }
-
-  /// Temporary files of atomic uploads whose client died before the rename.
-  /// An hour is far past any upload still in flight.
-  void _sweepAbandonedUploads(String folder, List<RemoteItem> items) {
-    final cutoff = DateTime.now().subtract(const Duration(hours: 1));
-    for (final item in items) {
-      final lm = item.lastModified;
-      if (item.isDirectory ||
-          !item.name.contains(atomicUploadMarker) ||
-          lm == null ||
-          lm.isAfter(cutoff)) {
-        continue;
-      }
-      unawaited(_remote.delete('$folder${item.name}').catchError((Object _) {}));
-    }
-  }
-
   /// Fetch metadata ETag + page ETags in one parallel call.
   /// Saves one full round-trip vs sequential getDeltaMetaEtag + getRemotePageEtags.
   Future<({String? metaEtag, Map<String, String> pageEtags})>
@@ -1294,17 +737,6 @@ class SyncService {
       metaEtag: results[0] as String?,
       pageEtags: results[1] as Map<String, String>,
     );
-  }
-
-  /// Gets the ETag of the remote metadata.json (cheap change-detection).
-  /// Uses HEAD request — faster than PROPFIND.
-  Future<String?> getDeltaMetaEtag(String notebookId) async {
-    try {
-      return await _remote.getVersionFast('${_deltaDir(notebookId)}metadata.json')
-          ?? await _remote.getVersion('${_deltaDir(notebookId)}metadata.json');
-    } catch (_) {
-      return null;
-    }
   }
 
   /// Gets both ETag + Last-Modified of the remote .abelnote in one PROPFIND.
@@ -1342,27 +774,6 @@ class SyncService {
       '${_deltaDir(notebookId)}pages/$pageFileName',
     );
     return decodePageBytes(data);
-  }
-
-  /// Fetches ONLY `.sync/<id>/metadata.json` — a ≤1 KB file containing the
-  /// authoritative library-card info (title, pageCount, coverColor, ...).
-  /// Much cheaper than [downloadDeltaMeta] (which also pulls the entire
-  /// document.json) or [downloadExplodedFull] (which pulls every page).
-  ///
-  /// Returns null on any error so the caller can fall back to the root
-  /// .abelnote metadata without propagating a failure.
-  Future<NotebookMetadata?> downloadDeltaMetadataOnly(String notebookId) async {
-    try {
-      final bytes = await _remote
-          .downloadFile('${_deltaDir(notebookId)}metadata.json',
-              criticalVerify: true)
-          .timeout(const Duration(seconds: 10));
-      return NotebookMetadata.fromJson(
-        jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>,
-      );
-    } catch (_) {
-      return null;
-    }
   }
 
   /// Downloads metadata + document from the exploded folder.
@@ -1426,325 +837,6 @@ class SyncService {
     );
   }
 
-  /// Checks whether the exploded folder exists on the server.
-  ///
-  /// Returns true if the folder's metadata.json can be HEAD'd, false on a
-  /// definite 404 (folder absent). Any OTHER error (timeout, TLS, 5xx) is
-  /// RETHROWN so callers can distinguish "server says gone" from "I don't
-  /// know". The library's remote-deletion cleanup depends on this
-  /// distinction — treating a network blip as "gone" would permanently
-  /// wipe the local .abelnote of a notebook that's actually still alive.
-  Future<bool> deltaFolderExists(String notebookId,
-      {bool fresh = false}) async {
-    // Fast path: already confirmed in this session ([fresh] skips it: another
-    // device may have deleted the folder since).
-    if (!fresh && _deltaCommitted.contains(notebookId)) return true;
-    if (fresh) {
-      _deltaCommitted.remove(notebookId);
-      _explodedDirsReady.remove(notebookId);
-    }
-    try {
-      final version =
-          await _remote.getVersion('${_deltaDir(notebookId)}metadata.json');
-      // Drive reports a missing file as null; counting that as alive marked
-      // never-uploaded notebooks synced and kept ones deleted elsewhere.
-      if (version == null && _remote.nullVersionMeansAbsent) return false;
-      _deltaCommitted.add(notebookId);
-      _explodedDirsReady.add(notebookId);
-      return true;
-    } on RemoteStoreException catch (e) {
-      if (e.statusCode == 404) return false;
-      rethrow;
-    }
-  }
-
-  /// True only on a definite "not there" from the server; any other failure
-  /// (network, 5xx, auth) rethrows so callers never mistake it for absence.
-  Future<bool> remoteFileAbsent(String remotePath) async {
-    try {
-      final version = await _remote.getVersion(remotePath);
-      return version == null && _remote.nullVersionMeansAbsent;
-    } on RemoteStoreException catch (e) {
-      if (e.statusCode == 404) return true;
-      rethrow;
-    }
-  }
-
-  /// [remoteFileAbsent] for a notebook root.
-  Future<bool> notebookRootAbsent(String remotePath) async =>
-      await remoteFileAbsent(remotePath) &&
-      // Not renamed yet (see NotebookListNotifier._adoptLegacyRoots).
-      await remoteFileAbsent('${AppConfig.notebookStem(remotePath)}'
-          '${AppConfig.legacyStorageExtension}');
-
-  /// Whether the notebook root is on the server.
-  Future<bool> notebookRootExists(String remotePath) =>
-      remoteFileExists(remotePath);
-
-  /// Current server version of each of [fileNames] under pages/, null where
-  /// the page is not there. Throws on any failure other than a 404.
-  Future<Map<String, String?>> getPageVersions(
-      String notebookId, Iterable<String> fileNames) async {
-    final dir = '${_deltaDir(notebookId)}pages/';
-    final out = <String, String?>{};
-    OpsListing? ops;
-    await Future.wait([
-      ...fileNames.map((fn) async {
-        try {
-          final v = await _remote.getVersionFast('$dir$fn') ??
-              await _remote.getVersion('$dir$fn');
-          out[fn] = v?.replaceAll('"', '');
-        } on RemoteStoreException catch (e) {
-          if (e.statusCode != 404) rethrow;
-          out[fn] = null;
-        }
-      }),
-      if (StrokeOps.read)
-        strokeOps
-            .list(notebookId, _deltaDir(notebookId))
-            .then((l) => ops = l),
-    ]);
-    if (ops != null) {
-      for (final fn in out.keys) {
-        final v = out[fn];
-        if (v != null) out[fn] = pageVersion(v, ops!.byPage[fn] ?? const []);
-      }
-    }
-    return out;
-  }
-
-  /// Deletes the notebook's exploded delta folder from the server.
-  ///
-  /// Must be called when a notebook is deleted: the library's remote-deletion
-  /// cleanup keeps any notebook whose delta folder is still alive (see
-  /// deltaFolderExists callers), so a leftover `.sync/<id>/` makes the
-  /// deleted notebook resurrect on other devices at their next save.
-  /// WebDAV DELETE on a collection is recursive; 404 is tolerated.
-  Future<void> deleteDeltaFolder(String notebookId) async {
-    _explodedDirsReady.remove(notebookId);
-    _deltaCommitted.remove(notebookId);
-    await _remote.delete(_deltaDir(notebookId));
-  }
-
-  /// One-time migration: explodes a .abelnote ZIP into the per-page folder.
-  Future<void> migrateToExploded(String notebookId, Uint8List archiveData) async {
-    await _ensureDeltaDir(notebookId);
-    final dir = _deltaDir(notebookId);
-    final archive = decodeNotebookArchive(archiveData);
-
-    // Create asset subdirectories that might be needed
-    final subDirs = <String>{};
-    for (final file in archive.files) {
-      if (file.isFile && file.name.contains('/')) {
-        final parent = file.name.substring(0, file.name.lastIndexOf('/'));
-        if (parent.startsWith(AppConfig.assetsDir) && parent != AppConfig.assetsDir) {
-          subDirs.add(parent);
-        }
-      }
-    }
-    for (final sub in subDirs) {
-      await _remote.createDirectory('$dir$sub/');
-    }
-
-    final files = archive.files.where((f) => f.isFile).toList();
-    final gate = RequestGate(await parallelCallsFor(_remote, files.length));
-    final bigGate = RequestGate(6);
-    final futures = files
-        .map((f) => (f.size <= WebDavBatch.maxFileBytes ? gate : bigGate).run(() => _remote.uploadFile(
-              '$dir${f.name}',
-              Uint8List.fromList(f.content as List<int>),
-            )))
-        .toList();
-
-    await Future.wait(futures);
-    debugPrint('[Sync] Migrated $notebookId to exploded format '
-        '(${futures.length} files)');
-  }
-
-  /// Downloads a full notebook from the exploded folder structure.
-  /// [onProgress] hears of pages and assets, once both are listed.
-  Future<ExplodedNotebook> downloadExplodedFull(String notebookId,
-      {DownloadProgress? onProgress}) async {
-    var done = 0, total = 0, lists = 0;
-    void listedMore(int files) {
-      total += files;
-      lists++;
-      if (lists == 2) onProgress?.call(done, total);
-    }
-
-    void oneDone() {
-      done++;
-      if (lists == 2) onProgress?.call(done, total);
-    }
-
-    final dir = _deltaDir(notebookId);
-
-    final meta = await downloadDeltaMeta(notebookId);
-    final gate = RequestGate(
-        await parallelCallsFor(_remote, meta.document.pages.length));
-    final assetGate = RequestGate(6);
-
-    // Assets and symbols don't depend on the pages: fetched alongside them,
-    // each round trip counts on Drive.
-    final assetsDone = _downloadExplodedAssets(
-        notebookId, dir, assetGate, listedMore, oneDone);
-    final symbolsDone = _downloadExplodedSymbols(dir);
-
-    // Download all pages with per-page retry
-    final listed = await Future.wait<Object?>([
-      _remote.listDirectory('${dir}pages/'),
-      if (StrokeOps.read) strokeOps.list(notebookId, dir),
-    ]);
-    final pageItems = listed[0] as List<RemoteItem>;
-    final ops = StrokeOps.read ? listed[1] as OpsListing : null;
-    final versions = ops == null
-        ? null
-        : strokeOps.versions({
-            for (final item in pageItems)
-              if (item.version != null) item.name: item.version!,
-          }, ops);
-    final pages = <String, PageData>{};
-
-    Future<void> downloadPage(String fileName) async {
-      const maxPageRetries = 3;
-      for (var attempt = 0; attempt < maxPageRetries; attempt++) {
-        try {
-          final v = versions?[fileName];
-          if (v != null) {
-            pages[fileName] = await strokeOps.download(notebookId, dir, fileName, v);
-            return;
-          }
-          final data = await _remote.downloadFile('${dir}pages/$fileName');
-          pages[fileName] = decodePageBytes(data);
-          return;
-        } catch (e) {
-          if (attempt == maxPageRetries - 1) {
-            debugPrint('[Sync] FAILED to download page $fileName '
-                'for $notebookId after $maxPageRetries attempts: $e');
-            rethrow;
-          }
-          await Future.delayed(
-              Duration(milliseconds: 200 * (attempt + 1)));
-        }
-      }
-    }
-
-    final pageFutures = <Future<void>>[];
-    for (final item in pageItems) {
-      if (!item.isDirectory && item.name.endsWith('.json')) {
-        pageFutures
-            .add(gate.run(() => downloadPage(item.name)).then((_) => oneDone()));
-      }
-    }
-    listedMore(pageFutures.length);
-    // eagerError:false so all pages attempt even if some fail
-    await Future.wait(pageFutures, eagerError: false);
-
-    // Verify we got every page listed in document.pages
-    final expectedFileNames = meta.document.pages
-        .map((e) => e.fileName)
-        .where((f) => f.isNotEmpty)
-        .toSet();
-    final missingPages = expectedFileNames.difference(pages.keys.toSet());
-    if (missingPages.isNotEmpty) {
-      debugPrint('[Sync] Retrying ${missingPages.length} missing pages '
-          'for $notebookId: $missingPages');
-      // Sequential retry for the stragglers
-      for (final fileName in missingPages) {
-        try {
-          await downloadPage(fileName);
-        } catch (e) {
-          debugPrint('[Sync] Page $fileName still missing after retry: $e');
-          // Continue — caller will detect the mismatch
-        }
-      }
-    }
-
-    final assets = await assetsDone;
-    final symbols = await symbolsDone;
-
-    return (
-      metadata: meta.metadata,
-      document: meta.document,
-      pages: pages,
-      assets: assets,
-      symbolLibraries: symbols,
-      pageEtags: {
-        for (final item in pageItems)
-          if (item.version != null && pages.containsKey(item.name))
-            item.name: versions?[item.name] ?? item.version!,
-      },
-    );
-  }
-
-  /// Every asset of an exploded notebook; a failed one is logged, not fatal.
-  Future<Map<String, Uint8List>> _downloadExplodedAssets(
-      String notebookId,
-      String dir,
-      RequestGate gate,
-      void Function(int files) onListed,
-      void Function() onDone) async {
-    // Download assets. eagerError:false so a single transient WebDAV
-    // failure on a flaky network (e.g. Tailscale) doesn't abort the
-    // whole batch and leave the rebuilt .abelnote missing assets the
-    // server actually has — those would later render with the orange
-    // broken-image badge on the iPad even though "Ricarica" appeared
-    // to succeed. Per-asset retry mirrors the per-page retry above.
-    final assets = <String, Uint8List>{};
-    final failedAssets = <String>[];
-    try {
-      final assetItems = await _remote.listDirectory('${dir}assets/');
-
-      Future<void> downloadAsset(String name) async {
-        const maxAssetRetries = 3;
-        for (var attempt = 0; attempt < maxAssetRetries; attempt++) {
-          try {
-            final data = await _remote.downloadFile('${dir}assets/$name');
-            assets[name] = data;
-            return;
-          } catch (e) {
-            if (attempt == maxAssetRetries - 1) {
-              debugPrint('[Sync] FAILED to download asset $name '
-                  'for $notebookId after $maxAssetRetries attempts: $e');
-              failedAssets.add(name);
-              return;
-            }
-            await Future.delayed(Duration(milliseconds: 200 * (attempt + 1)));
-          }
-        }
-      }
-
-      final assetFutures = <Future<void>>[];
-      for (final item in assetItems) {
-        if (!item.isDirectory) {
-          assetFutures.add(
-              gate.run(() => downloadAsset(item.name)).then((_) => onDone()));
-        }
-      }
-      onListed(assetFutures.length);
-      await Future.wait(assetFutures, eagerError: false);
-      if (failedAssets.isNotEmpty) {
-        debugPrint('[Sync] downloadExplodedFull($notebookId): '
-            '${failedAssets.length} asset(s) failed after retries: '
-            '$failedAssets');
-      }
-    } catch (e) {
-      debugPrint('[Sync] downloadExplodedFull($notebookId) asset phase '
-          'aborted: $e');
-    }
-    return assets;
-  }
-
-  Future<List<Map<String, dynamic>>> _downloadExplodedSymbols(String dir) async {
-    try {
-      final symData = await _remote.downloadFile('${dir}symbols.json');
-      return (jsonDecode(utf8.decode(symData)) as List)
-          .cast<Map<String, dynamic>>();
-    } catch (_) {
-      return <Map<String, dynamic>>[];
-    }
-  }
-
   /// Builds a .abelnote ZIP package from already-decoded parts.
   ///
   /// Used after [downloadExplodedFull] so the caller can persist the freshly
@@ -1791,22 +883,6 @@ class SyncService {
     return Uint8List.fromList(ZipEncoder().encode(archive)!);
   }
 
-  /// Estrae tutte le pagine da un archivio .abelnote raw bytes.
-  Map<String, PageData> extractAllPages(Uint8List data) {
-    final archive = decodeNotebookArchive(data);
-    final pages = <String, PageData>{};
-
-    for (final file in archive.files) {
-      if (file.name.startsWith('${AppConfig.pagesDir}/') &&
-          file.name.endsWith('.json')) {
-        final fileName = file.name.split('/').last;
-        pages[fileName] = decodePageBytes(file.content as List<int>);
-      }
-    }
-
-    return pages;
-  }
-
   /// Single-pass extraction of pages + assets + symbol libraries.
   ///
   /// One `ZipDecoder().decodeBytes` walk instead of the three separate
@@ -1815,15 +891,6 @@ class SyncService {
   /// more than one of those is needed on the same archive.
   NotebookContents extractNotebookContents(Uint8List data) =>
       _extractContentsImpl(data);
-
-  /// Background-isolate version of [extractNotebookContents].
-  ///
-  /// Replaces the old extractAllPagesIsolated + extractAllAssetsIsolated
-  /// pair on the notebook-open path: one isolate spawn and ONE copy of
-  /// the multi-MB archive across the isolate boundary instead of two.
-  Future<NotebookContents> extractNotebookContentsIsolated(Uint8List data) {
-    return compute(_extractContentsImpl, data);
-  }
 
   /// Load + parse a notebook's loose store directly from its on-disk directory
   /// [dir] (see [FileService.notebookStoreDir]), on a BACKGROUND ISOLATE,
@@ -1843,13 +910,18 @@ class SyncService {
     return compute(_loadLooseStoreImpl, dir);
   }
 
-  /// Just the page a notebook opens on (see [CanvasNotifier.startPosition])
-  /// and the assets it shows, so the editor can appear while
-  /// [loadLooseStoreFromDisk] reads the rest. Null when the store or that
-  /// page cannot be read: the caller then waits for the full load.
-  Future<LooseStoreStart?> loadLooseStoreStart(
-      String dir, String? savedChapter, int savedPage) {
-    return compute(_loadLooseStoreStartImpl, (dir, savedChapter, savedPage));
+  /// Metadata, document and the page files present on disk, without decoding
+  /// any page or reading any asset (page residency stage 1).
+  Future<LooseStoreIndex?> loadLooseStoreIndex(String dir) =>
+      compute(_loadLooseStoreIndexImpl, dir);
+
+  /// Decodes only [fileNames] from the loose store at [dir]. A file that is
+  /// missing is left out of `pages`; one that cannot be decoded is listed in
+  /// `unreadable` (the caller decides). A locked vault throws.
+  Future<({Map<String, PageData> pages, Set<String> unreadable})> loadStorePages(
+      String dir, List<String> fileNames) {
+    if (kIsWeb) return _loadStorePagesInline(dir, fileNames);
+    return compute(_loadStorePagesImpl, (dir, fileNames));
   }
 
   /// Scarica un notebook completo con tutte le pagine.
@@ -1886,21 +958,6 @@ class SyncService {
       assets: extractAllAssets(data),
       symbolLibraries: extractSymbolLibraries(data),
     );
-  }
-
-  /// Estrae tutti gli asset binari (immagini) da un archivio .abelnote.
-  Map<String, Uint8List> extractAllAssets(Uint8List data) {
-    final archive = decodeNotebookArchive(data);
-    final assets = <String, Uint8List>{};
-    for (final file in archive.files) {
-      if (file.name.startsWith('${AppConfig.assetsDir}/') && file.isFile) {
-        final fileName = file.name.substring('${AppConfig.assetsDir}/'.length);
-        if (fileName.isNotEmpty) {
-          assets[fileName] = Uint8List.fromList(file.content as List<int>);
-        }
-      }
-    }
-    return assets;
   }
 
   /// Background-isolate version of [buildPackageBytes].
@@ -2006,6 +1063,16 @@ typedef LooseStoreContents = ({
   List<Map<String, dynamic>> symbolLibraries,
 });
 
+/// What [SyncService.loadLooseStoreIndex] reads from a loose store without
+/// decoding any page: enough to lay out a notebook before pages are needed.
+typedef LooseStoreIndex = ({
+  NotebookMetadata metadata,
+  DocumentStructure document,
+  Set<String> pageFiles, // basenames found under pages/
+  Set<String> assetKeys, // keys as _loadLooseStoreImpl uses them
+  List<Map<String, dynamic>> symbolLibraries,
+});
+
 /// The opening page of a loose store, see [SyncService.loadLooseStoreStart].
 typedef LooseStoreStart = ({
   NotebookMetadata metadata,
@@ -2016,7 +1083,8 @@ typedef LooseStoreStart = ({
   int pageIndex,
 });
 
-LooseStoreStart? _loadLooseStoreStartImpl((String, String?, int) args) {
+Future<LooseStoreStart?> _loadLooseStoreStartImpl(
+    (String, String?, int) args) async {
   final (dir, savedChapter, savedPage) = args;
   try {
     final metadata = NotebookMetadata.fromJson(jsonDecode(utf8.decode(
@@ -2031,8 +1099,10 @@ LooseStoreStart? _loadLooseStoreStartImpl((String, String?, int) args) {
       return null;
     }
     final fileName = document.pages[pos.pageIndex].fileName;
-    final page = _decodePageFiles(
-        [p.join(dir, AppConfig.pagesDir, fileName)]).values.single;
+    final page = (await _decodePageFilesParallel(
+            [p.join(dir, AppConfig.pagesDir, fileName)]))
+        .values
+        .single;
     final assets = <String, Uint8List>{};
     final folder = NamedFolder(p.join(dir, AppConfig.assetsDir));
     for (final key in {
@@ -2043,7 +1113,7 @@ LooseStoreStart? _loadLooseStoreStartImpl((String, String?, int) args) {
         if (e is ImageElement && e.data.assetPath.isNotEmpty) e.data.assetPath,
     }) {
       final f = folder.file(key);
-      if (f.existsSync()) _readAsset(f, key, assets);
+      if (f.existsSync()) await _readAssetAny(f, key, assets);
     }
     return (
       metadata: metadata,
@@ -2065,36 +1135,22 @@ void _readAsset(File f, String key, Map<String, Uint8List> into) {
   } on LocalVaultDamagedException catch (_) {}
 }
 
+/// [_readAsset], async on the web: assets there may live only in IndexedDB.
+Future<void> _readAssetAny(
+    File f, String key, Map<String, Uint8List> into) async {
+  if (!kIsWeb) return _readAsset(f, key, into);
+  try {
+    into[key] = await f.openBytes();
+  } on LocalVaultDamagedException catch (_) {}
+}
+
 /// Isolate entry point for [SyncService.loadLooseStoreFromDisk]. Reads every
 /// loose-store file SYNCHRONOUSLY (no event-loop round-trips); pages are
 /// parsed across a few isolates when the device has the cores. Returns null
 /// if the store or its metadata/document are missing.
 Future<LooseStoreContents?> _loadLooseStoreImpl(String dir) async {
-  if (!Directory(dir).existsSync()) return null;
-
-  final metaFile = File(p.join(dir, AppConfig.metadataFile));
-  final docFile = File(p.join(dir, AppConfig.documentFile));
-  if (!metaFile.existsSync() || !docFile.existsSync()) return null;
-
-  // Any undecodable file (truncated/0-byte json from a crash mid-write)
-  // makes the whole store unusable — return null instead of throwing so
-  // the opener falls through to its designed recovery path (legacy .abelnote
-  // → server download). Throwing here used to skip that recovery entirely
-  // and brick the notebook behind an "Impossibile aprire" snackbar.
-  final NotebookMetadata metadata;
-  final DocumentStructure document;
-  try {
-    metadata = NotebookMetadata.fromJson(
-        jsonDecode(utf8.decode(metaFile.openBytesSync()))
-            as Map<String, dynamic>);
-    document = DocumentStructure.fromJson(
-        jsonDecode(utf8.decode(docFile.openBytesSync()))
-            as Map<String, dynamic>);
-  } on LocalVaultLockedException {
-    rethrow; // fine, only not readable now: nothing to recover from
-  } catch (_) {
-    return null;
-  }
+  final header = _readStoreHeader(dir);
+  if (header == null) return null;
 
   // Pages: flat `pages/page_xxx.json`, keyed by file name (matches
   // extractAllPages' `file.name.split('/').last`).
@@ -2119,14 +1175,56 @@ Future<LooseStoreContents?> _loadLooseStoreImpl(String dir) async {
   final assets = <String, Uint8List>{};
   final stored = NamedFolder(p.join(dir, AppConfig.assetsDir)).listSync();
   for (final MapEntry(key: name, value: f) in stored.entries) {
-    _readAsset(f, name, assets);
+    await _readAssetAny(f, name, assets);
+  }
+
+  return (
+    metadata: header.metadata,
+    document: header.document,
+    pages: pages,
+    assets: assets,
+    symbolLibraries: header.symbolLibraries,
+  );
+}
+
+/// Metadata, document and symbol libraries of the loose store at [dir], read
+/// with the rules shared by [SyncService.loadLooseStoreFromDisk] and
+/// [SyncService.loadLooseStoreIndex]: null when the directory or its
+/// metadata/document are missing; a [LocalVaultLockedException] is rethrown,
+/// any other decode error (truncated/0-byte json from a crash mid-write)
+/// gives null so the opener falls through to its designed recovery path
+/// (legacy .abelnote → server download). Symbol libraries are tolerant: a
+/// malformed file falls back to an empty library.
+({
+  NotebookMetadata metadata,
+  DocumentStructure document,
+  List<Map<String, dynamic>> symbolLibraries,
+})?
+    _readStoreHeader(String dir) {
+  if (!Directory(dir).existsSync()) return null;
+
+  final metaFile = File(p.join(dir, AppConfig.metadataFile));
+  final docFile = File(p.join(dir, AppConfig.documentFile));
+  if (!metaFile.existsSync() || !docFile.existsSync()) return null;
+
+  final NotebookMetadata metadata;
+  final DocumentStructure document;
+  try {
+    metadata = NotebookMetadata.fromJson(
+        jsonDecode(utf8.decode(metaFile.openBytesSync()))
+            as Map<String, dynamic>);
+    document = DocumentStructure.fromJson(
+        jsonDecode(utf8.decode(docFile.openBytesSync()))
+            as Map<String, dynamic>);
+  } on LocalVaultLockedException {
+    rethrow; // fine, only not readable now: nothing to recover from
+  } catch (_) {
+    return null;
   }
 
   var symbols = <Map<String, dynamic>>[];
   final symFile = File(p.join(dir, 'symbols.json'));
   if (symFile.existsSync()) {
-    // Same tolerance as extractSymbolLibraries: malformed symbols must not
-    // abort the open — fall back to an empty library.
     try {
       symbols = (jsonDecode(utf8.decode(symFile.openBytesSync())) as List)
           .cast<Map<String, dynamic>>();
@@ -2136,10 +1234,103 @@ Future<LooseStoreContents?> _loadLooseStoreImpl(String dir) async {
   return (
     metadata: metadata,
     document: document,
-    pages: pages,
-    assets: assets,
     symbolLibraries: symbols,
   );
+}
+
+/// Isolate entry point for [SyncService.loadLooseStoreIndex]: same
+/// metadata/document/symbols rules as [_loadLooseStoreImpl], but pages and
+/// assets are only LISTED, never read or decoded.
+LooseStoreIndex? _loadLooseStoreIndexImpl(String dir) {
+  final header = _readStoreHeader(dir);
+  if (header == null) return null;
+
+  final pagesDir = Directory(p.join(dir, AppConfig.pagesDir));
+  final pageFiles = pagesDir.existsSync()
+      ? {
+          for (final e in pagesDir.listSync(recursive: true))
+            if (e is File && e.path.endsWith('.json')) p.basename(e.path),
+        }
+      : <String>{};
+  final assetKeys =
+      NamedFolder(p.join(dir, AppConfig.assetsDir)).listSync().keys.toSet();
+
+  return (
+    metadata: header.metadata,
+    document: header.document,
+    pageFiles: pageFiles,
+    assetKeys: assetKeys,
+    symbolLibraries: header.symbolLibraries,
+  );
+}
+
+/// Isolate entry point for [SyncService.loadStorePages] (native side).
+({Map<String, PageData> pages, Set<String> unreadable}) _loadStorePagesImpl(
+    (String, List<String>) args) {
+  final (dir, fileNames) = args;
+  final pages = <String, PageData>{};
+  final unreadable = <String>{};
+  for (final name in fileNames) {
+    final r = _decodeStorePage(dir, name);
+    if (r.page != null) pages[name] = r.page!;
+    if (r.unreadable) unreadable.add(name);
+  }
+  return (pages: pages, unreadable: unreadable);
+}
+
+/// Same as [_loadStorePagesImpl] but on the one web thread: yields now and
+/// then so the screen keeps drawing, like [_decodePageFilesParallel].
+Future<({Map<String, PageData> pages, Set<String> unreadable})>
+    _loadStorePagesInline(String dir, List<String> fileNames) async {
+  final pages = <String, PageData>{};
+  final unreadable = <String>{};
+  final sw = Stopwatch()..start();
+  for (final name in fileNames) {
+    final r = await _decodeStorePageAsync(dir, name);
+    if (r.page != null) pages[name] = r.page!;
+    if (r.unreadable) unreadable.add(name);
+    if (sw.elapsedMilliseconds > 12) {
+      await Future<void>.delayed(Duration.zero);
+      sw.reset();
+    }
+  }
+  return (pages: pages, unreadable: unreadable);
+}
+
+/// One page of the loose store at [dir], keyed by its file name: missing
+/// file → `page: null`; name escaping the pages dir or undecodable bytes →
+/// `unreadable: true`; a locked vault throws.
+({PageData? page, bool unreadable}) _decodeStorePage(String dir, String name) {
+  if (name.contains('/') || name.contains('..')) {
+    return (page: null, unreadable: true);
+  }
+  final f = File(p.join(dir, AppConfig.pagesDir, name));
+  if (!f.existsSync()) return (page: null, unreadable: false);
+  try {
+    return (page: decodePageBytes(f.openBytesSync()), unreadable: false);
+  } on LocalVaultLockedException {
+    rethrow;
+  } catch (_) {
+    return (page: null, unreadable: true);
+  }
+}
+
+/// [_decodeStorePage] with an async read (web: pages may live only in
+/// IndexedDB).
+Future<({PageData? page, bool unreadable})> _decodeStorePageAsync(
+    String dir, String name) async {
+  if (name.contains('/') || name.contains('..')) {
+    return (page: null, unreadable: true);
+  }
+  final f = File(p.join(dir, AppConfig.pagesDir, name));
+  if (!f.existsSync()) return (page: null, unreadable: false);
+  try {
+    return (page: decodePageBytes(await f.openBytes()), unreadable: false);
+  } on LocalVaultLockedException {
+    rethrow;
+  } catch (_) {
+    return (page: null, unreadable: true);
+  }
 }
 
 /// Pages keyed by file name. Native: split over up to 4 isolates (parsing
@@ -2154,7 +1345,7 @@ Future<Map<String, PageData>> _decodePageFilesParallel(
     final pages = <String, PageData>{};
     final sw = Stopwatch()..start();
     for (final path in paths) {
-      pages.addAll(_decodePageFiles([path]));
+      pages[p.basename(path)] = decodePageBytes(await File(path).openBytes());
       if (sw.elapsedMilliseconds > 12) {
         await Future<void>.delayed(Duration.zero);
         sw.reset();

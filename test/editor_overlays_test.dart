@@ -15,6 +15,9 @@ import 'package:abelnotes/ui/editor/hw_editor_chrome.dart';
 import 'package:abelnotes/features/search/notebook_find_bar.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
+import 'package:abelnotes/core/providers/canvas_provider.dart'
+    show CanvasEditOps, CanvasElementOps;
+
 import 'support/editor_harness.dart';
 
 /// Closed loop around [r] (screen coordinates).

@@ -18,6 +18,15 @@ class _Core implements CanvasCore {
   @override
   bool get isDisposed => false;
 
+  @override
+  bool hasPage(String fileName) => state?.pages.containsKey(fileName) ?? false;
+
+  @override
+  Set<String> get pagesOnDisk => const {};
+
+  @override
+  Future<PageData?> ensurePage(String fileName) async => state?.pages[fileName];
+
   // Only ref is read by the thumbnail queue.
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -26,7 +35,8 @@ class _Core implements CanvasCore {
 CanvasState _state() {
   final now = DateTime(2026);
   return CanvasState(
-    metadata: NotebookMetadata(id: 'n', title: 't', createdAt: now, modifiedAt: now),
+    metadata:
+        NotebookMetadata(id: 'n', title: 't', createdAt: now, modifiedAt: now),
     document: const DocumentStructure(notebookId: 'n', pages: [
       PageEntry(pageId: 'p1', pageNumber: 1, fileName: 'p1.json'),
     ]),
@@ -45,7 +55,8 @@ CanvasState _state() {
 }
 
 void main() {
-  testWidgets('dispose drops the queued refresh and leaves no timer', (tester) async {
+  testWidgets('dispose drops the queued refresh and leaves no timer',
+      (tester) async {
     final c = ProviderContainer();
     addTearDown(c.dispose);
     final core = _Core(c.read(_refProvider))..state = _state();
@@ -59,7 +70,8 @@ void main() {
     expect(ran, 0);
   });
 
-  testWidgets('without dispose the debounced refresh still runs once', (tester) async {
+  testWidgets('without dispose the debounced refresh still runs once',
+      (tester) async {
     final c = ProviderContainer();
     addTearDown(c.dispose);
     final core = _Core(c.read(_refProvider))..state = _state();

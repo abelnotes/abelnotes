@@ -3,7 +3,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:abelnotes/core/providers/canvas_state.dart';
+import 'package:abelnotes/core/providers/canvas_provider.dart';
 
 import 'support/editor_harness.dart';
 

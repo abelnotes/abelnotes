@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:abelnotes/config/app_config.dart';
+import 'package:abelnotes/core/providers/canvas_provider.dart'
+    show CanvasSaveOps, CanvasSyncBookkeeping;
 import 'package:abelnotes/core/services/sync_baselines.dart';
 
 import 'support/fake_remote_store.dart';

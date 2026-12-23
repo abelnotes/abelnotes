@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:abelnotes/features/canvas/presentation/editor/dark_page.dart';
 
 import 'package:abelnotes/core/platform/touch_platform.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
@@ -59,6 +60,7 @@ class EditorPageStrip extends ConsumerWidget {
       );
     }
     final notifier = ref.read(canvasProvider.notifier);
+    final dark = ref.watch(appSettingsProvider.select((s) => s.darkPage));
     return ListenableBuilder(
       listenable: find,
       builder: (_, __) => HwBottomPageStrip(
@@ -76,7 +78,9 @@ class EditorPageStrip extends ConsumerWidget {
         pageNumbers: [
           for (final i in state.filteredPageIndices) i + 1,
         ],
-        pagePreview: (n) => _preview(context, state, n - 1),
+        // Thumbnails look like the pages: dark when the page is.
+        pagePreview: (n) =>
+            DarkPage(on: dark, child: _preview(context, ref, state, n - 1)),
         currentPage: state.currentPageIndex + 1,
         previousPage: (() {
           final prev = state.previousPageIndex;
@@ -94,11 +98,12 @@ class EditorPageStrip extends ConsumerWidget {
   }
 
   /// The page at document index [i] drawn small, as it is now.
-  Widget _preview(BuildContext context, CanvasState state, int i) {
+  Widget _preview(BuildContext context, WidgetRef ref, CanvasState state, int i) {
     if (i < 0 || i >= state.document.pages.length) return const SizedBox.shrink();
-    final page = state.pages[state.document.pages[i].fileName];
+    final fileName = state.document.pages[i].fileName;
+    final page = state.pages[fileName];
     if (page == null || page.width <= 0 || page.height <= 0) {
-      return const SizedBox.shrink();
+      return _diskPreview(context, ref, fileName);
     }
     final dpr = MediaQuery.devicePixelRatioOf(context);
     return Center(
@@ -134,6 +139,49 @@ class EditorPageStrip extends ConsumerWidget {
           }),
         ),
       ),
+    );
+  }
+
+  /// A page not in memory (page residency): the raster tile
+  /// [DiskPageThumbs] painted once from the store copy, or nothing — the
+  /// ruled mini sketch [HwBottomPageStrip] draws today for a missing page —
+  /// with a request for its raster queued after the frame. Flag off:
+  /// unchanged, nothing only.
+  Widget _diskPreview(BuildContext context, WidgetRef ref, String fileName) {
+    if (!CanvasNotifier.pageResidency) return const SizedBox.shrink();
+    final notifier = ref.read(canvasProvider.notifier);
+    if (!notifier.hasPage(fileName)) return const SizedBox.shrink();
+    return ValueListenableBuilder<int>(
+      valueListenable: notifier.diskThumbs.version,
+      builder: (_, __, ___) {
+        final img = notifier.diskThumbs.imageFor(fileName);
+        if (img == null) {
+          // The strip tile's logical width at the device pixel ratio,
+          // capped at 240 (the same cap the grid tiles use).
+          final dpr = MediaQuery.devicePixelRatioOf(context);
+          final widthPx = (50 * dpr).round().clamp(1, 240);
+          // The cache is captured before the frame: the post-frame callback
+          // must never touch `ref` — the strip can be rebuilt away (editor
+          // closed) before it runs, and `ref.read` would then throw.
+          final thumbs = notifier.diskThumbs;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            thumbs.request(fileName, widthPx);
+          });
+          return const SizedBox.shrink();
+        }
+        return Center(
+          child: AspectRatio(
+            aspectRatio: img.width / img.height,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(color: Colors.white),
+              child: RawImage(
+                  image: img,
+                  fit: BoxFit.fill,
+                  filterQuality: FilterQuality.low),
+            ),
+          ),
+        );
+      },
     );
   }
 }

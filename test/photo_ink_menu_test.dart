@@ -8,6 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
+import 'package:abelnotes/core/providers/canvas_provider.dart'
+    show CanvasEditOps, CanvasElementOps;
+
 import 'support/editor_harness.dart';
 import 'support/soft_pen.dart';
 

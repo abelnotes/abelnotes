@@ -11,7 +11,10 @@ class PdfSources {
   PdfSources(this._core, this._allReferencedAssetIds);
 
   final CanvasCore _core;
-  final Set<String> Function(DocumentStructure, Map<String, PageData>)
+
+  /// Null when the refs of some page are unknown (page residency: a page
+  /// kept on disk whose asset refs are not cached yet).
+  final Set<String>? Function(DocumentStructure, Map<String, PageData>)
       _allReferencedAssetIds;
 
   /// Bumped when source PDFs of imported pages arrive from the server.
@@ -41,10 +44,12 @@ class PdfSources {
     if (s.pendingConflicts.isNotEmpty || s.pendingRemoteChanges != null) {
       return false;
     }
-    if (!s.document.pages.every((e) => s.pages.containsKey(e.fileName))) {
-      return false;
-    }
+    // Page residency: null refs mean a page's assets are unknown — retiring
+    // now could take a source its pages still use. (This replaces the old
+    // "every page resident" check: with the flag off the refs are never
+    // unknown and every page is in memory anyway.)
     final used = _allReferencedAssetIds(s.document, s.pages);
+    if (used == null) return false;
     final cutoff = DateTime.now()
         .subtract(const Duration(days: 7))
         .millisecondsSinceEpoch;

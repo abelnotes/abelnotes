@@ -12,6 +12,7 @@ import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/server_reach.dart';
+import 'package:abelnotes/core/services/store_open.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/features/canvas/presentation/canvas_screen.dart';
 import 'package:abelnotes/features/canvas/presentation/notebook_preview.dart';
@@ -292,7 +293,31 @@ Future<void> _openNotebookAndNavigate(
     // congested main event loop, took 10-20 s on 300-700 page notebooks — and
     // avoids the old "assemble the whole notebook into a ZIP then decode it
     // again" round trip entirely.
-    if (syncService != null) {
+    // Page residency: only the pages around the start come into memory.
+    // An unreadable store skips the whole-store load below and goes to the
+    // legacy-file / server recovery.
+    var windowedTried = false;
+    if (syncService != null &&
+        CanvasNotifier.pageResidency &&
+        await fileService.hasLooseStore(entry.metadata.id)) {
+      windowedTried = true;
+      final id = entry.metadata.id;
+      final prefs = await SharedPreferences.getInstance();
+      if (await abandoned()) return;
+      final ok = await openStoreWindowed(
+          ref.read(canvasProvider.notifier), syncService, fileService, id,
+          remotePath: entry.remotePath,
+          savedChapter: prefs.getString('last_chapter_$id'),
+          savedPage: prefs.getInt('last_page_$id') ?? 0);
+      if (ok) {
+        if (await abandoned() || !context.mounted) return;
+        dismissLoader();
+        await untilClosed(_editorRoute(origin, entry));
+        return;
+      }
+    }
+
+    if (syncService != null && !windowedTried) {
       final dir = fileService.notebookStoreDir(entry.metadata.id);
       final id = entry.metadata.id;
       // The whole notebook loads in the background; the page it opens on
@@ -429,18 +454,33 @@ Future<void> _openNotebookAndNavigate(
         .fetchToDevice(entry.metadata.id, entry.remotePath);
 
     if (await abandoned()) return;
-    await ref.read(canvasProvider.notifier).openNotebook(
-          metadata: result.metadata,
-          document: result.document,
-          pages: result.pages,
+    if (result.pages.isEmpty && result.document.pages.isNotEmpty) {
+      // Page residency: the download went straight to disk.
+      final prefs = await SharedPreferences.getInstance();
+      final id = entry.metadata.id;
+      final ok = await openStoreWindowed(
+          ref.read(canvasProvider.notifier),
+          syncService,
+          fileService,
+          id,
           remotePath: entry.remotePath,
-          assets: result.assets,
-          symbolLibraries: result.symbolLibraries.isNotEmpty
-              ? result.symbolLibraries
-                  .map((j) => SymbolLibrary.fromJson(j))
-                  .toList()
-              : null,
-        );
+          savedChapter: prefs.getString('last_chapter_$id'),
+          savedPage: prefs.getInt('last_page_$id') ?? 0);
+      if (!ok) throw const FormatException('downloaded store unreadable');
+    } else {
+      await ref.read(canvasProvider.notifier).openNotebook(
+            metadata: result.metadata,
+            document: result.document,
+            pages: result.pages,
+            remotePath: entry.remotePath,
+            assets: result.assets,
+            symbolLibraries: result.symbolLibraries.isNotEmpty
+                ? result.symbolLibraries
+                    .map((j) => SymbolLibrary.fromJson(j))
+                    .toList()
+                : null,
+          );
+    }
 
     if (await abandoned() || !context.mounted) return;
     dismissLoader();
@@ -516,3 +556,5 @@ class OpenProgress extends StatelessWidget {
     );
   }
 }
+
+

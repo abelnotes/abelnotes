@@ -26,6 +26,15 @@ class _Core implements CanvasCore {
   @override
   bool get isDisposed => false;
 
+  @override
+  bool hasPage(String fileName) => state?.pages.containsKey(fileName) ?? false;
+
+  @override
+  Set<String> get pagesOnDisk => const {};
+
+  @override
+  Future<PageData?> ensurePage(String fileName) async => state?.pages[fileName];
+
   // The page-edit hooks are not used by the cache.
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -34,7 +43,8 @@ class _Core implements CanvasCore {
 CanvasState _state() {
   final now = DateTime(2026);
   return CanvasState(
-    metadata: NotebookMetadata(id: 'n', title: 't', createdAt: now, modifiedAt: now),
+    metadata:
+        NotebookMetadata(id: 'n', title: 't', createdAt: now, modifiedAt: now),
     document: const DocumentStructure(notebookId: 'n', pages: [
       PageEntry(pageId: 'p1', pageNumber: 1, fileName: 'p1.json'),
     ]),

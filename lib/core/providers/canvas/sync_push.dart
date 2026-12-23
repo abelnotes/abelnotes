@@ -47,6 +47,7 @@ class SyncPush {
     required void Function() recomputeSyncStatus,
     required Future<void> Function() pullRemoteChanges,
     required Future<void> Function(String id) forgetBaseline,
+    required void Function() residencyTick,
   })  : _save = save,
         _pdfSources = pdfSources,
         _isLocalOnly = isLocalOnly,
@@ -61,7 +62,8 @@ class SyncPush {
         _reportReachable = reportReachable,
         _recomputeSyncStatus = recomputeSyncStatus,
         _pullRemoteChanges = pullRemoteChanges,
-        _forgetBaseline = forgetBaseline;
+        _forgetBaseline = forgetBaseline,
+        _residencyTick = residencyTick;
 
   final CanvasCore _core;
   final SyncSession _sync;
@@ -81,6 +83,12 @@ class SyncPush {
   final void Function() _recomputeSyncStatus;
   final Future<void> Function() _pullRemoteChanges;
   final Future<void> Function(String id) _forgetBaseline;
+
+  /// Called after [SyncSession.lastSyncedPages] advances: a confirmed push
+  /// lands without a state write, so page residency has to re-evaluate its
+  /// dirty pins itself — otherwise a page pinned 'dirty' while the upload
+  /// was running stays resident forever after the push succeeds.
+  final void Function() _residencyTick;
 
   /// An upload is running: isDirty is cleared before it starts, so without
   /// this the pill read "synced" for the whole upload.
@@ -304,6 +312,7 @@ class SyncPush {
         // hit a commit-phase failure, and the strokes stayed invisible
         // to other devices even though iPad's local file had them.
         _sync.lastSyncedPages = s.pages;
+        _residencyTick();
         await _sync.clearAttempted(updatedMeta.id);
         // Advance the structure/metadata baselines to exactly what we just
         // uploaded (the `s` snapshot + the committed metadata), so the next

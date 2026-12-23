@@ -6,6 +6,14 @@ import 'package:abelnotes/core/providers/canvas_provider.dart';
 
 import 'scn_log.dart';
 import 'scenarios/big_open.dart';
+import 'scenarios/dark_deep.dart';
+import 'scenarios/dark_perf.dart';
+import 'scenarios/lasso_tool.dart';
+import 'scenarios/photo_ink.dart';
+import 'scenarios/big_image.dart';
+import 'scenarios/sel_drag.dart';
+import 'scenarios/touch_dup.dart';
+import 'scenarios/ui_check.dart';
 import 'scenarios/dark_view.dart';
 import 'scenarios/reload.dart';
 import 'scenarios/smoke.dart';
@@ -16,6 +24,14 @@ typedef Scenario = Future<void> Function(ProviderContainer container);
 /// the define empty release builds tree-shake all of this away.
 const Map<String, Scenario> scenarios = {
   'big_open': bigOpen,
+  'dark_deep': darkDeep,
+  'dark_perf': darkPerf,
+  'lasso_tool': lassoTool,
+  'photo_ink': photoInk,
+  'big_image': bigImage,
+  'sel_drag': selDrag,
+  'touch_dup': touchDup,
+  'ui_check': uiCheck,
   'dark_view': darkView,
   'smoke': smoke,
   'reload': reload,

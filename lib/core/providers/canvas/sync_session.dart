@@ -299,7 +299,15 @@ class SyncSession {
 
   /// Pages the next save writes whole, folding their stroke chunks so
   /// releases that read snapshots only see them (set on close).
+  /// Page residency: names of pages KEPT ON DISK (not in memory) stay here
+  /// until the save loads them from the store and writes them whole.
   final Set<String> compactNext = {};
+
+  /// Corrupt server pages kept on disk (page residency): a pull found the
+  /// server copy unreadable and this device holds a good store copy that is
+  /// NOT in memory. The next save loads it from the store and re-uploads it
+  /// whole; a name whose load fails stays queued for the next save.
+  final Set<String> healOnDiskPages = {};
 
   /// The in-flight pull Future, if any. Tracked so that [closeNotebook]
   /// can await an in-progress pull before dropping state — otherwise

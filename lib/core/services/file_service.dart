@@ -675,16 +675,17 @@ class FileService {
   Future<Uint8List?> assembleZipFromLooseStore(String notebookId) async {
     final dir = notebookStoreDir(notebookId);
     if (!await Directory(dir).exists()) return null;
-    final archive = Archive();
+    // Entries are listed first and read one at a time into a single
+    // pre-sized output: peak memory is about one zip, not the old
+    // archive + encoded + copy (three zips) for a big notebook.
+    // Imported files carry their folder: the vault may rename them (seal or
+    // open) between listing and reading, and they are found again by name.
+    final entries = <(String, String, bool, (NamedFolder, String)?)>[];
 
     Future<void> addFile(String archiveName, String absPath,
-        {bool compress = true}) async {
-      final f = File(absPath);
-      if (!await f.exists()) return;
-      final bytes = await f.openBytes();
-      archive.addFile(
-        ArchiveFile(archiveName, bytes.length, bytes)..compress = compress,
-      );
+        {bool compress = true, (NamedFolder, String)? named}) async {
+      if (!await File(absPath).exists()) return;
+      entries.add((archiveName, absPath, compress, named));
     }
 
     await addFile(AppConfig.metadataFile, p.join(dir, AppConfig.metadataFile));
@@ -705,9 +706,10 @@ class FileService {
       }
     }
     Future<void> addNamed(String folder) async {
-      final files = NamedFolder(p.join(dir, folder)).listSync();
-      for (final MapEntry(key: name, value: f) in files.entries) {
-        await addFile('$folder/$name', f.path, compress: false);
+      final named = NamedFolder(p.join(dir, folder));
+      for (final MapEntry(key: name, value: f) in named.listSync().entries) {
+        await addFile('$folder/$name', f.path,
+            compress: false, named: (named, name));
       }
     }
 
@@ -718,9 +720,31 @@ class FileService {
     }
     await addNamed(kPdfSourcesDir);
 
-    final encoded = ZipEncoder().encode(archive);
-    if (encoded == null) return null;
-    return Uint8List.fromList(encoded);
+    var total = 0;
+    for (final (_, path, _, _) in entries) {
+      try {
+        total += await File(path).length();
+      } on FileSystemException {
+        // Renamed or gone since listing: the size is only a first guess.
+      }
+    }
+    // Stored size plus headers; deflated pages only make it smaller.
+    final out = OutputStream(size: total + entries.length * 200 + 4096);
+    final encoder = ZipEncoder()..startEncode(out);
+    for (final (name, path, compress, named) in entries) {
+      var f = File(path);
+      if (!await f.exists() && named != null) f = named.$1.file(named.$2);
+      if (!await f.exists()) continue; // gone since listing (save swap)
+      final Uint8List bytes;
+      try {
+        bytes = await f.openBytes();
+      } on FileSystemException {
+        continue; // removed between the check and the read
+      }
+      encoder.addFile(ArchiveFile(name, bytes.length, bytes)..compress = compress);
+    }
+    encoder.endEncode();
+    return out.getBytes() as Uint8List; // a view of the buffer, no copy
   }
 
   /// Explode a full `.abelnote` ZIP into the loose store (migration + the rare
@@ -777,44 +801,69 @@ class FileService {
         // of empty files in place of the old one.
         await out.sealBytes(f.content as List<int>, flush: true);
       }
-      // Source PDFs outlive packages that don't carry them (older builds,
-      // packages rebuilt from memory): keep the ones already on disk.
-      final kept = NamedFolder(p.join(dir, kPdfSourcesDir)).listSync();
-      final into = NamedFolder(p.join(tmpDir, kPdfSourcesDir));
-      for (final MapEntry(key: name, value: f) in kept.entries) {
-        if (await into.file(name).exists()) continue;
-        await Directory(into.path).create(recursive: true);
-        // As it stands, name included: the vault turns both over later.
-        await f.copy(p.join(into.path, p.basename(f.path)));
-      }
-      // Rebuilds keep the pull baselines, as prefs did before they moved here.
-      final baseline = File(p.join(dir, AppConfig.syncBaselineFile));
-      if (await baseline.exists()) {
-        await Directory(tmpDir).create(recursive: true);
-        await baseline.copy(p.join(tmpDir, AppConfig.syncBaselineFile));
-      }
-      // Swap: park the old store, move the new one in, then drop the old.
-      // A crash in between leaves `.olddir`, which init puts back.
-      final existing = Directory(dir);
-      final hadStore = await existing.exists();
-      if (hadStore) await existing.rename(oldDir);
-      await Directory(tmpDir).rename(dir);
-      if (hadStore) {
-        try { await Directory(oldDir).delete(recursive: true); } catch (_) {}
-      }
+      await _swapInStoreUnlocked(dir, tmpDir, oldDir);
     } catch (e) {
-      try {
-        if (!await Directory(dir).exists() &&
-            await Directory(oldDir).exists()) {
-          await Directory(oldDir).rename(dir);
-        }
-      } catch (_) {}
-      try {
-        final t = Directory(tmpDir);
-        if (await t.exists()) await t.delete(recursive: true);
-      } catch (_) {}
+      await _undoSwapUnlocked(dir, tmpDir, oldDir);
       rethrow;
     }
+  }
+
+  /// Moves the store built in [tmpDir] in place of [dir], keeping the source
+  /// PDFs and pull baselines of the old one. A crash in between leaves
+  /// `.olddir`, which init puts back.
+  Future<void> _swapInStoreUnlocked(
+      String dir, String tmpDir, String oldDir) async {
+    // Source PDFs outlive packages that don't carry them (older builds,
+    // packages rebuilt from memory): keep the ones already on disk.
+    final kept = NamedFolder(p.join(dir, kPdfSourcesDir)).listSync();
+    final into = NamedFolder(p.join(tmpDir, kPdfSourcesDir));
+    for (final MapEntry(key: name, value: f) in kept.entries) {
+      if (await into.file(name).exists()) continue;
+      await Directory(into.path).create(recursive: true);
+      // As it stands, name included: the vault turns both over later.
+      await f.copy(p.join(into.path, p.basename(f.path)));
+    }
+    // Rebuilds keep the pull baselines, as prefs did before they moved here.
+    final baseline = File(p.join(dir, AppConfig.syncBaselineFile));
+    if (await baseline.exists()) {
+      await Directory(tmpDir).create(recursive: true);
+      await baseline.copy(p.join(tmpDir, AppConfig.syncBaselineFile));
+    }
+    // Swap: park the old store, move the new one in, then drop the old.
+    // A crash in between leaves `.olddir`, which init puts back.
+    final existing = Directory(dir);
+    final hadStore = await existing.exists();
+    if (hadStore) await existing.rename(oldDir);
+    await Directory(tmpDir).rename(dir);
+    if (hadStore) {
+      try { await Directory(oldDir).delete(recursive: true); } catch (_) {}
+    }
+  }
+
+  Future<void> _undoSwapUnlocked(
+      String dir, String tmpDir, String oldDir) async {
+    try {
+      if (!await Directory(dir).exists() && await Directory(oldDir).exists()) {
+        await Directory(oldDir).rename(dir);
+      }
+    } catch (_) {}
+    try {
+      final t = Directory(tmpDir);
+      if (await t.exists()) await t.delete(recursive: true);
+    } catch (_) {}
+  }
+
+  /// Builds a notebook's loose store file by file, for downloads too big to
+  /// hold in memory: pages and assets go to a side folder as they arrive,
+  /// [StoreBuild.finish] swaps it in whole. Until then the old store (if
+  /// any) stays readable; a crash leaves only the side folder, dropped at
+  /// the next start.
+  StoreBuild beginStoreBuild(String notebookId) {
+    final dir = notebookStoreDir(notebookId);
+    final tag = '${DateTime.now().microsecondsSinceEpoch}-'
+        '${(++_tmpCounter).toRadixString(36)}';
+    return StoreBuild._(this, notebookId, dir, '$dir.$tag.tmpdir',
+        '$dir.$tag.olddir');
   }
 
   /// Rewrites only metadata.json of the loose store through [patch], under
@@ -1539,4 +1588,68 @@ class TrashEntry {
 
   String get title => meta?['title'] as String? ?? '';
   int get coverColor => meta?['cover_color'] as int? ?? 0xFF1565C0;
+}
+
+
+/// A loose store being written from a download; see
+/// [FileService.beginStoreBuild].
+class StoreBuild {
+  StoreBuild._(this._fs, this.notebookId, this._dir, this._tmpDir, this._oldDir);
+
+  final FileService _fs;
+  final String notebookId;
+  final String _dir, _tmpDir, _oldDir;
+  int _bytes = 0;
+  bool _closed = false;
+
+  /// Bytes written so far.
+  int get bytes => _bytes;
+
+  Future<void> _put(String relative, List<int> data) async {
+    if (_closed) throw StateError('store build of $notebookId is closed');
+    final out = File(p.join(
+        _tmpDir, NamedFolder.converted(relative, LocalVault.sealing)));
+    final parent = Directory(p.dirname(out.path));
+    if (!await parent.exists()) await parent.create(recursive: true);
+    // Flushed: the swap must never expose a store of empty files.
+    await out.sealBytes(data, flush: true);
+    _bytes += data.length;
+  }
+
+  Future<void> addPage(String fileName, List<int> bytes) =>
+      _put('${AppConfig.pagesDir}/$fileName', bytes);
+
+  Future<void> addAsset(String name, List<int> bytes) =>
+      _put('${AppConfig.assetsDir}/$name', bytes);
+
+  /// Writes metadata, document and symbols, then swaps the store in under
+  /// the notebook's lock.
+  Future<void> finish({
+    required List<int> metadataJson,
+    required List<int> documentJson,
+    List<int>? symbolsJson,
+  }) async {
+    await _put(AppConfig.metadataFile, metadataJson);
+    await _put(AppConfig.documentFile, documentJson);
+    if (symbolsJson != null) await _put('symbols.json', symbolsJson);
+    _closed = true;
+    await _fs._locked(notebookId, () async {
+      try {
+        await _fs._swapInStoreUnlocked(_dir, _tmpDir, _oldDir);
+      } catch (e) {
+        await _fs._undoSwapUnlocked(_dir, _tmpDir, _oldDir);
+        rethrow;
+      }
+      _fs._emit(StoreWrite(notebookId, all: true));
+    });
+  }
+
+  /// Drops what was written; the old store stays as it was.
+  Future<void> abort() async {
+    _closed = true;
+    try {
+      final t = Directory(_tmpDir);
+      if (await t.exists()) await t.delete(recursive: true);
+    } catch (_) {}
+  }
 }

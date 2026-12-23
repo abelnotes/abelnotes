@@ -636,8 +636,13 @@ class ElementEditor {
     }
     if (imgData == null) return;
 
-    final cachedImage = s0.imageCache[imgData!.assetPath];
+    // The file's pixels, not the screen-sized copy the web keeps.
+    final cachedImage = await _assets.fullResolution(imgData!.assetPath);
     if (cachedImage == null) return;
+    if (_core.isDisposed) {
+      cachedImage.dispose();
+      return;
+    }
 
     // Crop the image using a PictureRecorder
     final srcW = cachedImage.width.toDouble();
@@ -650,7 +655,10 @@ class ElementEditor {
     );
     final cropW = cropSrc.width.toInt();
     final cropH = cropSrc.height.toInt();
-    if (cropW < 1 || cropH < 1) return;
+    if (cropW < 1 || cropH < 1) {
+      cachedImage.dispose();
+      return;
+    }
 
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder);
@@ -675,6 +683,7 @@ class ElementEditor {
     } finally {
       // Picture holds GPU/CPU display-list memory; release ASAP.
       picture.dispose();
+      cachedImage.dispose();
     }
 
     // Encoding awaited: re-read by file name, as in updateMathLatex. Skip when

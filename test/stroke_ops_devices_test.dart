@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:abelnotes/config/app_config.dart';
+import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/core/sync/stroke_ops.dart';

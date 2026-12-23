@@ -13,6 +13,8 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/e2e/e2e_controller.dart';
 import 'package:abelnotes/core/e2e/e2e_keys.dart';
 import 'package:abelnotes/core/e2e/encrypted_remote_store.dart';
+import 'package:abelnotes/core/providers/canvas_provider.dart'
+    show CanvasSyncBookkeeping;
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart';

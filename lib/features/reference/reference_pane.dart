@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:abelnotes/core/providers/canvas/asset_cache.dart';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -52,11 +55,99 @@ class _NotAvailable implements Exception {
   String toString() => 'notebook not on this device and app offline';
 }
 
+/// What the side pane shows: the page list up front (metadata + document),
+/// page data and images loaded on demand for the pages near the visible ones.
+class ReferenceSource {
+  ReferenceSource({
+    required this.metadata,
+    required this.document,
+    required Future<PageData?> Function(String fileName) loadPage,
+    required Future<Uint8List?> Function(String key) loadAsset,
+  })  : _loadPage = loadPage,
+        _loadAsset = loadAsset;
+
+  final NotebookMetadata metadata;
+  final DocumentStructure document;
+  final Future<PageData?> Function(String fileName) _loadPage;
+  final Future<Uint8List?> Function(String key) _loadAsset;
+
+  static const _pageCap = 12;
+  static const _assetCap = 24;
+
+  // LinkedHashMap: order is the LRU order, a touched entry moves to the end,
+  // eviction takes from the front.
+  final Map<String, PageData> _pages = {};
+  final Map<String, Uint8List> _assets = {};
+
+  /// The page [fileName]: from the cache or loaded once from the store.
+  Future<PageData?> page(String fileName) async {
+    final hit = _pages.remove(fileName);
+    if (hit != null) {
+      _pages[fileName] = hit;
+      return hit;
+    }
+    final pg = await _loadPage(fileName);
+    if (pg != null) _keep(_pages, fileName, pg, _pageCap);
+    return pg;
+  }
+
+  /// The bytes of asset [key]: from the cache or read once.
+  Future<Uint8List?> asset(String key) async {
+    final hit = _assets.remove(key);
+    if (hit != null) {
+      _assets[key] = hit;
+      return hit;
+    }
+    final b = await _loadAsset(key);
+    if (b != null) _keep(_assets, key, b, _assetCap);
+    return b;
+  }
+
+  /// Synchronous peek: the cached page of [fileName], null when not loaded.
+  PageData? cachedPage(String fileName) => _pages[fileName];
+
+  static void _keep<V>(Map<String, V> cache, String key, V value, int cap) {
+    cache[key] = value;
+    while (cache.length > cap) {
+      cache.remove(cache.keys.first);
+    }
+  }
+}
+
+/// The side notebook as a [ReferenceSource]: a loose store contributes its
+/// index (the page list with sizes) with nothing decoded, pages and images
+/// load on demand; a legacy package or an unreadable store falls back to the
+/// whole-notebook read.
+Future<ReferenceSource> openReferenceSource(
+    FileService files, SyncService? sync, String id) async {
+  if (sync == null) throw _NotAvailable();
+  if (await files.hasLooseStore(id)) {
+    final dir = files.notebookStoreDir(id);
+    final idx = await sync.loadLooseStoreIndex(dir);
+    if (idx != null) {
+      return ReferenceSource(
+        metadata: idx.metadata,
+        document: idx.document,
+        loadPage: (fn) async =>
+            (await sync.loadStorePages(dir, [fn])).pages[fn],
+        loadAsset: (k) => files.readStoreAsset(id, k),
+      );
+    }
+  }
+  final c = await readNotebookReadOnly(files, sync, id);
+  return ReferenceSource(
+    metadata: c.metadata,
+    document: c.document,
+    loadPage: (fn) async => c.pages[fn],
+    loadAsset: (k) async => c.assets[k],
+  );
+}
+
 /// Read-only copy of a notebook: from its folder on disk, the legacy file,
 /// or straight from the server for one this device doesn't hold. Never
 /// written back, never added to the library.
 final _referenceContentsProvider = FutureProvider.autoDispose
-    .family<LooseStoreContents, String>((ref, id) => readNotebookReadOnly(
+    .family<ReferenceSource, String>((ref, id) => openReferenceSource(
         ref.read(fileServiceProvider), ref.read(syncServiceProvider), id));
 
 /// A notebook's contents, read without touching it: from its folder on disk,
@@ -327,9 +418,7 @@ class _ReferencePaneState extends ConsumerState<ReferencePane> {
         ref.watch(_referenceContentsProvider(widget.notebookId));
     final title = contents.valueOrNull?.metadata.title ??
         _titleFromLibrary(ref, widget.notebookId);
-    final pages = contents.valueOrNull == null
-        ? const <PageData>[]
-        : _orderedPages(contents.value!);
+    final pages = contents.valueOrNull?.document.pages ?? const <PageEntry>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -407,7 +496,8 @@ class _ReferencePaneState extends ConsumerState<ReferencePane> {
     );
   }
 
-  Widget _pagesView(LooseStoreContents c, List<PageData> pages, HwPalette p) {
+  Widget _pagesView(ReferenceSource source, List<PageEntry> pages,
+      HwPalette p) {
     return LayoutBuilder(builder: (context, box) {
       final width = box.maxWidth * _zoom;
       final pageWidth = math.max(1.0, width - 2 * _pad);
@@ -424,9 +514,9 @@ class _ReferencePaneState extends ConsumerState<ReferencePane> {
         itemCount: pages.length,
         itemBuilder: (_, i) => Padding(
           padding: const EdgeInsets.only(bottom: _gap),
-          child: _ReferencePage(
-            page: pages[i],
-            assets: c.assets,
+          child: _LazyReferencePage(
+            source: source,
+            entry: pages[i],
             images: _images,
             paperEdge: p.paper3,
           ),
@@ -449,11 +539,6 @@ class _ReferencePaneState extends ConsumerState<ReferencePane> {
       );
     });
   }
-
-  static List<PageData> _orderedPages(LooseStoreContents c) => [
-        for (final e in c.document.pages)
-          if (c.pages[e.fileName] != null) c.pages[e.fileName]!,
-      ];
 
   static String _titleFromLibrary(WidgetRef ref, String id) {
     final list = ref.read(notebookListProvider).valueOrNull ?? const [];
@@ -479,6 +564,106 @@ class _HeaderButton extends StatelessWidget {
       onPressed: onTap,
       visualDensity: VisualDensity.compact,
       icon: HwIcon(icon, size: 18, color: onTap == null ? p.ink3 : p.ink1),
+    );
+  }
+}
+
+/// One page of the side notebook, loaded on demand: an empty box of the
+/// document entry's aspect ratio until the page and its pictures are in
+/// memory, then the painted [_ReferencePage].
+class _LazyReferencePage extends StatefulWidget {
+  final ReferenceSource source;
+  final PageEntry entry;
+  final _ImageCache images;
+  final Color paperEdge;
+  const _LazyReferencePage({
+    required this.source,
+    required this.entry,
+    required this.images,
+    required this.paperEdge,
+  });
+
+  @override
+  State<_LazyReferencePage> createState() => _LazyReferencePageState();
+}
+
+class _LazyReferencePageState extends State<_LazyReferencePage> {
+  PageData? _page;
+  Map<String, Uint8List> _assets = const {};
+  // Bumped on every load: a result of a stale one (entry swapped mid-load)
+  // is dropped instead of painted.
+  int _loadId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_LazyReferencePage old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.source, widget.source) ||
+        old.entry.fileName != widget.entry.fileName) {
+      // The list recycles states: a new entry shows the box while it loads.
+      _page = null;
+      _assets = const {};
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final id = ++_loadId;
+    final fn = widget.entry.fileName;
+    // Already in the LRU: no store round trip, draws at once.
+    final page = widget.source.cachedPage(fn) ?? await widget.source.page(fn);
+    final assets = <String, Uint8List>{};
+    if (page != null) {
+      for (final k in _imageKeys(page)) {
+        final b = await widget.source.asset(k);
+        if (b != null) assets[k] = b;
+      }
+    }
+    if (!mounted || id != _loadId) return;
+    setState(() {
+      _page = page;
+      _assets = assets;
+    });
+  }
+
+  /// The picture keys the page shows, as [_ReferencePageState._decode]
+  /// collects them.
+  static Set<String> _imageKeys(PageData page) {
+    final refs = <String>{};
+    for (final el in page.layers.content) {
+      el.mapOrNull(image: (img) {
+        if (img.data.assetPath.isNotEmpty) refs.add(img.data.assetPath);
+      });
+    }
+    return refs;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final page = _page;
+    if (page == null) {
+      return AspectRatio(
+        aspectRatio: widget.entry.width > 0 && widget.entry.height > 0
+            ? widget.entry.width / widget.entry.height
+            : 1 / math.sqrt2,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: HwThemeScope.of(context).paper1,
+            border: Border.all(color: widget.paperEdge),
+          ),
+        ),
+      );
+    }
+    return _ReferencePage(
+      page: page,
+      assets: _assets,
+      images: widget.images,
+      paperEdge: widget.paperEdge,
     );
   }
 }
@@ -573,10 +758,8 @@ class _ImageCache {
       if (bytes == null) continue;
       final job = _pending[r] ??= () async {
         try {
-          final codec = await ui.instantiateImageCodec(bytes);
-          final frame = await codec.getNextFrame();
-          codec.dispose();
-          map[r] = frame.image;
+          map[r] = await AssetCache.decodeImageBytes(bytes,
+              maxSide: kIsWeb ? AssetCache.kWebImageMaxSide : null);
         } catch (_) {/* shown as a missing picture */}
       }();
       await job;

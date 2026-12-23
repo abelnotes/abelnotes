@@ -13,6 +13,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:abelnotes/core/providers/app_settings_provider.dart';
+import 'package:abelnotes/features/canvas/presentation/editor/dark_page.dart';
 
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
@@ -105,6 +107,9 @@ class PageGrid extends ConsumerStatefulWidget {
 }
 
 class _PageGridState extends ConsumerState<PageGrid> {
+  // The dark page setting, read in build for the tiles built lazily.
+  bool _dark = false;
+
   bool _didInitialScroll = false;
   int _scrolledLandingStamp = 0;
   double _width = 0;
@@ -160,6 +165,7 @@ class _PageGridState extends ConsumerState<PageGrid> {
 
   @override
   Widget build(BuildContext context) {
+    _dark = ref.watch(appSettingsProvider.select((st) => st.darkPage));
     final s = widget.liveState;
     final vis = widget.visibleIndices;
     // Where the dashed slot goes: before the first visible page that follows
@@ -271,7 +277,10 @@ class _PageGridState extends ConsumerState<PageGrid> {
 
     final tile = _PageTile(
       key: ValueKey('${entry.pageId}-${landing ? widget.landingStamp : 0}'),
-      thumb: _thumbnail(index, page, s),
+      // Thumbnails look like the pages: dark when the page is.
+      thumb: DarkPage(
+          on: _dark,
+          child: _thumbnail(index, page, s, entry.fileName)),
       number: index + 1,
       chapterColor: _chapterColor(s, entry.chapterId),
       isCurrent: isCurrent && widget.mode == PageGridMode.browse,
@@ -435,7 +444,8 @@ class _PageGridState extends ConsumerState<PageGrid> {
 
   // ── thumbnail (lazy asset decoding, corrupt/loading badges) ──
 
-  Widget _thumbnail(int docIndex, PageData? page, CanvasState state) {
+  Widget _thumbnail(
+      int docIndex, PageData? page, CanvasState state, String fileName) {
     if (page != null) {
       bool hasMissing = false;
       for (final el in page.layers.content) {
@@ -519,12 +529,47 @@ class _PageGridState extends ConsumerState<PageGrid> {
                       ),
                     ),
                 ])
-              : Center(
-                  child: Icon(Icons.description_outlined,
-                      color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
+              : _diskThumbOrBlank(ctx, fileName, constraints),
         ),
       );
     });
+  }
+
+  /// A page not in memory (page residency): the raster tile [DiskPageThumbs]
+  /// painted once from the store copy, or the blank paper tile the app draws
+  /// today for a null page — with a request for its raster queued after the
+  /// frame. Flag off: unchanged, the blank tile only.
+  Widget _diskThumbOrBlank(BuildContext ctx, String fileName,
+      BoxConstraints constraints) {
+    Widget blank() => Center(
+        child: Icon(Icons.description_outlined,
+            color: Theme.of(ctx).colorScheme.onSurfaceVariant));
+    final notifier = ref.read(canvasProvider.notifier);
+    if (!CanvasNotifier.pageResidency || !notifier.hasPage(fileName)) {
+      return blank();
+    }
+    return ValueListenableBuilder<int>(
+      valueListenable: notifier.diskThumbs.version,
+      builder: (_, __, ___) {
+        final img = notifier.diskThumbs.imageFor(fileName);
+        if (img != null) {
+          return RawImage(
+              image: img, fit: BoxFit.fill, filterQuality: FilterQuality.low);
+        }
+        // The tile's logical width at the device pixel ratio, capped at 240.
+        final dpr = MediaQuery.devicePixelRatioOf(ctx);
+        final widthPx =
+            (constraints.biggest.width * dpr).round().clamp(1, 240);
+        // The cache is captured before the frame: the post-frame callback
+        // never touches `ref` (this state can unmount before it runs).
+        final thumbs = notifier.diskThumbs;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          thumbs.request(fileName, widthPx);
+        });
+        return blank();
+      },
+    );
   }
 }
 

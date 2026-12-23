@@ -332,6 +332,7 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
     void l() {
       if (!loading.value && !done.isCompleted) done.complete();
     }
+
     loading.addListener(l);
     try {
       await done.future.timeout(const Duration(seconds: 30), onTimeout: () {});
@@ -375,7 +376,21 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
     var skipped = 0;
     for (final i in sorted) {
       final entry = s.document.pages[i];
-      final page = s.pages[entry.fileName];
+      var page = s.pages[entry.fileName];
+      if (page == null) {
+        // Page residency: the live canvas no longer holds the page but knows
+        // it exists (disk). Load it for the capture; the residency tick
+        // decides how long it stays. [s] itself may be an older snapshot:
+        // only the live state's gaps count.
+        final live = _ref.read(canvasProvider);
+        final canvas = _canvas;
+        if (live != null &&
+            live.metadata.id == s.metadata.id &&
+            !live.pages.containsKey(entry.fileName) &&
+            canvas.hasPage(entry.fileName)) {
+          page = await canvas.ensurePage(entry.fileName);
+        }
+      }
       final tp = page == null ? null : TrayPage(entry, page);
       final bytes = <String, Uint8List>{};
       var complete = tp != null;
