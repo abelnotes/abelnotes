@@ -1,0 +1,7 @@
+Tap the page number to see all pages, or pin them beside the page. Dark pages: write light on dark. Big notebooks use much less memory.
+
+Export whole pages as LaTeX or Markdown, and turn handwriting into typed text, on your device.
+
+With end-to-end encryption on, notes are encrypted on this device too.
+
+Fixed: a page could disappear when the server failed while replacing it. Sync no longer hangs on a dead connection.

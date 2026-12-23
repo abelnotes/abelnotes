@@ -1,0 +1,7 @@
+Tocca il numero di pagina per vedere tutte le pagine, o fissale accanto al foglio. Pagine scure: scrivi chiaro su scuro. I taccuini grandi usano molta meno memoria.
+
+Esporta pagine intere in LaTeX o Markdown e trasforma la scrittura in testo, sul dispositivo.
+
+Con la crittografia end-to-end le note sono cifrate anche qui.
+
+Corretto: una pagina poteva sparire se il server falliva mentre la sostituiva. La sync non si blocca più.
