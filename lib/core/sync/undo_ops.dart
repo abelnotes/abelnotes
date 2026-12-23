@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:abelnotes/core/notebook/page_codec.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 
 /// Moves [current] from [from] toward [to], touching only what [current]
 /// still holds as [from] had it: work another device did since stays.
@@ -66,7 +67,7 @@ PageData revertStep(PageData current,
     pdfTextLayer: current.pdfTextLayer == from.pdfTextLayer
         ? to.pdfTextLayer
         : current.pdfTextLayer,
-    modifiedAt: DateTime.now(),
+    modifiedAt: stampNow(),
   );
 }
 

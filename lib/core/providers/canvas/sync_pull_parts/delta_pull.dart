@@ -191,7 +191,7 @@ extension _SyncPullDeltaPull on SyncPull {
         // pull in a hot retry loop forever.
         final live = _state!;
         final surviving = survivingFileNames(
-          withData: live.pages.keys,
+          withData: {...live.pages.keys, ..._core.pagesOnDisk},
           docPages: live.document.pages,
           serverFileNames: remotePageEtags.keys.toSet(),
           remoteDeleted: const {},
@@ -223,9 +223,16 @@ extension _SyncPullDeltaPull on SyncPull {
           final needsPush = docConsistent &&
               (documentStructurallyDiffers(finalDoc, remoteMeta.document) ||
                   metadataStructurallyDiffers(finalMeta, remoteMeta.metadata));
+          final landing = PagesAndChapters.landAfterMerge(
+              live, finalMeta, finalDoc, _core.hasPage);
           _state = live.copyWith(
             metadata: finalMeta,
             document: finalDoc,
+            currentPageIndex: landing.pageIndex,
+            previousPageIndex: landing.previous,
+            clearPreviousPage: landing.previous == null,
+            activeChapterId: landing.chapterId,
+            clearActiveChapter: landing.chapterId == null,
             isDirty: needsPush || live.isDirty,
           );
           // Adopting the remote order/chapters/title only changed memory:
@@ -249,10 +256,9 @@ extension _SyncPullDeltaPull on SyncPull {
         _sync.lastSyncedMetadata = remoteMeta.metadata;
       }
     } catch (e) {
-      // Don't fail the whole pull on a metadata-fetch hiccup; next pull
-      // will retry. The ETag advance below means we WON'T retry — but
-      // that's fine: any subsequent metadata edit will move the meta
-      // ETag again and trigger another slow-path tick.
+      // Don't fail the whole pull on a metadata-fetch hiccup: the meta ETag
+      // stays old, so the next pull asks again.
+      _sync.pullHadFailures = true;
       print('[Canvas] Pull noop: metadata-content check failed: $e');
     }
     _alive();

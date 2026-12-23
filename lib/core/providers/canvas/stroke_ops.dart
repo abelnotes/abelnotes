@@ -104,6 +104,18 @@ extension CanvasStrokeOps on CanvasNotifier {
     );
   }
 
+  /// A second finger turned the touch into a pinch: nothing it did stays.
+  void cancelStrokeForPinch() {
+    if (_core.state == null) return;
+    final s = _core.state!;
+    if (s.eraserCursorPos != null) _eraser.rollBack();
+    if (s.eraserCursorPos != null ||
+        s.activeStroke.isNotEmpty ||
+        s.shapeStartPos != null) {
+      cancelStroke();
+    }
+  }
+
   void setEraserSize(EraserSize size) {
     if (_core.state == null) return;
     final ts = _core.state!.toolSettings;
@@ -128,10 +140,41 @@ extension CanvasStrokeOps on CanvasNotifier {
 
   // ── Paper type ──
 
-  /// Applies [edit] to every ruled page in memory as one undo step.
-  /// Pages without local data yet have nothing to edit and are skipped.
-  void _editAllRuledPages(PageData? Function(PageData page) edit,
-      {CanvasState Function(CanvasState)? alsoState}) {
+  /// Applies [edit] to every ruled page as one undo step; pages on disk are
+  /// loaded first. Pages with no data on this device are skipped.
+  Future<void> _editAllRuledPages(PageData? Function(PageData page) edit,
+      {CanvasState Function(CanvasState)? alsoState}) async {
+    final onDisk = [
+      for (final e in _core.state!.document.pages)
+        if (_pagesOnDisk.contains(e.fileName)) e.fileName,
+    ];
+    if (onDisk.isEmpty) {
+      _editResidentRuledPages(edit, alsoState);
+      return;
+    }
+    final toLoad = <String>[];
+    try {
+      final whole = await forEachPage(onDisk, (fn, page) async {
+        if (!CanvasNotifier.isRuledPaperPage(page) || edit(page) == null) return;
+        // Pinned: the residency tick must not drop it before the edit.
+        _residency.pin(fn, 'edit');
+        toLoad.add(fn);
+      });
+      if (!whole) return;
+      for (final fn in toLoad) {
+        await ensurePage(fn);
+      }
+      if (_disposed || _core.state == null) return;
+      _editResidentRuledPages(edit, alsoState);
+    } finally {
+      for (final fn in toLoad) {
+        _residency.unpin(fn, 'edit');
+      }
+    }
+  }
+
+  void _editResidentRuledPages(PageData? Function(PageData page) edit,
+      CanvasState Function(CanvasState)? alsoState) {
     final s = _core.state!;
     final updatedPages = Map<String, PageData>.from(s.pages);
     final group = ++_undoGroupSeq;
@@ -156,7 +199,7 @@ extension CanvasStrokeOps on CanvasNotifier {
 
   /// Sets the paper type of the current page, or with [allPages] of every
   /// ruled page (PDF and image pages keep theirs).
-  void setPaperType(PaperType type, {bool allPages = false}) {
+  Future<void> setPaperType(PaperType type, {bool allPages = false}) async {
     if (_core.state == null || _preview || _loadingSnapshotId != null) return;
     final s = _core.state!;
     final page = s.currentPage;
@@ -168,10 +211,10 @@ extension CanvasStrokeOps on CanvasNotifier {
         s.isScratch ? AppConfig.infinitePaperType : paperTypeToString(type);
 
     if (allPages) {
-      _editAllRuledPages((p) => CanvasNotifier._withPaperType(p, type),
+      await _editAllRuledPages((p) => CanvasNotifier._withPaperType(p, type),
           alsoState: (n) => n.copyWith(
-              metadata: s.metadata.copyWith(
-                  paperType: metadataPaperType, modifiedAt: DateTime.now())));
+              metadata: n.metadata.copyWith(
+                  paperType: metadataPaperType, modifiedAt: stampNow())));
       return;
     }
 
@@ -182,7 +225,7 @@ extension CanvasStrokeOps on CanvasNotifier {
     // for new pages in sync with page 1. Sketches keep their infinite marker.
     final metadata = page.pageNumber == 1
         ? s.metadata
-            .copyWith(paperType: metadataPaperType, modifiedAt: DateTime.now())
+            .copyWith(paperType: metadataPaperType, modifiedAt: stampNow())
         : s.metadata;
 
     commitPageEdit(s, fileName, updatedPage,
@@ -191,14 +234,14 @@ extension CanvasStrokeOps on CanvasNotifier {
 
   /// Gap between lines, grid squares or dots in points, on the current page
   /// or with [allPages] every ruled page. New pages copy the page before.
-  void setLineSpacing(double spacing, {bool allPages = false}) {
+  Future<void> setLineSpacing(double spacing, {bool allPages = false}) async {
     if (_core.state == null || _preview || _loadingSnapshotId != null) return;
     final s = _core.state!;
     final page = s.currentPage;
     if (page == null) return;
 
     if (allPages) {
-      _editAllRuledPages((p) => p.layers.background.lineSpacing == spacing
+      await _editAllRuledPages((p) => p.layers.background.lineSpacing == spacing
           ? null
           : CanvasNotifier._withLineSpacing(p, spacing));
       return;
@@ -223,7 +266,7 @@ extension CanvasStrokeOps on CanvasNotifier {
     final resized = page.copyWith(
       width: width,
       height: height,
-      modifiedAt: DateTime.now(),
+      modifiedAt: stampNow(),
     );
     commitPageEdit(s, fileName, resized,
         undoOf: page,
@@ -561,7 +604,7 @@ extension CanvasStrokeOps on CanvasNotifier {
         baseWidth: s.toolSettings.strokeWidth,
         isHighlighter: isHighlighter,
         opacity: opacity,
-        timestamp: DateTime.now(),
+        timestamp: stampNow(),
       ),
     );
 

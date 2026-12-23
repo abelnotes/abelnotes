@@ -469,9 +469,9 @@ class _UnlockDialogState extends ConsumerState<_UnlockDialog> {
       }
       if (mounted) Navigator.pop(context, true);
     } on E2eKeyException catch (e) {
-      setState(() => _error = e.wrongSecret ? l10n.e2eWrongSecret : l10n.e2eFailed(e.message));
+      if (mounted) setState(() => _error = e.wrongSecret ? l10n.e2eWrongSecret : l10n.e2eFailed(e.message));
     } catch (e) {
-      setState(() => _error = l10n.e2eFailed('$e'));
+      if (mounted) setState(() => _error = l10n.e2eFailed('$e'));
     } finally {
       if (mounted) setState(() => _working = false);
     }

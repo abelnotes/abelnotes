@@ -23,6 +23,12 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
   List<TrashEntry>? _entries;
   bool _loading = true;
 
+  /// The trash could not be read.
+  bool _failed = false;
+
+  /// A restore or delete is running: one at a time.
+  bool _busy = false;
+
   @override
   void initState() {
     super.initState();
@@ -30,18 +36,53 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
-    final entries = await ref.read(notebookListProvider.notifier).listTrash();
+    if (!mounted) return;
+    // The list stays on screen while it is read again.
+    setState(() => _loading = _entries == null);
+    List<TrashEntry>? entries;
+    try {
+      entries = await ref.read(notebookListProvider.notifier).listTrash();
+    } catch (e) {
+      debugPrint('[Trash] not read: $e');
+    }
     if (!mounted) return;
     setState(() {
-      _entries = entries;
+      _entries = entries ?? _entries;
+      _failed = entries == null;
       _loading = false;
     });
   }
 
-  Future<void> _restore(TrashEntry entry) async {
-    await ref.read(notebookListProvider.notifier).restoreFromTrash(entry.trashId);
+  /// Runs [work], then reads the trash again; says [done], or that it failed.
+  Future<void> _run(Future<void> Function() work, {String? done}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final l10n = AppLocalizations.of(context);
+    var ok = true;
+    try {
+      await work();
+    } catch (e) {
+      debugPrint('[Trash] $e');
+      ok = false;
+    }
     await _load();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final text = ok ? done : l10n.setTrashActionFailed;
+    if (text == null) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _restore(TrashEntry entry) {
+    final l10n = AppLocalizations.of(context);
+    return _run(
+        () => ref
+            .read(notebookListProvider.notifier)
+            .restoreFromTrash(entry.trashId),
+        done: l10n.setTrashRestored(
+            entry.title.isEmpty ? l10n.nbUntitled : entry.title));
   }
 
   Future<void> _purge(TrashEntry entry) async {
@@ -64,8 +105,9 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
       ),
     );
     if (confirm != true || !mounted) return;
-    await ref.read(notebookListProvider.notifier).purgeTrashEntry(entry.trashId);
-    await _load();
+    await _run(() => ref
+        .read(notebookListProvider.notifier)
+        .purgeTrashEntry(entry.trashId));
   }
 
   Future<void> _emptyTrash() async {
@@ -87,8 +129,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
       ),
     );
     if (confirm != true || !mounted) return;
-    await ref.read(notebookListProvider.notifier).emptyTrash();
-    await _load();
+    await _run(() => ref.read(notebookListProvider.notifier).emptyTrash());
   }
 
   String _formatSize(int? bytes) {
@@ -120,7 +161,8 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    icon: const HwIcon('chevron-left', size: 18),
+                    icon: HwIcon('chevron-left', size: 20, color: p.accent),
+                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                   Expanded(
@@ -132,7 +174,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                   ),
                   if (entries.isNotEmpty)
                     TextButton(
-                      onPressed: _emptyTrash,
+                      onPressed: _busy ? null : _emptyTrash,
                       child: Text(l10n.setTrashEmpty,
                           style: TextStyle(color: HwTheme.syncConflict)),
                     ),
@@ -144,7 +186,10 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                   ? const Center(child: HwSpinner())
                   : entries.isEmpty
                       ? Center(
-                          child: Text(l10n.setTrashEmptyState,
+                          child: Text(
+                              _failed
+                                  ? l10n.setTrashActionFailed
+                                  : l10n.setTrashEmptyState,
                               style: TextStyle(fontSize: 14, color: p.ink2)))
                       : ListView.separated(
                           padding: const EdgeInsets.symmetric(
@@ -197,11 +242,14 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                                   HwButton(
                                       label: l10n.setTrashRestore,
                                       style: HwButtonStyle.solid,
-                                      onPressed: () => _restore(entry)),
+                                      onPressed:
+                                          _busy ? null : () => _restore(entry)),
                                   const SizedBox(width: 8),
                                   IconButton(
                                     icon: HwIcon('trash', size: 16, color: p.ink2),
-                                    onPressed: () => _purge(entry),
+                                    tooltip: l10n.setTrashPurge,
+                                    onPressed:
+                                        _busy ? null : () => _purge(entry),
                                   ),
                                 ],
                               ),

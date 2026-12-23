@@ -220,6 +220,7 @@ extension _CanvasScreenPages on _CanvasScreenState {
     if (state == null) return;
     final pageIndex = pageNumber - 1;
     if (pageIndex < 0 || pageIndex >= state.document.pages.length) return;
+    final pageId = state.document.pages[pageIndex].pageId;
     final l10n = AppLocalizations.of(context);
 
     final action = await showMenu<String>(
@@ -269,16 +270,25 @@ extension _CanvasScreenPages on _CanvasScreenState {
 
     if (!mounted || action == null) return;
     final notifier = ref.read(canvasProvider.notifier);
+    // A pull may have moved the pages while the menu or dialog was open.
+    int indexNow() =>
+        ref
+            .read(canvasProvider)
+            ?.document
+            .pages
+            .indexWhere((p) => p.pageId == pageId) ??
+        -1;
+    final at = indexNow();
+    if (at < 0) return;
     switch (action) {
       case 'goto':
-        notifier.goToPage(pageIndex);
+        notifier.goToPage(at);
         break;
       case 'duplicate':
-        notifier.duplicatePage(pageIndex);
+        notifier.duplicatePage(at);
         break;
       case 'add_after':
-        notifier.goToPage(pageIndex);
-        notifier.addPage();
+        notifier.insertPageAt(at + 1);
         break;
       case 'delete':
         final ok = await showDialog<bool>(
@@ -297,7 +307,9 @@ extension _CanvasScreenPages on _CanvasScreenState {
             ],
           ),
         );
-        if (ok == true) notifier.deletePage(pageIndex);
+        if (ok != true || !mounted) return;
+        final now = indexNow();
+        if (now >= 0) notifier.deletePage(now);
         break;
     }
   }

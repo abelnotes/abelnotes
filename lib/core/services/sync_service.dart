@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:abelnotes/core/services/zip_guard.dart';
 import 'package:abelnotes/core/platform/io.dart';
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:abelnotes/config/app_config.dart';
@@ -224,6 +225,39 @@ class SyncService {
   /// Readers gate of each notebook as its document.json last read or
   /// written here said it (README.md, "Readers gate").
   final Map<String, ({String? version, int? since})> _docGates = {};
+
+  /// The page list last read or written here and its server version: with
+  /// many pages it is by far the biggest file of a save or a pull, and it
+  /// rarely changes.
+  final Map<String, ({String version, String digest, DocumentStructure doc})>
+      _docSeen = {};
+
+  void _rememberDoc(
+      String notebookId, String? version, Uint8List bytes, DocumentStructure doc) {
+    if (version == null || version.isEmpty) {
+      _docSeen.remove(notebookId);
+      return;
+    }
+    _docSeen[notebookId] =
+        (version: version, digest: '${sha256.convert(bytes)}', doc: doc);
+  }
+
+  /// The server still holds exactly [bytes] as the page list this device
+  /// merged ([base]): writing them again would change nothing.
+  Future<bool> _docAlreadyThere(
+      String notebookId, String path, String? base, Uint8List bytes) async {
+    final seen = _docSeen[notebookId];
+    if (base == null || seen == null || !_sameVersion(seen.version, base)) {
+      return false;
+    }
+    if (seen.digest != '${sha256.convert(bytes)}') return false;
+    try {
+      final now = await _remote.getVersion(path);
+      return now != null && _sameVersion(now, base);
+    } catch (_) {
+      return false; // the write itself tells
+    }
+  }
 
   /// Whether this service may write chunks for [notebookId], as far as it
   /// knows without asking the server; null when it does not know yet.
@@ -649,7 +683,10 @@ class SyncService {
     // The page list lands only over the version this device last merged:
     // a blind write dropped pages another device had just added.
     final String? docVersion;
-    if (docBase == null && !(createOnly && _conditionalPagePuts)) {
+    if (await _docAlreadyThere(
+        notebookId, '${dir}document.json', docBase, docBytes)) {
+      docVersion = docBase;
+    } else if (docBase == null && !(createOnly && _conditionalPagePuts)) {
       docVersion = await _remote.uploadFile('${dir}document.json', docBytes,
           timeoutSeconds: dt, criticalVerify: true);
     } else {
@@ -667,6 +704,7 @@ class SyncService {
           }
         }
         _docGates.remove(notebookId);
+        _docSeen.remove(notebookId);
         throw RemotePagesChangedException(
           fileNames: const [AppConfig.documentFile],
           uploadedEtags: uploaded,
@@ -674,6 +712,7 @@ class SyncService {
       }
     }
     _recordDocGate(notebookId, docVersion, docBytes);
+    _rememberDoc(notebookId, docVersion, docBytes, document);
 
     // ── Phase 2: Upload metadata.json LAST (commit marker) ──
     // CRITICAL: pages + document are ALREADY committed at this point.
@@ -811,19 +850,32 @@ class SyncService {
   Future<({NotebookMetadata metadata, DocumentStructure document})>
       downloadDeltaMeta(String notebookId, {String? docVersion}) async {
     final dir = _deltaDir(notebookId);
+    final seen = _docSeen[notebookId];
+    if (docVersion != null &&
+        seen != null &&
+        _sameVersion(seen.version, docVersion)) {
+      final meta = await _remote.downloadFile('${dir}metadata.json',
+          criticalVerify: true);
+      return (
+        metadata: NotebookMetadata.fromJson(
+            jsonDecode(utf8.decode(meta)) as Map<String, dynamic>),
+        document: seen.doc,
+      );
+    }
     final results = await Future.wait([
       _remote.downloadFile('${dir}metadata.json', criticalVerify: true),
       _remote.downloadFile('${dir}document.json', criticalVerify: true),
     ]);
     _recordDocGate(notebookId, docVersion, results[1]);
+    final doc = DocumentStructure.fromJson(
+        jsonDecode(utf8.decode(results[1])) as Map<String, dynamic>);
+    _rememberDoc(notebookId, docVersion, results[1], doc);
 
     return (
       metadata: NotebookMetadata.fromJson(
         jsonDecode(utf8.decode(results[0])) as Map<String, dynamic>,
       ),
-      document: DocumentStructure.fromJson(
-        jsonDecode(utf8.decode(results[1])) as Map<String, dynamic>,
-      ),
+      document: doc,
     );
   }
 
@@ -1051,6 +1103,8 @@ typedef NotebookContents = ({
   Map<String, PageData> pages,
   Map<String, Uint8List> assets,
   List<Map<String, dynamic>> symbolLibraries,
+  /// Source PDFs of imported pages (see PDF_SOURCES.md).
+  List<({PdfSourceIndex index, Uint8List pdf})> pdfSources,
 });
 
 /// Open-ready notebook data parsed straight from a loose store, bypassing the
@@ -1385,6 +1439,8 @@ NotebookContents _extractContentsImpl(Uint8List data) {
   final pages = <String, PageData>{};
   final assets = <String, Uint8List>{};
   var symbols = <Map<String, dynamic>>[];
+  final sources = <String, Uint8List>{};
+  const sourcesPrefix = '$kPdfSourcesDir/';
   const pagesPrefix = '${AppConfig.pagesDir}/';
   const assetsPrefix = '${AppConfig.assetsDir}/';
   for (final file in archive.files) {
@@ -1406,6 +1462,9 @@ NotebookContents _extractContentsImpl(Uint8List data) {
       if (assetName.isNotEmpty) {
         assets[assetName] = Uint8List.fromList(file.content as List<int>);
       }
+    } else if (name.startsWith(sourcesPrefix)) {
+      sources[name.substring(sourcesPrefix.length)] =
+          Uint8List.fromList(file.content as List<int>);
     } else if (name == 'symbols.json') {
       // Same tolerance as extractSymbolLibraries: malformed symbols must
       // not abort the open — fall back to an empty library.
@@ -1415,7 +1474,20 @@ NotebookContents _extractContentsImpl(Uint8List data) {
       } catch (_) {}
     }
   }
-  return (pages: pages, assets: assets, symbolLibraries: symbols);
+  final pdfSources = <({PdfSourceIndex index, Uint8List pdf})>[];
+  for (final MapEntry(:key, :value) in sources.entries) {
+    if (!key.endsWith('.json')) continue;
+    final index = PdfSourceIndex.tryParse(
+        key.substring(0, key.length - '.json'.length), value);
+    final pdf = sources[index?.pdf];
+    if (index != null && pdf != null) pdfSources.add((index: index, pdf: pdf));
+  }
+  return (
+    pages: pages,
+    assets: assets,
+    symbolLibraries: symbols,
+    pdfSources: pdfSources,
+  );
 }
 
 /// Top-level entry point for [SyncService.buildPackageBytesIsolated].

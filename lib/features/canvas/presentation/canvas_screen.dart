@@ -193,6 +193,25 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   /// File names the loading fallback already asked to load (page residency):
   /// one request per name, so rebuilds don't queue duplicates.
   final Set<String> _residencyLoadRequested = <String>{};
+
+  /// Loads the page being shown. A copy that cannot be read after a few tries
+  /// counts as missing: that view fetches it again from the server.
+  Future<void> _loadCurrentPage(CanvasNotifier notifier, String fn) async {
+    for (var i = 0; i < 3; i++) {
+      if (i > 0) await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
+      final page = await notifier.ensurePage(fn);
+      if (!mounted) return;
+      final s = ref.read(canvasProvider);
+      if (page != null || s == null || s.currentPageFileName != fn) {
+        _residencyLoadRequested.remove(fn);
+        return;
+      }
+    }
+    _residencyLoadRequested.remove(fn);
+    notifier.forgetUnreadablePage(fn);
+    setState(() {});
+  }
   // Drag-left to create new page / drag-right to go to previous page
   final ValueNotifier<PageHint> _pageHint = ValueNotifier(PageHint.none);
 
@@ -579,6 +598,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       // the last stroke was lost on a screen-lock/app-switch right after
       // lifting the pen.
       _ptr.flushDeferredCommit();
+      _bakeSelection();
 
       // Disk first and unconditionally: a save already running may be
       // waiting on the network, and the OS can kill us any moment now.
@@ -759,7 +779,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
         final notifier = ref.read(canvasProvider.notifier);
         if (_residencyLoadRequested.add(fn)) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) unawaited(notifier.ensurePage(fn));
+            if (mounted) unawaited(_loadCurrentPage(notifier, fn));
           });
         }
         return Scaffold(

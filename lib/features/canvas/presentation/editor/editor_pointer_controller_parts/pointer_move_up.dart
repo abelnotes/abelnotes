@@ -81,6 +81,9 @@ extension EditorPointerPointerMoveUp on EditorPointerController {
       return;
     }
 
+    // The finger left over from a pinch moves the page or nothing.
+    if (_pinched && !isPen) return;
+
     if (_isDraggingSelection) {
       final pagePos = toPageCoords(event.localPosition, state, canvasSize);
       final delta = pagePos - _lastLassoDragPos;
@@ -532,6 +535,16 @@ extension EditorPointerPointerMoveUp on EditorPointerController {
     }
     if (lassoPath.isActive) {
       lassoPath.clear();
+    }
+    // Eraser and shape keep their gesture in the state: left there, the eraser
+    // cursor holds back autosave and pulls. What was erased stays.
+    final cut = ref.read(canvasProvider);
+    if (cut != null && !barrelButtonOverride) {
+      if (cut.eraserCursorPos != null) {
+        ref.read(canvasProvider.notifier).endStroke();
+      } else if (cut.currentTool == CanvasTool.shape) {
+        ref.read(canvasProvider.notifier).cancelStroke();
+      }
     }
     // Restore barrel button state
     if (barrelButtonOverride) {

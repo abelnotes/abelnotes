@@ -148,7 +148,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String libOpenAfterClose(String name) {
-    return 'Chiudi il quaderno aperto per vedere «$name».';
+    return 'Chiudi il taccuino aperto per vedere «$name».';
   }
 
   @override
@@ -168,13 +168,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get csCannotOpenLink => 'Impossibile aprire il link';
-
-  @override
-  String get csCameraUnavailable =>
-      'Fotocamera non disponibile su questo dispositivo';
-
-  @override
-  String get csPhotoCaptureFailed => 'Impossibile scattare la foto';
 
   @override
   String get csPdfRasterizing => 'Rasterizzazione PDF in corso…';
@@ -251,7 +244,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get csMissingNoServerBody =>
-      'Il file di questa pagina non c\'è su questo dispositivo e il quaderno non è sincronizzato con un server.';
+      'Il file di questa pagina non c\'è su questo dispositivo e il taccuino non è sincronizzato con un server.';
 
   @override
   String get csMissingPreviousPage => 'Pagina precedente';
@@ -297,7 +290,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get csMissingDeleteConfirmBody =>
-      'La pagina viene tolta dal quaderno su tutti i dispositivi sincronizzati.';
+      'La pagina viene tolta dal taccuino su tutti i dispositivi sincronizzati.';
 
   @override
   String csSyncProgressCount(int done, int total) {
@@ -501,9 +494,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get csImportFile => 'Importa file…';
 
   @override
-  String get csTakePhoto => 'Scatta foto';
-
-  @override
   String get csInsertText => 'Inserisci testo';
 
   @override
@@ -560,7 +550,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get csExportCurrentChapter => 'Capitolo corrente';
 
   @override
-  String get csExportEntireNotebook => 'Quaderno intero';
+  String get csExportEntireNotebook => 'Taccuino intero';
 
   @override
   String csExportingPages(int count) {
@@ -652,7 +642,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get csExportChapterTitle => 'Esporta capitolo';
 
   @override
-  String get csExportNotebookTitle => 'Esporta quaderno intero';
+  String get csExportNotebookTitle => 'Esporta taccuino intero';
 
   @override
   String get csChapterSeparatorQuestion =>
@@ -1335,7 +1325,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get setStrokeContinuationSub =>
-      'Compensa brevi interruzioni del sensore (es. punto della i)';
+      'Compensa brevi interruzioni del sensore (es. punto della i)';
 
   @override
   String get setPencilDoubleTap => 'Doppio tocco Pencil';
@@ -1449,10 +1439,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'Modalità solo-locale: i taccuini restano su questo dispositivo. Connetti un server WebDAV per accedervi da più dispositivi.';
 
   @override
-  String get setSyncWebdav => 'WebDAV';
-
-  @override
-  String get setSyncLocalOnly => 'Solo locale';
+  String get setSyncWebdav => 'Nextcloud / WebDAV';
 
   @override
   String setSyncAccountInfo(String host, String username) {
@@ -1781,7 +1768,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get setSyncDriveConnected =>
-      'I quaderni si sincronizzano nel tuo Google Drive.';
+      'I taccuini si sincronizzano nel tuo Google Drive.';
 
   @override
   String get setSyncDriveNotConnected => 'Non collegato.';
@@ -1794,14 +1781,14 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get setDriveDisconnectBody =>
-      'I quaderni già presenti nel tuo Drive restano dove sono: l\'app smette solo di sincronizzarli. I quaderni su questo dispositivo non vengono toccati.';
+      'I taccuini già presenti nel tuo Drive restano dove sono: l\'app smette solo di sincronizzarli. I taccuini su questo dispositivo non vengono toccati.';
 
   @override
   String get setDriveDisconnectConfirm => 'Scollega';
 
   @override
   String get setSyncOneBackendNote =>
-      'I quaderni si sincronizzano in un posto alla volta: il tuo server oppure il tuo Google Drive.';
+      'I taccuini si sincronizzano in un posto alla volta: il tuo server oppure il tuo Google Drive.';
 
   @override
   String get setSyncSwitchTitle =>
@@ -1809,7 +1796,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get setSyncSwitchBody =>
-      'I tuoi quaderni restano su questo dispositivo e vengono caricati sul tuo Google Drive. Le copie già presenti sul tuo server restano dove sono, ma da quel momento non ricevono più aggiornamenti. Non viene cancellato nulla.';
+      'I tuoi taccuini restano su questo dispositivo e vengono caricati sul tuo Google Drive. Le copie già presenti sul tuo server restano dove sono, ma da quel momento non ricevono più aggiornamenti. Non viene cancellato nulla.';
 
   @override
   String get setSyncSwitchConfirm => 'Sposta su Drive';
@@ -1823,7 +1810,7 @@ class AppLocalizationsIt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count quaderni non sono ancora su Google Drive: $names',
+      other: '$count taccuini non sono ancora su Google Drive: $names',
       one: '«$names» non è ancora su Google Drive',
     );
     return '$_temp0';
@@ -1834,7 +1821,7 @@ class AppLocalizationsIt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count quaderni non sono ancora sul tuo server: $names',
+      other: '$count taccuini non sono ancora sul tuo server: $names',
       one: '«$names» non è ancora sul tuo server',
     );
     return '$_temp0';
@@ -1845,7 +1832,7 @@ class AppLocalizationsIt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Modifiche a $count quaderni non ancora caricate: $names',
+      other: 'Modifiche a $count taccuini non ancora caricate: $names',
       one: 'Modifiche a «$names» non ancora caricate',
     );
     return '$_temp0';
@@ -1864,8 +1851,8 @@ class AppLocalizationsIt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count quaderni eliminati qui, ancora da togliere dal cloud',
-      one: '$count quaderno eliminato qui, ancora da togliere dal cloud',
+      other: '$count taccuini eliminati qui, ancora da togliere dal cloud',
+      one: '$count taccuino eliminato qui, ancora da togliere dal cloud',
     );
     return '$_temp0';
   }
@@ -1889,20 +1876,20 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get libStorageFullBody =>
-      'I quaderni restano al sicuro su questo dispositivo, ma non possono essere caricati finché non liberi spazio. Lo spazio di Google Drive è condiviso con Gmail e Foto.';
+      'I taccuini restano al sicuro su questo dispositivo, ma non possono essere caricati finché non liberi spazio. Lo spazio di Google Drive è condiviso con Gmail e Foto.';
 
   @override
   String get libStorageFullBodyServer =>
-      'I quaderni restano al sicuro su questo dispositivo, ma non possono essere caricati finché non viene liberato spazio sul server.';
+      'I taccuini restano al sicuro su questo dispositivo, ma non possono essere caricati finché non viene liberato spazio sul server.';
 
   @override
   String get libKeepOnDevice => 'Tieni solo su questo dispositivo';
 
   @override
-  String get libResumeSync => 'Torna a sincronizzare questo quaderno';
+  String get libResumeSync => 'Torna a sincronizzare questo taccuino';
 
   @override
-  String get libKeepOnDeviceTitle => 'Tenere questo quaderno solo qui?';
+  String get libKeepOnDeviceTitle => 'Tenere questo taccuino solo qui?';
 
   @override
   String get libKeepOnDeviceBody =>
@@ -1928,11 +1915,11 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get libFreeSpaceTitle =>
-      'Togliere questo quaderno da questo dispositivo?';
+      'Togliere questo taccuino da questo dispositivo?';
 
   @override
   String get libFreeSpaceBody =>
-      'Il quaderno resta sul remoto e sugli altri dispositivi. Qui diventa una scheda da toccare per riscaricarlo. Fino ad allora non si apre offline e la ricerca non guarda al suo interno.';
+      'Il taccuino resta sul remoto e sugli altri dispositivi. Qui diventa una scheda da toccare per riscaricarlo. Fino ad allora non si apre offline e la ricerca non guarda al suo interno.';
 
   @override
   String get libFreeSpaceConfirm => 'Libera spazio';
@@ -1944,10 +1931,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get libFreeSpaceNotSynced =>
-      'Questo quaderno ha modifiche che il remoto non ha ancora. Sarà possibile una volta caricate.';
+      'Questo taccuino ha modifiche che il remoto non ha ancora. Sarà possibile una volta caricate.';
 
   @override
-  String get libFreeSpaceOpenNotebook => 'Chiudi prima il quaderno.';
+  String get libFreeSpaceOpenNotebook => 'Chiudi prima il taccuino.';
 
   @override
   String get libKeepOnThisDeviceDone =>
@@ -2034,7 +2021,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get logWebdavExperimental =>
-      'I backend WebDAV generici (Synology, Seafile, rclone…) sono sperimentali: solo Nextcloud è testato a fondo. Tieni un backup dei tuoi quaderni.';
+      'I backend WebDAV generici (Synology, Seafile, rclone…) sono sperimentali: solo Nextcloud è testato a fondo. Tieni un backup dei tuoi taccuini.';
 
   @override
   String get logWebdavUrlHint =>
@@ -2085,6 +2072,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String chromePageIndicator(String current, int total) {
     return '$current / $total';
   }
+
+  @override
+  String get chromePageShort => 'Pagina';
 
   @override
   String get chromeAddPage => 'Aggiungi pagina';
@@ -3191,7 +3181,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get qsBrowserStorageFull =>
-      'Il browser non ha più spazio per salvare: le ultime modifiche potrebbero andare perse ricaricando la pagina. Esporta i quaderni o libera spazio.';
+      'Il browser non ha più spazio per salvare: le ultime modifiche potrebbero andare perse ricaricando la pagina. Esporta i taccuini o libera spazio.';
 
   @override
   String get qsReauthAction => 'Accedi di nuovo';
@@ -3202,27 +3192,27 @@ class AppLocalizationsIt extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count quaderni sono stati eliminati su un altro dispositivo. Le tue copie restano solo qui.',
+          '$count taccuini sono stati eliminati su un altro dispositivo. Le tue copie restano solo qui.',
       one:
-          '$count quaderno è stato eliminato su un altro dispositivo. La tua copia resta solo qui.',
+          '$count taccuino è stato eliminato su un altro dispositivo. La tua copia resta solo qui.',
     );
     return '$_temp0';
   }
 
   @override
   String get qsDeletedElsewhereHint =>
-      'Tieni premuto un quaderno e scegli \"Torna a sincronizzare questo quaderno\" per caricarlo di nuovo.';
+      'Tieni premuto un taccuino e scegli \"Torna a sincronizzare questo taccuino\" per caricarlo di nuovo.';
 
   @override
   String get qsRefreshTooltip => 'Aggiorna dal server';
 
   @override
   String get qsResumeSyncPending =>
-      'Server non raggiungibile. Questo quaderno verrà caricato appena torna disponibile.';
+      'Server non raggiungibile. Questo taccuino verrà caricato appena torna disponibile.';
 
   @override
   String get qsResumeSyncUploaded =>
-      'Caricato. Questo quaderno si sincronizza di nuovo.';
+      'Caricato. Questo taccuino si sincronizza di nuovo.';
 
   @override
   String get qsNoServerConnected => 'Nessun server collegato.';
@@ -3286,8 +3276,8 @@ class AppLocalizationsIt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count quaderni sono cambiati anche su un altro dispositivo',
-      one: '$count quaderno è cambiato anche su un altro dispositivo',
+      other: '$count taccuini sono cambiati anche su un altro dispositivo',
+      one: '$count taccuino è cambiato anche su un altro dispositivo',
     );
     return '$_temp0';
   }
@@ -3298,15 +3288,15 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get qtResumeSyncNeedsOpen =>
-      'Il quaderno si sincronizza di nuovo. Aprilo per unire le modifiche fatte su un altro dispositivo.';
+      'Il taccuino si sincronizza di nuovo. Aprilo per unire le modifiche fatte su un altro dispositivo.';
 
   @override
   String libImportSuccessMany(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Importati $count quaderni',
-      one: 'Importato $count quaderno',
+      other: 'Importati $count taccuini',
+      one: 'Importato $count taccuino',
     );
     return '$_temp0';
   }
@@ -3316,8 +3306,8 @@ class AppLocalizationsIt extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       imported,
       locale: localeName,
-      other: '$imported quaderni importati',
-      one: '1 quaderno importato',
+      other: '$imported taccuini importati',
+      one: '1 taccuino importato',
     );
     String _temp1 = intl.Intl.pluralLogic(
       failed,
@@ -4736,7 +4726,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get e2eTrashBody =>
-      'Le vecchie copie leggibili possono essere ancora nel cestino del server (Nextcloud lo conserva 30 giorni, se non cambiato). Prima apri qualche quaderno su un altro dispositivo, poi svuota il cestino sul server: non si può annullare.';
+      'Le vecchie copie leggibili possono essere ancora nel cestino del server (Nextcloud lo conserva 30 giorni, se non cambiato). Prima apri qualche taccuino su un altro dispositivo, poi svuota il cestino sul server: non si può annullare.';
 
   @override
   String get e2eTrashDone => 'Fatto, nascondi';
@@ -4764,7 +4754,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get e2eIntroBody =>
-      'Quaderni, immagini, PDF e nomi delle cartelle vengono cifrati sui tuoi dispositivi. Il server conserva solo file che non può leggere.\n\nPrima aggiorna AbelNotes su tutti i dispositivi che usi: le versioni precedenti non aprono una libreria cifrata.\n\nSe perdi sia la passphrase sia la chiave di recupero, nessuno potrà recuperare i tuoi appunti dal server.\n\nDurante la cifratura il server tiene entrambe le copie: serve spazio libero pari a circa tutta la libreria.';
+      'Taccuini, immagini, PDF e nomi delle cartelle vengono cifrati sui tuoi dispositivi. Il server conserva solo file che non può leggere.\n\nPrima aggiorna AbelNotes su tutti i dispositivi che usi: le versioni precedenti non aprono una libreria cifrata.\n\nSe perdi sia la passphrase sia la chiave di recupero, nessuno potrà recuperare i tuoi appunti dal server.\n\nDurante la cifratura il server tiene entrambe le copie: serve spazio libero pari a circa tutta la libreria.';
 
   @override
   String get e2eContinue => 'Continua';
@@ -4942,4 +4932,45 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get webUpdateReload => 'Ricarica';
+
+  @override
+  String csExportIncomplete(int done, int total) {
+    return 'Esportate $done pagine su $total. Le altre non si riescono a leggere su questo dispositivo.';
+  }
+
+  @override
+  String csPdfImportIncomplete(int done, int total) {
+    return 'Importate $done pagine del PDF su $total. Le altre non si riescono a leggere.';
+  }
+
+  @override
+  String setExportLibraryPartial(int done, int total) {
+    return 'Esportati $done taccuini su $total. Gli altri non sono su questo dispositivo e non si riescono a scaricare.';
+  }
+
+  @override
+  String setTrashRestored(String title) {
+    return '\"$title\" è di nuovo nella libreria.';
+  }
+
+  @override
+  String get setTrashActionFailed =>
+      'Qualcosa non ha funzionato con il cestino. Riprova.';
+
+  @override
+  String get webTabTitle => 'AbelNotes è aperto in un\'altra scheda';
+
+  @override
+  String get webTabBody =>
+      'I tuoi appunti sono conservati in questo browser e ci può lavorare una scheda alla volta.';
+
+  @override
+  String get webTabUse => 'Usa qui';
+
+  @override
+  String get webTabSaving => 'Salvataggio nell\'altra scheda…';
+
+  @override
+  String get webTabRefused =>
+      'L\'altra scheda ha ancora appunti che il browser non è riuscito a salvare. Torna lì e libera prima un po\' di spazio.';
 }

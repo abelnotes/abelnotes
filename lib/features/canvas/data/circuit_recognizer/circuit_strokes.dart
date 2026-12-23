@@ -7,11 +7,12 @@ import 'dart:typed_data';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'circuit_recognizer_service.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 
 /// One stroke per added polyline of [result] (degenerate ones dropped), each
 /// coloured like its entry in [styles].
 List<StrokeData> circuitStrokes(CircuitResult result, List<StrokeData> styles) {
-  final now = DateTime.now();
+  final now = stampNow();
   final width = wireWidth(result.rlen);
   return [
     for (var i = 0; i < result.added.length; i++)

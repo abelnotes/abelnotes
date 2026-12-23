@@ -4,7 +4,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
+import 'package:abelnotes/features/canvas/presentation/editor/editor_page_strip.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/ui/editor/hw_editor_chrome.dart';
 
@@ -58,6 +60,23 @@ void main() {
     await h.tester.pump(const Duration(milliseconds: 300));
     expect(h.strokeCount, 1);
     await togglePanel(h);
+    expect(inkInStrip(h), 1);
+  });
+
+  testEditor('an open thumbnail waits for the pen to rest', (h) async {
+    await togglePanel(h);
+    final builds = h.tester.widget(find.byType(HwPagePanel));
+    h.notifier.startStroke(const Offset(100, 100), .5);
+    h.notifier.continueStroke(const Offset(150, 150), .5);
+    h.notifier.continueStroke(const Offset(200, 200), .5);
+    h.notifier.endStroke();
+    await h.tester.pump(const Duration(milliseconds: 100));
+    expect(h.strokeCount, 1);
+    expect(inkInStrip(h), 0);
+    expect(h.tester.widget(find.byType(HwPagePanel)), same(builds),
+        reason: 'the panel itself has nothing new to show');
+    await h.tester.pump(PageThumb.rest);
+    await h.tester.pump();
     expect(inkInStrip(h), 1);
   });
 }

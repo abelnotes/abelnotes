@@ -17,6 +17,7 @@ import 'package:abelnotes/features/search/search_index.dart' show SearchIndex;
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/vault/named_folder.dart';
 import 'package:abelnotes/core/vault/vault_cells.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 
 /// A committed write to a notebook's store, for listeners such as the search
 /// indexer. [all] = the whole store may have changed; [removed] = the
@@ -109,6 +110,7 @@ class FileService {
     );
     await _migrateRemotePathPrefix();
     await _migrateStorageExtension();
+    await _zoneSavedDates();
     await _recoverInterruptedSwaps();
     unawaited(sweepStaleTemps());
 
@@ -150,6 +152,24 @@ class FileService {
       'WHERE remote_path LIKE ?',
       [legacy.length, next, '%$legacy'],
     );
+  }
+
+  /// Rows of older builds hold local time without a zone; SQL sorts them as
+  /// text, so they are brought to UTC like the new ones.
+  Future<void> _zoneSavedDates() async {
+    final rows = await _db.query('notebooks',
+        columns: ['id', 'local_modified_at'],
+        where: "local_modified_at NOT LIKE '%Z'");
+    if (rows.isEmpty) return;
+    final batch = _db.batch();
+    for (final r in rows) {
+      final at = DateTime.tryParse(r['local_modified_at'] as String);
+      if (at == null) continue;
+      batch.update('notebooks',
+          {'local_modified_at': at.toUtc().toIso8601String()},
+          where: 'id = ?', whereArgs: [r['id']]);
+    }
+    await batch.commit(noResult: true);
   }
 
   /// One-time fixup for the HandWriter → AbelNotes rename: notebooks
@@ -684,7 +704,9 @@ class FileService {
 
     Future<void> addFile(String archiveName, String absPath,
         {bool compress = true, (NamedFolder, String)? named}) async {
-      if (!await File(absPath).exists()) return;
+      // A named file missing here was renamed since the listing: the read
+      // below finds it by name.
+      if (named == null && !await File(absPath).exists()) return;
       entries.add((archiveName, absPath, compress, named));
     }
 
@@ -999,8 +1021,8 @@ class FileService {
         'title': sealCell(title),
         'remote_path': sealCell(remotePath),
         'etag': etag,
-        'local_modified_at': localModifiedAt.toIso8601String(),
-        'remote_modified_at': remoteModifiedAt?.toIso8601String(),
+        'local_modified_at': localModifiedAt.toUtc().toIso8601String(),
+        'remote_modified_at': remoteModifiedAt?.toUtc().toIso8601String(),
         'sync_status': syncStatus,
         'file_size': fileSize,
         'cover_color': coverColor,
@@ -1031,7 +1053,7 @@ class FileService {
       'notebooks',
       {
         'title': sealCell(title),
-        'local_modified_at': localModifiedAt.toIso8601String(),
+        'local_modified_at': localModifiedAt.toUtc().toIso8601String(),
         'cover_color': coverColor,
         if (coverStyle != null) 'cover_style': coverStyle,
         'paper_type': paperType,
@@ -1072,7 +1094,7 @@ class FileService {
   Future<void> markNotebookDirty(String notebookId) async {
     await _db.update(
       'notebooks',
-      {'sync_status': 'modified', 'local_modified_at': DateTime.now().toIso8601String()},
+      {'sync_status': 'modified', 'local_modified_at': stampNow().toIso8601String()},
       where: 'id = ?',
       whereArgs: [notebookId],
     );
@@ -1088,7 +1110,7 @@ class FileService {
       {
         if (!unpushed) 'sync_status': 'synced',
         'etag': etag,
-        'remote_modified_at': DateTime.now().toIso8601String(),
+        'remote_modified_at': stampNow().toIso8601String(),
       },
       where: 'id = ?',
       whereArgs: [notebookId],
@@ -1327,7 +1349,7 @@ class FileService {
       {
         'notebook_id': notebookId,
         'page_id': pageId,
-        'modified_at': DateTime.now().toIso8601String(),
+        'modified_at': stampNow().toIso8601String(),
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
@@ -1336,7 +1358,7 @@ class FileService {
   /// Records pages (and `asset:<id>` entries) whose upload failed, so they
   /// survive closing the notebook and are pushed when it is next opened.
   Future<void> addDirtyPages(String notebookId, Iterable<String> keys) async {
-    final now = DateTime.now().toIso8601String();
+    final now = stampNow().toIso8601String();
     final batch = _db.batch();
     for (final k in keys) {
       batch.insert(
@@ -1440,7 +1462,7 @@ class FileService {
           metaFile.path,
           utf8.encode(jsonEncode({
             'originalId': notebookId,
-            'deletedAt': DateTime.now().toIso8601String(),
+            'deletedAt': stampNow().toIso8601String(),
             'meta': meta,
           })));
       await _writeStoreFileAtomic(destFile.path, bytes);

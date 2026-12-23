@@ -38,3 +38,14 @@ no touch for a few seconds. After a minute of waiting in the library it shows
 the card with "Reload" instead. The page reloads by itself once per build (kept
 in `sessionStorage`), so a broken deploy cannot loop. `web/index.html` looks for
 a new build at launch, when the app comes back to the front and once an hour.
+
+## Web: one tab at a time
+
+Every tab keeps the index of the local files and SQLite's pages in memory, so
+two tabs on one library would overwrite each other. `holdWebLibrary`
+(`lib/core/platform/web_tab_web.dart`) takes a Web Lock before the store opens.
+A tab without it shows `WebTabApp`: "Use it here" asks the other tab, over a
+`BroadcastChannel`, to save, close the store and reload. A tab that does not
+answer within 12 seconds (put to sleep by the browser) loses the lock and
+reloads without storing anything. A tab holding notes the browser refused to
+store keeps the lock and says so. Plain HTTP pages have no locks and no check.

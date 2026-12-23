@@ -73,6 +73,16 @@ extension SyncServiceRemote on SyncService {
     return strokeOps.versions(etags, ops);
   }
 
+  /// Version of the notebook's whole folder, null where the server has none
+  /// (see [VersionedFolders]) or did not answer.
+  Future<String?> deltaFolderVersion(String notebookId) async {
+    try {
+      return await folderVersionOf(_remote, _deltaDir(notebookId));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Gets the ETag of the remote metadata.json (cheap change-detection).
   /// Uses HEAD request — faster than PROPFIND.
   Future<String?> getDeltaMetaEtag(String notebookId) async {

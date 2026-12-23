@@ -49,7 +49,8 @@ class PhoneQuickActions extends ConsumerWidget {
           ),
           _QuickAction(
             icon: 'plus',
-            label: l10n.chromeAddPage,
+            label: l10n.chromePageShort,
+            semanticLabel: l10n.chromeAddPage,
             onTap: () {
               close();
               notifier.addPage();
@@ -81,11 +82,15 @@ class _QuickAction extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.semanticLabel,
     this.selected,
   });
 
   final String icon;
   final String label;
+
+  /// Read aloud instead of a shortened [label].
+  final String? semanticLabel;
   final VoidCallback? onTap;
 
   /// Non-null for a switch.
@@ -101,7 +106,7 @@ class _QuickAction extends StatelessWidget {
         button: true,
         enabled: onTap != null,
         toggled: selected,
-        label: label,
+        label: semanticLabel ?? label,
         excludeSemantics: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,

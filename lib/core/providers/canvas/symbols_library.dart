@@ -7,6 +7,7 @@ import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/symbol_library_service.dart';
 import 'package:abelnotes/features/canvas/data/element_geometry.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 
 /// Reusable symbols & libraries. The library is device-wide (FileService.
 /// globalSymbolsPath); `state.symbolLibraries` is its in-memory view, and each
@@ -153,7 +154,7 @@ class SymbolsLibrary {
       name: name,
       elements: elements,
       bounds: sel.bounds,
-      createdAt: DateTime.now(),
+      createdAt: stampNow(),
     );
 
     // Ensure there is at least one library
@@ -190,7 +191,7 @@ class SymbolsLibrary {
       name: name,
       elements: [element],
       bounds: bounds,
-      createdAt: DateTime.now(),
+      createdAt: stampNow(),
     );
 
     _defaultLibrary(defaultLibraryName);

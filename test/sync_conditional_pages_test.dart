@@ -147,7 +147,7 @@ void main() {
     expect(store.calls.any((c) => c.endsWith('metadata.json')), isFalse);
   });
 
-  test('an unchanged page list goes up and reports its new version', () async {
+  test('an unchanged page list stays put and keeps its version', () async {
     final store = FakeRemoteStore();
     final sync = SyncService(store);
     final first = await sync.syncDelta(
@@ -163,7 +163,11 @@ void main() {
       dirtyPages: const {},
       documentBaseVersion: first.docVersion,
     );
-    expect(second.docVersion, isNot(first.docVersion));
+    expect(second.docVersion, first.docVersion);
+    expect(
+        store.calls.where(
+            (c) => c.startsWith('upload ') && c.endsWith('document.json')),
+        hasLength(1));
   });
 
   test('a page file lost on the server is restored, not retried forever',

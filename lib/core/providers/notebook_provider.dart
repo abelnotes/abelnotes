@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:abelnotes/config/app_config.dart';
+import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/folder_sync_provider.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart';
 import 'package:abelnotes/core/e2e/e2e_controller.dart';
@@ -42,6 +43,7 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:uuid/uuid.dart';
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/vault/vault_cells.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 
 part 'notebook_provider_parts/sync.dart';
 part 'notebook_provider_parts/fetch.dart';
@@ -337,7 +339,7 @@ class NotebookListNotifier
 
     const uuid = Uuid();
     final notebookId = uuid.v4();
-    final now = DateTime.now();
+    final now = stampNow();
     final pageId = uuid.v4();
     final chapterId = uuid.v4();
 
@@ -493,7 +495,7 @@ class NotebookListNotifier
       NotebookMetadata source, DocumentStructure sourceDoc, String title) {
     const uuid = Uuid();
     final newId = uuid.v4();
-    final now = DateTime.now();
+    final now = stampNow();
     final pageIds = {for (final e in sourceDoc.pages) e.pageId: uuid.v4()};
     final chapterIds = {for (final c in source.chapters) c.id: uuid.v4()};
     final metadata = source.copyWith(

@@ -8,6 +8,8 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart'
     show compute, kIsWeb, visibleForTesting;
 import 'package:http/http.dart' as http;
+
+import 'read_watch.dart';
 import 'package:http/io_client.dart' as http_io;
 import 'package:xml/xml.dart';
 import 'package:abelnotes/config/app_config.dart';
@@ -42,7 +44,8 @@ typedef WebDavItem = RemoteItem;
 ///
 /// Supporta: PROPFIND (listing), GET (download), PUT (upload),
 /// MKCOL (crea cartella), DELETE.
-class WebDavService implements BatchingStore, ReachableStore, RemoteStore {
+class WebDavService
+    implements BatchingStore, ReachableStore, RemoteStore, VersionedFolders {
   /// Parallel-connection limit per host.
   ///
   /// Dart's default `HttpClient.maxConnectionsPerHost` is 6 — matching the
@@ -1438,6 +1441,14 @@ class WebDavService implements BatchingStore, ReachableStore, RemoteStore {
     }
   }
 
+  /// Nextcloud and ownCloud move a folder's ETag with anything below it;
+  /// other servers promise nothing of the kind.
+  @override
+  Future<String?> folderVersion(String remotePath) async =>
+      serverType == WebDavServerType.nextcloud
+          ? await getVersion(remotePath)
+          : null;
+
   /// Assicura che la cartella base dell'app esista sul server.
   @override
   Future<void> ensureBaseDirectory() async {
@@ -1692,7 +1703,7 @@ class _GuardedClient extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     _owner._checkGate();
     final watch = !kIsWeb && request is http.Request && request.method == 'GET'
-        ? _ReadWatch(_owner, WebDavService.readSilence * (1 << _givenUp.clamp(0, 2)))
+        ? ReadWatch(_owner.reachable, WebDavService.readSilence * (1 << _givenUp.clamp(0, 2)))
         : null;
     final http.StreamedResponse response;
     try {
@@ -1738,52 +1749,6 @@ class _GuardedClient extends http.BaseClient {
 
   @override
   void close() => _inner.close();
-}
-
-/// Aborts one read that has gone silent while the server answers on a new
-/// connection. Only that request ends: uploads under way are left alone.
-class _ReadWatch {
-  _ReadWatch(this._owner, this._patience) {
-    heard();
-  }
-  final WebDavService _owner;
-  final Duration _patience;
-  final _abort = Completer<void>();
-  Timer? _timer;
-  bool _stopped = false;
-  bool gaveUp = false;
-
-  http.BaseRequest guard(http.Request r) =>
-      http.AbortableRequest(r.method, r.url, abortTrigger: _abort.future)
-        ..headers.addAll(r.headers)
-        ..followRedirects = r.followRedirects
-        ..maxRedirects = r.maxRedirects
-        ..persistentConnection = r.persistentConnection;
-
-  /// The next number of reads given up, from the patience this one had.
-  int strikes(Duration first) =>
-      (_patience.inSeconds ~/ first.inSeconds).bitLength;
-
-  void heard() {
-    _timer?.cancel();
-    if (!_stopped) _timer = Timer(_patience, _check);
-  }
-
-  Future<void> _check() async {
-    final asked = _timer;
-    final alive = await _owner.reachable();
-    if (_stopped || !identical(asked, _timer)) return; // heard meanwhile
-    // A silent server is told by whoever waits (see whileReachable).
-    if (!alive) return heard();
-    gaveUp = true;
-    stop();
-    _abort.complete();
-  }
-
-  void stop() {
-    _stopped = true;
-    _timer?.cancel();
-  }
 }
 
 /// Eccezione specifica per errori WebDAV.

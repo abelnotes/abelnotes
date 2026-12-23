@@ -2112,13 +2112,7 @@
         ],
         "isDirty": true,
         "selectedElementId": null,
-        "lasso": {
-          "ids": ["e1","e2","e4","e5","e6"],
-          "bounds": {"l":49.25,"t":99.0,"r":288.0,"b":530.0},
-          "drag": [0.0,0.0],
-          "rotation": 0.0,
-          "scale": 1.0
-        },
+        "lasso": null,
         "lassoPath": 0,
         "pendingPaste": false,
         "pendingSymbol": null,

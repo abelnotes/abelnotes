@@ -80,7 +80,7 @@ abstract final class E2eCipher {
 /// `<base>/...`; this store maps it to `<base>/.e2e/...`. Design and
 /// failure rules: lib/core/e2e/README.md.
 class EncryptedRemoteStore
-    implements RemoteStore, BatchingStore, ReachableStore {
+    implements RemoteStore, BatchingStore, ReachableStore, VersionedFolders {
   EncryptedRemoteStore(this.inner, this.key, {required this.state})
       : _names = key == null ? null : E2eNames(key);
 
@@ -375,6 +375,12 @@ class EncryptedRemoteStore
   Future<String?> getVersion(String remotePath) async {
     _ready(remotePath);
     return inner.getVersion(_map(remotePath));
+  }
+
+  @override
+  Future<String?> folderVersion(String remotePath) async {
+    _ready();
+    return folderVersionOf(inner, _map(remotePath));
   }
 
   @override

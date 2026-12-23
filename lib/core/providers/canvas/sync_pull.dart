@@ -11,6 +11,7 @@ import 'package:abelnotes/core/providers/canvas/sync_session.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart'
     show backendStoreProvider, e2eControllerProvider;
+import 'package:abelnotes/core/providers/canvas/pages_and_chapters.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart'
     show syncServiceProvider;
 import 'package:abelnotes/core/services/crash_logger.dart';
@@ -141,6 +142,19 @@ class SyncPull {
   static const Duration _deepIdleThriftyInterval = Duration(minutes: 5);
   static const int propfindSafetyNetEvery = 8;
   static const Duration _propfindSafetyNetMaxAge = Duration(minutes: 5);
+
+  /// Past this the pages are listed even if the folder looks untouched: a
+  /// server that forgets to move its version may delay a change, not hide it.
+  static const Duration _folderVersionMaxAge = Duration(minutes: 30);
+
+  /// How long a listing stands before the tick count may ask for another:
+  /// writing keeps the polls at 2 s, and a listing grows with the pages
+  /// (~0.5 KB each). 100 pages wait 20 s, 1500 the full five minutes.
+  static Duration safetyNetMinAge(int pages) {
+    final d = Duration(milliseconds: 200 * pages);
+    return d < _propfindSafetyNetMaxAge ? d : _propfindSafetyNetMaxAge;
+  }
+
   static const Duration _absentAssetRetry = Duration(minutes: 10);
   static const int _failedPullsBackoff = 3;
   static const int failedPullsShown = 5;
@@ -275,9 +289,11 @@ class SyncPull {
     // out to ~40 min. The wall-clock anchor caps the worst case at
     // [_propfindSafetyNetMaxAge].
     final now = DateTime.now();
-    final mustDoSafetyNet = ++_sync.pagePropfindCounter >=
-            propfindSafetyNetEvery ||
-        now.difference(_sync.lastFullPropfindAt) >= _propfindSafetyNetMaxAge;
+    final listingAge = now.difference(_sync.lastFullPropfindAt);
+    final mustDoSafetyNet = _sync.forceFullListing ||
+        (++_sync.pagePropfindCounter >= propfindSafetyNetEvery &&
+            listingAge >= safetyNetMinAge(_state!.document.pages.length)) ||
+        listingAge >= _propfindSafetyNetMaxAge;
     try {
       fastMetaEtag = await syncService.getDeltaMetaEtag(pullNotebookId);
     } catch (e) {
@@ -314,7 +330,31 @@ class SyncPull {
       unawaited(_pdfSources.syncQuietly(syncService, pullNotebookId,
           upToDate: !metaMoved && _sync.remoteMetaEtag != null));
     }
-    if (metaMoved || mustDoSafetyNet || _sync.remoteMetaEtag == null) {
+    // The page list moved: the locked pull lists everything itself, a first
+    // listing here only doubled the biggest request of the pull.
+    if (metaMoved) {
+      _sync.pagePropfindCounter = 0;
+      _sync.lastFullPropfindAt = now;
+      _sync.forceFullListing = false;
+      return (sync: syncService, notebookId: pullNotebookId);
+    }
+    // Read before the listing: a write landing in between only costs one
+    // more listing.
+    String? folderVersion;
+    var listAll = mustDoSafetyNet || _sync.remoteMetaEtag == null;
+    if (listAll && _sync.remoteMetaEtag != null) {
+      folderVersion = await syncService.deltaFolderVersion(pullNotebookId);
+      _alive();
+      if (folderVersion != null &&
+          folderVersion == _sync.listedFolderVersion &&
+          now.difference(_sync.folderListedAt) < _folderVersionMaxAge &&
+          !_sync.forceFullListing) {
+        listAll = false;
+        _sync.pagePropfindCounter = 0;
+        _sync.lastFullPropfindAt = now;
+      }
+    }
+    if (listAll) {
       try {
         remoteState = await syncService.getRemoteChangeState(pullNotebookId);
       } on RemoteStoreException catch (e) {
@@ -335,6 +375,7 @@ class SyncPull {
           // or it would rerun this same 404 fetch on every tick.
           _sync.pagePropfindCounter = 0;
           _sync.lastFullPropfindAt = now;
+          _sync.forceFullListing = false;
           unawaited(CrashLogger.append(
             '[Pull] skip: remote delta folder missing (404) — '
             'notebook not pushed yet',
@@ -344,6 +385,7 @@ class SyncPull {
         rethrow;
       }
       _alive();
+      _sync.forceFullListing = false;
       fastMetaEtag = remoteState.metaEtag;
       fullStateFetched = true;
       _sync.pagePropfindCounter = 0;
@@ -385,6 +427,10 @@ class SyncPull {
         _sync.remoteMetaEtag != null &&
         fastMetaEtag == _sync.remoteMetaEtag &&
         !serverInconsistent) {
+      if (fullStateFetched) {
+        _sync.listedFolderVersion = folderVersion;
+        _sync.folderListedAt = now;
+      }
       // Server unchanged since last known etag AND no sign of a half-
       // committed upload from another device. Safe to skip the pull if
       // local state is also self-consistent. If `document.pages > pages`,
@@ -424,7 +470,10 @@ class SyncPull {
           if (ghostFns.isNotEmpty) {
             for (final fn in ghostFns) {
               _sync.lastSyncedPages.remove(fn);
+              // Not in memory: the save reads it from the store.
+              if (_core.pagesOnDisk.contains(fn)) _sync.neverSentPages.add(fn);
             }
+            _sync.idlePullCount = 0;
             if (_state != null && _state!.metadata.id == pullNotebookId) {
               _state = _state!.copyWith(isDirty: true);
             }

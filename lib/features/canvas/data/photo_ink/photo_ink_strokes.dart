@@ -12,6 +12,7 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'ink_net.dart';
 import 'photo_ink.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 
 /// The ink net's weights (README.md); an app without them falls back to the
 /// heuristic threshold.
@@ -123,7 +124,7 @@ List<StrokeData> placePhotoInk(PhotoInk ink, ImageData d) {
 
   final pens = [for (final s in ink.strokes) if (!s.highlighter) s];
   final colors = penColors(pens, board: ink.surface == PhotoSurface.board);
-  final now = DateTime.now();
+  final now = stampNow();
   final out = <StrokeData>[];
   for (var i = 0; i < pens.length; i++) {
     final s = pens[i];

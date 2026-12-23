@@ -80,15 +80,31 @@ extension CanvasDiskPages on CanvasNotifier {
     final start = _core.state;
     if (_disposed || start == null) return null;
     final id = start.metadata.id;
-    final loaded = await _loadPagesFromStore(id, [fileName]);
-    if (_disposed || _core.state == null) return null;
-    if (_core.state!.metadata.id != id || _openGeneration != gen) return null;
-    if (_core.state!.pages.containsKey(fileName)) return _core.state!.pages[fileName];
-    final page = loaded[fileName];
-    if (page == null) return null;
-    await _mergeLoadedPages(_core.state!, loaded, gen);
-    if (_disposed || _core.state == null) return null;
-    return _core.state!.pages[fileName];
+    // Again when a pull rewrote the page while it was being read.
+    for (var attempt = 0; attempt < 4; attempt++) {
+      final revisions = Map.of(_storeRevision);
+      final loaded = await _loadPagesFromStore(id, [fileName]);
+      if (_disposed || _core.state == null) return null;
+      if (_core.state!.metadata.id != id || _openGeneration != gen) return null;
+      final there = _core.state!.pages[fileName];
+      if (there != null) return there;
+      if (loaded[fileName] == null) return null;
+      await _mergeLoadedPages(_core.state!, loaded, gen, revisions);
+      if (_disposed || _core.state == null) return null;
+      if (_core.state!.metadata.id != id || _openGeneration != gen) return null;
+      final page = _core.state!.pages[fileName];
+      if (page != null) return page;
+      if (_storeRevision[fileName] == revisions[fileName]) return null;
+    }
+    return null;
+  }
+
+  /// The local copy of [fileName] cannot be read: no longer listed as on disk,
+  /// so the page counts as missing and the next pull downloads it.
+  void forgetUnreadablePage(String fileName) {
+    if (_core.state?.pages.containsKey(fileName) ?? true) return;
+    _pagesOnDisk.remove(fileName);
+    unawaited(CrashLogger.append('[Canvas] page $fileName unreadable, now missing'));
   }
 
   /// Visits the pages named by [fileNames] in that order, reading from disk
@@ -97,18 +113,18 @@ extension CanvasDiskPages on CanvasNotifier {
   /// into state. Names with no data (unreadable, deleted) are skipped.
   /// Whole-notebook readers (export) stream through this so at most one
   /// batch of [PageData] is alive at a time. Bails out (stops visiting) when
-  /// the notebook id or the open generation changes mid-way.
-  Future<void> forEachPage(Iterable<String> fileNames,
+  /// the notebook id or the open generation changes mid-way: false then.
+  Future<bool> forEachPage(Iterable<String> fileNames,
       Future<void> Function(String fileName, PageData page) visit,
       {int batch = 8}) async {
     final start = _core.state;
-    if (_disposed || start == null) return;
+    if (_disposed || start == null) return false;
     final id = start.metadata.id;
     final gen = _openGeneration;
     var pending = <String>[];
     for (final fn in fileNames) {
-      if (_disposed || _core.state == null) return;
-      if (_core.state!.metadata.id != id || _openGeneration != gen) return;
+      if (_disposed || _core.state == null) return false;
+      if (_core.state!.metadata.id != id || _openGeneration != gen) return false;
       final resident = _core.state!.pages[fn];
       if (resident != null) {
         await visit(fn, resident);
@@ -116,13 +132,11 @@ extension CanvasDiskPages on CanvasNotifier {
       }
       pending.add(fn);
       if (pending.length >= batch) {
-        if (!await _forEachBatch(pending, visit, id, gen)) return;
+        if (!await _forEachBatch(pending, visit, id, gen)) return false;
         pending = <String>[];
       }
     }
-    if (pending.isNotEmpty) {
-      await _forEachBatch(pending, visit, id, gen);
-    }
+    return pending.isEmpty || await _forEachBatch(pending, visit, id, gen);
   }
 
   /// One [forEachPage] batch: loads [names] from the store and visits the
@@ -172,7 +186,7 @@ extension CanvasDiskPages on CanvasNotifier {
 
   void _cacheFindStub(String fileName, PageData page) {
     _findStubsSnapshot = null;
-    _findStubs = {..._findStubs, fileName: CanvasNotifier._findStubOf(page)};
+    _findStubs[fileName] = CanvasNotifier._findStubOf(page);
     // Page residency: every stub is a page on disk, so its asset refs are
     // known here too (the asset GC reads them from [_diskAssetRefs]).
     if (CanvasNotifier.pageResidency) _diskAssetRefs[fileName] = CanvasNotifier._assetRefsOf(page);
@@ -182,9 +196,7 @@ extension CanvasDiskPages on CanvasNotifier {
     // The refs go BEFORE the early return: a page can have a disk-refs
     // entry without a find stub (filled by [_ensureDiskAssetRefs]).
     _diskAssetRefs.remove(fileName);
-    if (!_findStubs.containsKey(fileName)) return;
-    _findStubsSnapshot = null;
-    _findStubs = Map.of(_findStubs)..remove(fileName);
+    if (_findStubs.remove(fileName) != null) _findStubsSnapshot = null;
   }
 
   /// Page residency: fills [_diskAssetRefs] for every page kept on disk,
@@ -229,9 +241,12 @@ extension CanvasDiskPages on CanvasNotifier {
   /// missing assets in ONE state write, then the sync/save
   /// baselines, [_pagesOnDisk] and the residency bookkeeping catch up.
   /// Returns the merged pages; bails without writing when the notifier is
-  /// disposed or the notebook / open generation changed mid-load.
+  /// disposed or the notebook / open generation changed mid-load. A page that
+  /// became resident meanwhile, or that a pull rewrote since [revisions] was
+  /// taken (before the read), is left alone: this copy is the older one.
   Future<Map<String, PageData>> _mergeLoadedPages(
-      CanvasState st, Map<String, PageData> loaded, int gen) async {
+      CanvasState st, Map<String, PageData> loaded, int gen,
+      Map<String, int> revisions) async {
     final id = st.metadata.id;
     final docFns = st.document.pages.map((e) => e.fileName).toSet();
     final merged = <String, PageData>{};
@@ -261,6 +276,9 @@ extension CanvasDiskPages on CanvasNotifier {
     if (_disposed || _core.state == null) return const {};
     if (_core.state!.metadata.id != id || _openGeneration != gen) return const {};
     final st2 = _core.state!;
+    merged.removeWhere((fn, _) =>
+        st2.pages.containsKey(fn) || _storeRevision[fn] != revisions[fn]);
+    if (merged.isEmpty) return const {};
     for (final k in newAssets.keys) {
       _save.storedAssets.add(k);
     }
@@ -308,6 +326,7 @@ extension CanvasDiskPages on CanvasNotifier {
     // Page-file-only write: metadataJson/documentJson stay null, so the
     // store document.json is not touched here (the merge persists it).
     await fileService.saveNotebookIncremental(id, changedPages: {fileName: bytes});
+    _storeRevision[fileName] = (_storeRevision[fileName] ?? 0) + 1;
     if (_disposed || _core.state == null || _core.state!.metadata.id != id) return false;
     // The page may have become resident while it downloaded (the user went
     // to it, the tick loaded the old store copy). Clean: show the remote
@@ -328,6 +347,9 @@ extension CanvasDiskPages on CanvasNotifier {
     _sync.lastSyncedPages[fileName] = page;
     _save.storedPages[fileName] = page;
     if (resident == null) _pagesOnDisk.add(fileName);
+    if (!_core.state!.document.pages.any((e) => e.fileName == fileName)) {
+      _unlistedOnDisk.add(fileName);
+    }
     // Stub + asset refs of the NEW version: an asset only the new version
     // references must never look orphaned to the prune.
     _dropFindStub(fileName);
@@ -354,9 +376,15 @@ extension CanvasDiskPages on CanvasNotifier {
     }
     if (_core.state?.metadata.id == id) {
       _save.storedPages.remove(fileName);
-      _sync.lastSyncedPages.remove(fileName);
+      // Loaded meanwhile: the merge compares it with its baseline to tell
+      // whether the user wrote on it.
+      if (!_core.state!.pages.containsKey(fileName)) {
+        _sync.lastSyncedPages.remove(fileName);
+      }
     }
+    _storeRevision[fileName] = (_storeRevision[fileName] ?? 0) + 1;
     _pagesOnDisk.remove(fileName);
+    _unlistedOnDisk.remove(fileName);
     _dropFindStub(fileName);
     _diskThumbs?.forget(fileName);
   }
@@ -392,10 +420,11 @@ extension CanvasDiskPages on CanvasNotifier {
     // 2. Load: the window pages that are still on disk.
     final want = _residency.toLoad().where(_pagesOnDisk.contains).toList();
     if (want.isNotEmpty) {
+      final revisions = Map.of(_storeRevision);
       final loaded = await _loadPagesFromStore(id, want);
       if (_disposed || _core.state == null) return;
       if (_core.state!.metadata.id != id || _openGeneration != gen) return;
-      await _mergeLoadedPages(_core.state!, loaded, gen);
+      await _mergeLoadedPages(_core.state!, loaded, gen, revisions);
     }
 
     // 3. Drop: resident pages that left the window, are not pinned and match

@@ -592,4 +592,49 @@ void main() {
     // ignore: avoid_print
     print('[OPS 11] A: ${chunkPuts(a)} chunk / ${pagePuts(a)} page PUTs');
   }, skip: skip);
+
+  test('12. a real server: a stroke leaves the page list alone, and a quiet '
+      'folder is not listed', () async {
+    final e = await createOnA();
+    final id = e.metadata.id;
+    await b.run(() async {
+      await b.open(e);
+      await b.settle();
+    });
+    final infoPath = '${AppConfig.defaultRemotePath}${AppConfig.deltaSyncDir}'
+        '$id/${AppConfig.documentFile}';
+    final before = await admin.getVersion(infoPath);
+    await a.run(() async {
+      a.draw('a1', y: 90);
+      await a.canvas.save();
+      await a.settle();
+    });
+    expect(await admin.getVersion(infoPath), before,
+        reason: 'the page list was sent again');
+    b.store.getsByPath.clear();
+    await b.run(() async {
+      expect(
+          await b.waitFor(() => _ids(b.state!.pages[_pageFile]).contains('a1')),
+          isTrue);
+      expect(b.store.getsByPath.keys.where((k) => k.endsWith('document.json')),
+          isEmpty);
+      Future<int> listNow() async {
+        final from = b.store.listings.length;
+        b.canvas.debugSync.lastFullPropfindAt = DateTime(2000);
+        await b.canvas.debugPullNow();
+        return b.store.listings
+            .sublist(from)
+            .where((p) => p.contains('/pages'))
+            .length;
+      }
+
+      await listNow();
+      expect(await listNow(), 0);
+      // A page rewritten without its metadata.json, as by a crashed device.
+      final path = '${AppConfig.defaultRemotePath}${AppConfig.deltaSyncDir}'
+          '$id/${AppConfig.pagesDir}/$_pageFile';
+      await admin.uploadFile(path, await admin.downloadFile(path));
+      expect(await listNow(), greaterThan(0));
+    });
+  }, skip: skip);
 }

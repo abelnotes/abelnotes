@@ -9,6 +9,7 @@ import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/app_windows.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 
 /// Writing the open notebook to its local store: the queue of writes, what
 /// the store holds, the retry after a failed write and the error shown.
@@ -231,7 +232,10 @@ class NotebookSave {
       final deleted = hasStore && docWhole
           ? [
               for (final fn in {...storedPages.keys, ..._core.pagesOnDisk})
-                if (!s.pages.containsKey(fn) && !docFns.contains(fn)) fn,
+                if (!s.pages.containsKey(fn) &&
+                    !docFns.contains(fn) &&
+                    !_core.unlistedOnDisk.contains(fn))
+                  fn,
             ]
           : const <String>[];
       final docChanged = !hasStore ||
@@ -264,7 +268,7 @@ class NotebookSave {
       final meta = s.metadata.copyWith(
         pageCount: s.document.pages.length,
         chapters: _chaptersWithMembership(s.metadata.chapters, s.document),
-        modifiedAt: contentChanged ? DateTime.now() : s.metadata.modifiedAt,
+        modifiedAt: contentChanged ? stampNow() : s.metadata.modifiedAt,
       );
       final encoded =
           await _encodePagesWithCache(changed, evictMissing: !hasStore);
@@ -341,6 +345,12 @@ class NotebookSave {
       return false;
     }
   }
+
+  /// The disk misses a write the editor made.
+  bool get isBehind => _localFailures > 0;
+
+  /// The pages a pull brought could not be written: retried like an edit.
+  void pulledWriteFailed(Object e) => _onLocalWriteFailed(e);
 
   void _onLocalWriteOk(String id) {
     // A read-only copy of it in another window reloads.

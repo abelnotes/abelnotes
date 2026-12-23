@@ -227,7 +227,7 @@ extension _LibrarySync on _LibraryScreenV2State {
       parsed = syncService.parseNotebookMetadata(bytes);
       contents = syncService.extractNotebookContents(bytes);
     } catch (e) {
-      if (mounted) _toast(l10n.libErrorImport(e.toString()));
+      if (mounted) _toast(_notebookFileError(l10n, e));
       return;
     }
     final mine = await _findNotebookById(parsed.metadata.id);
@@ -248,7 +248,7 @@ extension _LibrarySync on _LibraryScreenV2State {
             preview: true,
           );
     } catch (e) {
-      if (mounted) _toast(l10n.libErrorImport(e.toString()));
+      if (mounted) _toast(_notebookFileError(l10n, e));
       return;
     }
     if (!mounted) return;

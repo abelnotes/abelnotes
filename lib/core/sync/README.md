@@ -138,6 +138,10 @@ chunks keeps the bare etag. So:
 
 - `getRemotePageEtags` lists `pages/` and `ops/` (one more PROPFIND, only on
   the slow path and the safety net, as today) and reports those versions.
+- The safety net first asks the version of the notebook's folder. Nextcloud
+  moves it with any write, delete or rename below it, so the version of the
+  last matching listing means nothing to list (believed for 30 minutes at
+  most). Generic WebDAV and Drive have no such version and always list.
   The whole pull (changed pages, conflicts, 3-way merge, ghost and
   half-commit detection) runs unchanged on them.
 - `downloadDeltaPage` downloads the snapshot (kept in memory by etag) and
@@ -347,7 +351,7 @@ Undo used to put back a snapshot of the whole page, so undoing a step after
 a pull merge wiped what the other device had added. Each `UndoEntry` now
 keeps the page before and after its step and undo applies the difference
 as element operations on the live page (`revertStep`,
-lib/core/providers/canvas/undo_ops.dart), by element id:
+lib/core/sync/undo_ops.dart), by element id:
 
 - added by the step: removed if still as the step left it.
 - removed by the step (erase, delete, cut): put back if absent, after the

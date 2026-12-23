@@ -258,10 +258,9 @@ extension EditorPointerPointerDown on EditorPointerController {
       // True multi-touch (two fingers, no stylus): pinch-to-zoom gesture.
       _strokeDbg('MULTITOUCH p=${event.pointer} kind=${event.kind.name} '
           'activePointers=$_activePointers');
-      if (activeStroke.isActive) {
-        activeStroke.clear();
-        ref.read(canvasProvider.notifier).cancelStroke();
-      }
+      activeStroke.clear();
+      lassoPath.clear();
+      ref.read(canvasProvider.notifier).cancelStrokeForPinch();
       _isTouchPanning = false;
       _handDownPos = null; // a pinch, not a finger trying to write
       cancelLongPressTimer();

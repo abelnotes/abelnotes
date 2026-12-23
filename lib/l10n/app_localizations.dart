@@ -367,7 +367,7 @@ abstract class AppLocalizations {
   /// No description provided for @libOpenAfterClose.
   ///
   /// In it, this message translates to:
-  /// **'Chiudi il quaderno aperto per vedere «{name}».'**
+  /// **'Chiudi il taccuino aperto per vedere «{name}».'**
   String libOpenAfterClose(String name);
 
   /// No description provided for @csRetrySave.
@@ -405,18 +405,6 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Impossibile aprire il link'**
   String get csCannotOpenLink;
-
-  /// No description provided for @csCameraUnavailable.
-  ///
-  /// In it, this message translates to:
-  /// **'Fotocamera non disponibile su questo dispositivo'**
-  String get csCameraUnavailable;
-
-  /// No description provided for @csPhotoCaptureFailed.
-  ///
-  /// In it, this message translates to:
-  /// **'Impossibile scattare la foto'**
-  String get csPhotoCaptureFailed;
 
   /// No description provided for @csPdfRasterizing.
   ///
@@ -511,7 +499,7 @@ abstract class AppLocalizations {
   /// No description provided for @csMissingNoServerBody.
   ///
   /// In it, this message translates to:
-  /// **'Il file di questa pagina non c\'è su questo dispositivo e il quaderno non è sincronizzato con un server.'**
+  /// **'Il file di questa pagina non c\'è su questo dispositivo e il taccuino non è sincronizzato con un server.'**
   String get csMissingNoServerBody;
 
   /// No description provided for @csMissingPreviousPage.
@@ -559,7 +547,7 @@ abstract class AppLocalizations {
   /// No description provided for @csMissingDeleteConfirmBody.
   ///
   /// In it, this message translates to:
-  /// **'La pagina viene tolta dal quaderno su tutti i dispositivi sincronizzati.'**
+  /// **'La pagina viene tolta dal taccuino su tutti i dispositivi sincronizzati.'**
   String get csMissingDeleteConfirmBody;
 
   /// No description provided for @csSyncProgressCount.
@@ -916,12 +904,6 @@ abstract class AppLocalizations {
   /// **'Importa file…'**
   String get csImportFile;
 
-  /// No description provided for @csTakePhoto.
-  ///
-  /// In it, this message translates to:
-  /// **'Scatta foto'**
-  String get csTakePhoto;
-
   /// No description provided for @csInsertText.
   ///
   /// In it, this message translates to:
@@ -1021,7 +1003,7 @@ abstract class AppLocalizations {
   /// No description provided for @csExportEntireNotebook.
   ///
   /// In it, this message translates to:
-  /// **'Quaderno intero'**
+  /// **'Taccuino intero'**
   String get csExportEntireNotebook;
 
   /// No description provided for @csExportingPages.
@@ -1117,7 +1099,7 @@ abstract class AppLocalizations {
   /// No description provided for @csExportNotebookTitle.
   ///
   /// In it, this message translates to:
-  /// **'Esporta quaderno intero'**
+  /// **'Esporta taccuino intero'**
   String get csExportNotebookTitle;
 
   /// No description provided for @csChapterSeparatorQuestion.
@@ -2233,7 +2215,7 @@ abstract class AppLocalizations {
   /// No description provided for @setStrokeContinuationSub.
   ///
   /// In it, this message translates to:
-  /// **'Compensa brevi interruzioni del sensore (es. punto della i)'**
+  /// **'Compensa brevi interruzioni del sensore (es. punto della i)'**
   String get setStrokeContinuationSub;
 
   /// No description provided for @setPencilDoubleTap.
@@ -2437,14 +2419,8 @@ abstract class AppLocalizations {
   /// No description provided for @setSyncWebdav.
   ///
   /// In it, this message translates to:
-  /// **'WebDAV'**
+  /// **'Nextcloud / WebDAV'**
   String get setSyncWebdav;
-
-  /// No description provided for @setSyncLocalOnly.
-  ///
-  /// In it, this message translates to:
-  /// **'Solo locale'**
-  String get setSyncLocalOnly;
 
   /// No description provided for @setSyncAccountInfo.
   ///
@@ -2977,7 +2953,7 @@ abstract class AppLocalizations {
   /// No description provided for @setSyncDriveConnected.
   ///
   /// In it, this message translates to:
-  /// **'I quaderni si sincronizzano nel tuo Google Drive.'**
+  /// **'I taccuini si sincronizzano nel tuo Google Drive.'**
   String get setSyncDriveConnected;
 
   /// No description provided for @setSyncDriveNotConnected.
@@ -3001,7 +2977,7 @@ abstract class AppLocalizations {
   /// No description provided for @setDriveDisconnectBody.
   ///
   /// In it, this message translates to:
-  /// **'I quaderni già presenti nel tuo Drive restano dove sono: l\'app smette solo di sincronizzarli. I quaderni su questo dispositivo non vengono toccati.'**
+  /// **'I taccuini già presenti nel tuo Drive restano dove sono: l\'app smette solo di sincronizzarli. I taccuini su questo dispositivo non vengono toccati.'**
   String get setDriveDisconnectBody;
 
   /// No description provided for @setDriveDisconnectConfirm.
@@ -3013,7 +2989,7 @@ abstract class AppLocalizations {
   /// No description provided for @setSyncOneBackendNote.
   ///
   /// In it, this message translates to:
-  /// **'I quaderni si sincronizzano in un posto alla volta: il tuo server oppure il tuo Google Drive.'**
+  /// **'I taccuini si sincronizzano in un posto alla volta: il tuo server oppure il tuo Google Drive.'**
   String get setSyncOneBackendNote;
 
   /// No description provided for @setSyncSwitchTitle.
@@ -3025,7 +3001,7 @@ abstract class AppLocalizations {
   /// No description provided for @setSyncSwitchBody.
   ///
   /// In it, this message translates to:
-  /// **'I tuoi quaderni restano su questo dispositivo e vengono caricati sul tuo Google Drive. Le copie già presenti sul tuo server restano dove sono, ma da quel momento non ricevono più aggiornamenti. Non viene cancellato nulla.'**
+  /// **'I tuoi taccuini restano su questo dispositivo e vengono caricati sul tuo Google Drive. Le copie già presenti sul tuo server restano dove sono, ma da quel momento non ricevono più aggiornamenti. Non viene cancellato nulla.'**
   String get setSyncSwitchBody;
 
   /// No description provided for @setSyncSwitchConfirm.
@@ -3043,19 +3019,19 @@ abstract class AppLocalizations {
   /// No description provided for @libPendingNewDrive.
   ///
   /// In it, this message translates to:
-  /// **'{count, plural, one{«{names}» non è ancora su Google Drive} other{{count} quaderni non sono ancora su Google Drive: {names}}}'**
+  /// **'{count, plural, one{«{names}» non è ancora su Google Drive} other{{count} taccuini non sono ancora su Google Drive: {names}}}'**
   String libPendingNewDrive(int count, String names);
 
   /// No description provided for @libPendingNewServer.
   ///
   /// In it, this message translates to:
-  /// **'{count, plural, one{«{names}» non è ancora sul tuo server} other{{count} quaderni non sono ancora sul tuo server: {names}}}'**
+  /// **'{count, plural, one{«{names}» non è ancora sul tuo server} other{{count} taccuini non sono ancora sul tuo server: {names}}}'**
   String libPendingNewServer(int count, String names);
 
   /// No description provided for @libPendingChanges.
   ///
   /// In it, this message translates to:
-  /// **'{count, plural, one{Modifiche a «{names}» non ancora caricate} other{Modifiche a {count} quaderni non ancora caricate: {names}}}'**
+  /// **'{count, plural, one{Modifiche a «{names}» non ancora caricate} other{Modifiche a {count} taccuini non ancora caricate: {names}}}'**
   String libPendingChanges(int count, String names);
 
   /// No description provided for @libPendingUploadsHint.
@@ -3073,7 +3049,7 @@ abstract class AppLocalizations {
   /// No description provided for @libPendingRemoteDeletes.
   ///
   /// In it, this message translates to:
-  /// **'{count, plural, one{{count} quaderno eliminato qui, ancora da togliere dal cloud} other{{count} quaderni eliminati qui, ancora da togliere dal cloud}}'**
+  /// **'{count, plural, one{{count} taccuino eliminato qui, ancora da togliere dal cloud} other{{count} taccuini eliminati qui, ancora da togliere dal cloud}}'**
   String libPendingRemoteDeletes(int count);
 
   /// No description provided for @libPendingRemoteDeletesHint.
@@ -3109,13 +3085,13 @@ abstract class AppLocalizations {
   /// No description provided for @libStorageFullBody.
   ///
   /// In it, this message translates to:
-  /// **'I quaderni restano al sicuro su questo dispositivo, ma non possono essere caricati finché non liberi spazio. Lo spazio di Google Drive è condiviso con Gmail e Foto.'**
+  /// **'I taccuini restano al sicuro su questo dispositivo, ma non possono essere caricati finché non liberi spazio. Lo spazio di Google Drive è condiviso con Gmail e Foto.'**
   String get libStorageFullBody;
 
   /// No description provided for @libStorageFullBodyServer.
   ///
   /// In it, this message translates to:
-  /// **'I quaderni restano al sicuro su questo dispositivo, ma non possono essere caricati finché non viene liberato spazio sul server.'**
+  /// **'I taccuini restano al sicuro su questo dispositivo, ma non possono essere caricati finché non viene liberato spazio sul server.'**
   String get libStorageFullBodyServer;
 
   /// No description provided for @libKeepOnDevice.
@@ -3127,13 +3103,13 @@ abstract class AppLocalizations {
   /// No description provided for @libResumeSync.
   ///
   /// In it, this message translates to:
-  /// **'Torna a sincronizzare questo quaderno'**
+  /// **'Torna a sincronizzare questo taccuino'**
   String get libResumeSync;
 
   /// No description provided for @libKeepOnDeviceTitle.
   ///
   /// In it, this message translates to:
-  /// **'Tenere questo quaderno solo qui?'**
+  /// **'Tenere questo taccuino solo qui?'**
   String get libKeepOnDeviceTitle;
 
   /// No description provided for @libKeepOnDeviceBody.
@@ -3181,13 +3157,13 @@ abstract class AppLocalizations {
   /// No description provided for @libFreeSpaceTitle.
   ///
   /// In it, this message translates to:
-  /// **'Togliere questo quaderno da questo dispositivo?'**
+  /// **'Togliere questo taccuino da questo dispositivo?'**
   String get libFreeSpaceTitle;
 
   /// No description provided for @libFreeSpaceBody.
   ///
   /// In it, this message translates to:
-  /// **'Il quaderno resta sul remoto e sugli altri dispositivi. Qui diventa una scheda da toccare per riscaricarlo. Fino ad allora non si apre offline e la ricerca non guarda al suo interno.'**
+  /// **'Il taccuino resta sul remoto e sugli altri dispositivi. Qui diventa una scheda da toccare per riscaricarlo. Fino ad allora non si apre offline e la ricerca non guarda al suo interno.'**
   String get libFreeSpaceBody;
 
   /// No description provided for @libFreeSpaceConfirm.
@@ -3205,13 +3181,13 @@ abstract class AppLocalizations {
   /// No description provided for @libFreeSpaceNotSynced.
   ///
   /// In it, this message translates to:
-  /// **'Questo quaderno ha modifiche che il remoto non ha ancora. Sarà possibile una volta caricate.'**
+  /// **'Questo taccuino ha modifiche che il remoto non ha ancora. Sarà possibile una volta caricate.'**
   String get libFreeSpaceNotSynced;
 
   /// No description provided for @libFreeSpaceOpenNotebook.
   ///
   /// In it, this message translates to:
-  /// **'Chiudi prima il quaderno.'**
+  /// **'Chiudi prima il taccuino.'**
   String get libFreeSpaceOpenNotebook;
 
   /// No description provided for @libKeepOnThisDeviceDone.
@@ -3367,7 +3343,7 @@ abstract class AppLocalizations {
   /// No description provided for @logWebdavExperimental.
   ///
   /// In it, this message translates to:
-  /// **'I backend WebDAV generici (Synology, Seafile, rclone…) sono sperimentali: solo Nextcloud è testato a fondo. Tieni un backup dei tuoi quaderni.'**
+  /// **'I backend WebDAV generici (Synology, Seafile, rclone…) sono sperimentali: solo Nextcloud è testato a fondo. Tieni un backup dei tuoi taccuini.'**
   String get logWebdavExperimental;
 
   /// No description provided for @logWebdavUrlHint.
@@ -3459,6 +3435,12 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'{current} / {total}'**
   String chromePageIndicator(String current, int total);
+
+  /// No description provided for @chromePageShort.
+  ///
+  /// In it, this message translates to:
+  /// **'Pagina'**
+  String get chromePageShort;
 
   /// No description provided for @chromeAddPage.
   ///
@@ -5185,7 +5167,7 @@ abstract class AppLocalizations {
   /// No description provided for @qsBrowserStorageFull.
   ///
   /// In it, this message translates to:
-  /// **'Il browser non ha più spazio per salvare: le ultime modifiche potrebbero andare perse ricaricando la pagina. Esporta i quaderni o libera spazio.'**
+  /// **'Il browser non ha più spazio per salvare: le ultime modifiche potrebbero andare perse ricaricando la pagina. Esporta i taccuini o libera spazio.'**
   String get qsBrowserStorageFull;
 
   /// No description provided for @qsReauthAction.
@@ -5197,13 +5179,13 @@ abstract class AppLocalizations {
   /// No description provided for @qsDeletedElsewhere.
   ///
   /// In it, this message translates to:
-  /// **'{count, plural, one{{count} quaderno è stato eliminato su un altro dispositivo. La tua copia resta solo qui.} other{{count} quaderni sono stati eliminati su un altro dispositivo. Le tue copie restano solo qui.}}'**
+  /// **'{count, plural, one{{count} taccuino è stato eliminato su un altro dispositivo. La tua copia resta solo qui.} other{{count} taccuini sono stati eliminati su un altro dispositivo. Le tue copie restano solo qui.}}'**
   String qsDeletedElsewhere(int count);
 
   /// No description provided for @qsDeletedElsewhereHint.
   ///
   /// In it, this message translates to:
-  /// **'Tieni premuto un quaderno e scegli \"Torna a sincronizzare questo quaderno\" per caricarlo di nuovo.'**
+  /// **'Tieni premuto un taccuino e scegli \"Torna a sincronizzare questo taccuino\" per caricarlo di nuovo.'**
   String get qsDeletedElsewhereHint;
 
   /// No description provided for @qsRefreshTooltip.
@@ -5215,13 +5197,13 @@ abstract class AppLocalizations {
   /// No description provided for @qsResumeSyncPending.
   ///
   /// In it, this message translates to:
-  /// **'Server non raggiungibile. Questo quaderno verrà caricato appena torna disponibile.'**
+  /// **'Server non raggiungibile. Questo taccuino verrà caricato appena torna disponibile.'**
   String get qsResumeSyncPending;
 
   /// No description provided for @qsResumeSyncUploaded.
   ///
   /// In it, this message translates to:
-  /// **'Caricato. Questo quaderno si sincronizza di nuovo.'**
+  /// **'Caricato. Questo taccuino si sincronizza di nuovo.'**
   String get qsResumeSyncUploaded;
 
   /// No description provided for @qsNoServerConnected.
@@ -5323,7 +5305,7 @@ abstract class AppLocalizations {
   /// No description provided for @qtNeedsOpenToUpload.
   ///
   /// In it, this message translates to:
-  /// **'{count, plural, one{{count} quaderno è cambiato anche su un altro dispositivo} other{{count} quaderni sono cambiati anche su un altro dispositivo}}'**
+  /// **'{count, plural, one{{count} taccuino è cambiato anche su un altro dispositivo} other{{count} taccuini sono cambiati anche su un altro dispositivo}}'**
   String qtNeedsOpenToUpload(int count);
 
   /// No description provided for @qtNeedsOpenToUploadHint.
@@ -5335,19 +5317,19 @@ abstract class AppLocalizations {
   /// No description provided for @qtResumeSyncNeedsOpen.
   ///
   /// In it, this message translates to:
-  /// **'Il quaderno si sincronizza di nuovo. Aprilo per unire le modifiche fatte su un altro dispositivo.'**
+  /// **'Il taccuino si sincronizza di nuovo. Aprilo per unire le modifiche fatte su un altro dispositivo.'**
   String get qtResumeSyncNeedsOpen;
 
   /// No description provided for @libImportSuccessMany.
   ///
   /// In it, this message translates to:
-  /// **'{count, plural, one{Importato {count} quaderno} other{Importati {count} quaderni}}'**
+  /// **'{count, plural, one{Importato {count} taccuino} other{Importati {count} taccuini}}'**
   String libImportSuccessMany(int count);
 
   /// No description provided for @libImportBatchSummary.
   ///
   /// In it, this message translates to:
-  /// **'{imported, plural, one{1 quaderno importato} other{{imported} quaderni importati}}, {failed, plural, one{1 file non riuscito} other{{failed} file non riusciti}}'**
+  /// **'{imported, plural, one{1 taccuino importato} other{{imported} taccuini importati}}, {failed, plural, one{1 file non riuscito} other{{failed} file non riusciti}}'**
   String libImportBatchSummary(int imported, int failed);
 
   /// No description provided for @pgtTitlePages.
@@ -7471,7 +7453,7 @@ abstract class AppLocalizations {
   /// No description provided for @e2eTrashBody.
   ///
   /// In it, this message translates to:
-  /// **'Le vecchie copie leggibili possono essere ancora nel cestino del server (Nextcloud lo conserva 30 giorni, se non cambiato). Prima apri qualche quaderno su un altro dispositivo, poi svuota il cestino sul server: non si può annullare.'**
+  /// **'Le vecchie copie leggibili possono essere ancora nel cestino del server (Nextcloud lo conserva 30 giorni, se non cambiato). Prima apri qualche taccuino su un altro dispositivo, poi svuota il cestino sul server: non si può annullare.'**
   String get e2eTrashBody;
 
   /// No description provided for @e2eTrashDone.
@@ -7525,7 +7507,7 @@ abstract class AppLocalizations {
   /// No description provided for @e2eIntroBody.
   ///
   /// In it, this message translates to:
-  /// **'Quaderni, immagini, PDF e nomi delle cartelle vengono cifrati sui tuoi dispositivi. Il server conserva solo file che non può leggere.\n\nPrima aggiorna AbelNotes su tutti i dispositivi che usi: le versioni precedenti non aprono una libreria cifrata.\n\nSe perdi sia la passphrase sia la chiave di recupero, nessuno potrà recuperare i tuoi appunti dal server.\n\nDurante la cifratura il server tiene entrambe le copie: serve spazio libero pari a circa tutta la libreria.'**
+  /// **'Taccuini, immagini, PDF e nomi delle cartelle vengono cifrati sui tuoi dispositivi. Il server conserva solo file che non può leggere.\n\nPrima aggiorna AbelNotes su tutti i dispositivi che usi: le versioni precedenti non aprono una libreria cifrata.\n\nSe perdi sia la passphrase sia la chiave di recupero, nessuno potrà recuperare i tuoi appunti dal server.\n\nDurante la cifratura il server tiene entrambe le copie: serve spazio libero pari a circa tutta la libreria.'**
   String get e2eIntroBody;
 
   /// No description provided for @e2eContinue.
@@ -7839,6 +7821,66 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Ricarica'**
   String get webUpdateReload;
+
+  /// No description provided for @csExportIncomplete.
+  ///
+  /// In it, this message translates to:
+  /// **'Esportate {done} pagine su {total}. Le altre non si riescono a leggere su questo dispositivo.'**
+  String csExportIncomplete(int done, int total);
+
+  /// No description provided for @csPdfImportIncomplete.
+  ///
+  /// In it, this message translates to:
+  /// **'Importate {done} pagine del PDF su {total}. Le altre non si riescono a leggere.'**
+  String csPdfImportIncomplete(int done, int total);
+
+  /// No description provided for @setExportLibraryPartial.
+  ///
+  /// In it, this message translates to:
+  /// **'Esportati {done} taccuini su {total}. Gli altri non sono su questo dispositivo e non si riescono a scaricare.'**
+  String setExportLibraryPartial(int done, int total);
+
+  /// No description provided for @setTrashRestored.
+  ///
+  /// In it, this message translates to:
+  /// **'\"{title}\" è di nuovo nella libreria.'**
+  String setTrashRestored(String title);
+
+  /// No description provided for @setTrashActionFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'Qualcosa non ha funzionato con il cestino. Riprova.'**
+  String get setTrashActionFailed;
+
+  /// No description provided for @webTabTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'AbelNotes è aperto in un\'altra scheda'**
+  String get webTabTitle;
+
+  /// No description provided for @webTabBody.
+  ///
+  /// In it, this message translates to:
+  /// **'I tuoi appunti sono conservati in questo browser e ci può lavorare una scheda alla volta.'**
+  String get webTabBody;
+
+  /// No description provided for @webTabUse.
+  ///
+  /// In it, this message translates to:
+  /// **'Usa qui'**
+  String get webTabUse;
+
+  /// No description provided for @webTabSaving.
+  ///
+  /// In it, this message translates to:
+  /// **'Salvataggio nell\'altra scheda…'**
+  String get webTabSaving;
+
+  /// No description provided for @webTabRefused.
+  ///
+  /// In it, this message translates to:
+  /// **'L\'altra scheda ha ancora appunti che il browser non è riuscito a salvare. Torna lì e libera prima un po\' di spazio.'**
+  String get webTabRefused;
 }
 
 class _AppLocalizationsDelegate

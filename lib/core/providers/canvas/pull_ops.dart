@@ -193,16 +193,23 @@ extension CanvasPullOps on CanvasNotifier {
     }
     for (final entry in s.pages.entries) {
       if (mergedPages.containsKey(entry.key)) continue;
-      final wasPreviouslySynced = _sync.lastSyncedPages.containsKey(entry.key);
-      if (wasPreviouslySynced) continue; // remote-deleted → drop
-      mergedPages[entry.key] = entry.value; // truly local-only → keep
+      // Local-only, or it entered memory while the pull ran and is not in the
+      // pull's snapshot: only a page the server deleted may go, and not with
+      // ink written meanwhile.
+      final base = _sync.lastSyncedPages[entry.key];
+      final deleted = pending.remoteDeletedFileNames.contains(entry.key);
+      if (deleted && identical(base, entry.value)) continue;
+      mergedPages[entry.key] = entry.value;
+      if (base != null && !deleted) newLastSynced[entry.key] = base;
     }
     // A page deleted here, offline, that another device has since edited
     // came back with this pull: the newer edit wins. Draining the queued
     // DELETE afterwards removed the file under a page list still naming it,
     // losing that edit on the server.
     final revived = _sync.pendingPageDeletes
-        .where((fn) => repaired.pages.containsKey(fn))
+        .where((fn) =>
+            repaired.pages.containsKey(fn) ||
+            pending.pagesWrittenToDisk.contains(fn))
         .toList();
     if (revived.isNotEmpty) {
       _sync.pendingPageDeletes.removeAll(revived);
@@ -244,47 +251,12 @@ extension CanvasPullOps on CanvasNotifier {
       survivingFileNames: surviving,
     );
     final finalDoc = merged.document;
+    _unlistedOnDisk.removeAll(finalDoc.pages.map((e) => e.fileName));
     final finalMeta =
         merged.metadata.copyWith(pageCount: finalDoc.pages.length);
 
-    // ── Keep the user on the same page they were viewing ──
-    // Resolve by fileName against the MERGED order so the user doesn't jump.
-    int newPageIndex = s.currentPageIndex;
-    if (s.document.pages.isNotEmpty &&
-        s.currentPageIndex < s.document.pages.length) {
-      final currentFileName = s.document.pages[s.currentPageIndex].fileName;
-      final found =
-          finalDoc.pages.indexWhere((p) => p.fileName == currentFileName);
-      if (found >= 0) {
-        newPageIndex = found;
-      } else {
-        newPageIndex = finalDoc.pages.isEmpty
-            ? 0
-            : s.currentPageIndex.clamp(0, finalDoc.pages.length - 1);
-      }
-    }
-    // A stale index (outer `if` skipped) must still land inside the merged range.
-    newPageIndex = finalDoc.pages.isEmpty
-        ? 0
-        : newPageIndex.clamp(0, finalDoc.pages.length - 1);
-    // Land on an index whose page data actually exists ("Nessuna pagina"
-    // guard) — walk forward from the resolved index.
-    for (int attempt = 0; attempt < finalDoc.pages.length; attempt++) {
-      final idx = (newPageIndex + attempt) % finalDoc.pages.length;
-      if (mergedPages.containsKey(finalDoc.pages[idx].fileName)) {
-        newPageIndex = idx;
-        break;
-      }
-    }
-
-    // ── Sync activeChapterId with the landed page's actual chapter ──
-    String? mergedChapterId = s.activeChapterId;
-    if (finalDoc.pages.isNotEmpty) {
-      final pageChapterId = finalDoc.pages[newPageIndex].chapterId;
-      if (pageChapterId != s.activeChapterId) {
-        mergedChapterId = pageChapterId;
-      }
-    }
+    final landing = PagesAndChapters.landAfterMerge(s, finalMeta, finalDoc,
+        (fn) => mergedPages.containsKey(fn) || _pagesOnDisk.contains(fn));
 
     // ── Preserve locally-added assets that haven't been uploaded yet ──
     // pending.assets contains only what the server currently has; merge any
@@ -302,8 +274,11 @@ extension CanvasPullOps on CanvasNotifier {
       document: finalDoc,
       pages: mergedPages,
       assetBytes: mergedAssets,
-      currentPageIndex: newPageIndex,
-      activeChapterId: mergedChapterId,
+      currentPageIndex: landing.pageIndex,
+      previousPageIndex: landing.previous,
+      clearPreviousPage: landing.previous == null,
+      activeChapterId: landing.chapterId,
+      clearActiveChapter: landing.chapterId == null,
       clearPendingRemoteChanges: true,
     );
     // Page residency: baselines of pages kept on disk (a pull wrote them
@@ -344,8 +319,8 @@ extension CanvasPullOps on CanvasNotifier {
       _core.state = _core.state!.copyWith(isDirty: true);
     }
     print(
-        '[Canvas] User accepted remote changes (landed on page $newPageIndex, '
-        'chapter $mergedChapterId, needsPush=$needsPush, consistent=$docConsistent)');
+        '[Canvas] User accepted remote changes (landed on page ${landing.pageIndex}, '
+        'chapter ${landing.chapterId}, needsPush=$needsPush, consistent=$docConsistent)');
 
     // The pull may have placed us on a different page than the pre-pull
     // one (new pages added, landing shifted). The decode priority loop
@@ -451,7 +426,7 @@ extension CanvasPullOps on CanvasNotifier {
         // the root .abelnote's server mtime. If we stamp a server timestamp
         // here, the next library refresh sees "server newer" and trample
         // our pulled state.
-        localModifiedAt: DateTime.now(),
+        localModifiedAt: stampNow(),
         syncStatus: 'modified',
         fileSize: existingSize,
         coverColor: metadata.coverColor,
@@ -587,17 +562,20 @@ extension CanvasPullOps on CanvasNotifier {
     }
     _sync.lastSyncedPages = newBaseline;
 
-    // A removed page may have left currentPageIndex past the end.
-    final newIndex = updatedDoc.pages.isEmpty
-        ? 0
-        : s.currentPageIndex.clamp(0, updatedDoc.pages.length - 1);
+    // A removed page shifts the ones after it.
+    final landing = PagesAndChapters.landAfterMerge(s, s.metadata, updatedDoc,
+        (fn) => updatedPages.containsKey(fn) || _pagesOnDisk.contains(fn));
 
     _core.state = s.copyWith(
       undoStack: CanvasNotifier._sealForMerge(s.undoStack, s.pages),
       redoStack: CanvasNotifier._sealForMerge(s.redoStack, s.pages),
       pages: updatedPages,
       document: updatedDoc,
-      currentPageIndex: newIndex,
+      currentPageIndex: landing.pageIndex,
+      previousPageIndex: landing.previous,
+      clearPreviousPage: landing.previous == null,
+      activeChapterId: landing.chapterId,
+      clearActiveChapter: landing.chapterId == null,
       isDirty: anyRemoteAccepted || anyLocalKept || s.isDirty,
       clearPendingConflicts: true,
     );
@@ -740,7 +718,10 @@ extension CanvasPullOps on CanvasNotifier {
       final docFiles = document.pages.map((e) => e.fileName).toSet();
       final deleted = [
         for (final fn in _save.storedPages.keys)
-          if (!pages.containsKey(fn) && !docFiles.contains(fn)) fn,
+          if (!pages.containsKey(fn) &&
+              !docFiles.contains(fn) &&
+              !_unlistedOnDisk.contains(fn))
+            fn,
       ];
       final symbols = _core.state?.symbolLibraries ?? const <SymbolLibrary>[];
       final encoded = await _encodePagesWithCache(toWrite, evictMissing: false);
@@ -777,7 +758,7 @@ extension CanvasPullOps on CanvasNotifier {
         title: metadata.title,
         remotePath: _core.state?.remotePath ?? '',
         etag: _sync.remoteMetaEtag,
-        localModifiedAt: DateTime.now(),
+        localModifiedAt: stampNow(),
         syncStatus: 'synced',
         fileSize: await fileService.looseStoreSize(id),
         coverColor: metadata.coverColor,
@@ -803,6 +784,7 @@ extension CanvasPullOps on CanvasNotifier {
       print('[Canvas] Failed to save pulled changes locally: $e');
       unawaited(
           CrashLogger.append('[Pull] local save of pulled pages FAILED: $e'));
+      if (_core.state?.metadata.id == metadata.id) _save.pulledWriteFailed(e);
     }
   }
 

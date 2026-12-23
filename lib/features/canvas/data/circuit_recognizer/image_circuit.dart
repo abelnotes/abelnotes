@@ -16,6 +16,7 @@ import 'circuit_strokes.dart';
 import 'image_ink.dart';
 import 'native_engine.dart';
 import 'raster.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 
 /// A picture's circuit redrawn: [strokes] for the parts and wires, and
 /// [rest] (PNG and placement), what is left of the picture (labels, notes)
@@ -59,7 +60,7 @@ Future<(ImageCircuit?, String)> imageCircuitStrokes(CircuitRecognizer recognizer
     return out;
   }
 
-  final now = DateTime.now();
+  final now = stampNow();
   StrokeData traceStyle(TracedStroke t, Float64List page) => StrokeData(
         points: technicalPoints(page),
         toolType: kTechnicalTool,

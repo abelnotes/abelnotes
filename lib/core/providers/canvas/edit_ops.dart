@@ -159,6 +159,10 @@ extension CanvasEditOps on CanvasNotifier {
     return true;
   }
 
+  void _settleSelection() {
+    if (_core.state != null) _settleSelectionForHistory(commitPending: true);
+  }
+
   void undo() {
     _diagStrokeId = null;
     if (_core.state == null || _core.state!.document.pages.isEmpty) return;
@@ -201,14 +205,14 @@ extension CanvasEditOps on CanvasNotifier {
         isDirty: true);
   }
 
-  void setActiveChapter(String? chapterId) =>
+  Future<void> setActiveChapter(String? chapterId) =>
       _pages.setActiveChapter(chapterId);
 
   /// Navigate to [index]. By default the user's zoom/pan is preserved so
   /// arrow-button and grid taps don't rip the viewport out from under them.
   /// Pass [resetViewport]=true for gestures where a fresh view is wanted
   /// (e.g. swipe-to-turn-page).
-  void goToPage(int index, {bool resetViewport = false}) =>
+  Future<void> goToPage(int index, {bool resetViewport = false}) =>
       _pages.goToPage(index, resetViewport: resetViewport);
 
   void nextPage({bool resetViewport = false}) =>
@@ -217,7 +221,8 @@ extension CanvasEditOps on CanvasNotifier {
   void prevPage({bool resetViewport = false}) =>
       _pages.prevPage(resetViewport: resetViewport);
 
-  void addPage() => _pages.addPage();
+  void addPage({String? afterFileName}) =>
+      _pages.addPage(afterFileName: afterFileName);
 
   /// Insert a new blank page at a specific position (0-based index).
   void insertPageAt(int index) => _pages.insertPageAt(index);

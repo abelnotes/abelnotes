@@ -39,6 +39,7 @@ import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/core/config/japanese_font.dart';
 import 'package:abelnotes/ui/screens/trash_screen.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
+import 'package:abelnotes/ui/services/file_export.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 import 'package:abelnotes/ui/primitives/hw_button.dart';
 import 'package:abelnotes/ui/primitives/honor_swipe_warning.dart';
@@ -221,6 +222,7 @@ class _PhoneBackBar extends StatelessWidget {
         children: [
           IconButton(
             icon: HwIcon('chevron-left', size: 20, color: p.accent),
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: onBack,
           ),
           if (title != null) title!,
@@ -1170,9 +1172,7 @@ class _SyncSection extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                        connected || driveSyncing
-                            ? l10n.setSyncWebdav
-                            : l10n.setSyncLocalOnly,
+                        l10n.setSyncWebdav,
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -1623,7 +1623,7 @@ class _StorageSection extends ConsumerWidget {
       for (final e in entries)
         (
           id: e.metadata.id,
-          name: '${_sanitiseForFilename(e.metadata.title)}'
+          name: '${sanitiseForFilename(e.metadata.title)}'
               '_${e.metadata.id}${AppConfig.fileExtension}',
         ),
     ];
@@ -1671,7 +1671,7 @@ class _StorageSection extends ConsumerWidget {
       final written = await writeLibraryZip(
         sink,
         notebooks,
-        ref.read(fileServiceProvider).readNotebookFile,
+        (id) => _readForExport(ref, entries, id),
         onProgress: (done) => progress.value = done,
         isCancelled: () => cancelled,
       );
@@ -1700,7 +1700,11 @@ class _StorageSection extends ConsumerWidget {
         await SharePlus.instance.share(ShareParams(files: [XFile(path!)]));
       }
       messenger.showSnackBar(
-          SnackBar(content: Text(l10n.setExportLibraryDone(written))));
+          SnackBar(
+              duration: Duration(seconds: written == notebooks.length ? 4 : 10),
+              content: Text(written == notebooks.length
+                  ? l10n.setExportLibraryDone(written)
+                  : l10n.setExportLibraryPartial(written, notebooks.length))));
     } catch (e) {
       closeDialog();
       if (path != null) {
@@ -1714,16 +1718,29 @@ class _StorageSection extends ConsumerWidget {
     }
   }
 
+  /// The notebook's package, downloaded first when this device only lists it.
+  /// Null when it can't be had: the export then says it is incomplete.
+  Future<Uint8List?> _readForExport(
+      WidgetRef ref, List<NotebookEntry> entries, String id) async {
+    final files = ref.read(fileServiceProvider);
+    final library = ref.read(notebookListProvider.notifier);
+    try {
+      if (!await files.hasLocalCopy(id)) {
+        await library.keepOnDevice(
+            entries.firstWhere((e) => e.metadata.id == id));
+      }
+      return await files.readNotebookFile(id);
+    } catch (e) {
+      debugPrint('[Export] notebook left out: $e');
+      return null;
+    }
+  }
+
   Future<void> _deleteQuietly(String path) async {
     try {
       await File(path).delete();
     } catch (_) {}
   }
-
-  String _sanitiseForFilename(String title) => title
-      .replaceAll(RegExp(r'[^\w\s-]'), '')
-      .trim()
-      .replaceAll(RegExp(r'\s+'), '_');
 }
 
 /// Manual heal/recovery actions for the rare case where a notebook gets

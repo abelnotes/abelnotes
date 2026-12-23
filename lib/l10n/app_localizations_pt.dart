@@ -170,12 +170,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get csCannotOpenLink => 'Não foi possível abrir o link';
 
   @override
-  String get csCameraUnavailable => 'Câmera não disponível neste dispositivo';
-
-  @override
-  String get csPhotoCaptureFailed => 'Não foi possível tirar a foto';
-
-  @override
   String get csPdfRasterizing => 'Rasterizando o PDF…';
 
   @override
@@ -498,9 +492,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get csImportFile => 'Importar arquivo…';
-
-  @override
-  String get csTakePhoto => 'Tirar foto';
 
   @override
   String get csInsertText => 'Inserir texto';
@@ -1447,10 +1438,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Modo somente local: os cadernos ficam neste dispositivo. Conecte um servidor WebDAV para acessá-los de vários dispositivos.';
 
   @override
-  String get setSyncWebdav => 'WebDAV';
-
-  @override
-  String get setSyncLocalOnly => 'Somente local';
+  String get setSyncWebdav => 'Nextcloud / WebDAV';
 
   @override
   String setSyncAccountInfo(String host, String username) {
@@ -2086,6 +2074,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String chromePageIndicator(String current, int total) {
     return '$current / $total';
   }
+
+  @override
+  String get chromePageShort => 'Página';
 
   @override
   String get chromeAddPage => 'Adicionar página';
@@ -4934,4 +4925,45 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get webUpdateReload => 'Recarregar';
+
+  @override
+  String csExportIncomplete(int done, int total) {
+    return '$done de $total páginas exportadas. As outras não podem ser lidas neste dispositivo.';
+  }
+
+  @override
+  String csPdfImportIncomplete(int done, int total) {
+    return '$done de $total páginas do PDF importadas. As outras não puderam ser lidas.';
+  }
+
+  @override
+  String setExportLibraryPartial(int done, int total) {
+    return '$done de $total cadernos exportados. Os outros não estão neste dispositivo e não puderam ser baixados.';
+  }
+
+  @override
+  String setTrashRestored(String title) {
+    return '\"$title\" está de volta à biblioteca.';
+  }
+
+  @override
+  String get setTrashActionFailed =>
+      'Algo deu errado com a lixeira. Tente de novo.';
+
+  @override
+  String get webTabTitle => 'O AbelNotes está aberto em outra aba';
+
+  @override
+  String get webTabBody =>
+      'Suas notas ficam neste navegador, e só uma aba por vez pode trabalhar nelas.';
+
+  @override
+  String get webTabUse => 'Usar aqui';
+
+  @override
+  String get webTabSaving => 'Salvando na outra aba…';
+
+  @override
+  String get webTabRefused =>
+      'A outra aba ainda tem notas que o navegador não conseguiu salvar. Volte a ela e libere espaço primeiro.';
 }

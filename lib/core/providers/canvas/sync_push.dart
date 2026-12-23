@@ -6,7 +6,6 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas/notebook_save.dart';
 import 'package:abelnotes/core/providers/canvas/pdf_sources.dart';
-import 'package:abelnotes/core/providers/canvas/sync_pull.dart';
 import 'package:abelnotes/core/providers/canvas/sync_session.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart'
@@ -311,7 +310,14 @@ class SyncPush {
         // identity check and never retries. That's how iPad drew strokes,
         // hit a commit-phase failure, and the strokes stayed invisible
         // to other devices even though iPad's local file had them.
-        _sync.lastSyncedPages = s.pages;
+        // Only what went up: pages loaded or dropped meanwhile keep their own
+        // baseline, or they would all look edited.
+        _sync.lastSyncedPages = {
+          for (final e in _sync.lastSyncedPages.entries)
+            if (!plan.deletedPages.contains(e.key)) e.key: e.value,
+          for (final e in changedPages.entries)
+            if (s.pages.containsKey(e.key)) e.key: e.value,
+        };
         _residencyTick();
         await _sync.clearAttempted(updatedMeta.id);
         // Advance the structure/metadata baselines to exactly what we just
@@ -454,6 +460,10 @@ class SyncPush {
     }
     var moved = false;
     try {
+      // Asked together: on a slow link this wait precedes every upload.
+      final metaAsked = _sync.remoteMetaEtag == null
+          ? Future<String?>.value()
+          : sync.getDeltaMetaEtag(id); // never throws
       if (known.isNotEmpty && known.length <= 16) {
         final now = await sync.getPageVersions(id, known);
         if (now.values.every((v) => v == null) &&
@@ -463,7 +473,7 @@ class SyncPush {
         moved = now.entries.any((e) => e.value != _sync.lastPageEtags[e.key]);
       }
       if (!moved && _sync.remoteMetaEtag != null) {
-        final meta = await sync.getDeltaMetaEtag(id);
+        final meta = await metaAsked;
         if (meta == null && await remoteNotebookGone(sync)) {
           throw _RemoteGoneException();
         }
@@ -488,8 +498,7 @@ class SyncPush {
     unawaited(() async {
       await Future<void>.delayed(Duration(milliseconds: ms));
       if (_core.isDisposed || state == null) return;
-      _sync.pagePropfindCounter =
-          SyncPull.propfindSafetyNetEvery; // force a full listing
+      _sync.forceFullListing = true;
       await _pullRemoteChanges();
       retryUnpushed();
     }());
@@ -550,6 +559,7 @@ class SyncPush {
     _sync.pendingPageDeletes.clear();
     _sync.pendingAssetDeletes.clear();
     _sync.remoteMetaEtag = null;
+    _sync.listedFolderVersion = null;
     _sync.lastPageEtags = {};
     _sync.consecutiveSyncFailures = 0;
     _sync.pullUnreachable = false;
@@ -731,7 +741,9 @@ class SyncPush {
     // Dirty marks are reset by the caller once the baselines advanced
     // (_remarkUnpushedAfterUpload): edits written to disk after this
     // snapshot keep theirs.
-    await fileService.markNotebookSynced(updatedMeta.id, result.metaEtag);
+    if (_sync.allPagesSent(document)) {
+      await fileService.markNotebookSynced(updatedMeta.id, result.metaEtag);
+    }
     if (_pdfSources.dirty) {
       unawaited(_pdfSources.syncQuietly(syncService, updatedMeta.id));
     }

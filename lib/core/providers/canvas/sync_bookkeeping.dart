@@ -21,14 +21,48 @@ extension CanvasSyncBookkeeping on CanvasNotifier {
   ///     the server, breaking the corruption cycle permanently.
   void _healOrphanedPagesInState() {
     final s = _core.state;
-    if (s == null) return;
+    if (s != null) _listOrphanPages(s, s.pages);
+  }
+
+  /// The same repair for page files on disk the document does not list (the
+  /// app died between writing a page and the page list). Read, listed, and
+  /// left on disk; one that cannot be read stays unlisted, never deleted.
+  Future<void> _healUnlistedOnDisk() async {
+    final start = _core.state;
+    if (start == null) return;
+    final listed = {for (final p in start.document.pages) p.fileName};
+    final orphans = _pagesOnDisk.where((fn) => !listed.contains(fn)).toList();
+    if (orphans.isEmpty) return;
+    _unlistedOnDisk.addAll(orphans);
+    final prefs = await SharedPreferences.getInstance();
+    // Deleted here, the server not told yet: the file is a leftover.
+    final deleted = prefs.getStringList(
+            CanvasNotifier._pendingPageDeletesPrefsKey(start.metadata.id)) ??
+        const <String>[];
+    _unlistedOnDisk.removeAll(deleted);
+    for (var i = 0; i < orphans.length; i += 20) {
+      final batch = [
+        for (final fn in orphans.skip(i).take(20))
+          if (_unlistedOnDisk.contains(fn)) fn,
+      ];
+      if (batch.isEmpty) continue;
+      final gen = _openGeneration;
+      final loaded = await _loadPagesFromStore(start.metadata.id, batch);
+      final s = _core.state;
+      if (_disposed || s == null || _openGeneration != gen) return;
+      _listOrphanPages(s, loaded);
+      _unlistedOnDisk.removeAll(loaded.keys);
+    }
+  }
+
+  void _listOrphanPages(CanvasState s, Map<String, PageData> pages) {
     final docFileNames = s.document.pages.map((p) => p.fileName).toSet();
     final pageIdToChapter = CanvasNotifier._chapterByPageId(s.metadata);
 
     final orphans = <PageEntry>[];
     int recoveredChapter = 0;
     int unmappedChapter = 0;
-    for (final entry in s.pages.entries) {
+    for (final entry in pages.entries) {
       if (docFileNames.contains(entry.key)) continue;
       final pid = entry.value.pageId;
       final ch = pageIdToChapter[pid];
@@ -48,7 +82,7 @@ extension CanvasSyncBookkeeping on CanvasNotifier {
     if (orphans.isEmpty) return;
 
     print('[Canvas] HEAL (in-state): document has ${s.document.pages.length} '
-        'entries, pages map has ${s.pages.length} — synthesising '
+        'entries, ${pages.length} pages with data — synthesising '
         '${orphans.length} PageEntries '
         '(chapter recovered: $recoveredChapter, unmapped: $unmappedChapter). '
         'Notebook marked dirty so save() pushes the repaired document.');
@@ -167,6 +201,11 @@ extension CanvasSyncBookkeeping on CanvasNotifier {
     } catch (_) {}
   }
 
+  /// The notes are safe, but the next sync may repeat or miss a step. Only
+  /// the type goes in the log: a parse error quotes titles.
+  void _bookkeepingFailed(String what, Object e) =>
+      unawaited(CrashLogger.append('[Sync] $what FAILED: ${e.runtimeType}'));
+
   Future<void> _loadPendingDeletes(String notebookId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -203,7 +242,9 @@ extension CanvasSyncBookkeeping on CanvasNotifier {
           await prefs.remove(CanvasNotifier._pendingMetaCommitPrefsKey(notebookId));
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      _bookkeepingFailed('reading pending deletes', e);
+    }
   }
 
   Future<void> _persistPendingDeletes(String notebookId) async {
@@ -213,7 +254,9 @@ extension CanvasSyncBookkeeping on CanvasNotifier {
           _sync.pendingPageDeletes.toList());
       await prefs.setStringList(CanvasNotifier._pendingAssetDeletesPrefsKey(notebookId),
           sealNames(_sync.pendingAssetDeletes));
-    } catch (_) {}
+    } catch (e) {
+      _bookkeepingFailed('saving pending deletes', e);
+    }
   }
 
   Future<void> _persistPendingMetaCommit(
@@ -226,7 +269,9 @@ extension CanvasSyncBookkeeping on CanvasNotifier {
         await prefs.setString(CanvasNotifier._pendingMetaCommitPrefsKey(notebookId),
             LocalVault.sealText(base64Encode(bytes)));
       }
-    } catch (_) {}
+    } catch (e) {
+      _bookkeepingFailed('saving the pending metadata commit', e);
+    }
   }
 
   void _recomputeSyncStatus() {
@@ -243,6 +288,9 @@ extension CanvasSyncBookkeeping on CanvasNotifier {
   /// that updates the map so a cold restart resumes with the ETag state
   /// that matches our local .abelnote content.
   Future<void> _persistLastPageEtags(String notebookId) async {
+    // The disk misses a write: versions it does not hold must not be recorded
+    // as here. The write that catches up records them.
+    if (_save.isBehind) return;
     final t = await _baselineTarget(notebookId);
     final sync = _ref.read(syncServiceProvider);
     await SyncBaselines.write(t.dir, notebookId, t.identity,
@@ -264,13 +312,16 @@ extension CanvasSyncBookkeeping on CanvasNotifier {
   /// notebook in the library).
   Future<void> _persistRemoteMetaEtag(String notebookId) async {
     final etag = _sync.remoteMetaEtag;
-    if (etag == null || etag.isEmpty) return;
+    if (etag == null || etag.isEmpty || _save.isBehind) return;
     final t = await _baselineTarget(notebookId);
     await SyncBaselines.write(t.dir, notebookId, t.identity, metaEtag: etag);
     // Mirror into the DB so BgSync's ETag comparison sees the current value.
     try {
       final fileService = _ref.read(fileServiceProvider);
-      await fileService.markNotebookSynced(notebookId, etag);
+      final doc = _core.state?.document;
+      if (doc == null || _sync.allPagesSent(doc)) {
+        await fileService.markNotebookSynced(notebookId, etag);
+      }
     } catch (e) {
       debugPrint('[Canvas] Could not mirror meta ETag to DB: $e');
     }
@@ -459,11 +510,14 @@ extension CanvasSyncBookkeeping on CanvasNotifier {
     _sync.dirtyAssetKeys.clear();
     _sync.lastSyncedPages = {};
     _pagesOnDisk.clear();
+    _unlistedOnDisk.clear();
+    _storeRevision.clear();
     _diskThumbs?.clear();
     _findStubsSnapshot = null;
-    _findStubs = const {};
+    _findStubs.clear();
     _diskAssetRefs.clear();
     _sync.healOnDiskPages.clear();
+    _sync.neverSentPages.clear();
     _residency = PageResidency();
     _residencyOrderDoc = null;
     _save.closed();

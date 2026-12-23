@@ -110,8 +110,8 @@ bool metadataStructurallyDiffers(NotebookMetadata a, NotebookMetadata b) {
     spine = fnOrder(remoteDoc.pages); // neither → canonical/remote
   }
 
-  // Final ordered fileName list: spine first, then any surviving fileName
-  // not in the spine (remote order, then local order, then bare orphans).
+  // Final ordered fileName list: spine first, then what only one side has,
+  // each where that side put it; bare orphans last.
   final seen = <String>{};
   final orderedFns = <String>[];
   void take(Iterable<String> fns) {
@@ -120,9 +120,26 @@ bool metadataStructurallyDiffers(NotebookMetadata a, NotebookMetadata b) {
     }
   }
 
+  // A page added in the middle stays behind the page it was added after, not
+  // at the end of the notebook.
+  void weave(List<String> side) {
+    var at = 0; // right behind the last page of [side] already placed
+    String? behind;
+    for (final fn in side) {
+      if (seen.contains(fn)) {
+        behind = fn;
+      } else if (survivingFileNames.contains(fn)) {
+        if (behind != null) at = orderedFns.indexOf(behind) + 1;
+        behind = null;
+        seen.add(fn);
+        orderedFns.insert(at++, fn);
+      }
+    }
+  }
+
   take(spine);
-  take(fnOrder(remoteDoc.pages));
-  take(fnOrder(localDoc.pages));
+  weave(fnOrder(remoteDoc.pages));
+  weave(fnOrder(localDoc.pages));
   take(survivingFileNames);
 
   // Per-page chapterId 3-way.

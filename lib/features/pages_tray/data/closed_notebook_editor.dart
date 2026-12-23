@@ -14,6 +14,7 @@ import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/vault/named_folder.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 
 /// The notebook is open in the editor, which owns it.
 class NotebookBusyException implements Exception {
@@ -166,7 +167,7 @@ class ClosedNotebookEditor {
   /// Takes [pageIds] out of notebook [id]; ids already gone are ignored.
   Future<ClosedRemoval> removePages(String id, Set<String> pageIds) async {
     final cur = await _read(id);
-    final now = DateTime.now();
+    final now = stampNow();
     final plan = planRemove(
         document: cur.doc,
         chapters: cur.meta.chapters,
@@ -208,7 +209,7 @@ class ClosedNotebookEditor {
       Map<String, Uint8List> assets, PasteSlot slot,
       {List<String>? pageIds}) async {
     final cur = await _read(id);
-    final now = DateTime.now();
+    final now = stampNow();
     final plan = planInsert(
         document: cur.doc,
         chapters: cur.meta.chapters,
@@ -224,7 +225,7 @@ class ClosedNotebookEditor {
   Future<void> restoreRemoved(String id, ClosedRemoval removal,
       Map<String, PageData> data) async {
     final cur = await _read(id);
-    final now = DateTime.now();
+    final now = stampNow();
     var doc = cur.doc;
     final newData = <String, PageData>{};
     final newFiles = <String>[];

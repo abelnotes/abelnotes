@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
+
+import 'read_watch.dart';
 
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/services/remote_store.dart';
@@ -566,10 +569,50 @@ class GoogleDriveStore implements ReachableStore, RemoteStore {
       ..headers['Authorization'] = 'Bearer $token';
     if (headers != null) request.headers.addAll(headers);
     if (body != null) request.bodyBytes = body;
-    final streamed = await _client.send(request);
+    // A dead pooled connection would hold a read for the whole timeout:
+    // one silent while Drive answers elsewhere is cut and retried by _send.
+    final watch = !kIsWeb && method == 'GET'
+        ? ReadWatch(reachable, readSilence * (1 << _givenUp.clamp(0, 2)))
+        : null;
+    final http.StreamedResponse streamed;
+    try {
+      streamed = await _client.send(watch == null ? request : watch.guard(request));
+    } catch (_) {
+      watch?.stop();
+      if (watch?.gaveUp ?? false) _givenUp = watch!.strikes(readSilence);
+      rethrow;
+    }
     lastAnswer = DateTime.now();
-    return http.Response.fromStream(streamed);
+    if (watch == null) return http.Response.fromStream(streamed);
+    try {
+      final res = await http.Response.fromStream(http.StreamedResponse(
+        streamed.stream.map((chunk) {
+          lastAnswer = DateTime.now();
+          watch.heard();
+          return chunk;
+        }),
+        streamed.statusCode,
+        contentLength: streamed.contentLength,
+        request: streamed.request,
+        headers: streamed.headers,
+        isRedirect: streamed.isRedirect,
+        persistentConnection: streamed.persistentConnection,
+        reasonPhrase: streamed.reasonPhrase,
+      ));
+      _givenUp = 0;
+      return res;
+    } catch (_) {
+      if (watch.gaveUp) _givenUp = watch.strikes(readSilence);
+      rethrow;
+    } finally {
+      watch.stop();
+    }
   }
+
+  /// How long a read may stay silent before it is checked; doubles (to 4x)
+  /// while reads keep being cut, for links that are only slow.
+  static Duration readSilence = const Duration(seconds: 15);
+  int _givenUp = 0;
 
   /// Metadata + bytes in one request, which halves the round trips on the
   /// many small page files a notebook is made of.

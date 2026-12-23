@@ -71,7 +71,8 @@ extension _CanvasScreenSyncUi on _CanvasScreenState {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
     } else if (pending.targetChapterId != null) {
-      notifier.setActiveChapter(pending.targetChapterId);
+      await notifier.setActiveChapter(pending.targetChapterId);
+      if (!mounted) return;
       // Imported pages follow the chapter's last page.
       final last = ref
               .read(canvasProvider)
@@ -79,10 +80,10 @@ extension _CanvasScreenSyncUi on _CanvasScreenState {
               .pages
               .lastIndexWhere((p) => p.chapterId == pending.targetChapterId) ??
           -1;
-      if (pending.atEnd && last >= 0) notifier.goToPage(last);
+      if (pending.atEnd && last >= 0) await notifier.goToPage(last);
     } else if (pending.atEnd) {
       final count = ref.read(canvasProvider)?.pageCount ?? 0;
-      if (count > 0) notifier.goToPage(count - 1);
+      if (count > 0) await notifier.goToPage(count - 1);
     }
     for (final path in pending.filePaths) {
       if (!mounted) break;
@@ -314,6 +315,13 @@ extension _CanvasScreenSyncUi on _CanvasScreenState {
     }
   }
 
+  /// A moved or resized selection reaches the page only when dropped: write it
+  /// before the page goes to disk. Not while a finger still drags it.
+  void _bakeSelection() {
+    if (_ptr.lassoTransform.isActive) return;
+    ref.read(canvasProvider.notifier).applySelectionTransform();
+  }
+
   Future<bool> _leave() async {
     // Mark closing so didChangeAppLifecycleState doesn't fire a parallel
     // save if the OS backgrounds the app during the pop dialog.
@@ -322,6 +330,7 @@ extension _CanvasScreenSyncUi on _CanvasScreenState {
     // minutes, and the disk write below answers the only question here.
     if (!mounted) return false;
     _ptr.flushDeferredCommit();
+    _bakeSelection();
     final editor = ref.read(canvasProvider.notifier);
     // Checked even when nothing is dirty: a write that failed after the
     // upload went through leaves the notebook clean but the disk behind.

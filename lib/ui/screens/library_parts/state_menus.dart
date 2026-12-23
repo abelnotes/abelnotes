@@ -628,14 +628,14 @@ extension _LibraryMenus on _LibraryScreenV2State {
         _toast(l10n.libImportCannotReadFile);
         return;
       }
-      await saveOrShareFile(
+      final saved = await saveOrShareFile(
         context,
         fileName:
             '${sanitiseForFilename(entry.metadata.title)}${AppConfig.fileExtension}',
         data: bytes,
         mimeType: 'application/zip',
       );
-      if (!mounted) return;
+      if (!mounted || !saved) return;
       messenger.showSnackBar(SnackBar(
           content: Text(
               l10n.csNotebookExported((bytes.length / 1024).toStringAsFixed(1)))));
@@ -646,6 +646,11 @@ extension _LibraryMenus on _LibraryScreenV2State {
           SnackBar(content: Text(l10n.csNotebookExportError(e.toString()))));
     }
   }
+
+  String _notebookFileError(AppLocalizations l10n, Object e) =>
+      e is CorruptedArchiveException
+          ? l10n.libImportCorruptedFile
+          : l10n.libErrorImport(e.toString());
 
   /// Returns whether the notebook was imported. [announce] shows the
   /// per-notebook success toast; a batch shows one summary instead.
@@ -712,7 +717,7 @@ extension _LibraryMenus on _LibraryScreenV2State {
       final newMeta = parsed.metadata.copyWith(
         id: newId,
         title: newTitle,
-        modifiedAt: DateTime.now(),
+        modifiedAt: stampNow(),
       );
 
       // Re-pack with the new id/title and register via the shared importer
@@ -724,6 +729,8 @@ extension _LibraryMenus on _LibraryScreenV2State {
         pages: pages,
         assets: assets,
         symbolLibraries: symbols,
+        // Same asset keys, so imported PDF pages stay sharp when zoomed.
+        pdfSources: contents.pdfSources,
       );
 
       if (!mounted) return true;
@@ -741,9 +748,7 @@ extension _LibraryMenus on _LibraryScreenV2State {
       // it gets a sentence they can act on. The exception text stays in the
       // log for diagnosis.
       debugPrint('[Import] .abelnote import failed: $e');
-      final msg = e is CorruptedArchiveException
-          ? l10n.libImportCorruptedFile
-          : l10n.libErrorImport(e.toString());
+      final msg = _notebookFileError(l10n, e);
       // Named, so in a batch it's clear which file it was.
       _toast('$name: $msg');
       return false;
@@ -1334,10 +1339,12 @@ extension _LibraryMenus on _LibraryScreenV2State {
             HwIcon(icon,
                 size: 18, color: danger ? HwTheme.syncConflict : p.ink1),
             const SizedBox(width: 12),
-            Text(label,
-                style: TextStyle(
-                    color: danger ? HwTheme.syncConflict : p.ink0,
-                    fontSize: 14)),
+            Expanded(
+              child: Text(label,
+                  style: TextStyle(
+                      color: danger ? HwTheme.syncConflict : p.ink0,
+                      fontSize: 14)),
+            ),
           ],
         ),
       ),
@@ -1390,8 +1397,12 @@ extension _LibraryMenus on _LibraryScreenV2State {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    for (final c in HwTheme.covers)
-                      GestureDetector(
+                    for (final (i, c) in HwTheme.covers.indexed)
+                      Semantics(
+                        button: true,
+                        selected: color.toARGB32() == c.toARGB32(),
+                        label: '${l10n.libCoverColor} ${i + 1}',
+                        child: GestureDetector(
                         onTap: () => setSheet(() => color = c),
                         child: Container(
                           width: 40,
@@ -1404,7 +1415,7 @@ extension _LibraryMenus on _LibraryScreenV2State {
                                 : null,
                           ),
                         ),
-                      ),
+                      )),
                   ],
                 ),
                 const SizedBox(height: 20),

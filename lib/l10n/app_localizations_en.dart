@@ -170,12 +170,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get csCannotOpenLink => 'Unable to open the link';
 
   @override
-  String get csCameraUnavailable => 'Camera not available on this device';
-
-  @override
-  String get csPhotoCaptureFailed => 'Unable to take the photo';
-
-  @override
   String get csPdfRasterizing => 'Rasterizing PDF…';
 
   @override
@@ -497,9 +491,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get csImportFile => 'Import file…';
-
-  @override
-  String get csTakePhoto => 'Take photo';
 
   @override
   String get csInsertText => 'Insert text';
@@ -1443,10 +1434,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Local-only mode: notebooks stay on this device. Connect a WebDAV server to access them from multiple devices.';
 
   @override
-  String get setSyncWebdav => 'WebDAV';
-
-  @override
-  String get setSyncLocalOnly => 'Local only';
+  String get setSyncWebdav => 'Nextcloud / WebDAV';
 
   @override
   String setSyncAccountInfo(String host, String username) {
@@ -2078,6 +2066,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String chromePageIndicator(String current, int total) {
     return '$current / $total';
   }
+
+  @override
+  String get chromePageShort => 'Page';
 
   @override
   String get chromeAddPage => 'Add page';
@@ -4909,4 +4900,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get webUpdateReload => 'Reload';
+
+  @override
+  String csExportIncomplete(int done, int total) {
+    return '$done of $total pages exported. The others can\'t be read on this device.';
+  }
+
+  @override
+  String csPdfImportIncomplete(int done, int total) {
+    return '$done of $total PDF pages imported. The others couldn\'t be read.';
+  }
+
+  @override
+  String setExportLibraryPartial(int done, int total) {
+    return '$done of $total notebooks exported. The others aren\'t on this device and couldn\'t be downloaded.';
+  }
+
+  @override
+  String setTrashRestored(String title) {
+    return '\"$title\" is back in the library.';
+  }
+
+  @override
+  String get setTrashActionFailed =>
+      'Something went wrong with the trash. Try again.';
+
+  @override
+  String get webTabTitle => 'AbelNotes is open in another tab';
+
+  @override
+  String get webTabBody =>
+      'Your notes are kept in this browser, and only one tab at a time can work on them.';
+
+  @override
+  String get webTabUse => 'Use it here';
+
+  @override
+  String get webTabSaving => 'Saving in the other tab…';
+
+  @override
+  String get webTabRefused =>
+      'The other tab still has notes this browser couldn\'t store. Go back to it and free some space first.';
 }

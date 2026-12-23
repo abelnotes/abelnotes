@@ -275,6 +275,7 @@ extension _SyncPullApplyLock on SyncPull {
               // fileName isn't in this set and has no local data is a ghost.
               remotePageFileNames: run.remotePageEtags.keys.toSet(),
               remoteDeletedFileNames: deletedRemotelyByEtag.toSet(),
+              pagesWrittenToDisk: run.directWrites.toSet(),
             )
           : null;
 

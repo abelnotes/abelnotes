@@ -22,7 +22,9 @@ Future<void> _showFolderMenu(
           child: Row(children: [
             HwIcon(icon, size: 18, color: color),
             const SizedBox(width: 12),
-            Text(label, style: HwType.callout.copyWith(color: color, fontSize: 15)),
+            Expanded(
+                child: Text(label,
+                    style: HwType.callout.copyWith(color: color, fontSize: 15))),
           ]),
         ),
       );
@@ -468,9 +470,10 @@ class _TopBar extends StatelessWidget {
             HwIcon(icon, size: 16),
             const SizedBox(width: 12),
             if (sub == null)
-              Text(label)
+              Flexible(child: Text(label))
             else
-              Column(
+              Flexible(
+                  child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -480,7 +483,7 @@ class _TopBar extends StatelessWidget {
                           fontSize: 12,
                           color: HwThemeScope.of(anchor).ink2)),
                 ],
-              ),
+              )),
           ]),
         );
     final run = await showMenu<VoidCallback>(

@@ -8,7 +8,7 @@ import 'package:abelnotes/core/services/remote_store.dart';
 /// against a store with no HTTP, no ETags and no real filesystem, then the
 /// abstraction is genuinely backend-neutral and a Drive implementation has a
 /// shape to fit into.
-class FakeRemoteStore implements RemoteStore {
+class FakeRemoteStore implements RemoteStore, VersionedFolders {
   FakeRemoteStore(
       {this.basePath = '/AbelNotes/', this.identity = 'fake', this.hrefPrefix = ''});
 
@@ -35,6 +35,19 @@ class FakeRemoteStore implements RemoteStore {
 
   /// Paths that must fail on upload, to exercise half-failed syncs.
   final Set<String> failUploads = {};
+
+  /// Whether folders have a version, as on Nextcloud.
+  bool versionsFolders = false;
+
+  @override
+  Future<String?> folderVersion(String remotePath) async {
+    if (!versionsFolders) return null;
+    calls.add('folder-version $remotePath');
+    return [
+      for (final f in files.keys)
+        if (f.startsWith(remotePath)) '$f@${_versions[f]}',
+    ].join(',').hashCode.toString();
+  }
 
   var _version = 0;
   final Map<String, String> _versions = {};

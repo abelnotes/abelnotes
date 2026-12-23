@@ -203,12 +203,35 @@ extension NotebookListDelete on NotebookListNotifier {
   }
 
   /// Permanently deletes a single trash entry.
-  Future<void> purgeTrashEntry(String trashId) {
-    return _ref.read(fileServiceProvider).purgeTrashEntry(trashId);
+  Future<void> purgeTrashEntry(String trashId) async {
+    final files = _ref.read(fileServiceProvider);
+    final before = await files.listTrash();
+    await files.purgeTrashEntry(trashId);
+    await _forgetPurged(before);
   }
 
   /// Permanently empties the trash.
-  Future<void> emptyTrash() {
-    return _ref.read(fileServiceProvider).emptyTrash();
+  Future<void> emptyTrash() async {
+    final files = _ref.read(fileServiceProvider);
+    final before = await files.listTrash();
+    await files.emptyTrash();
+    await _forgetPurged(before);
+  }
+
+  /// Star, last opening and folder of notebooks that can no longer come
+  /// back. One still in the library, or in another trash entry, keeps them;
+  /// folders are synced, so without the library's list nothing is touched.
+  Future<void> _forgetPurged(List<TrashEntry> before) async {
+    final library = _st.valueOrNull;
+    if (library == null) return;
+    final kept = {
+      for (final e in library) e.metadata.id,
+      for (final t in await _ref.read(fileServiceProvider).listTrash())
+        t.originalId,
+    };
+    final settings = _ref.read(appSettingsProvider.notifier);
+    for (final id in {for (final t in before) t.originalId}) {
+      if (!kept.contains(id)) settings.purgeNotebook(id);
+    }
   }
 }

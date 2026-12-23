@@ -131,6 +131,7 @@ extension NotebookListCreate on NotebookListNotifier {
       syncStatus: 'modified',
       fileSize: fileSize,
       coverColor: metadata.coverColor,
+      coverStyle: metadata.coverStyle,
       paperType: metadata.paperType,
       pageCount: metadata.pageCount,
       createdAt: now,
@@ -188,7 +189,7 @@ extension NotebookListCreate on NotebookListNotifier {
     final fileService = _ref.read(fileServiceProvider);
     if (syncService == null) return;
 
-    final now = DateTime.now();
+    final now = stampNow();
     NotebookMetadata? edited;
     final patched =
         await fileService.patchStoredMetadata(entry.metadata.id, (json) {

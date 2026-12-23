@@ -170,12 +170,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get csCannotOpenLink => 'Не удалось открыть ссылку';
 
   @override
-  String get csCameraUnavailable => 'Камера недоступна на этом устройстве';
-
-  @override
-  String get csPhotoCaptureFailed => 'Не удалось сделать фото';
-
-  @override
   String get csPdfRasterizing => 'Растеризация PDF…';
 
   @override
@@ -509,9 +503,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get csImportFile => 'Импортировать файл…';
-
-  @override
-  String get csTakePhoto => 'Сделать фото';
 
   @override
   String get csInsertText => 'Вставить текст';
@@ -1484,10 +1475,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Локальный режим: блокноты хранятся на устройстве. Подключите WebDAV для доступа с других устройств.';
 
   @override
-  String get setSyncWebdav => 'WebDAV';
-
-  @override
-  String get setSyncLocalOnly => 'Только локально';
+  String get setSyncWebdav => 'Nextcloud / WebDAV';
 
   @override
   String setSyncAccountInfo(String host, String username) {
@@ -2137,6 +2125,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String chromePageIndicator(String current, int total) {
     return '$current / $total';
   }
+
+  @override
+  String get chromePageShort => 'Страница';
 
   @override
   String get chromeAddPage => 'Добавить страницу';
@@ -5078,4 +5069,45 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get webUpdateReload => 'Перезагрузить';
+
+  @override
+  String csExportIncomplete(int done, int total) {
+    return 'Экспортировано страниц: $done из $total. Остальные не удаётся прочитать на этом устройстве.';
+  }
+
+  @override
+  String csPdfImportIncomplete(int done, int total) {
+    return 'Импортировано страниц PDF: $done из $total. Остальные не удалось прочитать.';
+  }
+
+  @override
+  String setExportLibraryPartial(int done, int total) {
+    return 'Экспортировано тетрадей: $done из $total. Остальных нет на этом устройстве, и загрузить их не удалось.';
+  }
+
+  @override
+  String setTrashRestored(String title) {
+    return '«$title» снова в библиотеке.';
+  }
+
+  @override
+  String get setTrashActionFailed =>
+      'Не удалось выполнить действие с корзиной. Попробуйте ещё раз.';
+
+  @override
+  String get webTabTitle => 'AbelNotes открыт в другой вкладке';
+
+  @override
+  String get webTabBody =>
+      'Заметки хранятся в этом браузере, и работать с ними может только одна вкладка.';
+
+  @override
+  String get webTabUse => 'Открыть здесь';
+
+  @override
+  String get webTabSaving => 'Другая вкладка сохраняет заметки…';
+
+  @override
+  String get webTabRefused =>
+      'В другой вкладке остались заметки, которые браузер не смог сохранить. Вернитесь в неё и сначала освободите место.';
 }

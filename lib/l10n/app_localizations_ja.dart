@@ -167,12 +167,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get csCannotOpenLink => 'リンクを開けません';
 
   @override
-  String get csCameraUnavailable => 'この端末ではカメラを利用できません';
-
-  @override
-  String get csPhotoCaptureFailed => '写真を撮影できませんでした';
-
-  @override
   String get csPdfRasterizing => 'PDFを画像に変換中…';
 
   @override
@@ -482,9 +476,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get csImportFile => 'ファイルをインポート…';
-
-  @override
-  String get csTakePhoto => '写真を撮る';
 
   @override
   String get csInsertText => 'テキストの挿入';
@@ -1403,10 +1394,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'ノートブックはこの端末だけに保存されます。WebDAVサーバーに接続すると、ほかの端末でも使えます。';
 
   @override
-  String get setSyncWebdav => 'WebDAV';
-
-  @override
-  String get setSyncLocalOnly => 'この端末のみ';
+  String get setSyncWebdav => 'Nextcloud / WebDAV';
 
   @override
   String setSyncAccountInfo(String host, String username) {
@@ -2018,6 +2006,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String chromePageIndicator(String current, int total) {
     return '$current / $total';
   }
+
+  @override
+  String get chromePageShort => 'ページ';
 
   @override
   String get chromeAddPage => 'ページを追加';
@@ -4752,4 +4743,43 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get webUpdateReload => '再読み込み';
+
+  @override
+  String csExportIncomplete(int done, int total) {
+    return '$totalページ中$doneページを書き出しました。残りはこのデバイスで読み取れません。';
+  }
+
+  @override
+  String csPdfImportIncomplete(int done, int total) {
+    return 'PDFの$totalページ中$doneページを取り込みました。残りは読み取れませんでした。';
+  }
+
+  @override
+  String setExportLibraryPartial(int done, int total) {
+    return '$total冊中$done冊のノートを書き出しました。残りはこのデバイスになく、ダウンロードできませんでした。';
+  }
+
+  @override
+  String setTrashRestored(String title) {
+    return '「$title」をライブラリに戻しました。';
+  }
+
+  @override
+  String get setTrashActionFailed => 'ゴミ箱の操作に失敗しました。もう一度お試しください。';
+
+  @override
+  String get webTabTitle => 'AbelNotes は別のタブで開いています';
+
+  @override
+  String get webTabBody => 'ノートはこのブラウザーに保存されており、同時に作業できるタブは 1 つだけです。';
+
+  @override
+  String get webTabUse => 'ここで使う';
+
+  @override
+  String get webTabSaving => '別のタブで保存しています…';
+
+  @override
+  String get webTabRefused =>
+      '別のタブに、ブラウザーが保存できなかったノートが残っています。先にそのタブに戻り、空き容量を増やしてください。';
 }

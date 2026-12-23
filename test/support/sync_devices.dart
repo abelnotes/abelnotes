@@ -37,13 +37,22 @@ class SyncTestPaths extends PathProviderPlatform
 
 /// A device's view of the server: counts requests, can go "offline" and parks every
 /// call while its device is not the active one.
-class DeviceStore implements RemoteStore {
+class DeviceStore implements RemoteStore, VersionedFolders {
   DeviceStore(this.inner);
   final RemoteStore inner;
   int bytesUp = 0;
+  final listings = <String>[];
+
+  @override
+  Future<String?> folderVersion(String remotePath) =>
+      _call(() => folderVersionOf(inner, remotePath));
 
   bool offline = false;
   bool active = true;
+
+  /// The test is over: work left running must not reach the server, which
+  /// the next test has just emptied.
+  bool gone = false;
   Completer<void> _wake = Completer<void>()..complete();
   final getsByPath = <String, int>{};
   int puts = 0, inFlightPuts = 0, maxPuts = 0;
@@ -59,7 +68,7 @@ class DeviceStore implements RemoteStore {
 
   Future<T> _call<T>(Future<T> Function() f) async {
     if (!active) await _wake.future;
-    if (offline) throw const SocketException('simulated offline');
+    if (offline || gone) throw const SocketException('simulated offline');
     return f();
   }
 
@@ -86,8 +95,10 @@ class DeviceStore implements RemoteStore {
   @override
   Future<void> ensureBaseDirectory() => _call(inner.ensureBaseDirectory);
   @override
-  Future<List<RemoteItem>> listDirectory(String p) =>
-      _call(() => inner.listDirectory(p));
+  Future<List<RemoteItem>> listDirectory(String p) => _call(() {
+        listings.add(p);
+        return inner.listDirectory(p);
+      });
   @override
   Future<Uint8List> downloadFile(String p,
           {int? timeoutSeconds, bool criticalVerify = false}) =>
@@ -248,6 +259,7 @@ class SyncDevice {
       if (writesChunks != null) StrokeOps.write = writesChunks!;
       await c.read(canvasProvider.notifier).closeNotebook();
     } catch (_) {}
+    store.gone = true;
     c.dispose();
     try {
       await dir.delete(recursive: true);

@@ -17,10 +17,12 @@ import 'scenarios/photo_ink.dart';
 import 'scenarios/big_image.dart';
 import 'scenarios/sel_drag.dart';
 import 'scenarios/touch_dup.dart';
+import 'scenarios/conflict_view.dart';
 import 'scenarios/ui_check.dart';
 import 'scenarios/dark_view.dart';
 import 'scenarios/reload.dart';
 import 'scenarios/smoke.dart';
+import 'scenarios/two_tabs.dart';
 
 typedef Scenario = Future<void> Function(ProviderContainer container);
 
@@ -39,10 +41,12 @@ const Map<String, Scenario> scenarios = {
   'big_image': bigImage,
   'sel_drag': selDrag,
   'touch_dup': touchDup,
+  'conflict_view': conflictView,
   'ui_check': uiCheck,
   'dark_view': darkView,
   'smoke': smoke,
   'reload': reload,
+  'two_tabs': twoTabs,
 };
 
 Future<void> runScenario(String name, ProviderContainer container) async {

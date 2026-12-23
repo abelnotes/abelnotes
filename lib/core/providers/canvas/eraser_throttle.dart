@@ -41,15 +41,53 @@ class EraserThrottle {
 
   bool get hasPending => _pendingPage != null;
 
+  /// The page and redo steps before the gesture, and the page it last wrote:
+  /// what [rollBack] needs.
+  PageData? _before, _written;
+  List<UndoEntry> _redoBefore = const [];
+  DateTime _startedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// A second finger this soon after the first means a pinch, not erasing.
+  static const Duration _pinchWindow = Duration(milliseconds: 400);
+
   /// Starts a gesture: fresh undo entry, no distance throttle.
   void beginGesture() {
     _undoPushed = false;
+    _before = _written = null;
+    _startedAt = DateTime.now();
     _lastAtPos = const Offset(-1e9, -1e9);
   }
 
   /// Pointer-up: lands any throttled erasure.
   void endGesture() {
     if (_pendingPage != null) flush();
+  }
+
+  /// A second finger landed. Just after the first one the touch was the start
+  /// of a pinch, and what it erased comes back; later the erasure stands.
+  void rollBack() {
+    if (DateTime.now().difference(_startedAt) > _pinchWindow) {
+      endGesture();
+      return;
+    }
+    discard();
+    final s = _core.state;
+    final before = _before, written = _written;
+    _before = _written = null;
+    if (s == null || before == null || written == null) return;
+    final fn = s.currentPageFileName;
+    final undo = s.undoStack;
+    // A merge or another edit came in between: undo is the way back then.
+    if (!identical(s.pages[fn], written) ||
+        undo.isEmpty ||
+        !identical(undo.last.pageData, before)) {
+      return;
+    }
+    _undoPushed = false;
+    _core.state = s.copyWith(
+        pages: {...s.pages, fn: before},
+        undoStack: undo.sublist(0, undo.length - 1),
+        redoStack: _redoBefore);
   }
 
   /// Cancels the gesture without committing what is pending.
@@ -67,49 +105,33 @@ class EraserThrottle {
   }
 
   /// A fast drag moves farther than the eraser between two samples: the
-  /// points in between are erased too, at most [_maxFill] of them.
+  /// points in between are erased too, at most [_maxFill] of them. The page
+  /// is walked once per move; only what the move can reach is tested against
+  /// each point.
   void eraseAt(Offset position) {
     final s = _core.state;
     if (s == null) return;
-    final r = s.toolSettings.eraserRadius;
-    final last = _lastAtPos;
-    if (last.dx > -1e8 && r > 0) {
-      final n = ((position - last).distance / r).floor().clamp(0, _maxFill);
-      for (var i = 1; i <= n; i++) {
-        _eraseOne(Offset.lerp(last, position, i / (n + 1))!);
-      }
-    }
-    _eraseOne(position);
-  }
-
-  static const int _maxFill = 64;
-
-  void _eraseOne(Offset position) {
-    if (_core.state == null) return;
-    final s = _core.state!;
     // Same radius as the circle on screen, for the whole gesture.
     final eraseRadius = s.toolSettings.eraserRadius;
-    // Sub-radius movement check: any element a closer-spaced previous
-    // sample might erase is also reachable from this near-identical
-    // position, so skip the O(elements × points) scan entirely.
-    final dx = position.dx - _lastAtPos.dx;
-    final dy = position.dy - _lastAtPos.dy;
-    final movedSq = dx * dx + dy * dy;
-    final thresholdSq = (eraseRadius * _radiusFraction) *
-        (eraseRadius * _radiusFraction);
-    if (movedSq < thresholdSq) return;
+    final last = _lastAtPos;
+    final distance = (position - last).distance;
+    // Anything a closer previous sample might erase is also reachable from
+    // this near-identical position.
+    if (distance < eraseRadius * _radiusFraction) return;
     _lastAtPos = position;
+    final positions = <Offset>[];
+    if (last.dx > -1e8 && eraseRadius > 0) {
+      final n = (distance / eraseRadius).floor().clamp(0, _maxFill);
+      for (var i = 1; i <= n; i++) {
+        positions.add(Offset.lerp(last, position, i / (n + 1))!);
+      }
+    }
+    positions.add(position);
 
-    // Now that we know we're going to do real erase work, push the
-    // cursor visualisation to state. Throttling this with the same
-    // dist-check as the erase compute means the cursor visibly moves
-    // ~30 Hz instead of 120 Hz, but only saves Riverpod fan-out work
-    // — at radius * 0.3 movement thresholds the cursor still tracks
-    // the pointer smoothly to the eye.
+    // The drawn circle follows the same throttle as the erasing.
     _core.state = s.copyWith(eraserCursorPos: position);
-    final s2 = _core.state!;
 
-    final fileName = s2.currentPageFileName;
+    final fileName = s.currentPageFileName;
     // Use the in-progress pending page as base if we have one — otherwise
     // each event would re-erase from the original (pre-gesture) page and
     // wipe out earlier erasures within the throttle window.
@@ -120,7 +142,91 @@ class EraserThrottle {
     if (page == null) return;
 
     final isStrokeEraser = s.currentTool == CanvasTool.eraserStroke;
+    final swept =
+        Rect.fromPoints(positions.first, position).inflate(eraseRadius);
+    final newContent = <ContentElement>[];
+    var changed = false;
+    for (final element in page.layers.content) {
+      if (!_reaches(swept, element)) {
+        newContent.add(element);
+        continue;
+      }
+      var left = [element];
+      for (final at in positions) {
+        final after = _eraseFrom(left, at, eraseRadius, isStrokeEraser);
+        if (after == null) continue;
+        changed = true;
+        left = after;
+        if (left.isEmpty) break;
+      }
+      newContent.addAll(left);
+    }
 
+    if (!changed) return;
+
+    final updatedPage = _core.pageWithContent(page, newContent);
+
+    // Stash the latest computed page locally; commit to `state` at most
+    // every [_flushInterval] (or immediately on pointer-up via
+    // [flush]). This drops the ~60-120 Hz state cascade
+    // (Picture rebuild + chrome notify + Map<String,PageData>.from
+    // copy of 215 entries) down to ~30 Hz while keeping erase visually
+    // smooth.
+    _pendingPage = updatedPage;
+    _pendingFileName = fileName;
+    final elapsed = DateTime.now().difference(_lastFlushAt);
+    if (elapsed >= _flushInterval) {
+      flush();
+    } else {
+      _flushTimer?.cancel();
+      _flushTimer =
+          Timer(_flushInterval - elapsed, flush);
+    }
+  }
+
+  static const int _maxFill = 64;
+
+  /// False only when nothing of [element] lies within [area].
+  static bool _reaches(Rect area, ContentElement element) {
+    final Rect? bounds;
+    if (element is StrokeElement) {
+      bounds = _strokeBounds(element.data);
+    } else if (element is ShapeElement) {
+      final sh = element.data;
+      // A rotated outline leaves its x1..x2/y1..y2 box.
+      if (sh.rotation != 0) return true;
+      bounds = Rect.fromPoints(Offset(sh.x1, sh.y1), Offset(sh.x2, sh.y2));
+    } else {
+      return true;
+    }
+    // Not Rect.overlaps: a perfectly straight line has an empty box.
+    return bounds != null &&
+        bounds.left <= area.right &&
+        bounds.right >= area.left &&
+        bounds.top <= area.bottom &&
+        bounds.bottom >= area.top;
+  }
+
+  /// Null for a stroke without points.
+  static Rect? _strokeBounds(StrokeData stroke) {
+    final cached = _strokeBboxCache[stroke];
+    if (cached != null) return cached;
+    if (stroke.points.isEmpty) return null;
+    double minX = double.infinity, minY = double.infinity;
+    double maxX = -double.infinity, maxY = -double.infinity;
+    for (final p in stroke.points) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    return _strokeBboxCache[stroke] = Rect.fromLTRB(minX, minY, maxX, maxY);
+  }
+
+  /// What is left of [content] with the eraser at [position]; null when it
+  /// touches nothing.
+  static List<ContentElement>? _eraseFrom(List<ContentElement> content,
+      Offset position, double eraseRadius, bool isStrokeEraser) {
     final newContent = <ContentElement>[];
     bool changed = false;
 
@@ -129,7 +235,7 @@ class EraserThrottle {
     // element below = 8 closures × 200 elements × ~30 Hz ≈ 48 k
     // closure allocs/sec of pure GC pressure during a drag. Replace
     // with `is` checks on the runtime subtype which is zero-alloc.
-    for (final element in page.layers.content) {
+    for (final element in content) {
       bool shouldRemoveWhole = false;
 
       // Check non-stroke elements (text, symbols, shapes).
@@ -204,22 +310,10 @@ class EraserThrottle {
         // near the eraser cursor, so walking all 80 points just to
         // discover that is wasted work. Cache the stroke's bbox via
         // Expando the first time we see it.
-        var bbox = _strokeBboxCache[stroke.data];
+        final bbox = _strokeBounds(stroke.data);
         if (bbox == null) {
-          double minX = double.infinity, minY = double.infinity;
-          double maxX = -double.infinity, maxY = -double.infinity;
-          for (final p in stroke.data.points) {
-            if (p.x < minX) minX = p.x;
-            if (p.x > maxX) maxX = p.x;
-            if (p.y < minY) minY = p.y;
-            if (p.y > maxY) maxY = p.y;
-          }
-          if (minX == double.infinity) {
-            newContent.add(element);
-            continue;
-          }
-          bbox = Rect.fromLTRB(minX, minY, maxX, maxY);
-          _strokeBboxCache[stroke.data] = bbox;
+          newContent.add(element);
+          continue;
         }
         if (!bbox.inflate(eraseRadius).contains(position)) {
           newContent.add(element);
@@ -388,26 +482,7 @@ class EraserThrottle {
       }
     }
 
-    if (!changed) return;
-
-    final updatedPage = _core.pageWithContent(page, newContent);
-
-    // Stash the latest computed page locally; commit to `state` at most
-    // every [_flushInterval] (or immediately on pointer-up via
-    // [flush]). This drops the ~60-120 Hz state cascade
-    // (Picture rebuild + chrome notify + Map<String,PageData>.from
-    // copy of 215 entries) down to ~30 Hz while keeping erase visually
-    // smooth.
-    _pendingPage = updatedPage;
-    _pendingFileName = fileName;
-    final elapsed = DateTime.now().difference(_lastFlushAt);
-    if (elapsed >= _flushInterval) {
-      flush();
-    } else {
-      _flushTimer?.cancel();
-      _flushTimer =
-          Timer(_flushInterval - elapsed, flush);
-    }
+    return changed ? newContent : null;
   }
 
   /// Apply the buffered eraser changes to `state`. Called from either
@@ -439,9 +514,12 @@ class EraserThrottle {
       // pending page (which has erasures already applied).
       undoOf = s.pages[fn];
       _undoPushed = true;
+      _before = undoOf;
+      _redoBefore = s.redoStack;
     }
 
     _core.commitPageEdit(s, fn, pending, undoOf: undoOf);
+    _written = pending;
 
     _pendingPage = null;
     _pendingFileName = null;

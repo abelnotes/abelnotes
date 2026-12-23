@@ -581,6 +581,42 @@ void main() {
       expect(h.strokeCount, 0, reason: 'a pinch, not a stroke');
     });
 
+    for (final tool in [CanvasTool.eraserStroke, CanvasTool.eraserStandard]) {
+      testEditor('a pinch that starts on ink erases nothing (${tool.name})', (h) async {
+        final c = h.canvasCenter;
+        await seedStroke(h, c);
+        final before = h.content;
+        final undo = h.state.undoStack.length;
+        h.notifier.setTool(tool);
+        await h.tester.pump();
+        final a = Ptr(h, PointerDeviceKind.touch, 1);
+        final b = Ptr(h, PointerDeviceKind.touch, 2);
+        await a.down(c + const Offset(48, 0));
+        expect(h.content, isNot(before), reason: 'the first finger did erase');
+        await b.down(c + const Offset(150, 100));
+        expect(h.content, before);
+        expect(h.state.undoStack.length, undo);
+        await a.run(4);
+        await b.up();
+        // The finger left over crosses the stroke.
+        await a.move(c + const Offset(20, 40));
+        await a.move(c + const Offset(20, -40));
+        await a.up();
+        expect(h.content, before);
+        expect(h.state.eraserCursorPos, isNull);
+      });
+    }
+
+    testEditor('a cancelled eraser touch lets autosave and pulls go on', (h) async {
+      h.notifier.setTool(CanvasTool.eraserStroke);
+      await h.tester.pump();
+      final f = Ptr(h, PointerDeviceKind.touch, 1);
+      await f.down(h.canvasCenter);
+      expect(h.state.eraserCursorPos, isNotNull);
+      await f.cancel();
+      expect(h.state.eraserCursorPos, isNull);
+    });
+
     testEditor('a finger draws with the pen tool and pans with the pan tool', (h) async {
       final c = h.canvasCenter;
       final f = Ptr(h, PointerDeviceKind.touch, 1);

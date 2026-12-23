@@ -83,6 +83,21 @@ Future<void> phoneTour(ProviderContainer container) async {
     await _act('more_close', {'act': 'key', 'k': 'Escape'});
     await _tap('pages', l10n.chromeAllPages, shot: 'pt_06_page_panel');
     await _act('pages_close', {'act': 'key', 'k': 'Escape'});
+    // Sheets of the editor: insert, export, the pages grid, paper.
+    await _tap('insert', l10n.chromeInsert, shot: 'pt_06b_insert');
+    await _act('insert_close', {'act': 'key', 'k': 'Escape'});
+    for (final (id, label) in [
+      ('export', l10n.chromeExport),
+      ('paper', l10n.csChangePaperType),
+    ]) {
+      await _tap('more_$id', l10n.chromeMore);
+      await _tap(id, label, shot: 'pt_06c_$id');
+      await _act('${id}_close', {'act': 'key', 'k': 'Escape'});
+    }
+    await _tap('grid_panel', l10n.chromeAllPages);
+    await _tap('grid', l10n.chromeAllPages, shot: 'pt_06d_grid', waitMs: 2500);
+    syncNavigatorKey.currentState?.maybePop();
+    await Future.delayed(const Duration(seconds: 1));
     settings.setThemeMode(ThemeMode.dark);
     await _act('dark', {'act': 'shot', 'shot': 'pt_07_dark_dock'}, waitMs: 2000);
     settings.setThemeMode(ThemeMode.light);
@@ -93,8 +108,13 @@ Future<void> phoneTour(ProviderContainer container) async {
     await Future.delayed(const Duration(seconds: 3));
     await _act('library', {'act': 'shot', 'shot': 'pt_09_library'});
     await _act('library_scroll', {'act': 'touch', 'p': [0.5, 0.8], 'path': [[0.5, 0.6], [0.5, 0.4]], 'hold': 200, 'after': [800], 'shot': 'pt_09b_library_scrolled'});
-    await _tap('new', l10n.libNewNotebook, shot: 'pt_10_new_menu');
+    await _tap('new', l10n.libNew, shot: 'pt_10_new_menu');
+    await _tap('new_nb', l10n.libNewNotebook, shot: 'pt_10b_new_notebook');
     await _act('new_close', {'act': 'key', 'k': 'Escape'});
+    // On a phone Settings sits in the library's own menu.
+    if (_text(l10n.libSettingsTooltip) == null) {
+      await _tap('library_more', l10n.libMoreTooltip);
+    }
     await _tap('settings', l10n.libSettingsTooltip, shot: 'pt_11_settings', waitMs: 2500);
     final sect = _text(l10n.setSectionSync);
     if (sect != null) {

@@ -15,7 +15,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:abelnotes/config/app_config.dart';
-import 'package:abelnotes/core/providers/canvas/undo_ops.dart';
+import 'package:abelnotes/core/sync/undo_ops.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 // ═══════════════════════════════════════════════════════════════
@@ -447,6 +447,9 @@ class PendingRemoteChanges {
   /// entry is dropped immediately, not treated as a ghost).
   final Set<String> remoteDeletedFileNames;
 
+  /// Pages this pull wrote straight to the store, never in memory.
+  final Set<String> pagesWrittenToDisk;
+
   const PendingRemoteChanges({
     required this.metadata,
     required this.document,
@@ -460,6 +463,7 @@ class PendingRemoteChanges {
     this.autoMergeable = const {},
     this.remotePageFileNames = const {},
     this.remoteDeletedFileNames = const {},
+    this.pagesWrittenToDisk = const {},
   });
 
   int get totalChanges => newPageCount + modifiedPageCount + deletedPageCount + newAssetCount;

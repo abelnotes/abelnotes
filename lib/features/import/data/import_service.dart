@@ -12,6 +12,7 @@ import 'package:abelnotes/features/import/data/onenote_importer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:uuid/uuid.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 
 /// Registration back-end shared by every notebook importer (.abelnote archives
 /// and the foreign-format adapters). UI-free: title-collision naming and
@@ -128,7 +129,7 @@ class ImportService {
     bool Function()? isCancelled,
   }) async {
     const uuid = Uuid();
-    final now = DateTime.now();
+    final now = stampNow();
     final chapters = <Chapter>[];
     final pageEntries = <PageEntry>[];
     final pages = <String, PageData>{};
@@ -230,7 +231,7 @@ class ImportService {
   }) async {
     const uuid = Uuid();
     final paginator = BlockPaginator();
-    final now = DateTime.now();
+    final now = stampNow();
 
     final chapters = <Chapter>[];
     final pageEntries = <PageEntry>[];

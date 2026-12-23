@@ -120,6 +120,10 @@ class PdfImportFlow {
       bulkStarted = true;
       int processed = 0;
       final keptPages = <(String, int)>[];
+      String? lastImported;
+      final wanted = (rangeEnd ?? pageCount).clamp(1, pageCount) -
+          (rangeStart ?? 1).clamp(1, pageCount) +
+          1;
       final startPageW = startPage?.width ?? 595.0;
       final startPageH = startPage?.height ?? 842.0;
 
@@ -162,7 +166,8 @@ class PdfImportFlow {
         // on top of existing content it would hide it.
         if (processed > 0 ||
             (ref.read(canvasProvider)?.currentPage?.layers.content.isNotEmpty ?? false)) {
-          notifier.addPage();
+          // After the last imported page, wherever the user went meanwhile.
+          notifier.addPage(afterFileName: lastImported);
         }
 
         // Pin the target page NOW, in the same sync block as the image
@@ -170,6 +175,7 @@ class PdfImportFlow {
         // the user can navigate to another page during a long import.
         final st = ref.read(canvasProvider);
         final targetPageFileName = st?.currentPageFileName;
+        lastImported = targetPageFileName;
         if (targetPageFileName != null &&
             (st?.currentPage?.width != logical.w ||
                 st?.currentPage?.height != logical.h)) {
@@ -248,7 +254,11 @@ class PdfImportFlow {
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context).csPdfImported(processed))),
+          SnackBar(
+              content: Text(processed < wanted
+                  ? AppLocalizations.of(context)
+                      .csPdfImportIncomplete(processed, wanted)
+                  : AppLocalizations.of(context).csPdfImported(processed))),
         );
       }
     } catch (e) {

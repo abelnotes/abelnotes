@@ -11,9 +11,10 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+import 'dart:math' show min;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
 import 'package:web/web.dart' as web;
 
 import 'package:abelnotes/core/platform/io.dart' as io;
@@ -103,7 +104,8 @@ class WebFs {
   /// Async writers wait here while too much is uncommitted, so a download
   /// faster than IndexedDB cannot pile its pages up in memory.
   Future<void> backpressure() async {
-    while (_pendingBytes > coldBudget ~/ 2) {
+    // While writes fail there is nothing to wait for.
+    while (_pendingBytes > coldBudget ~/ 2 && persistError.value == null) {
       await _writes;
     }
   }
@@ -114,6 +116,26 @@ class WebFs {
       _pending == 0 &&
       persistError.value == null &&
       DateTime.now().difference(_lastWrite) >= quiet;
+
+  /// Waits for the writes made so far, at most [limit].
+  Future<void> settle(Duration limit) async {
+    final until = DateTime.now().add(limit);
+    while (_pending > 0 &&
+        persistError.value == null &&
+        DateTime.now().isBefore(until)) {
+      await _writes;
+    }
+  }
+
+  bool _closed = false;
+
+  /// Nothing is stored from here on: another tab has the library.
+  void close() {
+    _closed = true;
+    _retry?.cancel();
+    _db?.close();
+    _db = null;
+  }
 
   /// Last IndexedDB write failure (e.g. QuotaExceededError). The in-memory
   /// tree still has the data, but it won't survive a reload.
@@ -242,26 +264,28 @@ class WebFs {
 
   void _persist(void Function(web.IDBObjectStore s) op,
       [_Entry? entry, int bytes = 0]) {
-    final db = _db;
-    if (db == null) return;
+    if (_db == null) return;
     _pending++;
     _pendingBytes += bytes;
     entry?.pending++;
     final first = _batch.isEmpty;
     _batch.add((op: op, entry: entry, bytes: bytes));
-    if (first) _writes = _writes.then((_) => _flush(db));
+    if (first) _writes = _writes.then((_) => _flush());
   }
 
-  Future<void> _flush(web.IDBDatabase db) async {
+  Future<void> _flush() async {
+    final db = _db;
+    if (db == null || _batch.isEmpty) return;
     final ops = List.of(_batch);
     _batch.clear();
     final c = Completer<void>();
+    String? error;
     try {
+      if (debugFailWrites) throw StateError('debug: write refused');
       final tx = db.transaction(_store.toJS, 'readwrite');
       tx.oncomplete = ((web.Event _) => c.complete()).toJS;
       void failed(web.Event _) {
-        persistError.value = tx.error?.name ?? 'transaction aborted';
-        print('[WebFs] IndexedDB write failed: ${persistError.value}');
+        error ??= tx.error?.name ?? 'transaction aborted';
         if (!c.isCompleted) c.complete();
       }
       tx.onerror = failed.toJS;
@@ -273,19 +297,58 @@ class WebFs {
       await c.future;
     } catch (e) {
       // A throw here must not poison the chain: every later write would be skipped.
-      persistError.value = '$e';
-      print('[WebFs] IndexedDB write failed: $e');
-    } finally {
-      _lastWrite = DateTime.now();
-      for (final o in ops) {
-        _pending--;
-        _pendingBytes -= o.bytes;
-        o.entry?.pending--;
-      }
-      // Committed: cold bytes may now leave memory. A failed write keeps them
-      // (persistError tells the user; a reload would lose them).
-      if (persistError.value == null) _trimCold();
+      error = '$e';
+      if (!debugFailWrites) await _reopen();
     }
+    _lastWrite = DateTime.now();
+    if (error != null) {
+      print('[WebFs] IndexedDB write failed: $error');
+      persistError.value = error;
+      // Kept, in order and ahead of what came later: the stored files stay as
+      // they were until everything commits, and a page never loses its old
+      // copy to a new one that was not stored. Still pending, so the bytes
+      // stay in memory too.
+      _batch.insertAll(0, ops);
+      _retry?.cancel();
+      _retry = Timer(Duration(seconds: _retrySeconds), () {
+        _writes = _writes.then((_) => _flush());
+      });
+      _retrySeconds = min(_retrySeconds * 2, 60);
+      return;
+    }
+    _retry?.cancel();
+    _retry = null;
+    _retrySeconds = 2;
+    persistError.value = null;
+    for (final o in ops) {
+      _pending--;
+      _pendingBytes -= o.bytes;
+      o.entry?.pending--;
+    }
+    _trimCold();
+  }
+
+  Timer? _retry;
+  int _retrySeconds = 2;
+
+  /// Tests: every write is refused, as by a full disk.
+  @visibleForTesting
+  static bool debugFailWrites = false;
+
+  /// Tests: what was refused is tried again now, not at the next timer.
+  @visibleForTesting
+  Future<void> debugRetryNow() => _writes = _writes.then((_) => _flush());
+
+  /// Safari can drop the connection of a page left in the background; every
+  /// transaction throws until the database is opened again.
+  Future<void> _reopen() async {
+    if (_closed) return;
+    try {
+      final next =
+          await _await<web.IDBDatabase>(web.window.indexedDB.open(_dbName, 1));
+      _db?.close();
+      _db = next;
+    } catch (_) {}
   }
 
   JSObject _indexValue(_Entry e) {

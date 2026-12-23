@@ -276,6 +276,14 @@ class SyncSession {
   /// full PROPFIND.
   int pagePropfindCounter = 0;
 
+  /// Version the notebook's folder had when a full listing last matched what
+  /// this device knows; the same version now means the same listing.
+  String? listedFolderVersion;
+  DateTime folderListedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// The next pull lists every page, whatever the counters say.
+  bool forceFullListing = false;
+
   /// Timestamp anchor for the safety-net so deep-idle (5 min ticks) can't
   /// stretch it to 8 * 5 min = 40 min. With this, after
   /// `propfindSafetyNetMaxAge` of wall-clock time without a full PROPFIND
@@ -308,6 +316,15 @@ class SyncSession {
   /// NOT in memory. The next save loads it from the store and re-uploads it
   /// whole; a name whose load fails stays queued for the next save.
   final Set<String> healOnDiskPages = {};
+
+  /// Pages kept on disk that the server never got (a copy or an import opened
+  /// before its first upload). Saves send them a batch at a time.
+  final Set<String> neverSentPages = {};
+
+  /// False while [doc] lists pages the server never acknowledged.
+  bool allPagesSent(DocumentStructure doc) =>
+      lastPageEtags.isEmpty ||
+      doc.pages.every((e) => lastPageEtags.containsKey(e.fileName));
 
   /// The in-flight pull Future, if any. Tracked so that [closeNotebook]
   /// can await an in-progress pull before dropping state — otherwise

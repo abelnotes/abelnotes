@@ -194,14 +194,19 @@ class _Body extends StatelessWidget {
     } else {
       maxExtent = 232;
     }
+    // The delegate shrinks cells below maxExtent to fill the row: size the
+    // height on the real cell, or every row keeps an empty band below it.
+    final spacing = width < 480 ? 16.0 : 28.0;
+    final columns = (width / (maxExtent + spacing)).ceil().clamp(1, 1000);
+    final cell = (width - spacing * (columns - 1)) / columns;
     final mainExtent =
-        _CoverTile.coverWidthFor(maxExtent) / _CoverTile.aspectRatio +
+        _CoverTile.coverWidthFor(cell) / _CoverTile.aspectRatio +
             _CoverTile.textBlockHeightFor(context);
     return SliverGrid(
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: maxExtent,
         mainAxisExtent: mainExtent,
-        crossAxisSpacing: width < 480 ? 16 : 28,
+        crossAxisSpacing: spacing,
         mainAxisSpacing: width < 480 ? 24 : 36,
       ),
       delegate: SliverChildBuilderDelegate(

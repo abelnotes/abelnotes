@@ -66,6 +66,18 @@ class RemoteStorageFullException extends RemoteStoreException {
 /// so no page listing ever reads it as a page.
 const atomicUploadMarker = '.upload-';
 
+/// A store whose folders carry a version that moves with any write, delete or
+/// rename anywhere below them (Nextcloud): one tiny request tells that a
+/// whole notebook is as it was, instead of listing its pages.
+abstract interface class VersionedFolders {
+  /// Null when this server gives no such promise.
+  Future<String?> folderVersion(String remotePath);
+}
+
+/// [VersionedFolders] through any wrapper; null when unknown.
+Future<String?> folderVersionOf(Object store, String remotePath) async =>
+    store is VersionedFolders ? await store.folderVersion(remotePath) : null;
+
 /// The remote side of sync, reduced to what [SyncService] actually calls.
 ///
 /// It exists so a second backend can be added without touching the sync

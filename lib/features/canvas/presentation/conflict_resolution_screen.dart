@@ -25,6 +25,7 @@ class _ConflictResolutionScreenState
 
   @override
   Widget build(BuildContext context) {
+    final p = HwThemeScope.of(context);
     final l10n = AppLocalizations.of(context);
     final conflicts = ref.watch(
       canvasProvider.select((s) => s?.pendingConflicts ?? []),
@@ -36,19 +37,22 @@ class _ConflictResolutionScreenState
       return const SizedBox.shrink();
     }
 
+    if (_currentConflictIndex >= conflicts.length) {
+      _currentConflictIndex = conflicts.length - 1;
+    }
     final conflict = conflicts[_currentConflictIndex];
     final choice = _choices[conflict.fileName];
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: p.paper1,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: p.paper0,
         elevation: 0,
         // Tooltip + a11y label make it clear this is "decide later", not
         // "discard everything" — bare close icon on a dark conflict screen
         // is easy to misread as a destructive cancel.
         leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.white70),
+          icon: Icon(Icons.close, color: p.ink1),
           tooltip: l10n.confDecideLater,
           onPressed: () => _confirmDismiss(context, conflicts),
         ),
@@ -56,8 +60,8 @@ class _ConflictResolutionScreenState
           conflict.isDeletion
               ? l10n.confTitlePageDeletedElsewhere(conflict.pageNumber)
               : l10n.confTitleConflictPage(conflict.pageNumber),
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: p.ink0,
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
@@ -70,7 +74,7 @@ class _ConflictResolutionScreenState
                 padding: const EdgeInsets.only(right: 16),
                 child: Text(
                   '${_currentConflictIndex + 1}/${conflicts.length}',
-                  style: const TextStyle(color: Colors.white54, fontSize: 13),
+                  style: TextStyle(color: p.ink2, fontSize: 13),
                 ),
               ),
             ),
@@ -83,10 +87,10 @@ class _ConflictResolutionScreenState
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              color: const Color(0xFF1E293B),
+              color: p.paper0,
               child: Text(
                 conflict.chapterName!,
-                style: const TextStyle(color: Color(0xFF93C5FD), fontSize: 12),
+                style: TextStyle(color: p.ink1, fontSize: 12),
               ),
             ),
 
@@ -108,13 +112,13 @@ class _ConflictResolutionScreenState
               child: Row(
                 children: [
                   const Icon(Icons.info_outline,
-                      color: Color(0xFFFBBF24), size: 18),
+                      color: Color(0xFFD97706), size: 18),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       l10n.confDeletionExplainer,
-                      style: const TextStyle(
-                          color: Colors.white70, fontSize: 12.5),
+                      style: TextStyle(
+                          color: p.ink1, fontSize: 12.5),
                     ),
                   ),
                 ],
@@ -137,7 +141,7 @@ class _ConflictResolutionScreenState
                       page: conflict.localPage,
                       imageCache: conflict.localImageCache,
                       selected: choice == true,
-                      accentColor: const Color(0xFF3B82F6),
+                      accentColor: p.accent,
                       onTap: () => setState(() {
                         _choices[conflict.fileName] = true;
                       }),
@@ -160,7 +164,7 @@ class _ConflictResolutionScreenState
                             page: conflict.remotePage,
                             imageCache: conflict.remoteImageCache,
                             selected: choice == false,
-                            accentColor: const Color(0xFF22C55E),
+                            accentColor: p.accent,
                             onTap: () => setState(() {
                               _choices[conflict.fileName] = false;
                             }),
@@ -189,8 +193,8 @@ class _ConflictResolutionScreenState
                               icon: const Icon(Icons.phone_android, size: 15),
                               label: Text(l10n.confKeepAllLocal, style: const TextStyle(fontSize: 12)),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF3B82F6),
-                                side: const BorderSide(color: Color(0xFF3B82F6), width: 0.5),
+                                foregroundColor: p.accent,
+                                side: BorderSide(color: p.accent, width: 0.5),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                               ),
@@ -207,8 +211,8 @@ class _ConflictResolutionScreenState
                               icon: const Icon(Icons.cloud_outlined, size: 15),
                               label: Text(l10n.confAcceptAllRemote, style: const TextStyle(fontSize: 12)),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF22C55E),
-                                side: const BorderSide(color: Color(0xFF22C55E), width: 0.5),
+                                foregroundColor: p.accent,
+                                side: BorderSide(color: p.accent, width: 0.5),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                               ),
@@ -228,7 +232,8 @@ class _ConflictResolutionScreenState
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.chevron_left, color: Colors.white54),
+                          tooltip: l10n.chromePrevPage,
+                          icon: Icon(Icons.chevron_left, color: p.ink2),
                           onPressed: _currentConflictIndex > 0
                               ? () => setState(() => _currentConflictIndex--)
                               : null,
@@ -239,7 +244,7 @@ class _ConflictResolutionScreenState
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
-                              color: Colors.white10,
+                              color: p.paper2,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Text(
@@ -247,12 +252,13 @@ class _ConflictResolutionScreenState
                                   _currentConflictIndex + 1,
                                   conflicts.length,
                                   _choices.length),
-                              style: const TextStyle(color: Colors.white70, fontSize: 13),
+                              style: TextStyle(color: p.ink1, fontSize: 13),
                             ),
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.chevron_right, color: Colors.white54),
+                          tooltip: l10n.chromeNextPage,
+                          icon: Icon(Icons.chevron_right, color: p.ink2),
                           onPressed: _currentConflictIndex < conflicts.length - 1
                               ? () => setState(() => _currentConflictIndex++)
                               : null,
@@ -275,10 +281,10 @@ class _ConflictResolutionScreenState
                                 _choices.length, conflicts.length),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF22C55E),
-                        disabledBackgroundColor: Colors.white12,
-                        foregroundColor: Colors.white,
-                        disabledForegroundColor: Colors.white38,
+                        backgroundColor: p.accent,
+                        disabledBackgroundColor: p.paper3,
+                        foregroundColor: p.onAccent,
+                        disabledForegroundColor: p.ink2,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -301,9 +307,10 @@ class _ConflictResolutionScreenState
   /// Jump-to dialog: scrollable list of all conflicts for quick navigation.
   void _showJumpToDialog(BuildContext ctx, List<PageConflict> conflicts) {
     final l10n = AppLocalizations.of(ctx);
+    final p = HwThemeScope.of(ctx);
     showModalBottomSheet(
       context: ctx,
-      backgroundColor: const Color(0xFF1E293B),
+      backgroundColor: p.paper0,
       shape: hwEinkShape(ctx, const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       )),
@@ -316,14 +323,14 @@ class _ConflictResolutionScreenState
               child: Row(
                 children: [
                   Text(l10n.confJumpToConflict,
-                      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                      style: TextStyle(color: p.ink0, fontSize: 15, fontWeight: FontWeight.w600)),
                   const Spacer(),
                   Text(l10n.confJumpDecidedCount(_choices.length, conflicts.length),
-                      style: const TextStyle(color: Colors.white38, fontSize: 12)),
+                      style: TextStyle(color: p.ink2, fontSize: 12)),
                 ],
               ),
             ),
-            const Divider(color: Colors.white12, height: 1),
+            Divider(color: p.paper3, height: 1),
             ConstrainedBox(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(ctx).size.height * 0.4,
@@ -342,8 +349,8 @@ class _ConflictResolutionScreenState
                           ? (choice == true ? Icons.phone_android : Icons.cloud_done)
                           : Icons.help_outline,
                       color: decided
-                          ? (choice == true ? const Color(0xFF3B82F6) : const Color(0xFF22C55E))
-                          : Colors.white24,
+                          ? (choice == true ? p.accent : p.accent)
+                          : p.ink3,
                       size: 20,
                     ),
                     title: Text(
@@ -352,13 +359,13 @@ class _ConflictResolutionScreenState
                               c.pageNumber, c.chapterName!)
                           : l10n.confJumpItemPage(c.pageNumber),
                       style: TextStyle(
-                        color: i == _currentConflictIndex ? Colors.white : Colors.white70,
+                        color: i == _currentConflictIndex ? p.ink0 : p.ink1,
                         fontSize: 13,
                         fontWeight: i == _currentConflictIndex ? FontWeight.bold : FontWeight.normal,
                       ),
                     ),
                     trailing: i == _currentConflictIndex
-                        ? const Icon(Icons.arrow_forward_ios, color: Colors.white38, size: 14)
+                        ? Icon(Icons.arrow_forward_ios, color: p.ink2, size: 14)
                         : null,
                     onTap: () {
                       setState(() => _currentConflictIndex = i);
@@ -385,6 +392,7 @@ class _ConflictResolutionScreenState
 
   void _confirmDismiss(BuildContext ctx, List<PageConflict> conflicts) {
     final l10n = AppLocalizations.of(ctx);
+    final p = HwThemeScope.of(ctx);
     if (_choices.isEmpty) {
       // No choices made — keep local for all
       ref.read(canvasProvider.notifier).dismissConflicts();
@@ -394,14 +402,14 @@ class _ConflictResolutionScreenState
     showDialog(
       context: ctx,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: p.paper0,
         title: Text(
           l10n.confDismissDialogTitle,
-          style: const TextStyle(color: Colors.white, fontSize: 16),
+          style: TextStyle(color: p.ink0, fontSize: 16),
         ),
         content: Text(
           l10n.confDismissDialogBody,
-          style: const TextStyle(color: Colors.white60, fontSize: 13),
+          style: TextStyle(color: p.ink1, fontSize: 13),
         ),
         actions: [
           TextButton(
@@ -415,7 +423,7 @@ class _ConflictResolutionScreenState
               Navigator.of(context).pop();
             },
             child: Text(l10n.confCancel,
-                style: const TextStyle(color: Color(0xFFEF4444))),
+                style: const TextStyle(color: HwTheme.syncConflict)),
           ),
         ],
       ),
@@ -430,7 +438,8 @@ class _ConflictResolutionScreenState
     if (diff.inMinutes < 1) return l10n.confModifiedJustNow;
     if (diff.inMinutes < 60) return l10n.confModifiedMinutesAgo(diff.inMinutes);
     if (diff.inHours < 24) return l10n.confModifiedHoursAgo(diff.inHours);
-    return '${dt.day}/${dt.month} ${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
+    final at = dt.toLocal();
+    return '${at.day}/${at.month} ${at.hour}:${at.minute.toString().padLeft(2, '0')}';
   }
 }
 
@@ -444,22 +453,23 @@ class _DiffSummaryBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = HwThemeScope.of(context);
     final localCounts = _countElements(conflict.localPage);
     final remoteCounts = _countElements(conflict.remotePage);
     final l10n = AppLocalizations.of(context);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      color: const Color(0xFF1E293B).withValues(alpha: 0.5),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      color: p.paper0,
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 16,
+        runSpacing: 4,
         children: [
           _DiffChip(Icons.gesture, l10n.quDiffStrokes, localCounts.strokes, remoteCounts.strokes),
-          const SizedBox(width: 16),
           _DiffChip(Icons.image_outlined, l10n.quDiffImages, localCounts.images, remoteCounts.images),
-          const SizedBox(width: 16),
           _DiffChip(Icons.crop_square, l10n.quDiffShapes, localCounts.shapes, remoteCounts.shapes),
-          const SizedBox(width: 16),
           _DiffChip(Icons.text_fields, l10n.quDiffTexts, localCounts.texts, remoteCounts.texts),
         ],
       ),
@@ -490,26 +500,27 @@ class _DiffChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = HwThemeScope.of(context);
     final diff = remoteCount - localCount;
     final color = diff == 0
-        ? Colors.white38
+        ? p.ink2
         : diff > 0
-            ? const Color(0xFF22C55E)
-            : const Color(0xFFEF4444);
+            ? HwTheme.syncOk
+            : HwTheme.syncConflict;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, color: Colors.white38, size: 14),
+        Icon(icon, color: p.ink2, size: 14),
         const SizedBox(width: 4),
         Text(
           '$localCount',
-          style: const TextStyle(color: Color(0xFF3B82F6), fontSize: 11, fontWeight: FontWeight.w600),
+          style: TextStyle(color: p.accent, fontSize: 11, fontWeight: FontWeight.w600),
         ),
-        const Text(' / ', style: TextStyle(color: Colors.white24, fontSize: 11)),
+        Text(' / ', style: TextStyle(color: p.ink3, fontSize: 11)),
         Text(
           '$remoteCount',
-          style: const TextStyle(color: Color(0xFF22C55E), fontSize: 11, fontWeight: FontWeight.w600),
+          style: TextStyle(color: p.ink1, fontSize: 11, fontWeight: FontWeight.w600),
         ),
         if (diff != 0) ...[
           const SizedBox(width: 2),
@@ -549,6 +560,7 @@ class _SelectableCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = HwThemeScope.of(context);
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -556,12 +568,12 @@ class _SelectableCard extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? accentColor : Colors.white12,
+            color: selected ? accentColor : p.paper3,
             width: selected ? 2.5 : 1,
           ),
           color: selected
               ? accentColor.withValues(alpha: 0.08)
-              : Colors.white.withValues(alpha: 0.03),
+              : p.paper0,
         ),
         child: Column(
           children: [
@@ -572,14 +584,14 @@ class _SelectableCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: selected
                     ? accentColor.withValues(alpha: 0.12)
-                    : Colors.white.withValues(alpha: 0.04),
+                    : p.paper2,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
               ),
               child: Row(
                 children: [
                   Icon(
                     selected ? Icons.check_circle : Icons.radio_button_off,
-                    color: selected ? accentColor : Colors.white30,
+                    color: selected ? accentColor : p.ink3,
                     size: 18,
                   ),
                   const SizedBox(width: 8),
@@ -590,7 +602,7 @@ class _SelectableCard extends StatelessWidget {
                         Text(
                           label,
                           style: TextStyle(
-                            color: selected ? accentColor : Colors.white70,
+                            color: selected ? accentColor : p.ink1,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -599,7 +611,7 @@ class _SelectableCard extends StatelessWidget {
                         if (sublabel.isNotEmpty)
                           Text(
                             sublabel,
-                            style: const TextStyle(color: Colors.white38, fontSize: 10),
+                            style: TextStyle(color: p.ink2, fontSize: 10),
                           ),
                       ],
                     ),
@@ -669,24 +681,25 @@ class _DeleteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = HwThemeScope.of(context);
     final l10n = AppLocalizations.of(context);
     return _SelectableCard(
       label: l10n.confDeletePage,
-      accentColor: const Color(0xFFEF4444),
+      accentColor: HwTheme.syncConflict,
       selected: selected,
       onTap: onTap,
       preview: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.delete_outline, color: Colors.white24, size: 44),
+            Icon(Icons.delete_outline, color: p.ink3, size: 44),
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
                 l10n.confAsOnOtherDevice,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white38, fontSize: 11),
+                style: TextStyle(color: p.ink2, fontSize: 11),
               ),
             ),
           ],

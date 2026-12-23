@@ -16,7 +16,9 @@ extension CanvasOpenOps on CanvasNotifier {
         await prefs.setString(CanvasNotifier._unpushedBaseMetaKey(id),
             LocalVault.sealText(jsonEncode(meta.toJson())));
       }
-    } catch (_) {}
+    } catch (e) {
+      _bookkeepingFailed('saving the merge base', e);
+    }
   }
 
   Future<void> _clearUnpushedBase(String id) async {
@@ -24,7 +26,9 @@ extension CanvasOpenOps on CanvasNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(CanvasNotifier._unpushedBaseDocKey(id));
       await prefs.remove(CanvasNotifier._unpushedBaseMetaKey(id));
-    } catch (_) {}
+    } catch (e) {
+      _bookkeepingFailed('clearing the merge base', e);
+    }
     await _sync.clearAttempted(id);
   }
 
@@ -55,7 +59,9 @@ extension CanvasOpenOps on CanvasNotifier {
         _sync.lastSyncedMetadata =
             NotebookMetadata.fromJson(jsonDecode(meta) as Map<String, dynamic>);
       }
-    } catch (_) {}
+    } catch (e) {
+      _bookkeepingFailed('reading the merge base', e);
+    }
     final pageKeys = keys.where((k) => !k.startsWith('asset:')).toSet();
     // Baseline for those pages: the page emptied. The server's real
     // baseline is unknown, and an empty one makes a page that another
@@ -241,9 +247,11 @@ extension CanvasOpenOps on CanvasNotifier {
   }) async {
     _preview = preview;
     _pagesOnDisk.clear();
+    _unlistedOnDisk.clear();
+    _storeRevision.clear();
     _diskThumbs?.clear();
     _findStubsSnapshot = null;
-    _findStubs = const {};
+    _findStubs.clear();
     _diskAssetRefs.clear();
     _residency = PageResidency();
     _residencyOrderDoc = null;
@@ -281,6 +289,7 @@ extension CanvasOpenOps on CanvasNotifier {
         for (final e in st.pages.entries) {
           _residency.loaded(e.key, pagePointCount(e.value));
         }
+        await _healUnlistedOnDisk();
         await _residencyTick();
       }
     }
@@ -435,6 +444,7 @@ extension CanvasOpenOps on CanvasNotifier {
     // notebook-A's diff never bleeds into notebook-B's first pull.
     if (_sync.etagNotebookId != metadata.id) {
       _sync.remoteMetaEtag = null;
+      _sync.listedFolderVersion = null;
       _sync.lastPageEtags = {};
       _sync.pageFailureCount.clear();
       _sync.pageFailureCooldownUntil.clear();

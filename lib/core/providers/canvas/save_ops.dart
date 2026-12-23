@@ -175,8 +175,29 @@ extension CanvasSaveOps on CanvasNotifier {
         _sync.compactNext.where(_pagesOnDisk.contains).toList();
     final heal =
         _sync.healOnDiskPages.where(_pagesOnDisk.contains).toList();
-    if (compact.isEmpty && heal.isEmpty) return;
-    final loaded = await _loadForUpload({...compact, ...heal});
+    _sync.neverSentPages.removeWhere(
+        (fn) => !_pagesOnDisk.contains(fn) || _sync.lastPageEtags.containsKey(fn));
+    // A few at a time: a copied book can hold a thousand. The next pull finds
+    // the rest still missing on the server and asks for another save.
+    final never = _sync.neverSentPages.take(40).toList();
+    if (compact.isEmpty && heal.isEmpty && never.isEmpty) return;
+    final loaded = await _loadForUpload({...compact, ...heal, ...never});
+    final id = plan.s.metadata.id;
+    for (final fn in never) {
+      final page = loaded[fn];
+      if (page == null) continue;
+      _sync.neverSentPages.remove(fn);
+      plan.changedPages[fn] = page;
+      for (final key in {
+        ...CanvasNotifier._assetRefsOf(page),
+        if (page.layers.background.pdfAsset case final bg?) bg,
+      }) {
+        if (_sync.uploadedAssetKeys.contains(key)) continue;
+        if (plan.changedAssets.containsKey(key)) continue;
+        final bytes = await plan.fileService.readStoreAsset(id, key);
+        if (bytes != null) plan.changedAssets[key] = bytes;
+      }
+    }
     for (final fn in compact) {
       final page = loaded[fn];
       if (page == null) continue;
@@ -284,7 +305,7 @@ extension CanvasSaveOps on CanvasNotifier {
     // left with a stale count (e.g. after an auto-accept stamped the
     // server's old count onto metadata).
     final updatedMeta = s.metadata.copyWith(
-      modifiedAt: DateTime.now(),
+      modifiedAt: stampNow(),
       pageCount: s.document.pages.length,
       chapters: CanvasNotifier._chaptersWithMembership(s.metadata.chapters, s.document),
     );
@@ -345,7 +366,9 @@ extension CanvasSaveOps on CanvasNotifier {
     // An evicted page (page residency) is a candidate too: its baselines
     // forgot it, but it still sits in the store and must be deleted there.
     for (final key in {..._sync.lastSyncedPages.keys, ..._pagesOnDisk}) {
-      if (!s.pages.containsKey(key) && !docFns.contains(key)) {
+      if (!s.pages.containsKey(key) &&
+          !docFns.contains(key) &&
+          !_unlistedOnDisk.contains(key)) {
         deletedPages.add(key);
       }
     }

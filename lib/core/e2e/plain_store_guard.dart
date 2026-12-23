@@ -7,7 +7,7 @@ import 'package:abelnotes/core/services/webdav_batch.dart';
 /// The backend while encryption is off. Before anything is written it makes
 /// sure encryption is still off ([requireOff]): a device that has not heard
 /// of it yet must not put readable files beside an encrypted library.
-class PlainStoreGuard implements RemoteStore, BatchingStore, ReachableStore {
+class PlainStoreGuard implements RemoteStore, BatchingStore, ReachableStore, VersionedFolders {
   PlainStoreGuard(this.inner, this.requireOff);
 
   final RemoteStore inner;
@@ -87,6 +87,9 @@ class PlainStoreGuard implements RemoteStore, BatchingStore, ReachableStore {
       inner.getFileInfo(remotePath);
   @override
   Future<String?> getVersion(String remotePath) => inner.getVersion(remotePath);
+  @override
+  Future<String?> folderVersion(String remotePath) =>
+      folderVersionOf(inner, remotePath);
   @override
   Future<String?> getVersionFast(String remotePath) =>
       inner.getVersionFast(remotePath);

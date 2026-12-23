@@ -62,6 +62,7 @@ import 'package:abelnotes/core/sync/stroke_ops.dart'
 import 'package:abelnotes/core/sync/page_merge.dart' hide placeByLocalOrder;
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/vault/vault_cells.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 // Re-export so all existing import canvas_provider.dart files keep getting
 // CanvasState, CanvasTool, PaperType, etc. without any change.
 export 'package:abelnotes/core/providers/canvas_state.dart';
@@ -129,7 +130,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     residencyTick: _scheduleResidencyTick,
   );
   late final PagesAndChapters _pages =
-      PagesAndChapters(this, _assets, _nextPageFileName);
+      PagesAndChapters(this, _assets, _nextPageFileName, _settleSelection);
   late final Thumbnails _thumbnails = Thumbnails(this, _waitForQuietPointer);
   late final SyncPull _pull = SyncPull(
     this,
@@ -194,12 +195,23 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// residency). Empty while nothing is ever evicted.
   final Set<String> _pagesOnDisk = <String>{};
 
+  /// Page files on disk the document does not list yet: a pull wrote them
+  /// before the page list arrived, or the app died in between. Absent from the
+  /// document they look deleted; they never are.
+  final Set<String> _unlistedOnDisk = <String>{};
+  @override
+  Set<String> get unlistedOnDisk => _unlistedOnDisk;
+
+  /// How often a pull rewrote each stored page: a load that started before
+  /// the last rewrite holds an old copy.
+  final Map<String, int> _storeRevision = <String, int>{};
+
   /// Text-only copies (strokes removed) of the pages that are on disk and not
   /// in memory, keyed by file name, for find in notebook (page residency,
   /// [findStubs]). A page merged into memory or deleted leaves the cache; a
   /// page evicted from memory is cached right away. Replaced (new map
   /// instance) whenever a stub is added or dropped, kept stable between.
-  Map<String, PageData> _findStubs = const {};
+  final Map<String, PageData> _findStubs = {};
 
   /// Unmodifiable snapshot of [_findStubs] handed out by [findStubs]; null
   /// whenever [_findStubs] changes (set null in [_cacheFindStub],
@@ -335,6 +347,9 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// interval grows while idle and can outlast a test's wait under load).
   @visibleForTesting
   Future<void> debugPullNow() => _pull.pullRemoteChanges();
+
+  @visibleForTesting
+  SyncSession get debugSync => _sync;
 
   @override
   set state(CanvasState? value) {
@@ -864,7 +879,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
             ),
             assetReferences: page.assetReferences,
             createdAt: page.createdAt,
-            modifiedAt: DateTime.now(),
+            modifiedAt: stampNow(),
           ));
 
   static PageData _withLineSpacing(PageData page, double spacing) =>
@@ -872,7 +887,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
         layers: page.layers.copyWith(
           background: page.layers.background.copyWith(lineSpacing: spacing),
         ),
-        modifiedAt: DateTime.now(),
+        modifiedAt: stampNow(),
       );
 
   /// True when [page]'s background is ruled paper, not a PDF or image.
@@ -1048,7 +1063,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
               background: page.layers.background, content: content),
           assetReferences: assetReferences ?? page.assetReferences,
           createdAt: page.createdAt,
-          modifiedAt: DateTime.now(),
+          modifiedAt: stampNow(),
         ));
   }
 

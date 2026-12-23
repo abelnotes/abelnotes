@@ -3,6 +3,7 @@
 // as done once the upload (or the offline no-op) went through.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -259,5 +260,40 @@ void main() {
     draw(n, 'last-stroke');
     await n.closeNotebook();
     expect(onDisk(), contains('last-stroke'));
+  });
+
+  test('saved dates carry their zone', () async {
+    final c = ProviderContainer(overrides: [
+      fileServiceProvider.overrideWithValue(fs),
+      remoteStoreProvider.overrideWithValue(null),
+    ]);
+    addTearDown(c.dispose);
+    final n = await open(c);
+    n.addPage();
+    await n.save();
+    await n.persistLocalNow();
+    final meta = jsonDecode(File(
+            p.join(fs.notebookStoreDir(_id), AppConfig.metadataFile))
+        .readAsStringSync()) as Map<String, dynamic>;
+    final doc = jsonDecode(File(
+            p.join(fs.notebookStoreDir(_id), AppConfig.documentFile))
+        .readAsStringSync()) as Map<String, dynamic>;
+    final added = (doc['pages'] as List).last as Map<String, dynamic>;
+    final row = await fs.getNotebookMeta(_id);
+    expect(meta['modifiedAt'], endsWith('Z'));
+    expect(added['lastModified'], endsWith('Z'));
+    expect(row!['local_modified_at'], endsWith('Z'));
+  });
+
+  test('a date saved without a zone is brought to UTC at start', () async {
+    final at = DateTime(2026, 7, 1, 15, 30);
+    await fs.upsertNotebookMeta(
+        id: _id, title: 't', remotePath: '/x', localModifiedAt: at);
+    final db = await openDatabase(
+        p.join(tmp.path, 'AbelNotes', AppConfig.dbName));
+    await db.update('notebooks', {'local_modified_at': at.toIso8601String()});
+    await FileService().init();
+    final row = await fs.getNotebookMeta(_id);
+    expect(row!['local_modified_at'], at.toUtc().toIso8601String());
   });
 }

@@ -79,9 +79,6 @@ dependencies:
   # File picker for images/PDFs
   file_picker: ^8.0.0
   
-  # Camera
-  image_picker: ^1.0.7
-  
   # PDF generation (export). NOTE: the `printing` package was removed — it
   # bundled a second PDFium that called FPDF_DestroyLibrary and segfaulted
   # against pdfrx's PDFium. pdfrx now does all PDF rasterization + text.
@@ -246,7 +243,7 @@ msix_config:
   # Must track main.dart's supportedLocales. Left unset the packager declares
   # en-us alone, and the Store then advertises an English-only app whose UI is
   # in fact fully translated.
-  languages: en-us, it-it, es-es, de-de, fr-fr, pt-br, ja-jp, zh-cn
+  languages: en-us, it-it, es-es, de-de, fr-fr, pt-br, ja-jp, zh-cn, ru-ru
   # internetClient: WebDAV sync. privateNetworkClientServer: a self-hosted
   # Nextcloud on the LAN, which is the common setup for this app.
   capabilities: internetClient, privateNetworkClientServer

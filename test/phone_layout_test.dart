@@ -79,7 +79,7 @@ void main() {
     await _settle(h);
     expect(pans(), isFalse);
 
-    await h.tester.tap(find.text('Add page'));
+    await h.tester.tap(find.text('Page'));
     await h.tester.pump();
     await _save(h);
     await _settle(h);

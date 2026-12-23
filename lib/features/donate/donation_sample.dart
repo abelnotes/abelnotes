@@ -34,7 +34,6 @@ const List<String> kDonationSymbols = [
 /// The receiver's limits (schema.js LIMITS).
 const int kMaxStrokesPerSample = 2000;
 const int kMaxPointsPerSample = 40000;
-const int kMaxPartsPerSample = 500;
 const int kMaxSampleMs = 3600000;
 const int kMaxLatexChars = 1000;
 

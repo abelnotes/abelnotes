@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Offset, Rect;
 import 'dart:ui' show Offset;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -295,6 +296,32 @@ void main() {
     expect(bg(n, 'p3.json'), _pdf, reason: 'PDF page untouched');
     expect(bg(n, 'p4.json'), _lined, reason: 'image page untouched');
     expect(n.state!.isDirty, isTrue);
+  });
+
+  test('a moved selection is kept when the page changes', () async {
+    for (final leave in <void Function(CanvasNotifier)>[
+      (n) => n.goToPage(0),
+      (n) => n.addPage(),
+      (n) => n.insertPageAt(0),
+    ]) {
+      final n = await open();
+      n.goToPage(1);
+      double x() => (n.state!.pages['p2.json']!.layers.content.single
+              as StrokeElement)
+          .data
+          .points
+          .first
+          .x;
+      final before = x();
+      n.state = n.state!.copyWith(
+          lassoSelection: const LassoSelection(
+              selectedIds: ['s2'],
+              bounds: Rect.fromLTRB(10, 10, 90, 10),
+              dragOffset: Offset(25, 0)));
+      leave(n);
+      expect(x(), before + 25);
+      expect(n.state!.lassoSelection, isNull);
+    }
   });
 
   test('all-pages paper type changes ruled pages and the notebook default',

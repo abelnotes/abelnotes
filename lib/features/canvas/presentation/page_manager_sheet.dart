@@ -974,6 +974,18 @@ class _PageManagerSheetState extends ConsumerState<PageManagerSheet> {
     }
   }
 
+  /// Where the page is now: a sync may have moved or removed it while a
+  /// dialog was open. Null when it is gone.
+  int? _indexNow(String pageId) {
+    final i = ref
+            .read(canvasProvider)
+            ?.document
+            .pages
+            .indexWhere((e) => e.pageId == pageId) ??
+        -1;
+    return i < 0 ? null : i;
+  }
+
   Future<void> _showChapterPickerForPage(
       BuildContext ctx, CanvasState s, int pageIndex) async {
     final l10n = AppLocalizations.of(ctx);
@@ -983,7 +995,8 @@ class _PageManagerSheetState extends ConsumerState<PageManagerSheet> {
       );
       return;
     }
-    final currentId = s.document.pages[pageIndex].chapterId;
+    final entry = s.document.pages[pageIndex];
+    final currentId = entry.chapterId;
     final selectedId = await _pickChapter(
       ctx,
       s,
@@ -991,7 +1004,9 @@ class _PageManagerSheetState extends ConsumerState<PageManagerSheet> {
       selectedChapterId: currentId,
     );
     if (!mounted || selectedId == null) return;
-    ref.read(canvasProvider.notifier).assignPageToChapter(pageIndex, selectedId);
+    final at = _indexNow(entry.pageId);
+    if (at == null) return;
+    ref.read(canvasProvider.notifier).assignPageToChapter(at, selectedId);
   }
 
   Future<void> _showChapterEditMenuLocal(BuildContext ctx, Chapter chapter) async {
@@ -1060,6 +1075,7 @@ class _PageManagerSheetState extends ConsumerState<PageManagerSheet> {
     final filtered = s.filteredPageIndices;
     final maxN = filtered.isEmpty ? s.pageCount : filtered.length;
     if (maxN <= 1) return;
+    final pageId = s.document.pages[docIndex].pageId;
     final l10n = AppLocalizations.of(ctx);
     final result = await promptPageNumber(ctx,
         title: l10n.pmMoveToPage,
@@ -1067,12 +1083,16 @@ class _PageManagerSheetState extends ConsumerState<PageManagerSheet> {
         cancel: l10n.pmCancel,
         ok: l10n.pmMove);
     if (result == null || !mounted) return;
-    final clamped = (result - 1).clamp(0, maxN - 1);
-    final targetPosition =
-        filtered.isEmpty ? clamped + 1 : filtered[clamped] + 1;
+    final at = _indexNow(pageId);
+    final now = ref.read(canvasProvider);
+    if (at == null || now == null) return;
+    final shown = now.filteredPageIndices;
+    final count = shown.isEmpty ? now.pageCount : shown.length;
+    final clamped = (result - 1).clamp(0, count - 1);
+    final targetPosition = shown.isEmpty ? clamped + 1 : shown[clamped] + 1;
     ref
         .read(canvasProvider.notifier)
-        .movePagesToPosition([docIndex], targetPosition);
+        .movePagesToPosition([at], targetPosition);
   }
 
   Future<void> _promptJumpToPage(BuildContext ctx, CanvasState s) async {

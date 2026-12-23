@@ -22,7 +22,16 @@ SERVER = re.compile(r'HttpServer\.bind|HttpOverrides')
 BINDING = re.compile(r'testWidgets|TestWidgetsFlutterBinding')
 
 
+def refresh_engine():
+    """Tests load the engine from its local build: a stale one fails them."""
+    build = ROOT / 'packages/circuit_engine/src/build'
+    if (build / 'CMakeCache.txt').exists():
+        subprocess.run(['cmake', '--build', str(build)], check=True,
+                       stdout=subprocess.DEVNULL)
+
+
 def main() -> int:
+    refresh_engine()
     tests = sorted(p for p in (ROOT / 'test').rglob('*_test.dart')
                    if OUT not in p.parents)
     rel = {p: p.relative_to(ROOT / 'test').as_posix() for p in tests}

@@ -318,7 +318,7 @@ extension CanvasElementOps on CanvasNotifier {
     if (hasPage(entry.fileName)) return false;
     if (!goneFromServer.contains(entry.fileName)) return false;
 
-    final now = DateTime.now();
+    final now = stampNow();
     // Inherit background from the surrounding page so the visual style of
     // the notebook stays consistent.
     final referencePage = s.pages.isNotEmpty ? s.pages.values.first : null;

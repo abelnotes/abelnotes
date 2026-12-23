@@ -1,7 +1,9 @@
 // The page chip with its pages panel, and the pages pinned beside the page.
 // Nothing for an infinite scratch page.
 
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +15,7 @@ import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
 import 'package:abelnotes/features/canvas/data/thumbnail_simplify.dart';
 import 'package:abelnotes/features/search/notebook_find_bar.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/ui/editor/hw_editor_chrome.dart';
 
 /// Wide enough to pin the pages beside the page (iPad landscape, desktop).
@@ -49,9 +52,7 @@ class _EditorPages {
             s.activeChapterId,
             s.currentPageIndex,
             s.previousPageIndex,
-            // Thumbnails follow the ink: a commit replaces the page map.
-            s.pages,
-            s.imageCache,
+            s.metadata.chapters,
           )));
     final state = ref.read(canvasProvider);
     if (state == null || isScratch) return null;
@@ -74,7 +75,7 @@ class _EditorPages {
       pageNumbers: [for (final i in state.filteredPageIndices) i + 1],
       // Thumbnails look like the pages: dark when the page is.
       pagePreview: (n) => DarkPage(
-          on: dark, child: EditorPageStrip._preview(context, ref, state, n - 1)),
+          on: dark, child: _preview(state, n - 1)),
       currentPage: state.currentPageIndex + 1,
       previousPage: (() {
         final prev = state.previousPageIndex;
@@ -85,10 +86,26 @@ class _EditorPages {
       onPageTap: (n) => notifier.goToPage(n - 1),
       onPageSecondary: onPageSecondary,
       onAllPagesTap: onAllPagesTap,
-      onAddPage: notifier.editBlocked ? null : notifier.addPage,
+      // The tile sits after the last page shown, so that is where it adds.
+      onAddPage: notifier.editBlocked
+          ? null
+          : () {
+              final shown = ref.read(canvasProvider)?.filteredPageIndices ??
+                  const <int>[];
+              if (shown.isEmpty) {
+                notifier.addPage();
+              } else {
+                notifier.insertPageAt(shown.last + 1);
+              }
+            },
     );
   }
 }
+
+Widget _preview(CanvasState state, int i) =>
+    i < 0 || i >= state.document.pages.length
+        ? const SizedBox.shrink()
+        : PageThumb(fileName: state.document.pages[i].fileName);
 
 /// The pages pinned as a column beside the page, on wide screens.
 class EditorPageRail extends ConsumerWidget {
@@ -201,16 +218,20 @@ class _EditorPageChipState extends ConsumerState<EditorPageChip> {
       listenable: Listenable.merge([widget.find, widget.panelOpen]),
       builder: (_, __) {
         final model = pages.model(context, ref, state);
-        return HwPalmShield(
-          palmActive: widget.palmActive,
-          child: Stack(children: [
+        // The shield covers the controls only: over the whole area it would
+        // sit between the pen and the page.
+        Widget shield(Widget child) =>
+            HwPalmShield(palmActive: widget.palmActive, child: child);
+        return Stack(children: [
           if (_open)
             // A tap beside the panel closes it, as for the tool popups.
             Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _close,
-              ),
+              child: shield(Builder(
+                builder: (context) => GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: HwPalmShield.guard(context, _close),
+                ),
+              )),
             ),
           if (_open)
             Positioned(
@@ -223,7 +244,7 @@ class _EditorPageChipState extends ConsumerState<EditorPageChip> {
                       : math.min(820, size.width - 24),
                   maxHeight: math.max(160, size.height * 0.6),
                 ),
-                child: HwPagePanel(
+                child: shield(HwPagePanel(
                   model: model,
                   strip: !narrow,
                   onDone: _close,
@@ -233,33 +254,91 @@ class _EditorPageChipState extends ConsumerState<EditorPageChip> {
                           ref.read(appSettingsProvider.notifier).setPageRail(true);
                         }
                       : null,
-                ),
+                )),
               ),
             ),
           Positioned(
             left: 12,
             bottom: widget.bottom,
-            child: HwPageChip(
+            child: shield(HwPageChip(
               model: model,
               open: _open,
               onOpen: () => widget.panelOpen.value = !_open,
-            ),
+            )),
           ),
-        ]));
+        ]);
       },
     );
   }
 }
 
-/// Page thumbnails drawn for the chip's panel and the side column.
-abstract final class EditorPageStrip {
-  /// The page at document index [i] drawn small, as it is now.
-  static Widget _preview(BuildContext context, WidgetRef ref, CanvasState state, int i) {
-    if (i < 0 || i >= state.document.pages.length) return const SizedBox.shrink();
-    final fileName = state.document.pages[i].fileName;
-    final page = state.pages[fileName];
+/// A page drawn small, as it is now. Redrawn once the ink on it rests, never
+/// at every stroke: the drawing would compete with the pen.
+class PageThumb extends ConsumerStatefulWidget {
+  const PageThumb({super.key, required this.fileName});
+  final String fileName;
+
+  @visibleForTesting
+  static const rest = Duration(milliseconds: 600);
+
+  @override
+  ConsumerState<PageThumb> createState() => _PageThumbState();
+}
+
+class _PageThumbState extends ConsumerState<PageThumb> {
+  /// What is drawn; null for a page that is not in memory.
+  PageData? _page;
+  Map<String, ui.Image>? _images;
+  Timer? _wait;
+
+  @override
+  void initState() {
+    super.initState();
+    _take(ref.read(canvasProvider));
+  }
+
+  @override
+  void didUpdateWidget(covariant PageThumb old) {
+    super.didUpdateWidget(old);
+    if (old.fileName != widget.fileName) _take(ref.read(canvasProvider));
+  }
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    super.dispose();
+  }
+
+  void _take(CanvasState? s) {
+    _wait?.cancel();
+    _wait = null;
+    _page = s?.pages[widget.fileName];
+    _images = s?.imageCache;
+  }
+
+  void _follow(CanvasState? before, CanvasState? s) {
+    final page = s?.pages[widget.fileName];
+    // By identity: comparing the ink itself would cost more than drawing it.
+    if (identical(page, before?.pages[widget.fileName]) &&
+        identical(s?.imageCache, before?.imageCache)) {
+      return;
+    }
+    // Into or out of memory: at once, nobody is writing there.
+    if (page == null || _page == null) {
+      setState(() => _take(s));
+      return;
+    }
+    _wait?.cancel();
+    _wait = Timer(PageThumb.rest,
+        () => setState(() => _take(ref.read(canvasProvider))));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<CanvasState?>(canvasProvider, _follow);
+    final page = _page;
     if (page == null || page.width <= 0 || page.height <= 0) {
-      return _diskPreview(context, ref, fileName);
+      return _diskPreview(context, ref, widget.fileName);
     }
     final dpr = MediaQuery.devicePixelRatioOf(context);
     return Center(
@@ -275,7 +354,7 @@ abstract final class EditorPageStrip {
                   pageData: simplifyForPreview(page, fit),
                   zoom: 1.0,
                   panOffset: Offset.zero,
-                  imageCache: state.imageCache,
+                  imageCache: _images ?? const {},
                   previewStrokes: true,
                 ),
                 size: Size.infinite,

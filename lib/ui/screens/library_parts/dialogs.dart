@@ -101,12 +101,16 @@ class _NewNotebookDialogState extends State<_NewNotebookDialog> {
                           spacing: 6,
                           runSpacing: 6,
                           children: [
-                            for (final c in HwTheme.covers)
-                              GestureDetector(
+                            for (final (i, c) in HwTheme.covers.indexed)
+                              Semantics(
+                        button: true,
+                        selected: _color == c,
+                        label: '${l10n.libCoverColor} ${i + 1}',
+                        child: GestureDetector(
                                 onTap: () => setState(() => _color = c),
                                 child: Container(
-                                  width: 28,
-                                  height: 28,
+                                  width: 36,
+                                  height: 36,
                                   decoration: BoxDecoration(
                                     color: c,
                                     borderRadius: BorderRadius.circular(6),
@@ -115,7 +119,7 @@ class _NewNotebookDialogState extends State<_NewNotebookDialog> {
                                         : null,
                                   ),
                                 ),
-                              ),
+                              )),
                           ],
                         ),
                       ],

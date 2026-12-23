@@ -17,8 +17,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/core/platform/device_class.dart';
 import 'package:abelnotes/core/platform/web_bootstrap.dart';
+import 'package:abelnotes/core/platform/web_tab.dart';
 import 'package:abelnotes/core/providers/app_mode_provider.dart';
-import 'package:abelnotes/core/providers/canvas_provider.dart' show CanvasNotifier;
+import 'package:abelnotes/core/providers/canvas_provider.dart'
+    show CanvasNotifier, CanvasSyncBookkeeping, canvasProvider;
 import 'package:abelnotes/core/providers/remote_store_provider.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/auth_provider.dart';
@@ -37,6 +39,7 @@ import 'package:abelnotes/features/eink/eink_binding.dart';
 import 'package:abelnotes/features/eink/eink_providers.dart';
 import 'package:abelnotes/features/app_update/flatpak_notice.dart';
 import 'package:abelnotes/features/app_update/update_gate.dart';
+import 'package:abelnotes/features/app_update/web_tab_screen.dart';
 import 'package:abelnotes/features/app_update/web_update_notice.dart';
 import 'package:abelnotes/features/onboarding/onboarding_screen.dart';
 import 'package:abelnotes/features/pages_tray/presentation/pages_tray_overlay.dart';
@@ -58,6 +61,7 @@ void main(List<String> args) async {
   await runZonedGuarded<Future<void>>(() async {
     AbelBinding.install();
     WidgetsFlutterBinding.ensureInitialized();
+    if (kIsWeb) await holdWebLibrary(_showElsewhere);
     // Before the crash log: on the web its file lives in the IndexedDB-backed
     // store, which has to be loaded first or the log is overwritten.
     if (kIsWeb) await initWebStorage();
@@ -172,6 +176,17 @@ void main(List<String> args) async {
         }),
       ],
     );
+    if (kIsWeb) {
+      onWebLibraryAsked(
+        save: () => container
+            .read(canvasProvider.notifier)
+            .flushPendingWork(abandonPull: true),
+        close: () async {
+          container.dispose();
+          await fileService.dispose();
+        },
+      );
+    }
     runApp(UncontrolledProviderScope(
       container: container,
       child: const AbelNotesApp(),
@@ -187,6 +202,9 @@ void main(List<String> args) async {
     CrashLogger.append('ZoneError: $error\n$stack');
   });
 }
+
+void _showElsewhere(WebTabState state) => runApp(ProviderScope(
+    child: WebTabApp(state: state, onUse: takeWebLibrary)));
 
 /// Root app — selects palette/variant based on user setting and wraps the
 /// tree in [HwThemeScope] so the new UI can read tokens via `HwThemeScope.of`.

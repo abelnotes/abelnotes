@@ -79,6 +79,7 @@ import 'package:abelnotes/ui/screens/local_only_explainer.dart';
 import 'package:uuid/uuid.dart';
 import 'package:abelnotes/ui/primitives/hw_progress.dart';
 import 'package:abelnotes/core/vault/local_vault.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 
 part 'library_parts/chrome.dart';
 part 'library_parts/body.dart';
@@ -295,7 +296,9 @@ class _LibraryScreenV2State extends ConsumerState<LibraryScreenV2>
                   if (!signInNeeded)
                     _UnlessUnreachable(
                       notifier: notebookNotifier,
-                      child: _PendingUploadsNotice(entries: notebooks),
+                      // Everything waiting, whatever folder or search is on.
+                      child: _PendingUploadsNotice(
+                          entries: asyncList.valueOrNull ?? const []),
                     ),
                   _PendingRemoteDeletesNotice(notifier: notebookNotifier),
                 ]),

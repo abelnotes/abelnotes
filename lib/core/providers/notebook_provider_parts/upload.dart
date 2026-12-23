@@ -91,6 +91,17 @@ extension NotebookListUpload on NotebookListNotifier {
       unawaited(CrashLogger.append('[Unpushed] $id metadata patched'));
       return;
     }
+    // Listed but unreadable: not sent, and their marks stay.
+    final listed = {for (final e in local.document.pages) e.fileName};
+    final unreadable = {
+      for (final k in keys)
+        if (listed.contains(k) && !local.pages.containsKey(k)) k,
+    };
+    if (unreadable.isNotEmpty) {
+      unawaited(CrashLogger.append('[Unpushed] $id: ${unreadable.length} pages '
+          'unreadable, kept as not sent'));
+      if (unreadable.length == keys.difference({'doc', 'meta'}).length) return;
+    }
     final prefs = await SharedPreferences.getInstance();
     final t = await _baselineTarget(fileService, id);
     final base = await SyncBaselines.read(t.dir, id, t.identity);
@@ -184,7 +195,7 @@ extension NotebookListUpload on NotebookListNotifier {
       await SyncBaselines.write(t.dir, id, t.identity,
           metaEtag: res.metaEtag, pushedPages: res.pageEtags);
     }
-    await fileService.clearDirtyPages(id);
+    await fileService.clearDirtyPagesOf(id, keys.difference(unreadable));
     if (mounted) {
       needsOpenToUpload.value = ({...needsOpenToUpload.value}..remove(id));
     }
@@ -301,6 +312,58 @@ extension NotebookListUpload on NotebookListNotifier {
         metaEtag: metaEtag, pageEtags: pageEtags);
   }
 
+  /// The first save of an open notebook creates its server folder with only
+  /// the pages it changed; a copy or an import opened before its first upload
+  /// still owes the others. Sends them a batch at a time; false when some are
+  /// left for the next cycle.
+  Future<bool> _sendNeverSentPages(
+      SyncService syncService, FileService fileService, String id) async {
+    if (await _ownedByEditor(id)) return true; // it does this itself
+    final dir = fileService.notebookStoreDir(id);
+    final idx = await syncService.loadLooseStoreIndex(dir);
+    if (idx == null) return true;
+    final t = await _baselineTarget(fileService, id);
+    final sent = (await SyncBaselines.read(dir, id, t.identity)).pageEtags;
+    if (sent.isEmpty) return true; // nothing known: the editor sorts it out
+    final suspects = [
+      for (final e in idx.document.pages)
+        if (!sent.containsKey(e.fileName) && idx.pageFiles.contains(e.fileName))
+          e.fileName,
+    ];
+    if (suspects.isEmpty) return true;
+    final onServer =
+        (await syncService.getRemoteChangeState(id)).pageEtags.keys.toSet();
+    if (onServer.isEmpty) return false;
+    final missing = [
+      for (final fn in suspects)
+        if (!onServer.contains(fn)) fn,
+    ];
+    for (var i = 0; i < missing.length; i += 40) {
+      final batch = missing.skip(i).take(40).toList();
+      final loaded = await syncService.loadStorePages(dir, batch);
+      await fileService.addDirtyPages(id, [
+        ...loaded.pages.keys,
+        for (final page in loaded.pages.values) ...[
+          for (final key in page.assetReferences) 'asset:$key',
+          if (page.layers.background.pdfAsset case final bg?) 'asset:$bg',
+          for (final el in page.layers.content)
+            if (el is ImageElement && el.data.assetPath.isNotEmpty)
+              'asset:${el.data.assetPath}',
+        ],
+        'doc',
+      ]);
+      await _pushUnpushed(syncService, fileService, id);
+      final left = await fileService.dirtyPagesOf(id);
+      if (left.any(loaded.pages.containsKey)) return false;
+      if (loaded.pages.length < batch.length) return false;
+    }
+    if (missing.isNotEmpty) {
+      unawaited(CrashLogger.append(
+          '[Unpushed] $id: ${missing.length} pages the server never got, sent'));
+    }
+    return true;
+  }
+
   Future<void> _retryDirtyRows(
     SyncService syncService,
     FileService fileService,
@@ -340,6 +403,9 @@ extension NotebookListUpload on NotebookListNotifier {
               'per-page reconciliation');
           try {
             await _pushUnpushed(syncService, fileService, id);
+            if (!await _sendNeverSentPages(syncService, fileService, id)) {
+              continue;
+            }
           } catch (e) {
             if (e is RemoteStorageFullException ||
                 (e is MetadataCommitFailedException &&

@@ -24,8 +24,8 @@ String sanitiseForFilename(String raw) {
 /// share sheet (FilePicker.saveFile is broken there); everything else gets a
 /// browser download or native save dialog. On Android that dialog writes [data]
 /// itself (the returned path is not writable from Dart); desktop dialogs only
-/// pick a path.
-Future<void> saveOrShareFile(
+/// pick a path. False when the user cancelled.
+Future<bool> saveOrShareFile(
   BuildContext context, {
   required String fileName,
   required Uint8List data,
@@ -35,7 +35,7 @@ Future<void> saveOrShareFile(
     // file_picker 8.x has no web saveFile implementation. Do not pass a
     // browser's bytes through a native path or its unimplemented save dialog.
     browser.downloadFile(fileName, data, mimeType);
-    return;
+    return true;
   }
   if (io.Platform.isIOS || io.Platform.isMacOS) {
     // Read the anchor before any await. iPad needs a non-zero rect for the
@@ -45,14 +45,14 @@ Future<void> saveOrShareFile(
     final dir = await io.Directory.systemTemp.createTemp('abelnotes_export');
     final file = io.File('${dir.path}/$fileName');
     await file.writeAsBytes(data, flush: true);
-    await SharePlus.instance.share(
+    final shared = await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path, mimeType: mimeType)],
         subject: fileName,
         sharePositionOrigin: origin,
       ),
     );
-    return;
+    return shared.status != ShareResultStatus.dismissed;
   }
 
   final savePath = await FilePicker.platform.saveFile(
@@ -65,6 +65,7 @@ Future<void> saveOrShareFile(
   if (savePath != null && !io.Platform.isAndroid) {
     await io.File(savePath).writeAsBytes(data, flush: true);
   }
+  return savePath != null;
 }
 
 Rect _shareOriginRect(BuildContext context) {

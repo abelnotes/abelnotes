@@ -12,17 +12,36 @@ import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
 import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart'
     show TrayPage;
 import 'package:abelnotes/shared/models/notebook_format.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 
 /// Page navigation, page structure (add, insert, duplicate, delete, move,
 /// paste) and chapters.
 class PagesAndChapters {
-  PagesAndChapters(this._core, this._assets, this._nextPageFileName);
+  PagesAndChapters(this._core, this._assets, this._nextPageFileName,
+      this._settleSelection);
 
   final CanvasCore _core;
   final AssetCache _assets;
 
   /// Mints a file name for a new page of the given state.
   final String Function(CanvasState) _nextPageFileName;
+
+  /// Bakes a pending move/resize of the selection into its page and drops the
+  /// selection: it belongs to the page being left.
+  final void Function() _settleSelection;
+
+  /// Counts page changes: a page still loading from disk when another change
+  /// comes must not pull the user back.
+  int _navSeq = 0;
+
+  /// The page being loaded for [goToPage], null when none.
+  String? _navTarget;
+
+  void _pageChanging() {
+    _navSeq++;
+    _navTarget = null;
+    _settleSelection();
+  }
 
   /// The page shown at [index] (clamped), or null when there are none.
   static PageData? pageAt(
@@ -32,8 +51,94 @@ class PagesAndChapters {
         document.pages[index.clamp(0, document.pages.length - 1)].fileName];
   }
 
-  void setActiveChapter(String? chapterId) {
+  /// Where the user is once a sync replaced the page list with [document]:
+  /// on the page they were on, in the chapter they were in. Only when that
+  /// page is gone, on the nearest one of the same chapter. A chapter chosen
+  /// while still empty stays chosen, and "all pages" stays all pages.
+  /// [previous] is where the page visited before now sits, null when gone.
+  static ({int pageIndex, String? chapterId, int? previous}) landAfterMerge(
+      CanvasState before,
+      NotebookMetadata metadata,
+      DocumentStructure document,
+      bool Function(String fileName) hasPage) {
+    final (:pageIndex, :chapterId) =
+        _landing(before, metadata, document, hasPage);
+    final old = before.document.pages;
+    final prev = before.previousPageIndex;
+    final previous = prev == null || prev < 0 || prev >= old.length
+        ? -1
+        : document.pages.indexWhere((e) => e.fileName == old[prev].fileName);
+    return (
+      pageIndex: pageIndex,
+      chapterId: chapterId,
+      previous: previous < 0 ? null : previous
+    );
+  }
+
+  static ({int pageIndex, String? chapterId}) _landing(
+      CanvasState before,
+      NotebookMetadata metadata,
+      DocumentStructure document,
+      bool Function(String fileName) hasPage) {
+    final pages = document.pages;
+    final chosen = before.activeChapterId;
+    final chosenExists =
+        chosen != null && metadata.chapters.any((c) => c.id == chosen);
+    if (pages.isEmpty) {
+      return (pageIndex: 0, chapterId: chosenExists ? chosen : null);
+    }
+    final old = before.document.pages;
+    final here = before.currentPageIndex;
+    final current = here >= 0 && here < old.length ? old[here] : null;
+
+    if (chosenExists && current?.chapterId != chosen) {
+      if (!old.any((e) => e.chapterId == chosen)) {
+        final first = pages.indexWhere((e) => e.chapterId == chosen);
+        if (first >= 0) return (pageIndex: first, chapterId: chosen);
+      }
+      // A page of another chapter, opened from a search or a link.
+      final at = current == null
+          ? -1
+          : pages.indexWhere((e) => e.fileName == current.fileName);
+      if (at >= 0) return (pageIndex: at, chapterId: chosen);
+    }
+
+    var index = current == null
+        ? -1
+        : pages.indexWhere((e) => e.fileName == current.fileName);
+    if (index < 0) {
+      final at = {
+        for (var i = 0; i < pages.length; i++) pages[i].fileName: i,
+      };
+      // Outwards from the lost page, the one after it first.
+      int near(bool Function(PageEntry e) fits) {
+        for (var d = 1; d < old.length; d++) {
+          for (final i in [here + d, here - d]) {
+            if (i < 0 || i >= old.length) continue;
+            final now = at[old[i].fileName];
+            if (now != null && fits(pages[now])) return now;
+          }
+        }
+        return -1;
+      }
+
+      final chapter = current?.chapterId;
+      index = near((e) => e.chapterId == chapter && hasPage(e.fileName));
+      if (index < 0) index = near((e) => hasPage(e.fileName));
+      if (index < 0) index = pages.indexWhere((e) => hasPage(e.fileName));
+      if (index < 0) index = here.clamp(0, pages.length - 1);
+    }
+    // No filter: the user's choice, or a notebook that had no chapters yet.
+    final showAll = chosen == null && before.metadata.chapters.isNotEmpty;
+    return (
+      pageIndex: index,
+      chapterId: showAll ? null : pages[index].chapterId
+    );
+  }
+
+  Future<void> setActiveChapter(String? chapterId) async {
     if (_core.state == null) return;
+    _pageChanging();
     final s = _core.state!;
     if (chapterId == null) {
       _core.state = s.copyWith(clearActiveChapter: true);
@@ -63,19 +168,19 @@ class PagesAndChapters {
       // Page residency: the chapter's first page is only on disk. Load it
       // first so the selection never lands on a page without data.
       final notebookId = s.metadata.id;
-      unawaited(() async {
-        await _core.ensurePage(targetFn);
-        final st = _core.state;
-        if (_core.isDisposed || st == null) return;
-        if (st.metadata.id != notebookId) return;
-        _applyChapterSelection(chapterId);
-      }());
+      final seq = _navSeq;
+      await _core.ensurePage(targetFn);
+      final st = _core.state;
+      if (_core.isDisposed || st == null || seq != _navSeq) return;
+      if (st.metadata.id != notebookId) return;
+      _applyChapterSelection(chapterId);
       return;
     }
     _applyChapterSelection(chapterId);
   }
 
   void _applyChapterSelection(String chapterId) {
+    _settleSelection();
     final s = _core.state!;
     final firstIdx =
         s.document.pages.indexWhere((p) => p.chapterId == chapterId);
@@ -92,24 +197,29 @@ class PagesAndChapters {
   /// Navigate to [index]. By default the user's zoom/pan is preserved so
   /// arrow-button and grid taps don't rip the viewport out from under them.
   /// Pass [resetViewport]=true for gestures where a fresh view is wanted
-  /// (e.g. swipe-to-turn-page).
-  void goToPage(int index, {bool resetViewport = false}) {
-    if (_core.state == null || index < 0 || index >= _core.state!.pageCount)
+  /// (e.g. swipe-to-turn-page). Completes when the page is shown.
+  Future<void> goToPage(int index, {bool resetViewport = false}) async {
+    if (_core.state == null || index < 0 || index >= _core.state!.pageCount) {
       return;
+    }
+    _navSeq++;
+    _navTarget = null;
     final s = _core.state!;
     final targetFn = s.document.pages[index].fileName;
     if (!s.pages.containsKey(targetFn) && _core.hasPage(targetFn)) {
       // Page residency: the target page is only on disk. Load it first so
       // navigation never lands on a page without data.
       final notebookId = s.metadata.id;
-      unawaited(() async {
-        await _core.ensurePage(targetFn);
-        final st = _core.state;
-        if (_core.isDisposed || st == null) return;
-        if (st.metadata.id != notebookId) return;
-        if (index < 0 || index >= st.pageCount) return;
-        _applyGoToPage(index, resetViewport: resetViewport);
-      }());
+      final seq = _navSeq;
+      _navTarget = targetFn;
+      await _core.ensurePage(targetFn);
+      final st = _core.state;
+      if (_core.isDisposed || st == null || seq != _navSeq) return;
+      _navTarget = null;
+      if (st.metadata.id != notebookId) return;
+      // Pages may have moved while it loaded.
+      final now = st.document.pages.indexWhere((p) => p.fileName == targetFn);
+      if (now >= 0) _applyGoToPage(now, resetViewport: resetViewport);
       return;
     }
     _applyGoToPage(index, resetViewport: resetViewport);
@@ -117,6 +227,7 @@ class PagesAndChapters {
 
   /// The state write of [goToPage], on whatever page data is resident then.
   void _applyGoToPage(int index, {bool resetViewport = false}) {
+    _settleSelection();
     final s = _core.state!;
     // Record the index we're leaving so the page nav bar can offer a
     // one-tap jump back. Only update if the user is actually changing
@@ -151,11 +262,20 @@ class PagesAndChapters {
     _assets.ensureForCurrentWindow();
   }
 
+  /// The page being opened, or the open one: quick presses of next/previous
+  /// count from where the last one was going.
+  int _navIndex(CanvasState s) {
+    final target = _navTarget;
+    if (target == null) return s.currentPageIndex;
+    final i = s.document.pages.indexWhere((p) => p.fileName == target);
+    return i < 0 ? s.currentPageIndex : i;
+  }
+
   void nextPage({bool resetViewport = false}) {
     if (_core.state == null) return;
     final s = _core.state!;
     final filtered = s.filteredPageIndices;
-    final pos = filtered.indexOf(s.currentPageIndex);
+    final pos = filtered.indexOf(_navIndex(s));
     if (pos >= 0 && pos + 1 < filtered.length) {
       goToPage(filtered[pos + 1], resetViewport: resetViewport);
     }
@@ -165,18 +285,32 @@ class PagesAndChapters {
     if (_core.state == null) return;
     final s = _core.state!;
     final filtered = s.filteredPageIndices;
-    final pos = filtered.indexOf(s.currentPageIndex);
+    final pos = filtered.indexOf(_navIndex(s));
     if (pos > 0) {
       goToPage(filtered[pos - 1], resetViewport: resetViewport);
     }
   }
 
-  void addPage() {
+  /// A new page after the open one, or after [afterFileName] and in that
+  /// page's chapter (a long import, while the user looks elsewhere).
+  void addPage({String? afterFileName}) {
     if (_core.state == null) return;
-    final s = _core.state!;
+    _pageChanging();
+    var s = _core.state!;
+    if (afterFileName != null && s.currentPageFileName != afterFileName) {
+      final at = s.document.pages.indexWhere((e) => e.fileName == afterFileName);
+      if (at >= 0) {
+        _applyGoToPage(at);
+        s = _core.state!;
+        final chapter = s.document.pages[at].chapterId;
+        if (chapter != null && chapter != s.activeChapterId) {
+          s = s.copyWith(activeChapterId: chapter);
+        }
+      }
+    }
     const uuid = Uuid();
     final pageId = uuid.v4();
-    final now = DateTime.now();
+    final now = stampNow();
     final pageNum = s.pageCount + 1;
     final fileName = _nextPageFileName(s);
 
@@ -247,10 +381,11 @@ class PagesAndChapters {
   /// Insert a new blank page at a specific position (0-based index).
   void insertPageAt(int index) {
     if (_core.state == null) return;
+    _pageChanging();
     final s = _core.state!;
     const uuid = Uuid();
     final pageId = uuid.v4();
-    final now = DateTime.now();
+    final now = stampNow();
     final pageNum = s.pageCount + 1;
     final fileName = _nextPageFileName(s);
 
@@ -326,9 +461,9 @@ class PagesAndChapters {
     PasteSlot? slot,
     List<String>? pageIds,
   }) {
-    if (_core.state == null) return const [];
+    if (_core.state == null || pages.isEmpty) return const [];
+    _pageChanging();
     final s = _core.state!;
-    if (pages.isEmpty) return const [];
 
     var newAssetBytes = s.assetBytes;
     if (assets.isNotEmpty) {
@@ -345,7 +480,7 @@ class PagesAndChapters {
       if (changed) newAssetBytes = merged;
     }
 
-    final now = DateTime.now();
+    final now = stampNow();
     final plan = planInsert(
       document: s.document,
       chapters: s.metadata.chapters,
@@ -408,7 +543,7 @@ class PagesAndChapters {
     _core.state = s.copyWith(
       document: doc,
       currentPageIndex: idx >= 0 ? idx : s.currentPageIndex,
-      metadata: s.metadata.copyWith(modifiedAt: DateTime.now()),
+      metadata: s.metadata.copyWith(modifiedAt: stampNow()),
       isDirty: true,
     );
     _ensureLandingPage(doc, idx >= 0 ? idx : s.currentPageIndex);
@@ -428,7 +563,7 @@ class PagesAndChapters {
   void addChapter(String title) {
     if (_core.state == null) return;
     final s = _core.state!;
-    final now = DateTime.now();
+    final now = stampNow();
     final chapterId = const Uuid().v4();
     const uuid = Uuid();
 
@@ -503,7 +638,7 @@ class PagesAndChapters {
         .toList();
     _core.state = s.copyWith(
       metadata:
-          s.metadata.copyWith(chapters: chapters, modifiedAt: DateTime.now()),
+          s.metadata.copyWith(chapters: chapters, modifiedAt: stampNow()),
       isDirty: true,
     );
   }
@@ -518,7 +653,7 @@ class PagesAndChapters {
     chapters.insert(newIndex, item);
     _core.state = s.copyWith(
       metadata:
-          s.metadata.copyWith(chapters: chapters, modifiedAt: DateTime.now()),
+          s.metadata.copyWith(chapters: chapters, modifiedAt: stampNow()),
       isDirty: true,
     );
   }
@@ -537,7 +672,7 @@ class PagesAndChapters {
     final clearActiveChapter = s.activeChapterId == chapterId;
     _core.state = s.copyWith(
       metadata:
-          s.metadata.copyWith(chapters: chapters, modifiedAt: DateTime.now()),
+          s.metadata.copyWith(chapters: chapters, modifiedAt: stampNow()),
       document: document,
       isDirty: true,
       clearActiveChapter: clearActiveChapter,
@@ -556,6 +691,7 @@ class PagesAndChapters {
 
   void deletePage(int index) {
     if (_core.state == null || _core.state!.pageCount <= 1) return;
+    _pageChanging();
     final s = _core.state!;
     if (index < 0 || index >= s.document.pages.length) return;
     final entry = s.document.pages[index];
@@ -587,7 +723,7 @@ class PagesAndChapters {
     final cleanedMeta = s.metadata.copyWith(
       chapters: cleanedChapters,
       pageCount: newPages.length,
-      modifiedAt: DateTime.now(),
+      modifiedAt: stampNow(),
     );
 
     final updatedPages = Map<String, PageData>.from(s.pages)..remove(fileName);
@@ -660,6 +796,7 @@ class PagesAndChapters {
   /// page remains.
   void deletePages(List<int> docIndices) {
     if (_core.state == null) return;
+    _pageChanging();
     final s = _core.state!;
     if (docIndices.isEmpty) return;
     // Never delete the last page
@@ -744,7 +881,7 @@ class PagesAndChapters {
       clearActiveChapter: clearChapter,
       metadata: s.metadata.copyWith(
         pageCount: newPages.length,
-        modifiedAt: DateTime.now(),
+        modifiedAt: stampNow(),
         chapters: cleanedChapters,
       ),
       isDirty: true,
@@ -773,6 +910,7 @@ class PagesAndChapters {
 
   void duplicatePage(int index) {
     if (_core.state == null) return;
+    _pageChanging();
     final s = _core.state!;
     if (index < 0 || index >= s.document.pages.length) return;
     final entry = s.document.pages[index];
@@ -802,7 +940,7 @@ class PagesAndChapters {
 
     const uuid = Uuid();
     final pageId = uuid.v4();
-    final now = DateTime.now();
+    final now = stampNow();
     final pageNum = s.pageCount + 1;
     final fileName = _nextPageFileName(s);
 
@@ -906,7 +1044,7 @@ class PagesAndChapters {
       document: movedDoc,
       currentPageIndex:
           newCurrentIndex < 0 ? s.currentPageIndex : newCurrentIndex,
-      metadata: s.metadata.copyWith(modifiedAt: DateTime.now()),
+      metadata: s.metadata.copyWith(modifiedAt: stampNow()),
       isDirty: true,
     );
     _ensureLandingPage(

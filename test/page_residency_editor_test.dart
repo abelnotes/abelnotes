@@ -483,6 +483,46 @@ void main() {
     });
   });
 
+  test('quick page turns count on, and the last one asked for wins', () async {
+    final id = await create60();
+    await seedBStore(id);
+    await b.run(() async {
+      await openWindowed(b, await entryOn(b, id));
+      b.canvas.goToPage(30);
+      b.canvas.nextPage();
+      b.canvas.nextPage();
+      await until(b, () => b.state!.currentPageIndex == 32, 'lands on 32');
+      b.canvas.goToPage(50);
+      b.canvas.goToPage(33);
+      await until(b, () => b.state!.currentPageIndex == 33, 'lands on 33');
+      await Future.delayed(const Duration(seconds: 1));
+      expect(b.state!.currentPageIndex, 33, reason: 'the older jump is dropped');
+    });
+  });
+
+  test('paper for all pages reaches the ones only on disk, as one step',
+      () async {
+    final id = await create60();
+    await seedBStore(id);
+    await b.run(() async {
+      await openWindowed(b, await entryOn(b, id));
+      final far = pageFile(b, 50);
+      final was =
+          (await b.canvas.ensurePage(far))!.layers.background.lineSpacing;
+      await b.canvas.setLineSpacing(was + 11, allPages: true);
+      await b.canvas.save();
+      await until(b, () => !b.state!.isDirty, 'saved');
+      await until(b, () => !b.canvas.remoteSaveInFlight.value, 'pushed');
+      for (final i in [0, 20, 50, 59]) {
+        expect((await b.canvas.ensurePage(pageFile(b, i)))!
+            .layers.background.lineSpacing, was + 11, reason: 'page $i');
+      }
+      b.canvas.undo();
+      expect((await b.canvas.ensurePage(far))!.layers.background.lineSpacing,
+          was);
+    });
+  });
+
   test('duplicating a page that is not resident keeps 61 pages everywhere',
       () async {
     final id = await create60();

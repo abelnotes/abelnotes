@@ -412,82 +412,28 @@ class ExportFlow {
     }
   }
 
-  /// Collect the pages to export based on user-chosen [selection].
-  /// For currentChapter, applies the optional 1-based inclusive range.
-  /// For entireNotebook with chapterSeparators, see [_collectExportPagesWithSeparators].
-  List<PageData> _collectExportPages(
-      CanvasState state, ExportSelection selection) {
-    switch (selection.scope) {
-      case ExportScope.currentPage:
-        final p = state.currentPage;
-        return p != null ? [p] : [];
-      case ExportScope.currentChapter:
-        final chapter = resolveActiveChapter(state);
-        if (chapter == null) {
-          final p = state.currentPage;
-          debugPrint('[Export] currentChapter fallback to currentPage: '
-              'no chapter id resolvable');
-          return p != null ? [p] : [];
-        }
-        final entries = chapterPageEntries(state, chapter);
-        final all = entries
-            .map((e) => state.pages[e.fileName])
-            .whereType<PageData>()
-            .toList();
-        // Apply range slice if provided (1-based, inclusive on both ends)
-        final start = (selection.rangeStart ?? 1).clamp(1, all.length);
-        final end = (selection.rangeEnd ?? all.length).clamp(start, all.length);
-        final result = all.sublist(start - 1, end);
-        debugPrint('[Export] currentChapter ${chapter.id}: '
-            'pages=${all.length}, range=$start..$end, exporting=${result.length}');
-        return result;
-      case ExportScope.entireNotebook:
-        return state.document.pages
-            .map((e) => state.pages[e.fileName])
-            .whereType<PageData>()
-            .toList();
-    }
+  /// Message after an export: [all] when every page made it, else how many.
+  void _reportExport(int done, int total, String all) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(
+          content: Text(done == total
+              ? all
+              : AppLocalizations.of(context).csExportIncomplete(done, total))));
   }
 
-  /// Group every page of the notebook by chapter, in document order.
-  /// Returns a list of (chapterTitle, pages) — chapterTitle is null for
-  /// pages with no chapter assigned.
-  List<({String? chapterTitle, List<PageData> pages})> _groupPagesByChapter(
-      CanvasState state) {
-    final chaptersById = {
-      for (final c in state.metadata.chapters) c.id: c,
-    };
-    final groups = <({String? chapterTitle, List<PageData> pages})>[];
-    String? currentTitle;
-    List<PageData> bucket = [];
-    void flush() {
-      if (bucket.isNotEmpty) {
-        groups.add((chapterTitle: currentTitle, pages: bucket));
-      }
-    }
-
-    for (final entry in state.document.pages) {
-      final pageData = state.pages[entry.fileName];
-      if (pageData == null) continue;
-      final chTitle = chaptersById[entry.chapterId]?.title;
-      if (chTitle != currentTitle) {
-        flush();
-        bucket = [];
-        currentTitle = chTitle;
-      }
-      bucket.add(pageData);
-    }
-    flush();
-    return groups;
+  void _clearProgress() {
+    if (context.mounted) ScaffoldMessenger.of(context).clearSnackBars();
   }
 
-  /// Streams the PDF page payload for [selection] under page residency:
-  /// pages that are on disk but not in memory are read a batch at a time
-  /// through [CanvasNotifier.forEachPage], turned into [PdfExportPage]s
-  /// inside the visit and never merged into state. Same chapters, ranges,
-  /// order and separators as the flag-off path. Null when there is nothing
-  /// to export.
-  Future<({List<PdfExportPage> payload, int pageCount})?> _pdfPayloadStreamed(
+  /// Builds the PDF page payload for [selection]: pages that are on disk but
+  /// not in memory are read a batch at a time through
+  /// [CanvasNotifier.forEachPage], turned into [PdfExportPage]s inside the
+  /// visit and never merged into state. `done` counts the pages that made it
+  /// out of `total` (separators not counted). Null when there is nothing to
+  /// export or the notebook closed meanwhile.
+  Future<({List<PdfExportPage> payload, int done, int total})?> _pdfPayload(
       CanvasState state, ExportSelection selection) async {
     const scale = 2.0;
     final l10n = AppLocalizations.of(context);
@@ -497,10 +443,8 @@ class ExportFlow {
     if (selection.scope == ExportScope.entireNotebook &&
         selection.chapterSeparators) {
       final groups = chapterGroupFileNames(state);
-      final pageCount = groups.fold(
-          0,
-          (sum, g) =>
-              sum + g.fileNames.length + (g.chapterTitle != null ? 1 : 0));
+      final pageCount = groups.fold(0, (sum, g) => sum + g.fileNames.length);
+      var done = 0;
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.csGeneratingPdf(pageCount))),
@@ -525,14 +469,16 @@ class ExportFlow {
             payload.add(PdfExportPage(width: w, height: h, flatPng: sepPng));
           }
         }
-        await notifier.forEachPage(group.fileNames, (fn, page) async {
+        final whole = await notifier.forEachPage(group.fileNames, (fn, page) async {
           final exported = await _pdfExportPageWithImages(page);
           if (exported == null) return;
           payload.add(exported);
+          done++;
         });
+        if (!whole) return null;
       }
-      if (payload.isEmpty) return null;
-      return (payload: payload, pageCount: pageCount);
+      if (done == 0) return null;
+      return (payload: payload, done: done, total: pageCount);
     }
 
     final fileNames = selectionPageFileNames(state, selection);
@@ -542,106 +488,113 @@ class ExportFlow {
         SnackBar(content: Text(l10n.csGeneratingPdf(fileNames.length))),
       );
     }
-    await notifier.forEachPage(fileNames, (fn, page) async {
+    final whole = await notifier.forEachPage(fileNames, (fn, page) async {
       final exported = await _pdfExportPageWithImages(page);
       if (exported == null) return;
       payload.add(exported);
     });
-    if (payload.isEmpty) return null;
-    return (payload: payload, pageCount: fileNames.length);
+    if (!whole || payload.isEmpty) return null;
+    return (payload: payload, done: payload.length, total: fileNames.length);
   }
 
-  /// [exportAsPng] under page residency: pages stream through
-  /// [CanvasNotifier.forEachPage] instead of being collected in memory.
-  /// Same files, names and order as the flag-off path.
-  Future<void> _exportPngStreamed(
-      CanvasState state, ExportSelection selection) async {
+  /// Writes the pages of [selection] as PNG files, streamed through
+  /// [CanvasNotifier.forEachPage].
+  Future<void> _exportPng(CanvasState state, ExportSelection selection) async {
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(canvasProvider.notifier);
     final fileNames = selectionPageFileNames(state, selection);
     if (fileNames.isEmpty) return;
+    final base = _sanitiseForFilename(state.metadata.title);
+    final total = fileNames.length;
 
+    io.Directory? dir;
     try {
-      if (fileNames.length == 1) {
-        Uint8List? pngBytes;
+      var done = 0;
+      if (total == 1) {
+        Uint8List? bytes;
         await notifier.forEachPage(fileNames, (fn, page) async {
-          pngBytes = await _renderPageToPngWithImages(page);
+          bytes = await _renderPageToPngWithImages(page);
         });
-        final bytes = pngBytes;
-        if (bytes == null) return;
-        final fileName =
-            '${_sanitiseForFilename(state.metadata.title)}_p${state.currentPageIndex + 1}.png';
-        await _saveOrShare(fileName, bytes, 'image/png');
+        final png = bytes;
+        if (png != null) {
+          if (!await _saveOrShare(
+              '${base}_p${state.currentPageIndex + 1}.png', png, 'image/png')) {
+            return;
+          }
+          done = 1;
+        }
       } else {
-        var i = 0;
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.csExportingPages(fileNames.length))),
+          SnackBar(content: Text(l10n.csExportingPages(total))),
         );
-        if (kIsWeb) {
-          // XFile on the web reads browser URLs, not our virtual file-system
-          // paths. Download the rendered bytes directly, one file per page.
-          await notifier.forEachPage(fileNames, (fn, page) async {
-            final n = ++i;
-            final bytes = await _renderPageToPngWithImages(page);
-            if (bytes == null) return;
-            if (!context.mounted) return;
-            await _saveOrShare(
-                '${_sanitiseForFilename(state.metadata.title)}_p$n.png',
-                bytes,
-                'image/png');
-          });
-        } else {
-          final dir =
-              await io.Directory.systemTemp.createTemp('handwriter_export');
-          final files = <XFile>[];
-          await notifier.forEachPage(fileNames, (fn, page) async {
-            final n = ++i;
-            final pngBytes = await _renderPageToPngWithImages(page);
-            if (pngBytes == null) return;
-            final f = io.File(
-                '${dir.path}/${_sanitiseForFilename(state.metadata.title)}_p$n.png');
-            await f.writeAsBytes(pngBytes, flush: true);
+        final files = <XFile>[];
+        // XFile on the web reads browser URLs, not our virtual file-system
+        // paths: there each page is downloaded directly.
+        final temp = kIsWeb
+            ? null
+            : dir = await io.Directory.systemTemp.createTemp('abelnotes_export');
+        final whole = await notifier.forEachPage(fileNames, (fn, page) async {
+          final bytes = await _renderPageToPngWithImages(page);
+          if (bytes == null || !context.mounted) return;
+          final name = '${base}_p${fileNames.indexOf(fn) + 1}.png';
+          if (temp == null) {
+            await _saveOrShare(name, bytes, 'image/png');
+          } else {
+            final f = io.File('${temp.path}/$name');
+            await f.writeAsBytes(bytes, flush: true);
             files.add(XFile(f.path, mimeType: 'image/png'));
-          });
-          if (files.isNotEmpty) {
-            if (io.Platform.isIOS || io.Platform.isMacOS) {
-              await SharePlus.instance.share(
-                ShareParams(
-                  files: files,
-                  subject: state.metadata.title,
-                  sharePositionOrigin: _shareOriginRect(),
-                ),
-              );
-            } else {
-              // Desktop: let user pick folder, save all
-              final savePath = await FilePicker.platform.getDirectoryPath(
-                dialogTitle: l10n.csChooseFolderForImages(files.length),
-              );
-              if (savePath != null) {
-                for (final xf in files) {
-                  final name = xf.path.split('/').last.split('\\').last;
-                  await io.File('$savePath/$name')
-                      .writeAsBytes(await xf.readAsBytes());
-                }
-              }
-            }
           }
+          done++;
+        });
+        if (!whole) return;
+        if (files.isNotEmpty && !await _handOverImages(files, state)) {
+          _clearProgress();
+          return;
         }
       }
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.csPngExported(fileNames.length))),
-        );
-      }
+      _reportExport(done, total, l10n.csPngExported(done));
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(l10n.csExportError(e.toString()))));
       }
+    } finally {
+      // The share sheet may still be reading its files; elsewhere they were
+      // copied and must not stay readable in the shared temp folder.
+      if (dir != null && !(io.Platform.isIOS || io.Platform.isMacOS)) {
+        try {
+          await dir.delete(recursive: true);
+        } catch (_) {}
+      }
     }
+  }
+
+  /// Shares [files] (Apple) or copies them to a folder the user picks.
+  /// False when cancelled.
+  Future<bool> _handOverImages(List<XFile> files, CanvasState state) async {
+    if (!context.mounted) return false;
+    if (io.Platform.isIOS || io.Platform.isMacOS) {
+      final r = await SharePlus.instance.share(
+        ShareParams(
+          files: files,
+          subject: state.metadata.title,
+          sharePositionOrigin: _shareOriginRect(),
+        ),
+      );
+      return r.status != ShareResultStatus.dismissed;
+    }
+    final savePath = await FilePicker.platform.getDirectoryPath(
+      dialogTitle:
+          AppLocalizations.of(context).csChooseFolderForImages(files.length),
+    );
+    if (savePath == null) return false;
+    for (final xf in files) {
+      final name = xf.path.split('/').last.split('\\').last;
+      await io.File('$savePath/$name').writeAsBytes(await xf.readAsBytes());
+    }
+    return true;
   }
 
   /// Anchor rect for the iPad share-sheet popover. SharePlus rejects a
@@ -656,8 +609,8 @@ class ExportFlow {
 
   /// Save or share a file cross-platform.
   /// On iOS/macOS, uses the system share sheet (FilePicker.saveFile is broken).
-  /// On other platforms, uses FilePicker.saveFile.
-  Future<void> _saveOrShare(String fileName, Uint8List data, String mimeType) =>
+  /// On other platforms, uses FilePicker.saveFile. False when cancelled.
+  Future<bool> _saveOrShare(String fileName, Uint8List data, String mimeType) =>
       saveOrShareFile(context,
           fileName: fileName, data: data, mimeType: mimeType);
 
@@ -675,90 +628,7 @@ class ExportFlow {
     );
     if (selection == null) return;
 
-    if (CanvasNotifier.pageResidency) {
-      // Page residency: stream pages off disk (see [_exportPngStreamed]).
-      await _exportPngStreamed(state, selection);
-      return;
-    }
-
-    final pages = _collectExportPages(state, selection);
-    if (pages.isEmpty) return;
-
-    try {
-      if (pages.length == 1) {
-        final pngBytes = await _renderPageToPng(pages.first, state.imageCache);
-        if (pngBytes == null) return;
-        final fileName =
-            '${_sanitiseForFilename(state.metadata.title)}_p${state.currentPageIndex + 1}.png';
-        await _saveOrShare(fileName, pngBytes, 'image/png');
-      } else {
-        // Multiple pages → write to temp dir, share all
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.csExportingPages(pages.length))),
-        );
-        if (kIsWeb) {
-          // XFile on the web reads browser URLs, not our virtual file-system
-          // paths. Download the rendered bytes directly, one file per page.
-          for (var i = 0; i < pages.length; i++) {
-            final bytes = await _renderPageToPng(pages[i], state.imageCache);
-            if (bytes == null) continue;
-            if (!context.mounted) return;
-            await _saveOrShare(
-                '${_sanitiseForFilename(state.metadata.title)}_p${i + 1}.png',
-                bytes,
-                'image/png');
-          }
-        } else {
-          final dir =
-              await io.Directory.systemTemp.createTemp('handwriter_export');
-          final files = <XFile>[];
-          for (var i = 0; i < pages.length; i++) {
-            final pngBytes = await _renderPageToPng(pages[i], state.imageCache);
-            if (pngBytes == null) continue;
-            final f = io.File(
-                '${dir.path}/${_sanitiseForFilename(state.metadata.title)}_p${i + 1}.png');
-            await f.writeAsBytes(pngBytes, flush: true);
-            files.add(XFile(f.path, mimeType: 'image/png'));
-          }
-          if (files.isNotEmpty) {
-            if (io.Platform.isIOS || io.Platform.isMacOS) {
-              await SharePlus.instance.share(
-                ShareParams(
-                  files: files,
-                  subject: state.metadata.title,
-                  sharePositionOrigin: _shareOriginRect(),
-                ),
-              );
-            } else {
-              // Desktop: let user pick folder, save all
-              final savePath = await FilePicker.platform.getDirectoryPath(
-                dialogTitle: l10n.csChooseFolderForImages(files.length),
-              );
-              if (savePath != null) {
-                for (final xf in files) {
-                  final name = xf.path.split('/').last.split('\\').last;
-                  await io.File('$savePath/$name')
-                      .writeAsBytes(await xf.readAsBytes());
-                }
-              }
-            }
-          }
-        }
-      }
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.csPngExported(pages.length))),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(l10n.csExportError(e.toString()))));
-      }
-    }
+    await _exportPng(state, selection);
   }
 
   Future<void> exportAsPdf() async {
@@ -773,101 +643,20 @@ class ExportFlow {
     );
     if (selection == null) return;
 
-    // Build the actual page list. For "entireNotebook + chapterSeparators"
-    // we interleave a synthetic separator page before every chapter group.
-    final pagePayload = <PdfExportPage>[];
-    const scale = 2.0;
-    int pageCountForSnack = 0;
-
-    if (CanvasNotifier.pageResidency) {
-      // Page residency: stream pages off disk in batches (see
-      // [_pdfPayloadStreamed]) instead of collecting them in memory.
-      try {
-        final streamed = await _pdfPayloadStreamed(state, selection);
-        if (streamed == null) return;
-        pagePayload.addAll(streamed.payload);
-        pageCountForSnack = streamed.pageCount;
-      } catch (e) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).clearSnackBars();
-          ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(l10n.csPdfExportError(e.toString()))));
-        }
-        return;
-      }
-    } else if (selection.scope == ExportScope.entireNotebook &&
-        selection.chapterSeparators) {
-      final groups = _groupPagesByChapter(state);
-      pageCountForSnack = groups.fold(0,
-          (sum, g) => sum + g.pages.length + (g.chapterTitle != null ? 1 : 0));
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.csGeneratingPdf(pageCountForSnack))),
-        );
-      }
-
-      try {
-        for (final group in groups) {
-          // Use the FIRST page of the group as the size template
-          final w = group.pages.isNotEmpty ? group.pages.first.width : 595.0;
-          final h = group.pages.isNotEmpty ? group.pages.first.height : 842.0;
-          if (group.chapterTitle != null) {
-            final sepPng = await _renderChapterSeparatorPng(
-                group.chapterTitle!, w, h, scale);
-            if (sepPng != null) {
-              pagePayload.add(PdfExportPage(
-                width: w,
-                height: h,
-                flatPng: sepPng,
-              ));
-            }
-          }
-          for (final page in group.pages) {
-            final exported = await _pdfExportPage(page, state.imageCache);
-            if (exported == null) continue;
-            pagePayload.add(exported);
-          }
-        }
-        if (pagePayload.isEmpty) return;
-      } catch (e) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).clearSnackBars();
-          ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(l10n.csPdfExportError(e.toString()))));
-        }
-        return;
-      }
-    } else {
-      final pages = _collectExportPages(state, selection);
-      if (pages.isEmpty) return;
-      pageCountForSnack = pages.length;
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.csGeneratingPdf(pages.length))),
-        );
-      }
-
-      for (final page in pages) {
-        final exported = await _pdfExportPage(page, state.imageCache);
-        if (exported == null) continue;
-        pagePayload.add(exported);
-      }
-      if (pagePayload.isEmpty) return;
-    }
-
     try {
-      final pdfBytes = await buildPdfDocument(pagePayload);
-      final fileName = _exportFilename(state, selection.scope, 'pdf');
-      await _saveOrShare(fileName, pdfBytes, 'application/pdf');
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.csPdfExported(pageCountForSnack))),
-        );
+      final built = await _pdfPayload(state, selection);
+      if (built == null) {
+        _clearProgress();
+        return;
       }
+      final pdfBytes = await buildPdfDocument(built.payload);
+      final fileName = _exportFilename(state, selection.scope, 'pdf');
+      if (!context.mounted) return;
+      if (!await _saveOrShare(fileName, pdfBytes, 'application/pdf')) {
+        _clearProgress();
+        return;
+      }
+      _reportExport(built.done, built.total, l10n.csPdfExported(built.done));
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).clearSnackBars();
@@ -877,36 +666,24 @@ class ExportFlow {
     }
   }
 
-  /// Builds PDF bytes for the ENTIRE notebook, no export/share dialog.
-  /// Reused by the "share as public link" flow. Returns null if there are no
-  /// renderable pages. Mirrors [exportAsPdf]'s entire-notebook (no chapter
-  /// separators) path, off-isolate for the actual document assembly.
+  /// Builds PDF bytes for the ENTIRE notebook, no export/share dialog, for
+  /// the "share as public link" flow. Null if there are no renderable pages;
+  /// throws when some can't be read: a public link must not miss pages
+  /// silently.
   Future<Uint8List?> _buildNotebookPdfBytes(CanvasState state) async {
-    if (CanvasNotifier.pageResidency) {
-      // Page residency: same document order and output, pages streamed off
-      // disk in batches instead of collected in memory.
-      final payload = <PdfExportPage>[];
-      final notifier = ref.read(canvasProvider.notifier);
-      await notifier.forEachPage(state.document.pages.map((e) => e.fileName),
-          (fn, page) async {
-        final exported = await _pdfExportPageWithImages(page);
-        if (exported == null) return;
-        payload.add(exported);
-      });
-      if (payload.isEmpty) return null;
-      return buildPdfDocument(payload);
-    }
-    final pages = state.document.pages
-        .map((e) => state.pages[e.fileName])
-        .whereType<PageData>()
-        .toList();
-    if (pages.isEmpty) return null;
+    final l10n = AppLocalizations.of(context);
     final payload = <PdfExportPage>[];
-    for (final page in pages) {
-      final exported = await _pdfExportPage(page, state.imageCache);
+    final names = [for (final e in state.document.pages) e.fileName];
+    final whole = await ref.read(canvasProvider.notifier).forEachPage(names,
+        (fn, page) async {
+      final exported = await _pdfExportPageWithImages(page);
       if (exported != null) payload.add(exported);
+    });
+    if (!whole || payload.isEmpty) return null;
+    if (payload.length < names.length) {
+      throw _IncompleteExport(
+          l10n.csExportIncomplete(payload.length, names.length));
     }
-    if (payload.isEmpty) return null;
     return buildPdfDocument(payload);
   }
 
@@ -1451,7 +1228,10 @@ class ExportFlow {
           await exportNotebookBytes(state, ref.read(canvasProvider.notifier));
       final fileName =
           '${_sanitiseForFilename(state.metadata.title)}${AppConfig.fileExtension}';
-      await _saveOrShare(fileName, bytes, 'application/zip');
+      if (!await _saveOrShare(fileName, bytes, 'application/zip')) {
+        _clearProgress();
+        return;
+      }
       if (context.mounted) {
         ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1469,4 +1249,12 @@ class ExportFlow {
       }
     }
   }
+}
+
+/// Some pages could not be read; shown to the user as it is.
+class _IncompleteExport implements Exception {
+  const _IncompleteExport(this.message);
+  final String message;
+  @override
+  String toString() => message;
 }

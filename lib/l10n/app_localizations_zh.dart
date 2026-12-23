@@ -166,12 +166,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get csCannotOpenLink => '无法打开该链接';
 
   @override
-  String get csCameraUnavailable => '此设备没有可用的相机';
-
-  @override
-  String get csPhotoCaptureFailed => '无法拍照';
-
-  @override
   String get csPdfRasterizing => '正在栅格化 PDF…';
 
   @override
@@ -480,9 +474,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get csImportFile => '导入文件…';
-
-  @override
-  String get csTakePhoto => '拍照';
 
   @override
   String get csInsertText => '插入文本';
@@ -1403,10 +1394,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '仅本地模式：笔记本只保存在这台设备上。连接 WebDAV 服务器即可在多台设备上使用。';
 
   @override
-  String get setSyncWebdav => 'WebDAV';
-
-  @override
-  String get setSyncLocalOnly => '仅本地';
+  String get setSyncWebdav => 'Nextcloud / WebDAV';
 
   @override
   String setSyncAccountInfo(String host, String username) {
@@ -2009,6 +1997,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String chromePageIndicator(String current, int total) {
     return '$current / $total';
   }
+
+  @override
+  String get chromePageShort => '页面';
 
   @override
   String get chromeAddPage => '添加页面';
@@ -4700,4 +4691,42 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get webUpdateReload => '重新加载';
+
+  @override
+  String csExportIncomplete(int done, int total) {
+    return '已导出 $total 页中的 $done 页。其余页面在此设备上无法读取。';
+  }
+
+  @override
+  String csPdfImportIncomplete(int done, int total) {
+    return '已导入 PDF $total 页中的 $done 页。其余页面无法读取。';
+  }
+
+  @override
+  String setExportLibraryPartial(int done, int total) {
+    return '已导出 $total 个笔记本中的 $done 个。其余不在此设备上，且无法下载。';
+  }
+
+  @override
+  String setTrashRestored(String title) {
+    return '“$title”已恢复到资料库。';
+  }
+
+  @override
+  String get setTrashActionFailed => '回收站操作失败，请重试。';
+
+  @override
+  String get webTabTitle => 'AbelNotes 已在另一个标签页中打开';
+
+  @override
+  String get webTabBody => '笔记保存在此浏览器中，同一时间只能有一个标签页进行编辑。';
+
+  @override
+  String get webTabUse => '在此处使用';
+
+  @override
+  String get webTabSaving => '另一个标签页正在保存…';
+
+  @override
+  String get webTabRefused => '另一个标签页中还有浏览器未能保存的笔记。请先返回该标签页并释放一些空间。';
 }

@@ -1005,9 +1005,6 @@ class CanvasRenderEngine extends CustomPainter {
   /// through pages.
   static final _staticPictureCache = _StaticPictureCache();
 
-  /// Drops the lasso-drag pictures (notebook close, memory pressure).
-  static void clearLassoDragPictures() => _LassoDragPictures.clear();
-
   /// The canvas's recording of [page] if it has one, so a cover thumbnail
   /// can replay it instead of stroking every path again. Pictures scale
   /// cleanly down, so the zoom it was made at does not matter.

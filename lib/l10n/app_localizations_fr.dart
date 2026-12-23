@@ -170,13 +170,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get csCannotOpenLink => 'Impossible d\'ouvrir le lien';
 
   @override
-  String get csCameraUnavailable =>
-      'Aucun appareil photo disponible sur cet appareil';
-
-  @override
-  String get csPhotoCaptureFailed => 'Impossible de prendre la photo';
-
-  @override
   String get csPdfRasterizing => 'Rastérisation du PDF…';
 
   @override
@@ -500,9 +493,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get csImportFile => 'Importer un fichier…';
-
-  @override
-  String get csTakePhoto => 'Prendre une photo';
 
   @override
   String get csInsertText => 'Insérer du texte';
@@ -1451,10 +1441,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Mode local uniquement : les carnets restent sur cet appareil. Connectez un serveur WebDAV pour y accéder depuis plusieurs appareils.';
 
   @override
-  String get setSyncWebdav => 'WebDAV';
-
-  @override
-  String get setSyncLocalOnly => 'Local uniquement';
+  String get setSyncWebdav => 'Nextcloud / WebDAV';
 
   @override
   String setSyncAccountInfo(String host, String username) {
@@ -2092,6 +2079,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String chromePageIndicator(String current, int total) {
     return '$current / $total';
   }
+
+  @override
+  String get chromePageShort => 'Page';
 
   @override
   String get chromeAddPage => 'Ajouter une page';
@@ -4958,4 +4948,45 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get webUpdateReload => 'Recharger';
+
+  @override
+  String csExportIncomplete(int done, int total) {
+    return '$done pages exportées sur $total. Les autres sont illisibles sur cet appareil.';
+  }
+
+  @override
+  String csPdfImportIncomplete(int done, int total) {
+    return '$done pages du PDF importées sur $total. Les autres sont illisibles.';
+  }
+
+  @override
+  String setExportLibraryPartial(int done, int total) {
+    return '$done carnets exportés sur $total. Les autres ne sont pas sur cet appareil et n\'ont pas pu être téléchargés.';
+  }
+
+  @override
+  String setTrashRestored(String title) {
+    return '\"$title\" est de retour dans la bibliothèque.';
+  }
+
+  @override
+  String get setTrashActionFailed =>
+      'Un problème est survenu avec la corbeille. Réessayez.';
+
+  @override
+  String get webTabTitle => 'AbelNotes est ouvert dans un autre onglet';
+
+  @override
+  String get webTabBody =>
+      'Vos notes sont conservées dans ce navigateur, et un seul onglet à la fois peut y travailler.';
+
+  @override
+  String get webTabUse => 'Utiliser ici';
+
+  @override
+  String get webTabSaving => 'Enregistrement dans l\'autre onglet…';
+
+  @override
+  String get webTabRefused =>
+      'L\'autre onglet contient encore des notes que le navigateur n\'a pas pu enregistrer. Retournez-y et libérez d\'abord de l\'espace.';
 }

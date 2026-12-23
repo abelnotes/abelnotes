@@ -28,6 +28,9 @@ abstract interface class CanvasCore {
   /// memory (page residency). Null when no such page exists.
   Future<PageData?> ensurePage(String fileName);
 
+  /// Page files on disk waiting for the document to list them: not deleted.
+  Set<String> get unlistedOnDisk;
+
   /// [page] with [content] swapped in, its PDF text layer carried over.
   PageData pageWithContent(PageData page, List<ContentElement> content,
       {List<String>? assetReferences});
