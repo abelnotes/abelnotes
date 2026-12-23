@@ -21,6 +21,7 @@ class ElementHandles extends ConsumerWidget {
     required this.onCrop,
     required this.onEditComment,
     required this.onEditMath,
+    required this.onCopyMath,
     required this.onTidyCircuit,
     required this.onConvertToInk,
     required this.copyImageToSystemClipboard,
@@ -34,6 +35,7 @@ class ElementHandles extends ConsumerWidget {
   final void Function(String elementId) onCrop;
   final void Function(String elementId) onEditComment;
   final void Function(MathElement element) onEditMath;
+  final void Function(MathElement element) onCopyMath;
   final void Function(String elementId) onTidyCircuit;
   final void Function(String elementId) onConvertToInk;
   final void Function(String elementId) copyImageToSystemClipboard;
@@ -195,6 +197,7 @@ class ElementHandles extends ConsumerWidget {
               }
             : null,
         onEditMath: element is MathElement ? () => onEditMath(element) : null,
+        onCopyMath: element is MathElement ? () => onCopyMath(element) : null,
         onDragStart: () {
           // Push undo once (Riverpod), then switch to the local notifier
           // for the rest of the gesture so per-frame moves don't fire

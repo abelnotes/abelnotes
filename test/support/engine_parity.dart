@@ -3,6 +3,9 @@
 // and the record each makes of the router's and the OCR model's outputs.
 import 'dart:typed_data';
 
+import 'package:abelnotes/features/latex/page_groups.dart';
+import 'package:abelnotes/features/latex/text_lines.dart';
+import 'package:abelnotes/features/search/ink_text.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// The fixture file both compare against.
@@ -40,6 +43,19 @@ String floatsHash(Float32List v) {
   }
   return '${v.length}:$a:$b';
 }
+
+/// A group's lines, as the page reader cuts them.
+List<InkSegment> parityLines(List<StrokeData> strokes) => [for (final row in textLines(strokes)) ...row];
+
+/// All the groups as one page, eight a row, for the page net.
+List<StrokeData> parityPage(List<(String, List<StrokeData>)> groups) => [
+      for (final (i, (_, g)) in groups.indexed) ..._moved(g, 1, 900.0 * (i % 8), 700.0 * (i ~/ 8)),
+    ];
+
+/// Its blocks: kind, then strokes.
+List<List<int>> pageBlocks(List<StrokeGroup> blocks) => [
+      for (final b in blocks) [b.kind.index, ...b.ids],
+    ];
 
 /// Every 97th value: enough to see drift without storing whole outputs.
 List<double> sample(Float32List v) => [for (var i = 0; i < v.length; i += 97) v[i]];

@@ -715,6 +715,31 @@ class AppLocalizationsEs extends AppLocalizations {
   String get csExportAsPng => 'Exportar como PNG';
 
   @override
+  String get csExportAsLatex => 'Exportar como LaTeX';
+
+  @override
+  String get csExportLatexSubtitle =>
+      'Fórmulas, texto y circuitos leídos de tu escritura. Revisa el resultado.';
+
+  @override
+  String csGeneratingLatex(int page, int total) {
+    return 'Leyendo página $page de $total…';
+  }
+
+  @override
+  String get csLatexExported => 'LaTeX exportado';
+
+  @override
+  String get csExportAsMarkdown => 'Exportar como Markdown';
+
+  @override
+  String get csExportMarkdownSubtitle =>
+      'Una nota para Obsidian y otras apps de Markdown, leída de tu escritura. Revisa el resultado.';
+
+  @override
+  String get csMarkdownExported => 'Markdown exportado';
+
+  @override
   String get csExportAsNotebook => 'Exportar como .abelnote (nativo)';
 
   @override
@@ -3822,6 +3847,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get mathEditTitle => 'Editar fórmula';
 
   @override
+  String get mathCopyLatex => 'Copiar LaTeX';
+
+  @override
+  String get mathLatexCopied => 'LaTeX copiado';
+
+  @override
   String get mathEditHint => 'Código LaTeX';
 
   @override
@@ -3871,10 +3902,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get csRecognizeAsText => 'Texto';
-
-  @override
-  String get csRecognizeTextNotConverted =>
-      'El texto manuscrito se puede buscar, pero no se convierte en texto escrito';
 
   @override
   String get csRecognizeDrawing => 'Parece un dibujo: nada que reconocer';
@@ -4970,4 +4997,46 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get webTabRefused =>
       'La otra pestaña aún tiene notas que el navegador no pudo guardar. Vuelve a ella y libera espacio primero.';
+
+  @override
+  String get modTextInkName => 'Escritura a mano a texto';
+
+  @override
+  String get modTextInkDesc =>
+      'Convierte la escritura a mano seleccionada en texto escrito, y sus fórmulas en LaTeX. Solo alfabeto latino. Revisa el resultado: alguna palabra puede salir mal.';
+
+  @override
+  String get csRecognizedAsText => 'Reconocido como texto';
+
+  @override
+  String get srchLikely => 'Quizá aquí, letra poco clara';
+
+  @override
+  String get rvIntro => 'Toca una parte para compararla con tu tinta.';
+
+  @override
+  String get rvEdit => 'Editar';
+
+  @override
+  String get rvEditText => 'Editar texto';
+
+  @override
+  String get rvAsPicture => 'Dejar como imagen';
+
+  @override
+  String get rvAsRead => 'Volver a lo leído';
+
+  @override
+  String get rvStaysPicture => 'Queda como imagen';
+
+  @override
+  String get rvCircuitCode => 'Circuito, exportado como código circuitikz';
+
+  @override
+  String get rvLeaveBody => 'Si sales ahora, pierdes las correcciones.';
+
+  @override
+  String rvToCheck(int count) {
+    return '$count por revisar';
+  }
 }

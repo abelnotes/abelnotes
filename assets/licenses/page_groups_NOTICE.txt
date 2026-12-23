@@ -1,0 +1,10 @@
+The page layout model cuts a handwritten page into blocks (lines of text,
+formulas, circuits, drawings) when a page is exported as LaTeX or Markdown.
+It is a small model bundled in the app (assets/models/page_groups.ablm) and
+runs entirely on your device: nothing is sent to any server or third party.
+
+License: AGPL-3.0.
+
+The model is a small graph network over the strokes of a page, trained from
+scratch for AbelNotes on handwritten notes used with permission. It is run by
+the app's own C engine (packages/circuit_engine).

@@ -44,6 +44,7 @@ import 'package:abelnotes/features/canvas/presentation/remote_changes_banner.dar
 import 'package:abelnotes/features/canvas/presentation/conflict_resolution_screen.dart';
 import 'package:abelnotes/features/canvas/presentation/symbol_library_panel.dart';
 import 'package:abelnotes/features/canvas/presentation/math_editor_dialog.dart';
+import 'package:abelnotes/features/latex/math_text.dart';
 import 'package:abelnotes/features/canvas/presentation/text_editor_dialog.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:super_clipboard/super_clipboard.dart';
@@ -1074,6 +1075,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
                     onCrop: _showCropDialog,
                     onEditComment: _showCommentDialog,
                     onEditMath: _editMath,
+                    onCopyMath: _copyMath,
                     onTidyCircuit: _tidyImageCircuit,
                     onConvertToInk: _convertImageToInk,
                     copyImageToSystemClipboard:

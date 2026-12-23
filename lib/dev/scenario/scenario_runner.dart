@@ -20,6 +20,7 @@ import 'scenarios/touch_dup.dart';
 import 'scenarios/conflict_view.dart';
 import 'scenarios/ui_check.dart';
 import 'scenarios/dark_view.dart';
+import 'scenarios/read_page.dart';
 import 'scenarios/reload.dart';
 import 'scenarios/smoke.dart';
 import 'scenarios/two_tabs.dart';
@@ -45,6 +46,7 @@ const Map<String, Scenario> scenarios = {
   'ui_check': uiCheck,
   'dark_view': darkView,
   'smoke': smoke,
+  'read_page': readPageScenario,
   'reload': reload,
   'two_tabs': twoTabs,
 };

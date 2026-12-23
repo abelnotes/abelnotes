@@ -1,6 +1,5 @@
 // Region router: C inputs and logits against the Python reference (fixtures:
-// synthetic strokes, expected features, view sums and onnxruntime logits), and
-// the search gate in the indexer's extraction.
+// synthetic strokes, expected features, view sums and onnxruntime logits).
 
 import 'dart:convert';
 import 'dart:io';
@@ -8,10 +7,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:abelnotes/features/search/ink_recognizer.dart';
-import 'package:abelnotes/features/search/ink_text.dart';
 import 'package:abelnotes/features/search/region_router.dart';
-import 'package:abelnotes/features/search/search_indexer.dart' show ocrGate;
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 List<StrokeData> _strokes(Map<String, dynamic> u) {
@@ -85,41 +81,8 @@ void main() {
     expect(p, isNotNull);
   }, skip: skip);
 
-  test('search gate: formula lines never reach OCR, text lines do', () {
-    final text = _strokes(units[0]), formula = _strokes(units[2]);
-    expect(router!.classify(text)!.text, greaterThanOrEqualTo(ocrTextThreshold));
-    expect(router.classify(formula)!.text, lessThan(ocrTextThreshold));
-    // Both lines on one page, far apart; count what the gate lets through.
-    List<StrokeData> moved(List<StrokeData> ss, double dy) => [
-          for (final s in ss)
-            StrokeData(points: [for (final q in s.points) StrokePoint(x: q.x, y: q.y + dy)])
-        ];
-    final page = PageData(
-      pageId: 'p',
-      pageNumber: 1,
-      width: 2000,
-      height: 4000,
-      layers: RenderingLayers(content: [
-        for (final (i, s) in [...moved(text, 0), ...moved(formula, 2000)].indexed)
-          StrokeElement(id: 's$i', zIndex: i, data: s),
-      ]),
-    );
-    final segs = segmentInk(inkStrokes(page));
-    final gate = ocrGate(router);
-    final kept = segs.where(gate).toList();
-    final hasText = segs.any((s) => s.y1 < 1500), hasFormula = segs.any((s) => s.y0 > 1500);
-    expect(hasText && hasFormula, isTrue, reason: 'both lines segment');
-    expect(kept.any((s) => s.y1 < 1500), isTrue);
-    expect(kept.any((s) => s.y0 > 1500), isFalse);
-    // The recognizer honours the gate.
-    final meta = File('assets/models/handwriting_text.json');
-    final rec = InkRecognizer.open(File('assets/models/handwriting_text.abnn').readAsBytesSync(),
-        InkModelMeta.fromJson(jsonDecode(meta.readAsStringSync()) as Map<String, dynamic>));
-    if (rec != null) {
-      expect(rec.recognizePage(page, keep: (_) => false), isEmpty);
-      final lines = rec.recognizePage(page, keep: gate);
-      expect(lines.every((l) => l.y0 < 1500), isTrue);
-      rec.dispose();
-    }
+  test('text and formula are told apart', () {
+    expect(router!.classify(_strokes(units[0]))!.text, greaterThan(0.5));
+    expect(router.classify(_strokes(units[2]))!.text, lessThan(0.2));
   }, skip: skip);
 }

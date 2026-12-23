@@ -716,6 +716,31 @@ class AppLocalizationsDe extends AppLocalizations {
   String get csExportAsPng => 'Als PNG exportieren';
 
   @override
+  String get csExportAsLatex => 'Als LaTeX exportieren';
+
+  @override
+  String get csExportLatexSubtitle =>
+      'Formeln, Text und Schaltungen aus deiner Handschrift. Bitte Ergebnis prüfen.';
+
+  @override
+  String csGeneratingLatex(int page, int total) {
+    return 'Seite $page von $total wird gelesen…';
+  }
+
+  @override
+  String get csLatexExported => 'LaTeX exportiert';
+
+  @override
+  String get csExportAsMarkdown => 'Als Markdown exportieren';
+
+  @override
+  String get csExportMarkdownSubtitle =>
+      'Eine Notiz für Obsidian und andere Markdown-Apps, aus deiner Handschrift gelesen. Bitte Ergebnis prüfen.';
+
+  @override
+  String get csMarkdownExported => 'Markdown exportiert';
+
+  @override
   String get csExportAsNotebook => 'Als .abelnote exportieren (nativ)';
 
   @override
@@ -3834,6 +3859,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get mathEditTitle => 'Formel bearbeiten';
 
   @override
+  String get mathCopyLatex => 'LaTeX kopieren';
+
+  @override
+  String get mathLatexCopied => 'LaTeX kopiert';
+
+  @override
   String get mathEditHint => 'LaTeX-Code';
 
   @override
@@ -3883,10 +3914,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get csRecognizeAsText => 'Text';
-
-  @override
-  String get csRecognizeTextNotConverted =>
-      'Handschrift ist durchsuchbar, wird aber nicht in getippten Text umgewandelt';
 
   @override
   String get csRecognizeDrawing =>
@@ -4986,4 +5013,48 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get webTabRefused =>
       'Der andere Tab enthält noch Notizen, die der Browser nicht speichern konnte. Geh dorthin zurück und schaffe zuerst Platz.';
+
+  @override
+  String get modTextInkName => 'Handschrift in Text';
+
+  @override
+  String get modTextInkDesc =>
+      'Wandelt die ausgewählte Handschrift in getippten Text um und enthaltene Formeln in LaTeX. Nur lateinisches Alphabet. Prüfe das Ergebnis: Einzelne Wörter können falsch sein.';
+
+  @override
+  String get csRecognizedAsText => 'Als Text erkannt';
+
+  @override
+  String get srchLikely => 'Vielleicht hier, schwer lesbar';
+
+  @override
+  String get rvIntro =>
+      'Tippe auf eine Stelle, um sie mit deiner Tinte zu vergleichen.';
+
+  @override
+  String get rvEdit => 'Bearbeiten';
+
+  @override
+  String get rvEditText => 'Text bearbeiten';
+
+  @override
+  String get rvAsPicture => 'Als Bild behalten';
+
+  @override
+  String get rvAsRead => 'Zurück zum Gelesenen';
+
+  @override
+  String get rvStaysPicture => 'Bleibt ein Bild';
+
+  @override
+  String get rvCircuitCode => 'Schaltung, als circuitikz-Code exportiert';
+
+  @override
+  String get rvLeaveBody =>
+      'Wenn du jetzt gehst, gehen deine Korrekturen verloren.';
+
+  @override
+  String rvToCheck(int count) {
+    return '$count zu prüfen';
+  }
 }

@@ -26,6 +26,7 @@ import 'dart:typed_data';
 
 import '../circuit_recognizer/native_engine.dart';
 import 'ink_features.dart';
+import 'latex_grammar.dart';
 import 'model_file.dart';
 import 'ops.dart';
 
@@ -271,15 +272,25 @@ class InkToLatexModel {
   /// times the work on a phone.
   /// [probs], when given, receives the softmax probability of each chosen
   /// token, the end token included.
+  ///
+  /// Only tokens that [LatexGrammar] allows are chosen: the best one that
+  /// still typesets, not a broken formula repaired afterwards.
   List<int> decode(EncodedInk encoded, {int? maxLength, List<double>? probs}) {
     final limit = math.min(maxLength ?? config.maxTargetLen, config.maxTargetLen);
     final state = _DecodeState(this, encoded);
 
+    final grammar = LatexGrammar();
     final tokens = <int>[];
     var token = bosId;
     for (var step = 0; step < limit; step++) {
       final logits = state.step(token, step);
-      final next = argmax(logits, 0, config.nVocab);
+      var next = argmax(logits, 0, config.nVocab);
+      if (!_allowed(grammar, next)) {
+        next = -1;
+        for (var i = 0; i < config.nVocab; i++) {
+          if ((next < 0 || logits[i] > logits[next]) && _allowed(grammar, i)) next = i;
+        }
+      }
       if (probs != null) {
         var sum = 0.0;
         for (var i = 0; i < config.nVocab; i++) {
@@ -288,11 +299,17 @@ class InkToLatexModel {
         probs.add(1 / sum);
       }
       if (next == eosId) break;
+      grammar.add(vocab[next]);
       tokens.add(next);
       token = next;
     }
     return tokens;
   }
+
+  /// `<pad>` and the like are never written.
+  bool _allowed(LatexGrammar grammar, int id) => id == eosId
+      ? grammar.allows(null)
+      : id < vocab.length && !(vocab[id].length > 1 && vocab[id].startsWith('<')) && grammar.allows(vocab[id]);
 
   /// Joins token ids back into renderable LaTeX.
   ///

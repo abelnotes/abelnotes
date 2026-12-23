@@ -740,6 +740,31 @@ class AppLocalizationsRu extends AppLocalizations {
   String get csExportAsPng => 'Экспорт в PNG';
 
   @override
+  String get csExportAsLatex => 'Экспорт в LaTeX';
+
+  @override
+  String get csExportLatexSubtitle =>
+      'Формулы, текст и схемы из рукописных заметок. Проверьте результат.';
+
+  @override
+  String csGeneratingLatex(int page, int total) {
+    return 'Чтение страницы $page из $total…';
+  }
+
+  @override
+  String get csLatexExported => 'LaTeX экспортирован';
+
+  @override
+  String get csExportAsMarkdown => 'Экспорт в Markdown';
+
+  @override
+  String get csExportMarkdownSubtitle =>
+      'Заметка для Obsidian и других приложений с Markdown из рукописного текста. Проверьте результат.';
+
+  @override
+  String get csMarkdownExported => 'Markdown экспортирован';
+
+  @override
   String get csExportAsNotebook => 'Экспорт в .abelnote (собственный формат)';
 
   @override
@@ -3952,6 +3977,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mathEditTitle => 'Редактировать формулу';
 
   @override
+  String get mathCopyLatex => 'Копировать LaTeX';
+
+  @override
+  String get mathLatexCopied => 'LaTeX скопирован';
+
+  @override
   String get mathEditHint => 'Исходный код LaTeX';
 
   @override
@@ -4001,10 +4032,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get csRecognizeAsText => 'Текст';
-
-  @override
-  String get csRecognizeTextNotConverted =>
-      'По рукописному тексту можно искать, но он не преобразуется в печатный текст.';
 
   @override
   String get csRecognizeDrawing => 'Похоже на рисунок: нечего распознавать';
@@ -5110,4 +5137,46 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get webTabRefused =>
       'В другой вкладке остались заметки, которые браузер не смог сохранить. Вернитесь в неё и сначала освободите место.';
+
+  @override
+  String get modTextInkName => 'Рукописный текст в печатный';
+
+  @override
+  String get modTextInkDesc =>
+      'Преобразует выделенный рукописный текст в печатный, а формулы в нём в LaTeX. Только латиница. Проверьте результат: некоторые слова могут быть распознаны неверно.';
+
+  @override
+  String get csRecognizedAsText => 'Распознано как текст';
+
+  @override
+  String get srchLikely => 'Возможно, здесь: почерк неразборчив';
+
+  @override
+  String get rvIntro => 'Нажмите на фрагмент, чтобы сравнить его с рукописным.';
+
+  @override
+  String get rvEdit => 'Изменить';
+
+  @override
+  String get rvEditText => 'Изменить текст';
+
+  @override
+  String get rvAsPicture => 'Оставить картинкой';
+
+  @override
+  String get rvAsRead => 'Вернуть распознанное';
+
+  @override
+  String get rvStaysPicture => 'Останется картинкой';
+
+  @override
+  String get rvCircuitCode => 'Схема, экспортируется как код circuitikz';
+
+  @override
+  String get rvLeaveBody => 'Если выйти сейчас, исправления пропадут.';
+
+  @override
+  String rvToCheck(int count) {
+    return 'Проверить: $count';
+  }
 }

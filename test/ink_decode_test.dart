@@ -53,4 +53,22 @@ void main() {
     final r = beamDecode(p, 8, _chars.length + 1, _chars, lex, const InkDecoderParams());
     expect(r.text, 'r1 re');
   });
+
+  test('a space needs a gap in the ink', () {
+    final p = _probs([
+      {'r': 0.95}, {}, {'e': 0.95}, {' ': 0.6}, {'r': 0.95}, {}, {'e': 0.95},
+    ]);
+    String read(double white) => beamDecode(p, 7, _chars.length + 1, _chars, lex, const InkDecoderParams(space: 12),
+        gaps: Float32List(7)..fillRange(0, 7, white)).text;
+    expect(read(0), isNot(contains(' ')));
+    expect(read(0.5), 're re');
+  });
+
+  test('a digit does not sit among letters, but may end a name', () {
+    String read(List<Map<String, double>> f) =>
+        beamDecode(_probs(f), f.length, _chars.length + 1, _chars, lex, const InkDecoderParams(mix: 6)).text;
+    expect(read([{'c': 0.95}, {}, {'1': 0.6, 'a': 0.3}, {}, {'n': 0.95}, {}, {'e': 0.95}]), 'cane');
+    expect(read([{'r': 0.95}, {}, {'1': 0.9, 'e': 0.001}]), 'r1');
+    expect(read([{'1': 0.95}, {}, {'r': 0.95}]), '1r');
+  });
 }

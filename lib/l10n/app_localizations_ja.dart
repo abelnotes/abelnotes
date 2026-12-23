@@ -693,6 +693,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get csExportAsPng => 'PNGとしてエクスポート';
 
   @override
+  String get csExportAsLatex => 'LaTeX として書き出す';
+
+  @override
+  String get csExportLatexSubtitle => '手書きの数式、文字、回路を読み取ります。結果を確認してください。';
+
+  @override
+  String csGeneratingLatex(int page, int total) {
+    return '$total ページ中 $page ページ目を読み取り中…';
+  }
+
+  @override
+  String get csLatexExported => 'LaTeX を書き出しました';
+
+  @override
+  String get csExportAsMarkdown => 'Markdown として書き出す';
+
+  @override
+  String get csExportMarkdownSubtitle =>
+      '手書きから読み取った、Obsidian などの Markdown アプリ用のノートです。結果を確認してください。';
+
+  @override
+  String get csMarkdownExported => 'Markdown を書き出しました';
+
+  @override
   String get csExportAsNotebook => '.abelnote形式でエクスポート';
 
   @override
@@ -3687,6 +3711,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mathEditTitle => '数式を編集する';
 
   @override
+  String get mathCopyLatex => 'LaTeX をコピー';
+
+  @override
+  String get mathLatexCopied => 'LaTeX をコピーしました';
+
+  @override
   String get mathEditHint => 'LaTeX ソース';
 
   @override
@@ -3736,9 +3766,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get csRecognizeAsText => 'テキスト';
-
-  @override
-  String get csRecognizeTextNotConverted => '手書き文字は検索できますが、入力テキストには変換されません';
 
   @override
   String get csRecognizeDrawing => '図のようです：認識するものはありません';
@@ -4782,4 +4809,46 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get webTabRefused =>
       '別のタブに、ブラウザーが保存できなかったノートが残っています。先にそのタブに戻り、空き容量を増やしてください。';
+
+  @override
+  String get modTextInkName => '手書きをテキストに変換';
+
+  @override
+  String get modTextInkDesc =>
+      '選択した手書き文字を入力テキストに、含まれる数式を LaTeX に変換します。ラテン文字のみ対応です。結果を確認してください。一部の単語が間違っている可能性があります。';
+
+  @override
+  String get csRecognizedAsText => 'テキストとして認識しました';
+
+  @override
+  String get srchLikely => 'ここかもしれません（判読しにくい文字）';
+
+  @override
+  String get rvIntro => '部分をタップすると手書きと見比べられます。';
+
+  @override
+  String get rvEdit => '編集';
+
+  @override
+  String get rvEditText => 'テキストを編集';
+
+  @override
+  String get rvAsPicture => '画像のままにする';
+
+  @override
+  String get rvAsRead => '読み取り結果に戻す';
+
+  @override
+  String get rvStaysPicture => '画像のまま';
+
+  @override
+  String get rvCircuitCode => '回路（circuitikz コードとして書き出し）';
+
+  @override
+  String get rvLeaveBody => '今閉じると修正内容が失われます。';
+
+  @override
+  String rvToCheck(int count) {
+    return '要確認 $count 件';
+  }
 }

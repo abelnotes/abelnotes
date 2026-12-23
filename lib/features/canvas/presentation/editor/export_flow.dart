@@ -2,6 +2,7 @@
 // context, ref and a few callbacks explicitly.
 
 import 'dart:async';
+import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/core/e2e/e2e_controller.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart';
 import 'package:abelnotes/core/platform/io.dart' as io;
@@ -9,6 +10,8 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/services/nextcloud_share_service.dart'
     show ShareLink;
 import 'dart:ui' as ui;
+import 'dart:convert' show utf8;
+import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -27,6 +30,11 @@ import 'package:abelnotes/features/canvas/data/math_rasterizer.dart';
 import 'package:abelnotes/features/canvas/data/pdf_export.dart';
 import 'package:abelnotes/core/config/japanese_font.dart';
 import 'package:abelnotes/features/canvas/data/pdf_vector_canvas.dart';
+import 'package:abelnotes/features/latex/app_readers.dart';
+import 'package:abelnotes/features/latex/latex_document.dart';
+import 'package:abelnotes/features/latex/markdown_document.dart';
+import 'package:abelnotes/features/latex/page_reader.dart';
+import 'package:abelnotes/features/latex/read_review.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:abelnotes/ui/services/file_export.dart';
@@ -666,6 +674,187 @@ class ExportFlow {
     }
   }
 
+  /// Reads the chosen pages and saves them as LaTeX: one .tex, or a .zip with
+  /// its pictures when some of the ink stays a drawing.
+  Future<void> exportAsLatex() => _exportRead(
+        title: 'LaTeX',
+        done: (l10n) => l10n.csLatexExported,
+        extension: 'tex',
+        mimeType: 'application/x-tex',
+        nameInZip: (_) => 'main.tex',
+        pictured: (b) => b is PictureBlock,
+        pictureName: (_, page, n) => 'images/page$page-$n.png',
+        write: (pages, title) => latexDocument([
+          for (final p in pages)
+            (
+              blocks: p.blocks,
+              pictures: {for (final MapEntry(:key, :value) in p.pictures.entries) if (key is PictureBlock) key: value},
+              width: p.width,
+            ),
+        ], title: title),
+      );
+
+  /// Reads the chosen pages and saves them as a Markdown note, with circuits
+  /// and drawings as pictures beside it in a .zip.
+  Future<void> exportAsMarkdown() => _exportRead(
+        title: 'Markdown',
+        done: (l10n) => l10n.csMarkdownExported,
+        extension: 'md',
+        mimeType: 'text/markdown',
+        nameInZip: (base) => '$base.md',
+        pictured: (b) => b is PictureBlock || b is CircuitBlock,
+        // Named after the note: a vault finds pictures by name, in any folder.
+        pictureName: (base, page, n) => 'images/$base $page-$n.png',
+        write: (pages, _) => markdownDocument([for (final p in pages) (blocks: p.blocks, pictures: p.pictures)]),
+      );
+
+  Future<void> _exportRead({
+    required String title,
+    required String Function(AppLocalizations l10n) done,
+    required String extension,
+    required String mimeType,
+    required String Function(String base) nameInZip,
+    required bool Function(PageBlock block) pictured,
+    required String Function(String base, int page, int n) pictureName,
+    required String Function(
+            List<({List<PageBlock> blocks, Map<PageBlock, String> pictures, double width})> pages, String title)
+        write,
+  }) async {
+    final state = ref.read(canvasProvider);
+    if (state == null) return;
+    final l10n = AppLocalizations.of(context);
+    final selection = await _showExportScopeDialog(
+      singlePageLabel: l10n.csExportCurrentPage,
+      chapterLabel: l10n.csExportCurrentChapter,
+      notebookLabel: l10n.csExportEntireNotebook,
+    );
+    if (selection == null || !context.mounted) return;
+    final names = selectionPageFileNames(state, selection);
+    if (names.isEmpty) return;
+    final base = _exportFilename(state, selection.scope, '').replaceFirst(RegExp(r'\.$'), '');
+    final notifier = ref.read(canvasProvider.notifier);
+    // The last page a picture was asked for: the next is mostly of it too.
+    ({String fileName, PageData page})? last;
+    Future<Uint8List?> picture(ReadPage p, PageBlock b, double scale) async {
+      if (last?.fileName != p.fileName) {
+        await notifier.forEachPage([p.fileName], (fn, page) async => last = (fileName: fn, page: page));
+      }
+      final page = last?.fileName == p.fileName ? last!.page : null;
+      if (page == null) return null;
+      // Pages read from disk have their pictures there too.
+      final res = await notifier.imagesForPage(page);
+      try {
+        return await _renderElements(page, b.box, b.ids, _mergedCache(res.images), scale: scale);
+      } finally {
+        for (final img in res.temporary) {
+          img.dispose();
+        }
+      }
+    }
+
+    Future<bool> read(void Function(ReadPage) add, bool Function() stopped) async {
+      try {
+        final order = {for (final (i, e) in state.document.pages.indexed) e.fileName: i + 1};
+        final whole = await withPageReaders(
+            ref,
+            (readers) => notifier.forEachPage(names, (fn, page) async {
+                  if (stopped()) return;
+                  final blocks = await readPage(page, readers);
+                  add(ReadPage(fn, order[fn] ?? 1, page.width, blocks));
+                }));
+        return whole;
+      } catch (e, st) {
+        _readFailed(extension, e, st);
+        return false;
+      }
+    }
+
+    Future<bool> save(List<ReadPage> pages) async {
+      try {
+        final pictures = <String, Uint8List>{};
+        final out = <({List<PageBlock> blocks, Map<PageBlock, String> pictures, double width})>[];
+        for (final p in pages) {
+          final named = <PageBlock, String>{};
+          for (final b in p.blocks.where(pictured)) {
+            final png = await picture(p, b, 3);
+            if (png == null) continue;
+            final name = pictureName(base, out.length + 1, named.length + 1);
+            pictures[name] = png;
+            named[b] = name;
+          }
+          out.add((blocks: p.blocks, pictures: named, width: p.width));
+        }
+        if (!context.mounted) return false;
+        final text = Uint8List.fromList(utf8.encode(write(out, state.metadata.title)));
+        if (pictures.isEmpty) return await _saveOrShare('$base.$extension', text, mimeType);
+        final zip = Archive()..addFile(ArchiveFile(nameInZip(base), text.length, text));
+        pictures.forEach((name, png) => zip.addFile(ArchiveFile(name, png.length, png)));
+        return await _saveOrShare('$base.zip', Uint8List.fromList(ZipEncoder().encode(zip)!), 'application/zip');
+      } catch (e, st) {
+        _readFailed(extension, e, st);
+        return false;
+      }
+    }
+
+    var kept = 0;
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => ReadReview(
+        title: title,
+        total: names.length,
+        circuitsAsPictures: extension == 'md',
+        read: read,
+        ink: (p, b) => picture(p, b, 2),
+        save: (pages) {
+          kept = pages.length;
+          return save(pages);
+        },
+      ),
+    ));
+    if (saved == true && context.mounted) _reportExport(kept, names.length, done(l10n));
+  }
+
+  void _readFailed(String extension, Object e, StackTrace st) {
+    CrashLogger.append('[export] $extension failed: $e\n$st');
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).csExportError('$e'))));
+  }
+
+  /// Only the elements [ids], on blank paper, cropped to [box].
+  Future<Uint8List?> _renderElements(
+      PageData page, Rect box, Set<String> ids, Map<String, ui.Image> imageCache, {double scale = 3}) {
+    final bg = page.layers.background;
+    final only = page.copyWith(
+      layers: page.layers.copyWith(
+        background: bg.pdfAsset != null ? bg : const BackgroundLayer(type: 'blank'),
+        content: [for (final e in page.layers.content) if (ids.contains(e.id)) e],
+      ),
+    );
+    final w = (box.width * scale).ceil(), h = (box.height * scale).ceil();
+    if (w <= 0 || h <= 0) return Future.value();
+    return _withExportCaches(only, imageCache, scale, (images, maths) async {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder)
+        ..drawColor(Colors.white, BlendMode.src)
+        ..scale(scale)
+        ..translate(-box.left, -box.top);
+      CanvasRenderEngine(
+        pageData: only,
+        zoom: 1.0,
+        panOffset: Offset.zero,
+        imageCache: images,
+        mathCache: maths,
+        mathPixelRatio: scale,
+      ).paintPage(canvas, Size(page.width, page.height), 1.0, Offset.zero);
+      final picture = recorder.endRecording();
+      final img = await picture.toImage(w, h);
+      final data = await img.toByteData(format: ui.ImageByteFormat.png);
+      img.dispose();
+      picture.dispose();
+      return data?.buffer.asUint8List();
+    });
+  }
+
   /// Builds PDF bytes for the ENTIRE notebook, no export/share dialog, for
   /// the "share as public link" flow. Null if there are no renderable pages;
   /// throws when some can't be read: a public link must not miss pages
@@ -1190,6 +1379,24 @@ class ExportFlow {
               onTap: () {
                 Navigator.of(ctx).pop();
                 exportAsPng();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.functions_rounded),
+              title: Text(l10n.csExportAsLatex),
+              subtitle: Text(l10n.csExportLatexSubtitle),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                exportAsLatex();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.notes_rounded),
+              title: Text(l10n.csExportAsMarkdown),
+              subtitle: Text(l10n.csExportMarkdownSubtitle),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                exportAsMarkdown();
               },
             ),
             const Divider(height: 8),

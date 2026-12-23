@@ -13,7 +13,7 @@ The extractor reads the stored page JSON (or the binary form's JSON part)
 directly, so strokes are never decoded just to index text.
 
 ## Index
-Table `page_text` (DB version 5), one row per page: `folded` (lower-cased,
+Table `page_text` (DB version 7), one row per page: `folded` (lower-cased,
 diacritics removed, one line per segment, used to match), `raw` (same lines, for
 snippets), `sources` bitmask (1 text, 2 math, 4 pdf, 8 ink reserved, 16 chapter),
 `parts` (lines per source, to tell which kind a match is), `stamp` (length and
@@ -80,9 +80,9 @@ the recognised words with their stroke boxes as one more haystack.
 Every platform: the recognizer runs on the C engine (`abnn` in
 packages/circuit_engine), natively or as WebAssembly on the web.
 
-- Web: router and OCR run in the engine's Web Worker (`web/circuit_engine.wasm`,
-  `circuit_engine_worker.js`, `RegionRouter.load` / `InkRecognizer.load`);
-  segmentation and decoding stay in Dart on the UI thread, one line per
+- Web: layout net and OCR run in the engine's Web Worker (`web/circuit_engine.wasm`,
+  `circuit_engine_worker.js`, `PageGrouper.open` / `InkRecognizer.load`);
+  row splitting and decoding stay in Dart on the UI thread, one line per
   idle-priority slot, and the word list is parsed in slices. The models
   (about 13 MB) are fetched when indexing first needs them and cached by the
   service worker on first use, not precached. `tool/web_abnn_bench.sh`
@@ -90,27 +90,35 @@ packages/circuit_engine), natively or as WebAssembly on the web.
   `test/engine_outputs_test.dart` (views and rasters bit for bit, identical
   OCR strings).
 
-- Segmentation (`ink_segment.dart`). Strokes whose ends continue each other (touching, or a small gap with
-  both ends pointing at each other) are one unit, so ink cut into more strokes
-  (photo traces) groups the same way. Units join a line left to right by
-  vertical overlap with the band of the line's rightmost units, or as an
-  ascender or descender of that band; a wide gap closes the line. Low units (dots, accents, bars) join the nearest line after,
-  and lines too small to read move into a neighbour (tails). A segment is kept
-  when wider than tall, at most 4.6 core bands high (ascenders + descenders)
-  and its units sit on one band (two rows of a fraction do not).
+- Lines (`ink_page.dart`): the page layout net (`features/latex/page_groups.dart`)
+  says which ink is text; each row of a text block is read whole, as the LaTeX
+  export does.
 - Raster + model: `rasterGeometry` + `abnn_raster`, 48 px high, then the model.
+  Lines are shown `stretch` (1.3) times wider than written: the model answers once
+  every few pixels, and narrow cursive letters shared one answer.
 - Decoding (`ink_decode.dart`): CTC prefix
   beam search (10 beams) with a soft word list
   (`assets/models/handwriting_lexicon.tsv`, about 70k Italian + English words,
   CC BY-SA 4.0, see its notice): a finished word scores alpha x log-prob + beta,
   an unknown one a fixed low log-prob, a word leaving the list's prefixes
-  delta. Weights live in `handwriting_text.json` ("decoder").
+  delta. Weights live in `handwriting_text.json` ("decoder"). A space where the ink has no gap costs
+  `space`, a digit read inside a word (FA1L, 1POTESI) costs `mix`.
 - Both readings are kept: the lexicon line, plus the plain (greedy) one as an
   `alt` line when it differs. The index holds both, so a word the list bent
   (a name, a symbol, an abbreviation) is still found; find in notebook shows an
   `alt` match only when the line before it missed.
-- Cache: lines are stored per page with the model version; bumping `version`
-  in `handwriting_text.json` re-reads every page.
+- Likely words (`ink_guess.dart`): the text keeps one letter per column, though the
+  model often hesitated between two. The columns are saved too, as short text
+  (`page_text.guess`, about 4 KB a page: letters with how much less likely than the
+  best they are), and a searched word is looked up in them with the cheapest path
+  through its letters. How unlikely it may be grows with its length
+  (1.6 x (letters - 2.5)); words with digits and words under three letters are only
+  matched as read. More words are found this way and more pages are wrong, so
+  they come after the pages read for certain, likeliest first, under their own heading
+  (`SearchService.likely`); find in notebook marks them where the line has no match
+  as read. About 0.1 ms a page.
+- Cache: lines are stored per page with the model versions; bumping `version`
+  in `handwriting_text.json` or `pageGroupsVersion` re-reads every page.
 
 
 ## Region router
@@ -127,8 +135,4 @@ web), on every platform like the recognizer.
 - Model: a two-tower CNN plus a feature MLP (104k parameters), trained from
   scratch for AbelNotes (credits in `assets/licenses/region_router_NOTICE.txt`).
   The feature normalisation is folded into the weights.
-- Search: a segment goes to OCR only when p(text) >= `ocrTextThreshold`
-  (0.2), which keeps almost all text lines and most formula lines out of the
-  index. The router is about 8 ms per segment and saves
-  the OCR of every skipped one, so indexing gets faster, not slower.
-- The router version is part of the page stamp: a new router re-reads pages.
+- Used by the lasso's Recognize (`features/modules/recognize_route.dart`).

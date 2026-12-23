@@ -10,11 +10,12 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/platform/io.dart' show File;
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart' show decodePageBytes;
+import 'package:abelnotes/features/latex/page_groups.dart';
 import 'package:abelnotes/features/search/ink_decode.dart';
+import 'package:abelnotes/features/search/ink_page.dart';
 import 'package:abelnotes/features/search/ink_recognizer.dart';
 import 'package:abelnotes/features/search/ink_text.dart';
 import 'package:abelnotes/features/search/page_text.dart';
-import 'package:abelnotes/features/search/region_router.dart';
 import 'package:abelnotes/features/search/search_index.dart';
 import 'package:abelnotes/shared/utils/text_fold.dart';
 import 'package:abelnotes/core/vault/local_vault.dart';
@@ -44,67 +45,57 @@ typedef _Todo = ({
 
 const _chunk = 8;
 
-/// The handwriting model handed to the extraction isolate; [router] keeps
-/// lines that are not text (formulas, circuits) away from OCR.
+/// The handwriting model handed to the extraction isolate; [pages] is the page
+/// layout net, which says what ink is text.
 typedef InkModel = ({
   Uint8List bytes,
   String metaJson,
   String version,
   String? lexicon,
-  Uint8List? router,
+  Uint8List pages,
 });
-
-/// Handwriting segments worth reading: [router] says they may be text.
-bool Function(InkSegment) ocrGate(RegionRouter router) =>
-    (seg) => (router.classify(seg.strokes)?.text ?? 1) >= ocrTextThreshold;
 
 /// The text of each page (with recognised handwriting when [ink] is given),
 /// null for one that does not parse.
-List<PageText?> _extractBatch(
+Future<List<PageText?>> _extractBatch(
     ({
       List<Uint8List> pages,
       Uint8List? model,
       String? meta,
       String? lexicon,
-      Uint8List? router,
-    }) job) {
+      Uint8List? layout,
+    }) job) async {
   InkRecognizer? rec;
-  RegionRouter? router;
-  if (job.model != null && job.meta != null) {
+  PageGrouper? layout;
+  if (job.model != null && job.meta != null && job.layout != null) {
     rec = InkRecognizer.open(job.model!,
         InkModelMeta.fromJson(jsonDecode(job.meta!) as Map<String, dynamic>),
         lexicon: job.lexicon == null ? null : InkLexicon.parse(job.lexicon!));
-    if (rec != null && job.router != null) router = RegionRouter.open(job.router!);
+    if (rec != null) layout = await PageGrouper.open(job.layout!);
   }
   try {
-    return [
-      for (final b in job.pages)
-        () {
-          try {
-            final text = extractPageTextFromBytes(b);
-            if (rec == null) return text;
-            return text.withInk(rec.recognizePage(decodePageBytes(b),
-                keep: router == null ? null : ocrGate(router)));
-          } on FormatException {
-            return null;
-          } catch (_) {
-            // Handwriting failed on this page: keep its typed text.
-            try {
-              return extractPageTextFromBytes(b);
-            } on FormatException {
-              return null;
-            }
-          }
-        }(),
-    ];
+    final out = <PageText?>[];
+    for (final b in job.pages) {
+      PageText? text;
+      try {
+        text = extractPageTextFromBytes(b);
+        if (rec != null && layout != null) {
+          text = text.withInk(await readInkLines(decodePageBytes(b), group: layout.group, read: rec.recognizeAsync));
+        }
+      } catch (_) {
+        // Null for a page that does not parse; handwriting that failed leaves its typed text.
+      }
+      out.add(text);
+    }
+    return out;
   } finally {
     rec?.dispose();
-    router?.dispose();
+    layout?.close();
   }
 }
 
-/// Recognizer and router kept open by an indexer that extracts in place (web).
-typedef _InkEngines = ({InkRecognizer rec, RegionRouter? router});
+/// Recognizer and layout net kept open by an indexer that extracts in place (web).
+typedef _InkEngines = ({InkRecognizer rec, PageGrouper layout});
 
 /// Keeps the `page_text` table in step with the notebook stores: it follows
 /// [FileService.writes] (after a pause) and reconciles once per launch.
@@ -135,8 +126,12 @@ class SearchIndexer {
           final meta = InkModelMeta.fromJson(jsonDecode(m.metaJson) as Map<String, dynamic>);
           final lexicon = m.lexicon == null ? null : await InkLexicon.parseAsync(m.lexicon!, _idle);
           final rec = await InkRecognizer.load(m.bytes, meta, lexicon: lexicon);
-          if (rec == null) return null;
-          _engines = (rec: rec, router: m.router == null ? null : await RegionRouter.load(m.router!));
+          final layout = rec == null ? null : await PageGrouper.open(m.pages);
+          if (layout == null) {
+            rec?.dispose();
+            return null;
+          }
+          _engines = (rec: rec!, layout: layout);
           if (_disposed) _closeEngines();
           return m;
         } catch (e) {
@@ -148,12 +143,12 @@ class SearchIndexer {
 
   void _closeEngines() {
     _engines?.rec.dispose();
-    _engines?.router?.dispose();
+    _engines?.layout.close();
     _engines = null;
   }
 
   /// [_extractBatch] in place, one handwriting line per idle slot; the
-  /// recognizer and router run in the engine's worker.
+  /// recognizer and layout net run in the engine's worker.
   Future<List<PageText?>> _extractInPlace(List<Uint8List> pages) async {
     final out = <PageText?>[];
     for (final b in pages) {
@@ -167,15 +162,12 @@ class SearchIndexer {
       final e = _engines;
       if (e != null) {
         try {
-          final lines = <InkLine>[];
-          final segs = segmentInk(inkStrokes(decodePageBytes(b)));
-          for (final seg in segs) {
+          final lines = await readInkLines(decodePageBytes(b), group: e.layout.group, read: e.rec.recognizeAsync,
+              turn: () async {
             await _idle();
-            if (_disposed) return out;
-            final p = await e.router?.classifyAsync(seg.strokes);
-            if ((p?.text ?? 1) < ocrTextThreshold) continue;
-            lines.addAll(await e.rec.recognizeAsync(seg));
-          }
+            return !_disposed;
+          });
+          if (_disposed) return out;
           text = text.withInk(lines);
         } catch (err) {
           // Handwriting failed on this page: keep its typed text.
@@ -385,7 +377,7 @@ class SearchIndexer {
       // The model version is part of the stamp: a new model re-reads pages.
       final stamp = '${st.size}:${st.modified.millisecondsSinceEpoch}'
           '${ink == null ? '' : ':${ink.version}'}'
-          '${ink?.router == null ? '' : '+$regionRouterVersion'}';
+          '${ink == null ? '' : '+$pageGroupsVersion'}';
       final row = stored[fileName];
       if (row != null &&
           (row.stamp == stamp || _sealedSince(row.stamp, st.size, stamp)) &&
@@ -422,7 +414,7 @@ class SearchIndexer {
         model: ink?.bytes,
         meta: ink?.metaJson,
         lexicon: ink?.lexicon,
-        router: ink?.router,
+        layout: ink?.pages,
       );
       final texts = useIsolate
           ? await compute(_extractBatch, job)

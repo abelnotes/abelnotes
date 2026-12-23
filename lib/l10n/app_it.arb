@@ -615,6 +615,29 @@
   "@csExportAsPdf": {},
   "csExportAsPng": "Esporta come PNG",
   "@csExportAsPng": {},
+  "csExportAsLatex": "Esporta come LaTeX",
+  "@csExportAsLatex": {},
+  "csExportLatexSubtitle": "Formule, testo e circuiti letti dalla scrittura. Controlla il risultato.",
+  "@csExportLatexSubtitle": {},
+  "csGeneratingLatex": "Leggo pagina {page} di {total}…",
+  "@csGeneratingLatex": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "csLatexExported": "LaTeX esportato",
+  "@csLatexExported": {},
+  "csExportAsMarkdown": "Esporta come Markdown",
+  "@csExportAsMarkdown": {},
+  "csExportMarkdownSubtitle": "Una nota per Obsidian e altre app Markdown, letta dalla scrittura. Controlla il risultato.",
+  "@csExportMarkdownSubtitle": {},
+  "csMarkdownExported": "Markdown esportato",
+  "@csMarkdownExported": {},
   "csExportAsNotebook": "Esporta come .abelnote (nativo)",
   "@csExportAsNotebook": {},
   "csExportNotebookSubtitle": "Formato nativo, qualità vettoriale piena (per backup o trasferimento)",
@@ -1112,7 +1135,7 @@
   "@setSpeedThicknessSub": {},
   "setStrokeContinuation": "Continuazione tratto",
   "@setStrokeContinuation": {},
-  "setStrokeContinuationSub": "Compensa brevi interruzioni del sensore (es. punto della\u00a0i)",
+  "setStrokeContinuationSub": "Compensa brevi interruzioni del sensore (es. punto della i)",
   "@setStrokeContinuationSub": {},
   "setPencilDoubleTap": "Doppio tocco Pencil",
   "@setPencilDoubleTap": {},
@@ -3131,6 +3154,10 @@
   "@csRecognizeMathFailed": {},
   "mathEditTitle": "Modifica formula",
   "@mathEditTitle": {},
+  "mathCopyLatex": "Copia LaTeX",
+  "@mathCopyLatex": {},
+  "mathLatexCopied": "LaTeX copiato",
+  "@mathLatexCopied": {},
   "mathEditHint": "Codice LaTeX",
   "@mathEditHint": {},
   "mathEditInvalid": "Formula non valida",
@@ -3165,8 +3192,6 @@
   "@csRecognizeAsCircuit": {},
   "csRecognizeAsText": "Testo",
   "@csRecognizeAsText": {},
-  "csRecognizeTextNotConverted": "Il testo scritto a mano è cercabile, ma non viene convertito in testo digitato",
-  "@csRecognizeTextNotConverted": {},
   "csRecognizeDrawing": "Sembra un disegno: niente da riconoscere",
   "@csRecognizeDrawing": {},
   "csRecognizeModuleOff": "{module} è disattivato: attivalo in Impostazioni > Moduli",
@@ -3918,5 +3943,36 @@
   "webTabBody": "I tuoi appunti sono conservati in questo browser e ci può lavorare una scheda alla volta.",
   "webTabUse": "Usa qui",
   "webTabSaving": "Salvataggio nell'altra scheda…",
-  "webTabRefused": "L'altra scheda ha ancora appunti che il browser non è riuscito a salvare. Torna lì e libera prima un po' di spazio."
+  "webTabRefused": "L'altra scheda ha ancora appunti che il browser non è riuscito a salvare. Torna lì e libera prima un po' di spazio.",
+  "modTextInkName": "Scrittura a mano in testo",
+  "@modTextInkName": {},
+  "modTextInkDesc": "Trasforma la scrittura a mano selezionata in testo digitato, e le formule che contiene in LaTeX. Solo alfabeto latino. Controlla il risultato: qualche parola può essere sbagliata.",
+  "@modTextInkDesc": {},
+  "csRecognizedAsText": "Riconosciuto come testo",
+  "@csRecognizedAsText": {},
+  "srchLikely": "Forse qui, scrittura poco chiara",
+  "rvIntro": "Tocca un pezzo per confrontarlo con il tuo inchiostro.",
+  "@rvIntro": {},
+  "rvEdit": "Modifica",
+  "@rvEdit": {},
+  "rvEditText": "Modifica testo",
+  "@rvEditText": {},
+  "rvAsPicture": "Tieni come immagine",
+  "@rvAsPicture": {},
+  "rvAsRead": "Torna a quanto letto",
+  "@rvAsRead": {},
+  "rvStaysPicture": "Resta un'immagine",
+  "@rvStaysPicture": {},
+  "rvCircuitCode": "Circuito, esportato come codice circuitikz",
+  "@rvCircuitCode": {},
+  "rvLeaveBody": "Se esci ora perdi le correzioni.",
+  "@rvLeaveBody": {},
+  "rvToCheck": "{count} da controllare",
+  "@rvToCheck": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

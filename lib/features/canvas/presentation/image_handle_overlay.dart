@@ -36,6 +36,8 @@ class ImageHandleOverlay extends StatefulWidget {
   final VoidCallback? onFontLarger;
   /// Math only: open the LaTeX editor.
   final VoidCallback? onEditMath;
+  /// Math only: copy the LaTeX source.
+  final VoidCallback? onCopyMath;
   final bool isLocked;
   final bool hasComment;
   final bool isFlipped;
@@ -68,6 +70,7 @@ class ImageHandleOverlay extends StatefulWidget {
     this.onFontSmaller,
     this.onFontLarger,
     this.onEditMath,
+    this.onCopyMath,
     this.isLocked = false,
     this.hasComment = false,
     this.isFlipped = false,
@@ -378,6 +381,10 @@ class _ImageHandleOverlayState extends State<ImageHandleOverlay> {
             if (widget.onEditMath != null) ...[
               _actionBtn(Icons.edit_rounded, p.ink2, widget.onEditMath!,
                   l10n.mathEditTitle),
+              _divider(),
+            ],
+            if (widget.onCopyMath != null) ...[
+              _actionBtn(Icons.copy_rounded, p.ink2, widget.onCopyMath!, l10n.mathCopyLatex),
               _divider(),
             ],
             if (widget.onCrop != null && !widget.isLocked) ...[

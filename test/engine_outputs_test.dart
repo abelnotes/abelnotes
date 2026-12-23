@@ -9,6 +9,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:abelnotes/features/latex/page_groups.dart';
 import 'package:abelnotes/features/search/ink_decode.dart';
 import 'package:abelnotes/features/search/ink_recognizer.dart';
 import 'package:abelnotes/features/search/ink_text.dart';
@@ -22,7 +23,7 @@ Future<Map<String, Object>> _record(
   final inp = (await router.inputsAsync(strokes))!;
   final p = (await router.classifyAsync(strokes))!;
   final segments = <Map<String, Object>>[];
-  for (final seg in segmentInk(strokes)) {
+  for (final seg in parityLines(strokes)) {
     final o = (await rec.debugRunAsync(seg))!;
     segments.add({
       'raster': floatsHash(await rec.rasterAsync(seg)),
@@ -61,15 +62,19 @@ void main() {
         ..sort((a, b) => a.path.compareTo(b.path))))
         (f.uri.pathSegments.last, jsonDecode(f.readAsStringSync()) as Map<String, dynamic>),
     ];
+    final inks = parityGroups(units, circuits);
+    final pages = (await PageGrouper.open(File(pageGroupsAsset).readAsBytesSync()))!;
+    final page = pageBlocks(await pages.group(parityPage(inks)));
+    pages.close();
     final groups = [
-      for (final (name, strokes) in parityGroups(units, circuits))
+      for (final (name, strokes) in inks)
         await _record(name, strokes, router!, rec!),
     ];
     final file = File(engineOutputsFixture);
     if (Platform.environment['ABELNOTES_UPDATE_FIXTURES'] == '1') {
-      file.writeAsStringSync('${jsonEncode({'groups': groups})}\n');
+      file.writeAsStringSync('${jsonEncode({'groups': groups, 'page': page})}\n');
     }
-    final want = (jsonDecode(file.readAsStringSync()) as Map<String, dynamic>)['groups'] as List;
+    final pinned = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>, want = pinned['groups'] as List;
     expect(groups.length, want.length);
     // Pinned on the dev machine (the WebAssembly build is held to it). Another
     // compiler and libm (CI) can move a raster pixel, so there each group only
@@ -91,6 +96,7 @@ void main() {
       }
       return;
     }
+    expect(page, pinned['page']);
     var segs = 0, lines = 0;
     for (var g = 0; g < groups.length; g++) {
       final a = groups[g], b = want[g] as Map<String, dynamic>;

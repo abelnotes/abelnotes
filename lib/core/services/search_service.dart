@@ -1,10 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:abelnotes/core/services/file_service.dart';
+import 'package:abelnotes/features/search/ink_guess.dart';
+import 'package:abelnotes/features/search/ink_text.dart';
 import 'package:abelnotes/features/search/page_text.dart';
 import 'package:abelnotes/features/search/search_index.dart';
 import 'package:abelnotes/shared/utils/text_fold.dart';
 
 /// Full-text search over every notebook, answered from the `page_text` index
-/// (see lib/features/search/README.md). Handwriting is not searchable yet.
+/// (see lib/features/search/README.md).
 class SearchService {
   final FileService fileService;
   SearchService(this.fileService);
@@ -57,6 +61,51 @@ class SearchService {
     return hits;
   }
 
+  /// Pages whose handwriting may hold [query] though it was read otherwise,
+  /// likeliest first, without those in [found] (see README, "Likely words").
+  /// Null when [stop] said so on the way.
+  Future<List<SearchHit>?> likely(String query,
+      {List<SearchHit> found = const [], int limit = 50, bool Function()? stop}) async {
+    final toks = tokens(query);
+    if (toks.isEmpty) return const [];
+    final matches = await index.likely(toks, limit: limit, stop: stop, skip: {
+      for (final h in found)
+        if (h.pageFile.isNotEmpty) '${h.notebookId}/${h.pageFile}'
+    });
+    return matches == null ? null : [for (final m in matches) _likelyHit(m, toks)];
+  }
+
+  static SearchHit _likelyHit(LikelyMatch m, List<String> toks) {
+    // The line of the first word that is only likely, with where it would be.
+    ({InkLine line, double x0, double x1, double cost})? at;
+    for (final t in toks) {
+      if (m.row.folded.contains(t)) continue;
+      final word = LikelyWords.of([t]);
+      for (final l in m.ink) {
+        final f = word?.find(l.guess);
+        if (f != null && f.cost < (at?.cost ?? 2)) at = (line: l, x0: f.x0, x1: f.x1, cost: f.cost);
+      }
+      break;
+    }
+    final text = at?.line.text ?? '';
+    final (a, b) = at?.line.charsBetween(at.x0, at.x1) ?? (0, 0);
+    final from = math.max(0, a - _context), to = math.min(text.length, b + _context);
+    final lead = from > 0 ? '…' : '';
+    return SearchHit(
+      notebookId: m.row.notebookId,
+      notebookTitle: m.row.notebookTitle,
+      pageNumber: m.row.pageIndex + 1,
+      pageIndex: m.row.pageIndex,
+      pageId: m.row.pageId ?? '',
+      pageFile: m.row.pageFile,
+      chapterId: m.row.chapterId,
+      snippet: '$lead${text.substring(from, to)}${to < text.length ? '…' : ''}',
+      ranges: [(a - from + lead.length, b - from + lead.length)],
+      kind: SearchHitKind.ink,
+      likely: true,
+    );
+  }
+
   static SearchHit _hitOf(RawMatch m, List<String> toks) {
     final rawLines = m.raw.split('\n');
     final foldedLines = m.folded.split('\n');
@@ -84,6 +133,7 @@ class SearchService {
       pageNumber: m.pageIndex + 1,
       pageIndex: m.pageIndex,
       pageId: m.pageId ?? '',
+      pageFile: m.pageFile,
       chapterId: m.chapterId,
       snippet: snippet,
       ranges: rangesIn(shown, toks),
@@ -186,6 +236,12 @@ class SearchHit {
   final List<(int, int)> ranges;
   final SearchHitKind kind;
 
+  /// Handwriting read otherwise that may hold the words.
+  final bool likely;
+
+  /// Empty on a notebook title.
+  final String pageFile;
+
   const SearchHit({
     required this.notebookId,
     required this.notebookTitle,
@@ -196,5 +252,7 @@ class SearchHit {
     required this.snippet,
     required this.ranges,
     required this.kind,
+    this.likely = false,
+    this.pageFile = '',
   });
 }

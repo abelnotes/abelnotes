@@ -23,7 +23,10 @@ class PageText {
   final int sources;
   final String parts;
   final String ink;
-  const PageText(this.raw, this.folded, this.sources, this.parts, {this.ink = ''});
+
+  /// What else each handwritten line may say, one line each ([InkLine.guess]).
+  final String guess;
+  const PageText(this.raw, this.folded, this.sources, this.parts, {this.ink = '', this.guess = ''});
 
   static const empty = PageText('', '', 0, '0,0,0');
   bool get isEmpty => raw.isEmpty;
@@ -46,7 +49,7 @@ class PageText {
     }
     return PageText(r.join('\n'), f.join('\n'), sources | TextSource.ink,
         '${p[0]},${p[1]},${p[2]},$n',
-        ink: InkLine.encodeAll(lines));
+        ink: InkLine.encodeAll(lines), guess: [for (final l in lines) if (!l.alt) l.guess].join('\n'));
   }
 }
 

@@ -22,6 +22,7 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'ink_features.dart';
 import 'ink_to_latex.dart';
 import 'latex_delimiters.dart';
+import 'latex_grammar.dart';
 import 'model_file.dart';
 
 const String kInkModelFileName = 'math_ink.ablm';
@@ -30,7 +31,7 @@ const String kBundledInkModelAsset = 'assets/models/$kInkModelFileName';
 
 /// sha256 of the bundled model; test/ink_model_asset_test.dart pins it.
 const String kBundledInkModelSha256 =
-    '8fd9a03d81dff644f4fcc1284bc270b05266e68b396d54c0b4e78ad9a256160a';
+    '088707f2bbaf0e39556e9c2b3cf56b2e6fb4f48c78e9868971a17dbdbe952fb2';
 
 /// The recognizer, or null when this build carries no model. Auto-disposed:
 /// a module switched off in Settings frees its isolate.
@@ -177,7 +178,7 @@ class InkRecognizer {
     final encoded = model.encode(InkFeatures(features, pointCount));
     final probs = <double>[];
     final tokens = model.decode(encoded, probs: probs);
-    return (stretchDelimiters(balanceBraces(model.detokenize(tokens))), probs.fold(1.0, math.min));
+    return (stretchDelimiters(repairLatex(model.detokenize(tokens))), probs.fold(1.0, math.min));
   }
 
   // ── isolate side ──

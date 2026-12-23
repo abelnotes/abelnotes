@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:abelnotes/features/canvas/data/text_paragraph_factory.dart';
+import 'package:abelnotes/features/search/ink_guess.dart';
 import 'package:abelnotes/features/search/ink_text.dart';
 import 'package:abelnotes/features/search/page_text.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
@@ -56,8 +57,9 @@ List<FindMatch> findInNotebook(
     {Map<String, List<InkLine>> ink = const {}}) {
   final pattern = findPattern(query);
   if (pattern == null) return const [];
-  final phrase = _findAll(doc, pages, pattern, ink);
   final toks = _tokens(query);
+  final words = [for (final t in foldForSearch(query.trim()).split(RegExp(r'\s+'))) if (t.isNotEmpty) t];
+  final phrase = _findAll(doc, pages, pattern, ink, [LikelyWords.of(words)]);
   if (phrase.isNotEmpty || toks.length < 2) return phrase;
   // A one-letter word only on its own, not inside every other word.
   return _findAll(
@@ -70,11 +72,12 @@ List<FindMatch> findInNotebook(
                   : t)
               .join('|'),
           unicode: true),
-      ink);
+      ink,
+      [for (final w in words) LikelyWords.of([w])]);
 }
 
 List<FindMatch> _findAll(DocumentStructure doc, Map<String, PageData> pages,
-    RegExp pattern, Map<String, List<InkLine>> ink) {
+    RegExp pattern, Map<String, List<InkLine>> ink, List<LikelyWords?> likely) {
   final out = <FindMatch>[];
   for (var i = 0; i < doc.pages.length; i++) {
     final page = pages[doc.pages[i].fileName];
@@ -82,6 +85,7 @@ List<FindMatch> _findAll(DocumentStructure doc, Map<String, PageData> pages,
     final found = <(double, double, FindMatch)>[];
     final lines = ink[doc.pages[i].fileName] ?? const <InkLine>[];
     var lineHit = false;
+    final readLines = <int>{};
     for (final h in [..._haystacks(page), ..._inkHaystacks(lines)]) {
       if (h.alt && lineHit) continue;
       var hit = false;
@@ -91,7 +95,18 @@ List<FindMatch> _findAll(DocumentStructure doc, Map<String, PageData> pages,
         found.add((at.dy, at.dx, FindMatch(i, h.source, h.id, m.start, m.end)));
         hit = true;
       }
+      if (hit && h.source == FindSource.ink) readLines.add(h.line);
       lineHit = hit;
+    }
+    // Lines without the words as read may still hold them.
+    for (var k = 0; k < lines.length; k++) {
+      if (lines[k].guess.isEmpty || readLines.contains(k) || readLines.contains(k + 1) && lines[k + 1].alt) continue;
+      for (final w in likely) {
+        final f = w?.find(lines[k].guess);
+        if (f == null) continue;
+        final (a, b) = lines[k].charsBetween(f.x0, f.x1);
+        found.add((lines[k].y0, f.x0, FindMatch(i, FindSource.ink, 'ink:$k', a, b)));
+      }
     }
     found.sort((a, b) {
       final y = a.$1.compareTo(b.$1);
@@ -160,7 +175,7 @@ Iterable<_Haystack> _inkHaystacks(List<InkLine> lines) sync* {
     final l = lines[k];
     yield _Haystack(FindSource.ink, 'ink:$k', foldForSearch(l.text),
         (_) => Offset(l.x0, l.y0),
-        alt: l.alt);
+        alt: l.alt, line: k);
   }
 }
 
@@ -185,7 +200,10 @@ class _Haystack {
 
   /// The plain reading of the ink line before it: searched only when that one missed.
   final bool alt;
-  const _Haystack(this.source, this.id, this.folded, this.anchor, {this.alt = false});
+
+  /// Index of the ink line it is.
+  final int line;
+  const _Haystack(this.source, this.id, this.folded, this.anchor, {this.alt = false, this.line = -1});
 }
 
 // Pages are immutable, so folded text is cached per page object.

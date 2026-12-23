@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/circuit_recognizer_service.dart';
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/circuit_strokes.dart';
 import 'package:abelnotes/features/canvas/data/ink_recognizer/ink_recognizer_service.dart';
+import 'package:abelnotes/features/latex/app_readers.dart';
+import 'package:abelnotes/features/latex/read_ink.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 
 import 'module_manifest.dart';
@@ -40,6 +42,7 @@ List<SelectionAction> _noActions(Ref _) => const [];
 
 const kCircuitsModuleId = 'abelnotes.circuits';
 const kMathInkModuleId = 'abelnotes.math-ink';
+const kTextInkModuleId = 'abelnotes.text-ink';
 
 final List<AppModule> builtinModules = [
   AppModule(
@@ -88,6 +91,24 @@ final List<AppModule> builtinModules = [
     actions: (ref) => [_RecognizeMath(ref)],
     beta: true,
   ),
+  // Its model is the search one, opened when it is asked for.
+  AppModule(
+    manifest: const ModuleManifest(
+      id: kTextInkModuleId,
+      version: '1.0.0',
+      license: 'AGPL-3.0-or-later',
+      permissions: {
+        ModulePermission.selectionRead,
+        ModulePermission.selectionWrite,
+        ModulePermission.modelRun,
+      },
+      selectionActions: ['abelnotes.text-ink.recognize'],
+    ),
+    name: (l) => l.modTextInkName,
+    description: (l) => l.modTextInkDesc,
+    actions: (ref) => [_RecognizeText(ref)],
+    beta: true,
+  ),
 ];
 
 class _RecognizeMath extends SelectionAction {
@@ -118,6 +139,43 @@ class _RecognizeMath extends SelectionAction {
         '(confidence ${result.confidence.toStringAsFixed(2)})');
     if (!result.ok) return ActionFailed('${result.error}');
     return InsertMath({for (final e in ink) e.$1}, result.latex!);
+  }
+}
+
+/// Lines of writing become text boxes; formulas among them become formulas.
+class _RecognizeText extends SelectionAction {
+  const _RecognizeText(this._ref);
+  final Ref _ref;
+
+  @override
+  String get id => 'abelnotes.text-ink.recognize';
+  @override
+  IconData get icon => Icons.text_fields_rounded;
+  @override
+  String label(AppLocalizations l10n) => l10n.csRecognize;
+  @override
+  String busyLabel(AppLocalizations l10n) => l10n.csRecognizeBusy;
+  @override
+  String failedLabel(AppLocalizations l10n) => l10n.csRecognizeNothingFound;
+  @override
+  bool appliesTo(SelectionSummary selection) => selection.hasInk;
+
+  @override
+  Future<SelectionOutcome> run(SelectionRequest request) async {
+    final ink = request.mathInk();
+    if (ink.isEmpty) return const ActionFailed('no ink', reason: ActionFailReason.noInk);
+    final text = await openTextReader();
+    if (text == null) return const ActionFailed('model not loaded', reason: ActionFailReason.modelMissing);
+    final pages = await openPageGrouper();
+    try {
+      if (pages == null) return const ActionFailed('model not loaded', reason: ActionFailReason.modelMissing);
+      final maths = _ref.read(inkRecognizerProvider).valueOrNull;
+      final parts = await readInk(ink, group: pages.group, text: text.read, formula: mathReader(maths));
+      return parts.isEmpty ? const ActionFailed('nothing read') : InsertRead(parts);
+    } finally {
+      text.close();
+      pages?.close();
+    }
   }
 }
 

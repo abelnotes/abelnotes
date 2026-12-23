@@ -9,13 +9,13 @@ import 'package:abelnotes/l10n/app_localizations.dart';
 /// The message for a Recognize that changed nothing.
 String recognizeNoteText(AppLocalizations l10n, RecognizeNote note) =>
     switch (note) {
-      RecognizeNote.textNotConverted => l10n.csRecognizeTextNotConverted,
       RecognizeNote.nothingToRecognize => l10n.csRecognizeDrawing,
       RecognizeNote.nothingRecognized => l10n.csRecognizeNothingFound,
       RecognizeNote.formulaOff =>
         l10n.csRecognizeModuleOff(l10n.modMathInkName),
       RecognizeNote.circuitOff =>
         l10n.csRecognizeModuleOff(l10n.modCircuitsName),
+      RecognizeNote.textOff => l10n.csRecognizeModuleOff(l10n.modTextInkName),
       RecognizeNote.unavailable => l10n.csRecognizeModelMissing,
     };
 

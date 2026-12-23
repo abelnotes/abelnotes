@@ -103,7 +103,7 @@ void main(List<String> args) async {
           .loadString('assets/licenses/onenote_parser_LICENSE.txt');
       yield LicenseEntryWithLineBreaks(const ['onenote_parser'], text);
     });
-    // Attribution for the recognisers: circuit symbols, detector, formula, handwriting, router, photo ink.
+    // Attribution for the recognisers: circuit symbols, detector, formula, handwriting, router, page layout, photo ink.
     LicenseRegistry.addLicense(() async* {
       yield LicenseEntryWithLineBreaks(const ['CircuiTikZ'],
           await rootBundle.loadString('assets/licenses/circuitikz_NOTICE.txt'));
@@ -117,6 +117,8 @@ void main(List<String> args) async {
           await rootBundle.loadString('assets/licenses/handwriting_lexicon_NOTICE.txt'));
       yield LicenseEntryWithLineBreaks(const ['Region router model'],
           await rootBundle.loadString('assets/licenses/region_router_NOTICE.txt'));
+      yield LicenseEntryWithLineBreaks(const ['Page layout model'],
+          await rootBundle.loadString('assets/licenses/page_groups_NOTICE.txt'));
       yield LicenseEntryWithLineBreaks(const ['Photo to ink model'],
           await rootBundle.loadString('assets/licenses/photo_ink_NOTICE.txt'));
     });

@@ -5,15 +5,44 @@
 /// brackets, which render at text height next to a multi-row matrix.
 library;
 
+import 'latex_grammar.dart' show latexTokens;
+
 const _tall = [r'\begin', r'\frac', r'\sum', r'\int', r'\prod', r'\sqrt'];
 
+const _operators = {r'\sum', r'\prod', r'\int', r'\oint', r'\iint', r'\bigcup', r'\bigcap'};
+
 String stretchDelimiters(String latex) {
-  final tokens = _tokenize(latex);
-  final open = <int>[];
+  final tokens = latexTokens(latex);
+  // One list per group or matrix cell: a pair that straddles two does not
+  // typeset once it stretches.
+  final levels = [<int>[]];
+  final alone = <int>[];
+  final roots = Set<List<int>>.identity(); // the `[3]` of a `\sqrt[3]`
   final pairs = <int, int>{};
+  var last = '';
   for (var i = 0; i < tokens.length; i++) {
     final t = tokens[i];
-    if (t == '(' || t == '[' || t == r'\{') {
+    final open = levels.last, before = last;
+    if (t.trim().isNotEmpty) last = t;
+    if (t == '[' && before == r'\sqrt') {
+      levels.add([]);
+      roots.add(levels.last);
+      continue;
+    }
+    if (t == ']' && roots.contains(open)) {
+      alone.addAll(levels.removeLast());
+      continue;
+    }
+    if (t == '{' || t == r'\begin') {
+      levels.add([]);
+      if (t == r'\begin') i = _nameEnd(tokens, i);
+    } else if ((t == '}' || t == r'\end') && levels.length > 1) {
+      if (t == r'\end') i = _nameEnd(tokens, i);
+      alone.addAll(levels.removeLast());
+    } else if (t == '&' || t == r'\\') {
+      alone.addAll(open);
+      open.clear();
+    } else if (t == '(' || t == '[' || t == r'\{') {
       if (i > 0 && (tokens[i - 1] == r'\left' || tokens[i - 1] == r'\right')) continue;
       open.add(i);
     } else if (t == ')' || t == ']' || t == r'\}') {
@@ -30,7 +59,7 @@ String stretchDelimiters(String latex) {
     }
   });
   // A brace opening a matrix with no partner is a piecewise definition.
-  for (final o in open) {
+  for (final o in alone..addAll([for (final l in levels) ...l])) {
     if (tokens[o] == r'\{' && o + 1 < tokens.length && tokens[o + 1] == r'\begin') {
       left[o] = r'\left';
       final end = _matrixEnd(tokens, o + 1);
@@ -41,11 +70,18 @@ String stretchDelimiters(String latex) {
   final out = StringBuffer();
   for (var i = 0; i < tokens.length; i++) {
     if (left[i] != null) out.write(left[i]);
-    if (right[i] == r'\right') out.write(r'\right');
+    // The renderer does not find `\right` straight after a big operator.
+    if (right[i] == r'\right') out.write(_operators.contains(tokens[i - 1]) ? r'{}\right' : r'\right');
     out.write(tokens[i]);
     if (right[i] == r'\right.') out.write(r'\right.');
   }
   return out.toString();
+}
+
+/// The brace closing the name after `\begin` or `\end` at [i].
+int _nameEnd(List<String> t, int i) {
+  final end = i + 1 < t.length && t[i + 1] == '{' ? t.indexOf('}', i) : i;
+  return end < 0 ? t.length - 1 : end;
 }
 
 bool _matches(String o, String c) =>
@@ -78,59 +114,4 @@ int? _matrixEnd(List<String> t, int begin) {
     }
   }
   return null;
-}
-
-/// Splits into commands (`\frac`, `\{`, `\\`), single characters and runs of
-/// whitespace, so joining the tokens gives back the input exactly.
-List<String> _tokenize(String s) {
-  final out = <String>[];
-  var i = 0;
-  while (i < s.length) {
-    final c = s[i];
-    if (c == r'\' && i + 1 < s.length) {
-      var j = i + 1;
-      if (_isLetter(s.codeUnitAt(j))) {
-        while (j < s.length && _isLetter(s.codeUnitAt(j))) {
-          j++;
-        }
-      } else {
-        j++;
-      }
-      out.add(s.substring(i, j));
-      i = j;
-    } else {
-      out.add(c);
-      i++;
-    }
-  }
-  return out;
-}
-
-bool _isLetter(int c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
-
-/// Closes braces the decoder left open (and drops stray closers), so a
-/// near-miss still renders instead of failing to parse. A `\frac` that lost
-/// its second argument gets an empty one.
-String balanceBraces(String latex) {
-  final out = StringBuffer();
-  var depth = 0;
-  for (var i = 0; i < latex.length; i++) {
-    final c = latex[i];
-    if (c == r'\' && i + 1 < latex.length) {
-      out.write(c);
-      out.write(latex[++i]);
-      continue;
-    }
-    if (c == '{') depth++;
-    if (c == '}') {
-      if (depth == 0) continue;
-      depth--;
-    }
-    out.write(c);
-  }
-  out.write('}' * depth);
-  var s = out.toString();
-  // \frac{a} at the very end, or followed by something that isn't a group.
-  s = s.replaceAllMapped(RegExp(r'\\frac(\{(?:[^{}]|\{[^{}]*\})*\})(?!\{)'), (m) => '\\frac${m[1]}{}');
-  return s;
 }

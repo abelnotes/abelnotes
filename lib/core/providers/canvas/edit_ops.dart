@@ -20,23 +20,63 @@ extension CanvasEditOps on CanvasNotifier {
   /// Swaps the ink [removedIds] on page [fileName] for a formula typeset from
   /// [latex], fitted to that ink's box and centred on it, in one undo step.
   Future<void> replaceInkWithMath(
-      String fileName, Set<String> removedIds, String latex) async {
-    if (latex.trim().isEmpty) return;
-    bool replaced(ContentElement e) =>
-        (e is StrokeElement || e is ShapeElement) && removedIds.contains(e.id);
-    final ink =
-        _core.state?.pages[fileName]?.layers.content.where(replaced).toList() ??
-            const [];
-    if (ink.isEmpty) return;
-    var bounds = elementBounds(ink.first);
-    for (final e in ink.skip(1)) {
-      bounds = bounds.expandToInclude(elementBounds(e));
+          String fileName, Set<String> removedIds, String latex) =>
+      replaceInkWithRead(
+          fileName, [(ids: removedIds, text: null, latex: latex)]);
+
+  /// Swaps the ink of each of [parts] on page [fileName] for what it says, as
+  /// large as it was written and in its place, all in one undo step.
+  Future<void> replaceInkWithRead(String fileName, List<ReadInk> parts) async {
+    bool inkOf(ReadInk p, ContentElement e) =>
+        (e is StrokeElement || e is ShapeElement) && p.ids.contains(e.id);
+    final made = <(ReadInk, ContentElement Function(int z))>[];
+    for (final part in parts) {
+      final said = (part.latex ?? part.text ?? '').trim();
+      final ink = _core.state?.pages[fileName]?.layers.content
+              .where((e) => inkOf(part, e))
+              .toList() ??
+          const <ContentElement>[];
+      if (said.isEmpty || ink.isEmpty) continue;
+      var bounds = elementBounds(ink.first);
+      for (final e in ink.skip(1)) {
+        bounds = bounds.expandToInclude(elementBounds(e));
+      }
+      // The colour of the ink it replaces, not of the pen held now.
+      final first = ink.first;
+      final color = first is StrokeElement
+          ? first.data.color
+          : (first as ShapeElement).data.strokeColor;
+      made.add((
+        part,
+        part.latex != null
+            ? await _mathOver(bounds, said, color)
+            : _textOver(bounds, said, color)
+      ));
     }
-    // The colour of the ink it replaces, not of the pen held now.
-    final first = ink.first;
-    final color = first is StrokeElement
-        ? first.data.color
-        : (first as ShapeElement).data.strokeColor;
+    if (_disposed) return;
+    final s = _core.state;
+    final page = s?.pages[fileName];
+    if (s == null || page == null) return;
+    // A recogniser runs for a while: ink gone meanwhile is not replaced.
+    made.removeWhere((m) => !page.layers.content.any((e) => inkOf(m.$1, e)));
+    if (made.isEmpty) return;
+    final z = nextZIndex(page);
+    final added = [for (final (i, m) in made.indexed) m.$2(z + i)];
+    final updatedPage = pageWithContent(page, [
+      ...page.layers.content.where((e) => !made.any((m) => inkOf(m.$1, e))),
+      ...added,
+    ]);
+    commitPageEdit(s, fileName, updatedPage,
+        undoOf: page,
+        alsoState: (n) => n.copyWith(
+            lassoPath: [],
+            clearLasso: true,
+            selectedElementId: added.length == 1 ? added.single.id : null));
+  }
+
+  /// A formula as large as [bounds] allows, centred on it.
+  Future<ContentElement Function(int z)> _mathOver(
+      Rect bounds, String latex, int color) async {
     const probe = 24.0;
     var fontSize = probe;
     var size = await measureMath(latex,
@@ -47,34 +87,48 @@ extension CanvasEditOps on CanvasNotifier {
       size = await measureMath(latex,
           colorArgb: color, fontSize: fontSize, displayMode: false);
     }
-    if (_disposed) return;
-    final s = _core.state;
-    final page = s?.pages[fileName];
-    if (s == null || page == null || !page.layers.content.any(replaced)) return;
     final width = size?.width ?? bounds.width;
     final height = size?.height ?? bounds.height;
-    final id = const Uuid().v4();
-    final updatedPage = pageWithContent(page, [
-      ...page.layers.content.where((e) => !replaced(e)),
-      ContentElement.math(
-        id: id,
-        zIndex: nextZIndex(page),
-        data: MathData(
-          x: bounds.center.dx - width / 2,
-          y: bounds.center.dy - height / 2,
-          width: width,
-          height: height,
-          latex: latex,
-          displayMode: false,
-          color: color,
-          fontSize: fontSize,
-        ),
-      ),
-    ]);
-    commitPageEdit(s, fileName, updatedPage,
-        undoOf: page,
-        alsoState: (n) =>
-            n.copyWith(lassoPath: [], clearLasso: true, selectedElementId: id));
+    return (z) => ContentElement.math(
+          id: const Uuid().v4(),
+          zIndex: z,
+          data: MathData(
+            x: bounds.center.dx - width / 2,
+            y: bounds.center.dy - height / 2,
+            width: width,
+            height: height,
+            latex: latex,
+            displayMode: false,
+            color: color,
+            fontSize: fontSize,
+          ),
+        );
+  }
+
+  /// A text box as wide as the writing was, no taller than its lines.
+  ContentElement Function(int z) _textOver(
+      Rect bounds, String text, int color) {
+    const probe = 20.0, unbroken = 1e5;
+    final lines = '\n'.allMatches(text).length + 1;
+    final wide = measureTextWidth(text, const [], probe, unbroken);
+    final fontSize = min(probe * bounds.width / wide, bounds.height / lines)
+        .clamp(10.0, 72.0)
+        .toDouble();
+    final width = measureTextWidth(text, const [], fontSize, unbroken);
+    final height = measureTextHeight(text, const [], fontSize, width);
+    return (z) => ContentElement.text(
+          id: const Uuid().v4(),
+          zIndex: z,
+          data: TextData(
+            x: bounds.left,
+            y: bounds.center.dy - height / 2,
+            width: width,
+            height: height,
+            content: text,
+            fontSize: fontSize,
+            color: color,
+          ),
+        );
   }
 
   /// Swaps the elements [removedIds] on page [fileName] for [added], over

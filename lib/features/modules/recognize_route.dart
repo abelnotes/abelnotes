@@ -17,10 +17,11 @@ const recognizeMinMargin = 0.15;
 
 const kMathInkActionId = 'abelnotes.math-ink.recognize';
 const kCircuitTidyActionId = 'abelnotes.circuits.tidy';
+const kTextInkActionId = 'abelnotes.text-ink.recognize';
 
 /// The actions Recognize routes to; they are not offered on their own.
 bool isRecognizerAction(SelectionAction a) =>
-    a.id == kMathInkActionId || a.id == kCircuitTidyActionId;
+    a.id == kMathInkActionId || a.id == kCircuitTidyActionId || a.id == kTextInkActionId;
 
 /// Says what strokes are (null: no points).
 typedef RegionClassifier = Future<RegionProbs?> Function(List<StrokeData> strokes);
@@ -38,16 +39,17 @@ final regionClassifierProvider = FutureProvider<RegionClassifier?>((ref) async {
 
 /// Where each recognizer stands right now.
 class RecognizerSlots {
-  const RecognizerSlots({this.formula, this.circuit, this.formulaOff = false, this.circuitOff = false});
+  const RecognizerSlots(
+      {this.formula, this.circuit, this.text, this.formulaOff = false, this.circuitOff = false, this.textOff = false});
 
   /// The ready actions (null when the module is off, loading or missing).
-  final SelectionAction? formula, circuit;
+  final SelectionAction? formula, circuit, text;
 
   /// The module is switched off in Settings.
-  final bool formulaOff, circuitOff;
+  final bool formulaOff, circuitOff, textOff;
 
   /// Recognize is offered when at least one recognizer can run.
-  bool get any => formula != null || circuit != null;
+  bool get any => formula != null || circuit != null || text != null;
 
   static RecognizerSlots read(WidgetRef ref) {
     final actions = {for (final a in ref.read(selectionActionsProvider)) a.id: a};
@@ -58,20 +60,22 @@ class RecognizerSlots {
     return RecognizerSlots(
       formula: actions[kMathInkActionId],
       circuit: actions[kCircuitTidyActionId],
+      text: actions[kTextInkActionId],
       formulaOff: off.contains(kMathInkModuleId),
       circuitOff: off.contains(kCircuitsModuleId),
+      textOff: off.contains(kTextInkModuleId),
     );
   }
 }
 
 /// Why Recognize changed nothing.
 enum RecognizeNote {
-  textNotConverted,
   nothingToRecognize,
   /// The recognizer ran and found nothing to replace.
   nothingRecognized,
   formulaOff,
   circuitOff,
+  textOff,
   unavailable,
 }
 
@@ -116,6 +120,8 @@ RecognizeStep recognizeAs(RegionKind kind, RecognizerSlots slots) => switch (kin
       RegionKind.circuit => slots.circuit != null
           ? RunRecognizer(slots.circuit!, kind)
           : NoteRecognizer(slots.circuitOff ? RecognizeNote.circuitOff : RecognizeNote.unavailable),
-      RegionKind.text => const NoteRecognizer(RecognizeNote.textNotConverted),
+      RegionKind.text => slots.text != null
+          ? RunRecognizer(slots.text!, kind)
+          : NoteRecognizer(slots.textOff ? RecognizeNote.textOff : RecognizeNote.unavailable),
       RegionKind.drawing => const NoteRecognizer(RecognizeNote.nothingToRecognize),
     };

@@ -97,7 +97,10 @@ class ObsidianImporter {
     /// Obsidian "shortest path" resolution: exact vault-relative path, then
     /// path relative to the current note, then unique basename.
     File? resolveAttachment(String target, String mdDir) {
-      final decoded = _decodeTarget(target).replaceAll('\\', '/');
+      // "pic.png#outline": Obsidian themes style a picture by its fragment.
+      final decoded = _decodeTarget(target)
+          .replaceAll('\\', '/')
+          .replaceFirst(RegExp(r'(?<=\.\w{2,4})#[^/]*$'), '');
       final lower = decoded.toLowerCase();
       final exact = attachmentIndex[lower];
       if (exact != null) return exact;

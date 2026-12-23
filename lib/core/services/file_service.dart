@@ -249,8 +249,8 @@ class FileService {
       // Rebuilt from the stores by the search indexer, so nothing to carry.
       await SearchIndex.createTable(db);
     }
-    if (oldVersion < 6) {
-      // Handwriting column: the table is rebuilt from the stores anyway.
+    if (oldVersion < 7) {
+      // Handwriting columns: the table is rebuilt from the stores anyway.
       await db.execute('DROP TABLE IF EXISTS page_text');
       await SearchIndex.createTable(db);
     }

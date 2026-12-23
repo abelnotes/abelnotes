@@ -60,6 +60,10 @@ class InkLexicon {
 class InkDecoderParams {
   final int beam, topk;
   final double cthr, alpha, beta, oov, delta;
+
+  /// Cost of a space where the ink has no gap, fading to none at [gap] line
+  /// heights of white; cost of a digit read inside a word (FA1L, 1POTESI; not M1, 3V, x²).
+  final double space, gap, mix;
   const InkDecoderParams({
     this.beam = 10,
     this.topk = 4,
@@ -68,6 +72,9 @@ class InkDecoderParams {
     this.beta = 4,
     this.oov = -20,
     this.delta = 3,
+    this.space = 0,
+    this.gap = 0.2,
+    this.mix = 0,
   });
 
   factory InkDecoderParams.fromJson(Map<String, dynamic> j) {
@@ -80,6 +87,9 @@ class InkDecoderParams {
       beta: d('beta', 4),
       oov: d('oov', -20),
       delta: d('delta', 3),
+      space: d('space', 0),
+      gap: d('gap', 0.2),
+      mix: d('mix', 0),
     );
   }
 }
@@ -93,6 +103,17 @@ double _lae(double a, double b) {
     b = t;
   }
   return b <= _neg ? a : a + math.log(1 + math.exp(b - a));
+}
+
+/// One more letter after [word] (digits as 0) leaves a digit where a letter
+/// was meant: between letters, or before three of them.
+bool _strayDigit(String word) {
+  var i = word.length;
+  while (i > 0 && word[i - 1] == '0') {
+    i--;
+  }
+  if (i < word.length) return i > 0 && word[i - 1] != '²';
+  return word.length > 2 && word[word.length - 3] == '0' && !word.substring(word.length - 2).contains(RegExp('[0²]'));
 }
 
 class _Beam {
@@ -112,7 +133,8 @@ class _Beam {
 /// word, minus delta when a word leaves the lexicon's prefixes. Returns the
 /// text and each character's frame.
 ({String text, List<int> frames}) beamDecode(Float32List probs, int frames,
-    int classes, List<String> chars, InkLexicon lex, InkDecoderParams p) {
+    int classes, List<String> chars, InkLexicon lex, InkDecoderParams p,
+    {Float32List? gaps}) {
   // Per class: folded a-z letter, or digit, or else a word boundary.
   final letter = <String>[''];
   final digit = <bool>[false];
@@ -154,6 +176,7 @@ class _Beam {
       } else {
         var lm = src.lm, word = src.word, dig = src.digit, off = src.off;
         if (letter[c].isNotEmpty) {
+          if (p.mix > 0 && _strayDigit(word)) lm -= p.mix;
           word = word + letter[c];
           if (!dig && !off && word.length >= 2 && !lex.isPrefix(word)) {
             off = true;
@@ -161,8 +184,9 @@ class _Beam {
           }
         } else if (digit[c]) {
           dig = true;
-          word = '${word}0';
+          word = chars[c - 1] == '²' ? '$word²' : '${word}0';
         } else {
+          if (gaps != null && chars[c - 1] == ' ') lm -= p.space * math.max(0, 1 - gaps[t] / p.gap);
           lm += wordScore(word, dig);
           word = '';
           dig = false;

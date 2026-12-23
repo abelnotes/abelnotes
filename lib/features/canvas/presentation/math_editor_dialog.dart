@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
+import 'package:abelnotes/features/latex/math_text.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 
 /// Edited LaTeX, or null when cancelled or cleared.
@@ -31,7 +32,7 @@ class _MathEditorDialogState extends State<_MathEditorDialog> {
   }
 
   void _confirm() {
-    final latex = _controller.text.trim();
+    final latex = bareMath(_controller.text);
     Navigator.pop(context, latex.isEmpty ? null : latex);
   }
 
@@ -60,7 +61,7 @@ class _MathEditorDialogState extends State<_MathEditorDialog> {
                 child: ValueListenableBuilder<TextEditingValue>(
                   valueListenable: _controller,
                   builder: (context, value, _) => Math.tex(
-                    value.text,
+                    bareMath(value.text),
                     mathStyle: MathStyle.display,
                     textStyle: TextStyle(fontSize: 26, color: cs.onSurface),
                     onErrorFallback: (_) => Text(l10n.mathEditInvalid,

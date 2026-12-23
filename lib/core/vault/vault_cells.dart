@@ -25,7 +25,7 @@ String? openCell(Object? cell) {
 
 const _columns = {
   'notebooks': ['title', 'remote_path'],
-  'page_text': ['folded', 'raw', 'ink', 'stamp'],
+  'page_text': ['folded', 'raw', 'ink', 'guess', 'stamp'],
 };
 
 /// Brings every text cell to the form [LocalVault.sealing] asks for, then

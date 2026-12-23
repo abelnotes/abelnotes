@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:math' as math;
 
+import 'package:abelnotes/features/latex/page_groups.dart';
 import 'package:abelnotes/features/search/ink_decode.dart';
 import 'package:abelnotes/features/search/ink_recognizer.dart';
 import 'package:abelnotes/features/search/ink_text.dart';
@@ -44,7 +45,8 @@ Future<void> main() async {
 
     final index = jsonDecode(await _get('bench/index.json')) as Map<String, dynamic>;
     final units = jsonDecode(await _get('bench/units.json')) as Map<String, dynamic>;
-    final want = (jsonDecode(await _get('bench/engine_outputs.json')) as Map<String, dynamic>)['groups'] as List;
+    final pinned = jsonDecode(await _get('bench/engine_outputs.json')) as Map<String, dynamic>;
+    final want = pinned['groups'] as List;
     final circuits = [
       for (final n in (index['circuits'] as List).cast<String>())
         (n, jsonDecode(await _get('bench/$n')) as Map<String, dynamic>),
@@ -91,7 +93,7 @@ Future<void> main() async {
           onnxWorst = math.max(onnxWorst, (got[i] - [onnx.text, onnx.formula, onnx.circuit, onnx.drawing][i]).abs());
         }
       }
-      final ws = w['segments'] as List, ss = segmentInk(strokes);
+      final ws = w['segments'] as List, ss = parityLines(strokes);
       if (ss.length != ws.length) mismatches.add('$name segments ${ss.length} vs ${ws.length}');
       for (var s = 0; s < math.min(ss.length, ws.length); s++) {
         final ref = ws[s] as Map<String, dynamic>;
@@ -122,6 +124,12 @@ Future<void> main() async {
         }
       }
     }
+    final pages = (await PageGrouper.open(await _asset(pageGroupsAsset)))!, ink = parityPage(groups);
+    watch.reset();
+    final blocks = pageBlocks(await pages.group(ink));
+    report.addAll({'pageStrokes': ink.length, 'pageMs': watch.elapsedMilliseconds, 'pageBlocks': blocks.length});
+    if (jsonEncode(blocks) != jsonEncode(pinned['page'])) mismatches.add('page blocks');
+    pages.close();
     tick.cancel();
     report.addAll({
       'groups': groups.length,

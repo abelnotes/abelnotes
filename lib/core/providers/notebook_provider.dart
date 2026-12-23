@@ -24,8 +24,7 @@ import 'package:abelnotes/core/services/pending_remote_deletes.dart';
 import 'package:abelnotes/core/services/pending_root_uploads.dart';
 import 'package:abelnotes/core/services/search_service.dart';
 import 'package:abelnotes/features/search/search_indexer.dart';
-import 'package:abelnotes/features/search/region_route.dart'
-    show regionRouterAsset;
+import 'package:abelnotes/features/latex/page_groups.dart' show pageGroupsAsset;
 import 'package:abelnotes/core/services/remote_baselines.dart';
 import 'package:abelnotes/core/services/sync_baselines.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
@@ -60,13 +59,13 @@ final searchServiceProvider = Provider<SearchService>(
 /// Keeps the search index current; started by the library screen.
 final searchIndexerProvider = Provider<SearchIndexer>((ref) {
   final indexer =
-      SearchIndexer(ref.watch(fileServiceProvider), inkModel: _loadInkModel);
+      SearchIndexer(ref.watch(fileServiceProvider), inkModel: loadInkModel);
   ref.onDispose(indexer.dispose);
   return indexer;
 });
 
 /// The bundled handwriting model (runs on the C engine: native, or WebAssembly on the web).
-Future<InkModel?> _loadInkModel() async {
+Future<InkModel> loadInkModel() async {
   final meta =
       await rootBundle.loadString('assets/models/handwriting_text.json');
   final data = await rootBundle.load('assets/models/handwriting_text.abnn');
@@ -74,14 +73,13 @@ Future<InkModel?> _loadInkModel() async {
       (jsonDecode(meta) as Map<String, dynamic>)['version'] as String;
   final lexicon =
       await rootBundle.loadString('assets/models/handwriting_lexicon.tsv');
-  final router = await rootBundle.load(regionRouterAsset);
+  final pages = await rootBundle.load(pageGroupsAsset);
   return (
     bytes: data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
     metaJson: meta,
     version: version,
     lexicon: lexicon,
-    router:
-        router.buffer.asUint8List(router.offsetInBytes, router.lengthInBytes),
+    pages: pages.buffer.asUint8List(pages.offsetInBytes, pages.lengthInBytes),
   );
 }
 

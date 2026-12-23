@@ -29,6 +29,7 @@ void main() {
       'assets/models/handwriting_text.json',
       'assets/models/handwriting_lexicon.tsv',
       'assets/models/region_router.abnn',
+      'assets/models/page_groups.ablm',
       'assets/models/photo_ink.abnn',
       'assets/models/photo_print.abnn',
       'assets/models/photo_sheet.abnn',

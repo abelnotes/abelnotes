@@ -715,6 +715,31 @@ class AppLocalizationsPt extends AppLocalizations {
   String get csExportAsPng => 'Exportar como PNG';
 
   @override
+  String get csExportAsLatex => 'Exportar como LaTeX';
+
+  @override
+  String get csExportLatexSubtitle =>
+      'Fórmulas, texto e circuitos lidos da sua escrita. Confira o resultado.';
+
+  @override
+  String csGeneratingLatex(int page, int total) {
+    return 'Lendo página $page de $total…';
+  }
+
+  @override
+  String get csLatexExported => 'LaTeX exportado';
+
+  @override
+  String get csExportAsMarkdown => 'Exportar como Markdown';
+
+  @override
+  String get csExportMarkdownSubtitle =>
+      'Uma nota para o Obsidian e outros apps de Markdown, lida da sua escrita. Confira o resultado.';
+
+  @override
+  String get csMarkdownExported => 'Markdown exportado';
+
+  @override
   String get csExportAsNotebook => 'Exportar como .abelnote (nativo)';
 
   @override
@@ -3821,6 +3846,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get mathEditTitle => 'Editar fórmula';
 
   @override
+  String get mathCopyLatex => 'Copiar LaTeX';
+
+  @override
+  String get mathLatexCopied => 'LaTeX copiado';
+
+  @override
   String get mathEditHint => 'Código LaTeX';
 
   @override
@@ -3871,10 +3902,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get csRecognizeAsText => 'Texto';
-
-  @override
-  String get csRecognizeTextNotConverted =>
-      'O texto manuscrito pode ser pesquisado, mas não é convertido em texto digitado';
 
   @override
   String get csRecognizeDrawing => 'Parece um desenho: nada para reconhecer';
@@ -4966,4 +4993,46 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get webTabRefused =>
       'A outra aba ainda tem notas que o navegador não conseguiu salvar. Volte a ela e libere espaço primeiro.';
+
+  @override
+  String get modTextInkName => 'Escrita à mão em texto';
+
+  @override
+  String get modTextInkDesc =>
+      'Converte a escrita à mão selecionada em texto digitado, e as fórmulas dela em LaTeX. Somente alfabeto latino. Confira o resultado: alguma palavra pode sair errada.';
+
+  @override
+  String get csRecognizedAsText => 'Reconhecido como texto';
+
+  @override
+  String get srchLikely => 'Talvez aqui, letra pouco clara';
+
+  @override
+  String get rvIntro => 'Toque em uma parte para comparar com a sua tinta.';
+
+  @override
+  String get rvEdit => 'Editar';
+
+  @override
+  String get rvEditText => 'Editar texto';
+
+  @override
+  String get rvAsPicture => 'Manter como imagem';
+
+  @override
+  String get rvAsRead => 'Voltar ao que foi lido';
+
+  @override
+  String get rvStaysPicture => 'Fica como imagem';
+
+  @override
+  String get rvCircuitCode => 'Circuito, exportado como código circuitikz';
+
+  @override
+  String get rvLeaveBody => 'Se sair agora, você perde as correções.';
+
+  @override
+  String rvToCheck(int count) {
+    return '$count para conferir';
+  }
 }

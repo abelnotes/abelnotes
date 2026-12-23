@@ -27,7 +27,7 @@ const String kBundledCircuitModelAsset = 'assets/models/$kCircuitModelFileName';
 
 /// sha256 of the bundled model; test/circuit_model_asset_test.dart pins it.
 const String kBundledCircuitModelSha256 =
-    'c8b7b40843559e48c8875d30a9094d3ab03348f27048cfa840c436430c2ea4f4';
+    'af50766ce7b479074438d5184382c79536ee1cbeb52baeece429fd5e969c4a07';
 
 /// The longer side of a drawing, in model pixels, the detector reads: outside
 /// [kMinSidePx]..[kMaxSidePx] a miss is retried at [kRetrySidePx].
@@ -53,7 +53,7 @@ enum CircuitInk { drawn, wire, body, fill }
 
 class CircuitResult {
   CircuitResult(this.removed, this.added, this.sources, this.components, this.milliseconds, this.error,
-      {this.kinds = const [], this.rlen = 0});
+      {this.kinds = const [], this.rlen = 0, this.parts = const [], this.partOf = const []});
 
   /// Indices into the request's strokes that the new drawing replaces.
   final Set<int> removed;
@@ -69,6 +69,11 @@ class CircuitResult {
 
   /// CircuiTikZ's basic length the symbols were drawn at, in page units.
   final double rlen;
+
+  /// Parts drawn with a standard symbol, in page coordinates, and for each
+  /// added polyline the one it draws (-1: none).
+  final List<CircuitPart> parts;
+  final List<int> partOf;
   final int components;
   final int milliseconds;
   final String? error;
@@ -285,6 +290,12 @@ class CircuitRecognizer {
                   : (o.clean ? CircuitInk.wire : CircuitInk.drawn)
       ],
       rlen: out.rlen / r.scale,
+      parts: [
+        for (final p in out.parts)
+          CircuitPart(p.kind, Pt(r.toPageX(p.s.x), r.toPageY(p.s.y)), Pt(r.toPageX(p.e.x), r.toPageY(p.e.y)),
+              flip: p.flip, forward: p.forward, diamond: p.diamond)
+      ],
+      partOf: [for (final o in out.added) o.part],
     );
   }
 }

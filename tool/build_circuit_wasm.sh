@@ -30,7 +30,7 @@ OUT=web/circuit_engine.wasm
 "${zig[@]}" cc -target wasm32-wasi -mexec-model=reactor -O3 -msimd128 -fno-math-errno \
   -fvisibility=hidden -g0 -ffile-prefix-map="$PWD"=. \
   -Wl,--export-dynamic -Wl,--strip-all \
-  -o "$OUT" "$SRC/circuit_engine.c" "$SRC/image_ink.c" "$SRC/abnn.c" "$SRC/photo_trace.c" "$SRC/region_router.c"
+  -o "$OUT" "$SRC/circuit_engine.c" "$SRC/image_ink.c" "$SRC/abnn.c" "$SRC/photo_trace.c" "$SRC/region_router.c" "$SRC/page_groups.c"
 
 # The page instantiates it with no imports: fail here, not in a browser.
 if command -v node >/dev/null; then

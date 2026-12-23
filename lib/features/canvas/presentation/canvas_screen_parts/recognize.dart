@@ -67,9 +67,11 @@ extension _CanvasScreenRecognize on _CanvasScreenState {
         _busySnack = null;
         final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
         messenger.showSnackBar(SnackBar(
-          content: Text(kind == RegionKind.formula
-              ? l10n.csRecognizedAsFormula
-              : l10n.csRecognizedAsCircuit),
+          content: Text(switch (kind) {
+            RegionKind.formula => l10n.csRecognizedAsFormula,
+            RegionKind.text => l10n.csRecognizedAsText,
+            _ => l10n.csRecognizedAsCircuit,
+          }),
           duration: const Duration(seconds: 5),
           behavior: SnackBarBehavior.floating,
           action: SnackBarAction(
@@ -143,6 +145,18 @@ extension _CanvasScreenRecognize on _CanvasScreenState {
         await showMathEditorDialog(context, initial: element.data.latex);
     if (latex == null || !mounted) return;
     await ref.read(canvasProvider.notifier).updateMathLatex(element.id, latex);
+  }
+
+  /// Copies [element]'s LaTeX, ready to paste in another app.
+  Future<void> _copyMath(MathElement element) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await Clipboard.setData(
+          ClipboardData(text: mathToPaste(element.data.latex)));
+      if (mounted) _toast(l10n.mathLatexCopied);
+    } catch (e) {
+      if (mounted) _toast(l10n.csCopyFailed('$e'));
+    }
   }
 
   /// Redraws the circuit in image [elementId] as strokes in its place, one

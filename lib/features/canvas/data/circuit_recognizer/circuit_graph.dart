@@ -33,31 +33,56 @@ class OutStroke {
   OutStroke(this.points, this.source, [this.wire = false])
       : clean = wire,
         body = false,
-        fill = false;
+        fill = false,
+        part = -1;
   OutStroke.line(this.points, {this.body = false})
       : source = -1,
         wire = false,
         clean = true,
-        fill = false;
+        fill = false,
+        part = -1;
   OutStroke.reshaped(OutStroke o, this.points)
       : source = o.source,
         wire = o.wire,
         clean = o.clean,
         body = o.body,
-        fill = o.fill;
+        fill = o.fill,
+        part = o.part;
   OutStroke.fill(this.points)
       : source = -1,
         wire = false,
         clean = true,
         body = false,
-        fill = true;
+        fill = true,
+        part = -1;
   final List<Pt> points;
   final int source;
   final bool wire, clean, body, fill;
+
+  /// Index in [CircuitRewrite.parts] of the part this line draws, or -1. A
+  /// lead joined to its wire belongs to neither.
+  int part;
+}
+
+/// A redrawn part as data, for exporting the circuit as CircuiTikZ. Two-terminal
+/// parts run from [s] to [e]; a ground hangs from [s] ([e] is the same point).
+class CircuitPart {
+  const CircuitPart(this.kind, this.s, this.e, {this.flip = false, this.forward = true, this.diamond = false});
+  final String kind;
+  final Pt s, e;
+
+  /// As in [_symbol]: the plus, or a diode's cathode, sits at [s].
+  final bool flip;
+
+  /// A current source's arrow runs from [s] to [e].
+  final bool forward;
+
+  /// A controlled source.
+  final bool diamond;
 }
 
 class CircuitRewrite {
-  CircuitRewrite(this.removed, this.added, this.components, this.nets, this.rlen);
+  CircuitRewrite(this.removed, this.added, this.components, this.nets, this.rlen, [this.parts = const []]);
 
   /// Indices of input strokes to delete.
   final Set<int> removed;
@@ -67,6 +92,9 @@ class CircuitRewrite {
 
   /// CircuiTikZ's basic length the symbols were drawn at, in detector px.
   final double rlen;
+
+  /// The parts drawn with a standard symbol.
+  final List<CircuitPart> parts;
 }
 
 const _nonComponent = {'text', 'junction', 'crossover', 'terminal', 'arrow'};
@@ -283,6 +311,15 @@ CircuitRewrite rewriteCircuit(List<List<Pt>> strokes, List<Detection> detected) 
   final rl = _rlenPerUnit * unit;
 
   final added = <OutStroke>[];
+  final parts = <CircuitPart>[];
+  void addPart(CircuitPart part, List<OutStroke> ink) {
+    for (final o in ink) {
+      o.part = parts.length;
+    }
+    parts.add(part);
+    added.addAll(ink);
+  }
+
   final keptOf = <int, List<OutStroke>>{}; // component -> its ink, if kept
   final inkOf = <int, List<Pt>>{}; // component -> all ink inside its box
   final sourceInk = <int, List<List<Pt>>>{}; // dc/ac source -> the marks inside its ring
@@ -731,11 +768,12 @@ CircuitRewrite rewriteCircuit(List<List<Pt>> strokes, List<Detection> detected) 
       // CircuiTikZ's ground: three bars 0.05 R apart, the top one 0.3 R wide.
       final top = Pt(x, topY), w = 0.15 * rl, step = 0.05 * rl;
       final barY = topY + math.max(0.3 * rl, (b.y1 - topY) * 0.35);
-      added
-        ..add(OutStroke.line([top, Pt(x, barY)]))
-        ..add(OutStroke.line([Pt(x - w, barY), Pt(x + w, barY)], body: true))
-        ..add(OutStroke.line([Pt(x - w * 2 / 3, barY + step), Pt(x + w * 2 / 3, barY + step)], body: true))
-        ..add(OutStroke.line([Pt(x - w * 5 / 12, barY + 2 * step), Pt(x + w * 5 / 12, barY + 2 * step)], body: true));
+      addPart(CircuitPart('gnd', top, top), [
+        OutStroke.line([top, Pt(x, barY)]),
+        OutStroke.line([Pt(x - w, barY), Pt(x + w, barY)], body: true),
+        OutStroke.line([Pt(x - w * 2 / 3, barY + step), Pt(x + w * 2 / 3, barY + step)], body: true),
+        OutStroke.line([Pt(x - w * 5 / 12, barY + 2 * step), Pt(x + w * 5 / 12, barY + 2 * step)], body: true),
+      ]);
       terminalsOf[c] = [top];
       continue;
     }
@@ -775,7 +813,16 @@ CircuitRewrite rewriteCircuit(List<List<Pt>> strokes, List<Detection> detected) 
     };
     final diamond =
         _sources.contains(kind) && _isDiamond([for (final o in keptOf[c] ?? const <OutStroke>[]) o.points], b);
-    added.addAll(_symbol(kind, s, e, rl, flip: flip, arrow: arrowOf[c], diamond: diamond));
+    final arrow = arrowOf[c];
+    final ink = _symbol(kind, s, e, rl, flip: flip, arrow: arrow, diamond: diamond);
+    // An arrow that was not read, or runs across the part, has no CircuiTikZ
+    // counterpart: that source is exported line by line.
+    final along = arrow == null || arrow.len == 0 ? 0.0 : arrow.dot(e - s) / (arrow.len * (e - s).len);
+    if (kind == 'current_source' && along.abs() < 0.9) {
+      added.addAll(ink);
+    } else {
+      addPart(CircuitPart(kind, s, e, flip: flip, forward: along >= 0, diamond: diamond), ink);
+    }
   }
 
   for (final e in keptOf.entries) {
@@ -1095,7 +1142,7 @@ CircuitRewrite rewriteCircuit(List<List<Pt>> strokes, List<Detection> detected) 
   }
 
   final nets = {for (var i = 0; i < pieces.length; i++) dsu.find(i)}.length;
-  return CircuitRewrite(removed, _joinLines(_dropCovered(_tidyEnds(added))), comps, nets, rl);
+  return CircuitRewrite(removed, _joinLines(_dropCovered(_tidyEnds(added))), comps, nets, rl, parts);
 }
 
 /// Drops end hairs under 3 px and makes ends within 2 px of a crossing line

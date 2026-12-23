@@ -714,6 +714,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get csExportAsPng => 'Export as PNG';
 
   @override
+  String get csExportAsLatex => 'Export as LaTeX';
+
+  @override
+  String get csExportLatexSubtitle =>
+      'Math, text and circuits read from your handwriting. Check the result.';
+
+  @override
+  String csGeneratingLatex(int page, int total) {
+    return 'Reading page $page of $total…';
+  }
+
+  @override
+  String get csLatexExported => 'LaTeX exported';
+
+  @override
+  String get csExportAsMarkdown => 'Export as Markdown';
+
+  @override
+  String get csExportMarkdownSubtitle =>
+      'A note for Obsidian and other Markdown apps, read from your handwriting. Check the result.';
+
+  @override
+  String get csMarkdownExported => 'Markdown exported';
+
+  @override
   String get csExportAsNotebook => 'Export as .abelnote (native)';
 
   @override
@@ -3801,6 +3826,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mathEditTitle => 'Edit formula';
 
   @override
+  String get mathCopyLatex => 'Copy LaTeX';
+
+  @override
+  String get mathLatexCopied => 'LaTeX copied';
+
+  @override
   String get mathEditHint => 'LaTeX source';
 
   @override
@@ -3850,10 +3881,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get csRecognizeAsText => 'Text';
-
-  @override
-  String get csRecognizeTextNotConverted =>
-      'Handwritten text is searchable, but it is not converted to typed text';
 
   @override
   String get csRecognizeDrawing => 'Looks like a drawing: nothing to recognize';
@@ -4941,4 +4968,46 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get webTabRefused =>
       'The other tab still has notes this browser couldn\'t store. Go back to it and free some space first.';
+
+  @override
+  String get modTextInkName => 'Handwriting to text';
+
+  @override
+  String get modTextInkDesc =>
+      'Turns the selected handwriting into typed text, and the formulas in it into LaTeX. Latin alphabet only. Check the result: some words may be wrong.';
+
+  @override
+  String get csRecognizedAsText => 'Recognized as text';
+
+  @override
+  String get srchLikely => 'Maybe here, hard to read';
+
+  @override
+  String get rvIntro => 'Tap a piece to compare it with your ink.';
+
+  @override
+  String get rvEdit => 'Edit';
+
+  @override
+  String get rvEditText => 'Edit text';
+
+  @override
+  String get rvAsPicture => 'Keep as picture';
+
+  @override
+  String get rvAsRead => 'Back to what was read';
+
+  @override
+  String get rvStaysPicture => 'Stays a picture';
+
+  @override
+  String get rvCircuitCode => 'Circuit, exported as circuitikz code';
+
+  @override
+  String get rvLeaveBody => 'Your corrections are lost if you leave now.';
+
+  @override
+  String rvToCheck(int count) {
+    return '$count to check';
+  }
 }

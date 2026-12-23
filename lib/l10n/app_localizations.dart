@@ -1192,6 +1192,48 @@ abstract class AppLocalizations {
   /// **'Esporta come PNG'**
   String get csExportAsPng;
 
+  /// No description provided for @csExportAsLatex.
+  ///
+  /// In it, this message translates to:
+  /// **'Esporta come LaTeX'**
+  String get csExportAsLatex;
+
+  /// No description provided for @csExportLatexSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Formule, testo e circuiti letti dalla scrittura. Controlla il risultato.'**
+  String get csExportLatexSubtitle;
+
+  /// No description provided for @csGeneratingLatex.
+  ///
+  /// In it, this message translates to:
+  /// **'Leggo pagina {page} di {total}…'**
+  String csGeneratingLatex(int page, int total);
+
+  /// No description provided for @csLatexExported.
+  ///
+  /// In it, this message translates to:
+  /// **'LaTeX esportato'**
+  String get csLatexExported;
+
+  /// No description provided for @csExportAsMarkdown.
+  ///
+  /// In it, this message translates to:
+  /// **'Esporta come Markdown'**
+  String get csExportAsMarkdown;
+
+  /// No description provided for @csExportMarkdownSubtitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Una nota per Obsidian e altre app Markdown, letta dalla scrittura. Controlla il risultato.'**
+  String get csExportMarkdownSubtitle;
+
+  /// No description provided for @csMarkdownExported.
+  ///
+  /// In it, this message translates to:
+  /// **'Markdown esportato'**
+  String get csMarkdownExported;
+
   /// No description provided for @csExportAsNotebook.
   ///
   /// In it, this message translates to:
@@ -5938,6 +5980,18 @@ abstract class AppLocalizations {
   /// **'Modifica formula'**
   String get mathEditTitle;
 
+  /// No description provided for @mathCopyLatex.
+  ///
+  /// In it, this message translates to:
+  /// **'Copia LaTeX'**
+  String get mathCopyLatex;
+
+  /// No description provided for @mathLatexCopied.
+  ///
+  /// In it, this message translates to:
+  /// **'LaTeX copiato'**
+  String get mathLatexCopied;
+
   /// No description provided for @mathEditHint.
   ///
   /// In it, this message translates to:
@@ -6039,12 +6093,6 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Testo'**
   String get csRecognizeAsText;
-
-  /// No description provided for @csRecognizeTextNotConverted.
-  ///
-  /// In it, this message translates to:
-  /// **'Il testo scritto a mano è cercabile, ma non viene convertito in testo digitato'**
-  String get csRecognizeTextNotConverted;
 
   /// No description provided for @csRecognizeDrawing.
   ///
@@ -7881,6 +7929,84 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'L\'altra scheda ha ancora appunti che il browser non è riuscito a salvare. Torna lì e libera prima un po\' di spazio.'**
   String get webTabRefused;
+
+  /// No description provided for @modTextInkName.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrittura a mano in testo'**
+  String get modTextInkName;
+
+  /// No description provided for @modTextInkDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'Trasforma la scrittura a mano selezionata in testo digitato, e le formule che contiene in LaTeX. Solo alfabeto latino. Controlla il risultato: qualche parola può essere sbagliata.'**
+  String get modTextInkDesc;
+
+  /// No description provided for @csRecognizedAsText.
+  ///
+  /// In it, this message translates to:
+  /// **'Riconosciuto come testo'**
+  String get csRecognizedAsText;
+
+  /// No description provided for @srchLikely.
+  ///
+  /// In it, this message translates to:
+  /// **'Forse qui, scrittura poco chiara'**
+  String get srchLikely;
+
+  /// No description provided for @rvIntro.
+  ///
+  /// In it, this message translates to:
+  /// **'Tocca un pezzo per confrontarlo con il tuo inchiostro.'**
+  String get rvIntro;
+
+  /// No description provided for @rvEdit.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica'**
+  String get rvEdit;
+
+  /// No description provided for @rvEditText.
+  ///
+  /// In it, this message translates to:
+  /// **'Modifica testo'**
+  String get rvEditText;
+
+  /// No description provided for @rvAsPicture.
+  ///
+  /// In it, this message translates to:
+  /// **'Tieni come immagine'**
+  String get rvAsPicture;
+
+  /// No description provided for @rvAsRead.
+  ///
+  /// In it, this message translates to:
+  /// **'Torna a quanto letto'**
+  String get rvAsRead;
+
+  /// No description provided for @rvStaysPicture.
+  ///
+  /// In it, this message translates to:
+  /// **'Resta un\'immagine'**
+  String get rvStaysPicture;
+
+  /// No description provided for @rvCircuitCode.
+  ///
+  /// In it, this message translates to:
+  /// **'Circuito, esportato come codice circuitikz'**
+  String get rvCircuitCode;
+
+  /// No description provided for @rvLeaveBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Se esci ora perdi le correzioni.'**
+  String get rvLeaveBody;
+
+  /// No description provided for @rvToCheck.
+  ///
+  /// In it, this message translates to:
+  /// **'{count} da controllare'**
+  String rvToCheck(int count);
 }
 
 class _AppLocalizationsDelegate

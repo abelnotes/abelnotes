@@ -95,6 +95,7 @@ assets/models/*
 !assets/models/handwriting_text.abnn
 !assets/models/handwriting_text.json
 !assets/models/region_router.abnn
+!assets/models/page_groups.ablm
 !assets/models/photo_ink.abnn
 !assets/models/photo_print.abnn
 !assets/models/photo_sheet.abnn

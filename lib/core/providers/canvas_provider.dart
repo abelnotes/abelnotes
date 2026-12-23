@@ -25,6 +25,8 @@ import 'package:abelnotes/features/canvas/data/render_engine.dart'
         circleResizeBox,
         scaledShapeResizeBox;
 import 'package:abelnotes/features/canvas/data/math_rasterizer.dart';
+import 'package:abelnotes/features/canvas/data/text_measure.dart';
+import 'package:abelnotes/features/modules/selection_action.dart' show ReadInk;
 import 'package:abelnotes/features/canvas/data/thumbnail_simplify.dart';
 import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
 import 'package:abelnotes/features/canvas/data/shape_recognizer.dart';

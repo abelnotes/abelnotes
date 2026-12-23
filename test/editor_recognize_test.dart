@@ -21,6 +21,8 @@ import 'editor_e2e_test.dart' show loopAround, key;
 import 'package:abelnotes/core/providers/canvas_provider.dart'
     show CanvasEditOps, CanvasElementOps;
 
+import 'package:abelnotes/features/canvas/data/element_geometry.dart' show elementBounds;
+
 import 'support/editor_harness.dart';
 
 final runs = <String>[];
@@ -61,6 +63,7 @@ List<Override> _router(RegionProbs? p, {bool modules = true}) => [
       moduleCatalogProvider.overrideWithValue([
         if (modules) _module(kMathInkModuleId, kMathInkActionId),
         if (modules) _module(kCircuitsModuleId, kCircuitTidyActionId),
+        if (modules) _module(kTextInkModuleId, kTextInkActionId),
       ]),
       regionClassifierProvider.overrideWith((ref) async => (_) async => p),
     ];
@@ -124,13 +127,31 @@ void main() {
     await _save(h);
   }, overrides: _router(const RegionProbs(0.3, 0.4, 0.2, 0.1)));
 
-  testEditor('text is left alone with a note', (h) async {
+  testEditor('Recognize sends words to the text action', (h) async {
     await _selectScribble(h);
-    final before = h.content.single.id;
     await _tapRecognize(h);
-    expect(runs, isEmpty);
-    expect(h.content.single.id, before);
-    expect(find.textContaining('searchable'), findsOneWidget);
+    expect(runs, [kTextInkActionId]);
+    expect(find.text('Recognized as text'), findsOneWidget);
+    await _save(h);
+  }, overrides: _router(const RegionProbs(0.9, 0.05, 0.03, 0.02)));
+
+  testEditor('what the ink says takes its place, one undo step', (h) async {
+    await _selectScribble(h);
+    final ink = h.content.single.id, box = elementBounds(h.content.single);
+    await h.tester.runAsync(() => h.notifier.replaceInkWithRead(h.state.currentPageFileName, [
+          (ids: {ink}, text: 'two\nlines', latex: null),
+          (ids: {'gone'}, text: 'not there any more', latex: null),
+        ]));
+    await h.tester.pump();
+    final text = (h.content.single as TextElement).data;
+    expect(text.content, 'two\nlines');
+    expect(text.x, box.left);
+    expect(text.y + text.height / 2, closeTo(box.center.dy, 1));
+    expect(text.fontSize, greaterThanOrEqualTo(10));
+    h.notifier.undo();
+    await h.tester.pump();
+    expect(h.content.single.id, ink);
+    await _save(h);
   }, overrides: _router(const RegionProbs(0.9, 0.05, 0.03, 0.02)));
 
   testEditor('Recognize sits in the action bar; More holds no recognizer', (h) async {

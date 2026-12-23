@@ -152,7 +152,8 @@ function rasterAt(a, { xy, starts, lw, w, h }) {
 function raster(data) {
   const a = arena();
   try {
-    return new Float32Array(heap(), rasterAt(a, data), 3 * data.h * data.w).slice();
+    const img = rasterAt(a, data); // may grow the memory: before heap()
+    return new Float32Array(heap(), img, 3 * data.h * data.w).slice();
   } finally {
     a.free();
   }
@@ -247,6 +248,30 @@ function photoInk(d) {
   }
 }
 
+// The page net (page_groups.c): strokes to blocks.
+function pagesOpen({ w, d, e, r }) {
+  const a = arena();
+  try {
+    return ce.ce_pages_open(a.put(Float32Array, w), w.length, d, e, r);
+  } finally {
+    a.free();
+  }
+}
+
+function pagesRun({ h, xy, starts, bias }) {
+  const a = arena();
+  try {
+    const n = starts.length, [p, s] = points(a, xy, starts), ids = a.alloc(4 * n), kinds = a.alloc(4 * 5 * n);
+    if (ce.ce_pages_run(h, p, s, n, xy.length / 2, bias, ids, kinds) !== 0) return null;
+    return {
+      ids: new Int32Array(heap(), ids, n).slice(),
+      kinds: new Float32Array(heap(), kinds, 5 * n).slice(),
+    };
+  } finally {
+    a.free();
+  }
+}
+
 onmessage = async ({ data }) => {
   const { id, type } = data;
   try {
@@ -286,6 +311,13 @@ onmessage = async ({ data }) => {
       result = scanPage(data);
     } else if (type === 'photoInk') {
       result = photoInk(data);
+    } else if (type === 'pagesOpen') {
+      result = pagesOpen(data);
+    } else if (type === 'pagesRun') {
+      result = pagesRun(data);
+    } else if (type === 'pagesClose') {
+      ce.ce_pages_close(data.h);
+      result = true;
     } else if (type === 'abnnRun') {
       result = abnnRun(data);
     } else {

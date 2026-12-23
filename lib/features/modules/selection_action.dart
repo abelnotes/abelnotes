@@ -45,6 +45,15 @@ class InsertMath extends SelectionOutcome {
   final String latex;
 }
 
+/// Handwriting read as typed text ([text]) or as a formula ([latex]).
+typedef ReadInk = ({Set<String> ids, String? text, String? latex});
+
+/// Swap each part's ink for what it says, in its place.
+class InsertRead extends SelectionOutcome {
+  const InsertRead(this.parts);
+  final List<ReadInk> parts;
+}
+
 /// Why an action changed nothing; each case has its own message.
 enum ActionFailReason { notRecognized, modelMissing, noInk, error }
 

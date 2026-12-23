@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:sqflite/sqflite.dart';
 
+import 'package:abelnotes/features/search/ink_guess.dart';
 import 'package:abelnotes/features/search/ink_text.dart';
 import 'package:abelnotes/features/search/page_text.dart';
 import 'package:abelnotes/core/vault/local_vault.dart';
@@ -56,6 +59,9 @@ class RawMatch {
   });
 }
 
+/// A row that may match, with its handwriting.
+typedef LikelyMatch = ({RawMatch row, List<InkLine> ink});
+
 const chapterFilePrefix = '#chapter:';
 
 /// The `page_text` table. Matching is a LIKE scan over folded text, kept in
@@ -77,6 +83,7 @@ class SearchIndex {
         sources INTEGER NOT NULL,
         parts TEXT NOT NULL DEFAULT '0,0,0',
         ink TEXT NOT NULL DEFAULT '',
+        guess TEXT NOT NULL DEFAULT '',
         stamp TEXT NOT NULL,
         PRIMARY KEY (notebook_id, page_file)
       )
@@ -141,6 +148,7 @@ class SearchIndex {
               'sources': r.text.sources,
               'parts': r.text.parts,
               'ink': sealCell(r.text.ink),
+              'guess': sealCell(r.text.guess),
               'stamp': sealCell(r.stamp),
             },
             conflictAlgorithm: ConflictAlgorithm.replace);
@@ -164,13 +172,23 @@ class SearchIndex {
   /// Recognised handwriting per page file of one notebook.
   Future<Map<String, List<InkLine>>> inkLines(String notebookId) async {
     final rows = await db.query('page_text',
-        columns: ['page_file', 'ink'],
+        columns: ['page_file', 'ink', 'guess'],
         where: "notebook_id = ? AND ink != ''",
         whereArgs: [notebookId]);
     return {
       for (final r in rows)
-        r['page_file'] as String: InkLine.decodeAll(openCell(r['ink'])),
+        r['page_file'] as String: _lines(r),
     };
+  }
+
+  /// The saved lines of a row, each with what else it may say.
+  static List<InkLine> _lines(Map<String, Object?> row) {
+    final guess = (openCell(row['guess']) ?? '').split('\n');
+    var k = 0;
+    return [
+      for (final l in InkLine.decodeAll(openCell(row['ink'])))
+        l.alt || k >= guess.length ? l : l.withGuess(guess[k++])
+    ];
   }
 
   Future<void> deleteNotebook(String notebookId) =>
@@ -265,6 +283,67 @@ class SearchIndex {
     }
     return out;
   }
+
+  /// Rows whose handwriting may hold every one of [foldedTokens] though it
+  /// was read otherwise, likeliest first; [skip] are the rows [match] found,
+  /// as `notebook/page file`. Null when [stop] says so on the way.
+  Future<List<LikelyMatch>?> likely(List<String> foldedTokens,
+      {int limit = 50, Set<String> skip = const {}, bool Function()? stop}) async {
+    final words = [for (final t in foldedTokens) LikelyWords.of([t])];
+    if (words.every((w) => w == null)) return const [];
+    final found = <({int rid, double cost})>[];
+    final ids = [
+      for (final r in await db.rawQuery('''
+        SELECT p.rowid AS rid, p.notebook_id, p.page_file
+        FROM page_text p JOIN notebooks n ON n.id = p.notebook_id
+        WHERE p.guess != ''
+        ORDER BY n.local_modified_at DESC, p.notebook_id, p.page_index'''))
+        if (!skip.contains('${r['notebook_id']}/${r['page_file']}')) r['rid'] as int
+    ];
+    for (var i = 0; i < ids.length; i += _guessScan) {
+      if (stop?.call() ?? false) return null;
+      final part = ids.sublist(i, math.min(i + _guessScan, ids.length));
+      final rows = await db.rawQuery(
+          'SELECT rowid AS rid, folded, guess FROM page_text WHERE rowid IN (${List.filled(part.length, '?').join(',')})',
+          part);
+      for (final r in rows) {
+        final text = openCell(r['folded']) ?? '';
+        final lines = (openCell(r['guess']) ?? '').split('\n');
+        var worst = 0.0;
+        for (var k = 0; k < words.length && worst <= 1; k++) {
+          if (text.contains(foldedTokens[k])) continue;
+          var best = 2.0;
+          for (final l in lines) {
+            best = math.min(best, words[k]?.find(l)?.cost ?? 2);
+          }
+          worst = math.max(worst, best);
+        }
+        if (worst <= 1) found.add((rid: r['rid'] as int, cost: worst));
+      }
+    }
+    // Stable on ties: rows came newest notebook first.
+    final order = {for (final (i, f) in found.indexed) f.rid: i};
+    found.sort((a, b) {
+      final c = a.cost.compareTo(b.cost);
+      return c != 0 ? c : order[a.rid]!.compareTo(order[b.rid]!);
+    });
+    final win = [for (final f in found.take(limit)) f.rid];
+    if (win.isEmpty) return const [];
+    final rows = await db.rawQuery('''
+      SELECT p.rowid AS rid, p.notebook_id, p.page_file, p.page_id,
+             p.page_index, p.chapter_id, p.folded, p.raw, p.sources, p.parts,
+             p.ink, p.guess, n.title, n.local_modified_at
+      FROM page_text p JOIN notebooks n ON n.id = p.notebook_id
+      WHERE p.rowid IN (${List.filled(win.length, '?').join(',')})
+    ''', win);
+    final byId = {for (final r in rows) r['rid'] as int: r};
+    return [
+      for (final id in win)
+        if (byId[id] case final r?) (row: _toMatch(r), ink: _lines(r))
+    ];
+  }
+
+  static const _guessScan = 64;
 
   static bool _holds(String text, List<String> tokens) {
     for (final t in tokens) {

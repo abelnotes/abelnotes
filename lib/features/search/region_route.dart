@@ -6,13 +6,6 @@ enum RegionKind { text, formula, circuit, drawing }
 /// The bundled router model (assets/models/region_router.abnn).
 const regionRouterAsset = 'assets/models/region_router.abnn';
 
-/// Part of the search stamp: a new router re-reads every page.
-const regionRouterVersion = 'r2s0-20261121';
-
-/// Search sends a handwritten line to OCR only when p(text) is at least this
-/// (on a labelled bench this keeps ~98% of text and drops ~80% of formulas).
-const ocrTextThreshold = 0.2;
-
 /// The router's class probabilities for one stroke group.
 class RegionProbs {
   final double text, formula, circuit, drawing;

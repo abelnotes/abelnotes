@@ -138,10 +138,13 @@ extension _LibrarySync on _LibraryScreenV2State {
       return;
     }
     try {
-      final hits = await ref
-          .read(searchServiceProvider)
-          .search(q, limit: 200, titles: false);
-      if (mounted && seq == _searchSeq) _set(() => _hits = hits);
+      final service = ref.read(searchServiceProvider);
+      bool stale() => !mounted || seq != _searchSeq;
+      final hits = await service.search(q, limit: 200, titles: false);
+      if (stale()) return;
+      _set(() => _hits = hits);
+      final likely = await service.likely(q, found: hits, stop: stale);
+      if (likely != null && likely.isNotEmpty && !stale()) _set(() => _hits = [...hits, ...likely]);
     } catch (e) {
       debugPrint('[Library] search failed: $e');
     }

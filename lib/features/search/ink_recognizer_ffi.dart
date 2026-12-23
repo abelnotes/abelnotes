@@ -8,7 +8,6 @@ import 'package:abelnotes/features/canvas/data/circuit_recognizer/native_engine_
     show circuitEngineLibrary;
 import 'package:abelnotes/features/search/ink_decode.dart';
 import 'package:abelnotes/features/search/ink_text.dart';
-import 'package:abelnotes/shared/models/notebook_format.dart';
 
 typedef _LoadC = Pointer<Void> Function(Pointer<Uint8>, Size);
 typedef _Load = Pointer<Void> Function(Pointer<Uint8>, int);
@@ -74,16 +73,6 @@ class InkRecognizer {
   }
 
   Future<Float32List> rasterAsync(InkSegment seg) async => debugRun(seg)?.raster ?? Float32List(0);
-
-  /// Every line of handwriting on [page] that reads as text ([keep] skips
-  /// segments that are not text, e.g. formulas).
-  List<InkLine> recognizePage(PageData page, {bool Function(InkSegment seg)? keep}) {
-    if (_disposed) return const [];
-    return [
-      for (final seg in segmentInk(inkStrokes(page)))
-        if (keep == null || keep(seg)) ...recognize(seg),
-    ];
-  }
 
   /// The segment's line (lexicon reading first, then the plain one if it differs).
   List<InkLine> recognize(InkSegment seg) {

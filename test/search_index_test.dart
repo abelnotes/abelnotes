@@ -21,6 +21,7 @@ import 'package:abelnotes/core/providers/canvas_provider.dart'
     show compactPageJson;
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/search_service.dart';
+import 'package:abelnotes/features/search/ink_text.dart';
 import 'package:abelnotes/features/search/page_text.dart';
 import 'package:abelnotes/features/search/search_index.dart';
 import 'package:abelnotes/features/search/search_indexer.dart';
@@ -155,6 +156,26 @@ void main() {
   }
 
   Future<List<SearchHit>> find(String q) => search.search(q, titles: false);
+
+  test('likely handwriting comes apart from what was read, likeliest first', () async {
+    const read = InkLine('uno', 0, 0, 30, 20, [5, 15, 25], guess: '5.00,10.000;uA.nA.oA.');
+    const near = InkLine('ano', 0, 0, 30, 20, [5, 15, 25], guess: '5.00,10.000;aAuC.nA.oA.');
+    const nearer = InkLine('ano', 0, 0, 30, 20, [5, 15, 25], guess: '5.00,10.000;aAuB.nA.oA.');
+    await registerNotebook('nb', 'Notes');
+    await search.index.apply('nb', upsert: [
+      for (final (i, l) in [near, read, nearer].indexed)
+        PageRow(notebookId: 'nb', pageFile: 'p$i.json', pageId: 'p$i', pageIndex: i, chapterId: null,
+            text: PageText.empty.withInk([l]), stamp: 's'),
+    ]);
+    final found = await find('uno');
+    expect(found.map((h) => (h.pageIndex, h.likely)), [(1, false)]);
+    final likely = (await search.likely('uno', found: found))!;
+    expect(likely.map((h) => (h.pageIndex, h.likely)), [(2, true), (0, true)]);
+    expect((likely.first.snippet, likely.first.ranges.single), ('ano', (0, 3)));
+    expect(await search.likely('zzzz'), isEmpty);
+    expect(await search.likely('uno', stop: () => true), isNull);
+    expect((await search.index.inkLines('nb'))['p0.json']!.single.guess, near.guess);
+  });
 
   group('migration', () {
     test('an existing v4 database gains page_text and keeps its rows',

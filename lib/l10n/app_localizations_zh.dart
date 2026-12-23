@@ -694,6 +694,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get csExportAsPng => '导出为 PNG';
 
   @override
+  String get csExportAsLatex => '导出为 LaTeX';
+
+  @override
+  String get csExportLatexSubtitle => '识别手写的公式、文字和电路。请检查结果。';
+
+  @override
+  String csGeneratingLatex(int page, int total) {
+    return '正在读取第 $page 页，共 $total 页…';
+  }
+
+  @override
+  String get csLatexExported => '已导出 LaTeX';
+
+  @override
+  String get csExportAsMarkdown => '导出为 Markdown';
+
+  @override
+  String get csExportMarkdownSubtitle =>
+      '从手写内容识别，用于 Obsidian 等 Markdown 应用的笔记。请检查结果。';
+
+  @override
+  String get csMarkdownExported => '已导出 Markdown';
+
+  @override
   String get csExportAsNotebook => '导出为 .abelnote（原生格式）';
 
   @override
@@ -3653,6 +3677,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mathEditTitle => '编辑公式';
 
   @override
+  String get mathCopyLatex => '复制 LaTeX';
+
+  @override
+  String get mathLatexCopied => '已复制 LaTeX';
+
+  @override
   String get mathEditHint => 'LaTeX 代码';
 
   @override
@@ -3702,9 +3732,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get csRecognizeAsText => '文字';
-
-  @override
-  String get csRecognizeTextNotConverted => '手写文字可以搜索，但不会转换为输入文字';
 
   @override
   String get csRecognizeDrawing => '看起来是图画：没有可识别的内容';
@@ -4729,4 +4756,46 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get webTabRefused => '另一个标签页中还有浏览器未能保存的笔记。请先返回该标签页并释放一些空间。';
+
+  @override
+  String get modTextInkName => '手写转文字';
+
+  @override
+  String get modTextInkDesc =>
+      '将选中的手写内容转换为输入文字，其中的公式转换为 LaTeX。仅支持拉丁字母。请检查结果：部分单词可能有误。';
+
+  @override
+  String get csRecognizedAsText => '已识别为文字';
+
+  @override
+  String get srchLikely => '可能在这里，字迹不清';
+
+  @override
+  String get rvIntro => '点按任意部分可与您的笔迹对照。';
+
+  @override
+  String get rvEdit => '编辑';
+
+  @override
+  String get rvEditText => '编辑文字';
+
+  @override
+  String get rvAsPicture => '保留为图片';
+
+  @override
+  String get rvAsRead => '恢复识别结果';
+
+  @override
+  String get rvStaysPicture => '保留为图片';
+
+  @override
+  String get rvCircuitCode => '电路，导出为 circuitikz 代码';
+
+  @override
+  String get rvLeaveBody => '现在离开将丢失您的修改。';
+
+  @override
+  String rvToCheck(int count) {
+    return '$count 处待检查';
+  }
 }

@@ -168,6 +168,9 @@ flutter:
     # Region router (text / formula / circuit / drawing), see lib/features/search/README.md.
     - assets/licenses/region_router_NOTICE.txt
     - assets/models/region_router.abnn
+    # Cuts a page into blocks for the LaTeX and Markdown export (lib/features/latex/README.md).
+    - assets/licenses/page_groups_NOTICE.txt
+    - assets/models/page_groups.ablm
     # Photo to ink (ink / highlighter per pixel), see lib/features/canvas/data/photo_ink/README.md.
     - assets/licenses/photo_ink_NOTICE.txt
     - assets/models/photo_ink.abnn

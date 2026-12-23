@@ -323,6 +323,10 @@ extension _CanvasScreenSelection on _CanvasScreenState {
         _endBusy();
         await notifier.replaceInkWithMath(fileName, removedIds, latex);
         return removedIds;
+      case InsertRead(:final parts):
+        _endBusy();
+        await notifier.replaceInkWithRead(fileName, parts);
+        return {for (final p in parts) ...p.ids};
     }
   }
 
@@ -365,6 +369,12 @@ extension _CanvasScreenSelection on _CanvasScreenState {
         ? null
         : ElementHitTest.findElementAt(
             ref.read(canvasProvider) ?? state, pagePos);
+    final tappedMath = tappedElement == null
+        ? null
+        : state.currentPage?.layers.content
+            .whereType<MathElement>()
+            .where((e) => e.id == tappedElement)
+            .firstOrNull;
     // Page-wide entries belong to the empty canvas, not to a menu on an element.
     final onCanvas = !hasLassoSelection && tappedElement == null;
     final l10n = AppLocalizations.of(context);
@@ -428,6 +438,10 @@ extension _CanvasScreenSelection on _CanvasScreenState {
           PopupMenuItem(
               value: 'select_element',
               child: MenuRow(Icons.touch_app_outlined, l10n.csSelect, null)),
+          if (tappedMath != null)
+            PopupMenuItem(
+                value: 'copy_latex',
+                child: MenuRow(Icons.copy_rounded, l10n.mathCopyLatex, null)),
           PopupMenuItem(
               value: 'duplicate_element',
               child: MenuRow(Icons.copy_all_rounded, l10n.csDuplicate, null)),
@@ -507,6 +521,9 @@ extension _CanvasScreenSelection on _CanvasScreenState {
           break;
         case 'select_element':
           if (tappedElement != null) notifier.selectElement(tappedElement);
+          break;
+        case 'copy_latex':
+          if (tappedMath != null) _copyMath(tappedMath);
           break;
         case 'duplicate_element':
           if (tappedElement != null) notifier.duplicateElement(tappedElement);

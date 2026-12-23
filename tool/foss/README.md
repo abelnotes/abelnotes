@@ -184,6 +184,7 @@ engine (`packages/circuit_engine/`). None is downloaded at run time.
 | `math_ink.ablm` | handwriting to LaTeX | CC BY-SA 4.0 | trained from scratch; `ml/MODEL_CARD.md` |
 | `handwriting_text.abnn` + `.json` | handwritten line reader (search) | Apache-2.0 | PP-OCRv6 small text recognition by PaddlePaddle, retrained and output layer reduced |
 | `region_router.abnn` | tells text, formulas, circuits and drawings apart | AGPL-3.0, CC BY 4.0 attribution to CGHD | small CNN trained from scratch |
+| `page_groups.ablm` | cuts a page into blocks (text, formula, circuit, drawing) for document export | AGPL-3.0 | small graph network trained from scratch |
 | `photo_ink.abnn`, `photo_print.abnn`, `photo_sheet.abnn` | photo to ink: ink, printed text and the sheet in a photo | AGPL-3.0 | small CNNs trained from scratch; credits PenGPT (Apache-2.0) |
 | `handwriting_lexicon.tsv` | word frequencies (text) | CC BY-SA 4.0 | adapted from FrequencyWords (OpenSubtitles) |
 

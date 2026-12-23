@@ -180,6 +180,13 @@
   "csDeletePageConfirmBody": "Page {number} and all its content will be deleted.",
   "csExportAsPdf": "Export as PDF",
   "csExportAsPng": "Export as PNG",
+  "csExportAsLatex": "Export as LaTeX",
+  "csExportLatexSubtitle": "Math, text and circuits read from your handwriting. Check the result.",
+  "csGeneratingLatex": "Reading page {page} of {total}…",
+  "csLatexExported": "LaTeX exported",
+  "csExportAsMarkdown": "Export as Markdown",
+  "csExportMarkdownSubtitle": "A note for Obsidian and other Markdown apps, read from your handwriting. Check the result.",
+  "csMarkdownExported": "Markdown exported",
   "csExportAsNotebook": "Export as .abelnote (native)",
   "csExportNotebookSubtitle": "Native format, full vector quality (for backup or transfer)",
   "csGeneratingNotebook": "Generating .abelnote…",
@@ -1039,6 +1046,8 @@
   "modMathInkDesc": "Recognizes the selected handwritten formula and turns it into editable LaTeX. Check the result: some symbols may be wrong.",
   "csRecognizeMathFailed": "No formula recognised",
   "mathEditTitle": "Edit formula",
+  "mathCopyLatex": "Copy LaTeX",
+  "mathLatexCopied": "LaTeX copied",
   "mathEditHint": "LaTeX source",
   "mathEditInvalid": "Invalid formula",
   "csRecognizeCircuit": "Recognize circuit",
@@ -1056,7 +1065,6 @@
   "csRecognizeAsFormula": "Formula",
   "csRecognizeAsCircuit": "Circuit",
   "csRecognizeAsText": "Text",
-  "csRecognizeTextNotConverted": "Handwritten text is searchable, but it is not converted to typed text",
   "csRecognizeDrawing": "Looks like a drawing: nothing to recognize",
   "csRecognizeModuleOff": "{module} is off: turn it on in Settings > Modules",
   "imgConvertToInk": "Convert to ink",
@@ -1372,5 +1380,25 @@
   "webTabBody": "Your notes are kept in this browser, and only one tab at a time can work on them.",
   "webTabUse": "Use it here",
   "webTabSaving": "Saving in the other tab…",
-  "webTabRefused": "The other tab still has notes this browser couldn't store. Go back to it and free some space first."
+  "webTabRefused": "The other tab still has notes this browser couldn't store. Go back to it and free some space first.",
+  "modTextInkName": "Handwriting to text",
+  "modTextInkDesc": "Turns the selected handwriting into typed text, and the formulas in it into LaTeX. Latin alphabet only. Check the result: some words may be wrong.",
+  "csRecognizedAsText": "Recognized as text",
+  "srchLikely": "Maybe here, hard to read",
+  "rvIntro": "Tap a piece to compare it with your ink.",
+  "rvEdit": "Edit",
+  "rvEditText": "Edit text",
+  "rvAsPicture": "Keep as picture",
+  "rvAsRead": "Back to what was read",
+  "rvStaysPicture": "Stays a picture",
+  "rvCircuitCode": "Circuit, exported as circuitikz code",
+  "rvLeaveBody": "Your corrections are lost if you leave now.",
+  "rvToCheck": "{count} to check",
+  "@rvToCheck": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

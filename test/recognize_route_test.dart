@@ -26,13 +26,14 @@ class _Act extends SelectionAction {
   Future<SelectionOutcome> run(SelectionRequest request) async => const ActionFailed('x');
 }
 
-const math = _Act(kMathInkActionId), circuit = _Act(kCircuitTidyActionId);
-const both = RecognizerSlots(formula: math, circuit: circuit);
+const math = _Act(kMathInkActionId), circuit = _Act(kCircuitTidyActionId), text = _Act(kTextInkActionId);
+const both = RecognizerSlots(formula: math, circuit: circuit, text: text);
 
 void main() {
-  test('only the two recognizers are routed (and kept out of the menus)', () {
+  test('only the recognizers are routed (and kept out of the menus)', () {
     expect(isRecognizerAction(math), isTrue);
     expect(isRecognizerAction(circuit), isTrue);
+    expect(isRecognizerAction(text), isTrue);
     expect(isRecognizerAction(const _Act('other.module.action')), isFalse);
     expect(const RecognizerSlots().any, isFalse);
     expect(const RecognizerSlots(circuit: circuit).any, isTrue);
@@ -48,9 +49,11 @@ void main() {
     expect(s, isA<RunRecognizer>().having((r) => r.action.id, 'action', kCircuitTidyActionId));
   });
 
-  test('text and drawings only say why nothing changes', () {
-    expect(decideRecognize(const RegionProbs(0.9, 0.05, 0.03, 0.02), both),
-        isA<NoteRecognizer>().having((n) => n.note, 'note', RecognizeNote.textNotConverted));
+  test('text runs the text action, a drawing only says why nothing changes', () {
+    const words = RegionProbs(0.9, 0.05, 0.03, 0.02);
+    expect(decideRecognize(words, both), isA<RunRecognizer>().having((r) => r.action.id, 'action', kTextInkActionId));
+    expect(decideRecognize(words, const RecognizerSlots(formula: math, textOff: true)),
+        isA<NoteRecognizer>().having((n) => n.note, 'note', RecognizeNote.textOff));
     expect(decideRecognize(const RegionProbs(0.05, 0.05, 0.1, 0.8), both),
         isA<NoteRecognizer>().having((n) => n.note, 'note', RecognizeNote.nothingToRecognize));
   });
@@ -79,7 +82,7 @@ void main() {
 
   test('the user pick goes through the same rules', () {
     expect(recognizeAs(RegionKind.formula, both), isA<RunRecognizer>());
-    expect(recognizeAs(RegionKind.text, both), isA<NoteRecognizer>());
+    expect(recognizeAs(RegionKind.text, both), isA<RunRecognizer>());
     expect(both.any, isTrue);
     expect(const RecognizerSlots(formulaOff: true, circuitOff: true).any, isFalse);
   });

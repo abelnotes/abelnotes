@@ -196,6 +196,17 @@ void main() {
     expect(findInNotebook(b.doc, b.pages, 'comente', ink: ink).map((m) => m.elementId), ['ink:1']);
   });
 
+  test('a handwritten line that may hold the word is found too, once', () {
+    final b = _book([_page('a')]);
+    // The reader wrote "ano" and nearly read "uno": one column per letter.
+    const g = '105.00,10.000;aAuC.nA.oA.';
+    const line = InkLine('ano', 100, 0, 130, 20, [105, 115, 125], guess: g);
+    final m = findInNotebook(b.doc, b.pages, 'uno', ink: {'p0.json': [line]}).single;
+    expect((m.source, m.elementId, m.start, m.end), (FindSource.ink, 'ink:0', 0, 3));
+    expect(findInNotebook(b.doc, b.pages, 'ano', ink: {'p0.json': [line]}), hasLength(1));
+    expect(findInNotebook(b.doc, b.pages, 'due', ink: {'p0.json': [line]}), isEmpty);
+  });
+
   group('controller', () {
     final b = _book([
       _page('a', content: [_text('t', 'node one')]),

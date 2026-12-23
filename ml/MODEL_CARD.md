@@ -5,7 +5,7 @@ recognition, Beta).
 
 | | |
 |---|---|
-| sha256 | `8fd9a03d81dff644f4fcc1284bc270b05266e68b396d54c0b4e78ad9a256160a` |
+| sha256 | `088707f2bbaf0e39556e9c2b3cf56b2e6fb4f48c78e9868971a17dbdbe952fb2` |
 | Size | 7,909,632 bytes |
 | Architecture | Transformer encoder-decoder, 4 + 4 layers, d_model 256, 8 heads, 7.77M parameters, 228 LaTeX tokens |
 | Input | pen strokes as point features (`ml/src/features.py`), no image |

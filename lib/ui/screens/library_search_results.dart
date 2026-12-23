@@ -66,11 +66,20 @@ class _LibrarySearchResultsState extends State<LibrarySearchResults> {
                   style: TextStyle(fontSize: 12, color: p.ink2)),
             ),
           const SizedBox(height: 10),
-          for (final h in shown)
+          for (final (i, h) in shown.indexed) ...[
+            if (h.likely && (i == 0 || !shown[i - 1].likely))
+              Padding(
+                padding: EdgeInsets.only(left: 8, top: i == 0 ? 0 : 14, bottom: 4),
+                child: Text(l10n.srchLikely,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: p.ink2)),
+              ),
             _HitRow(
                 hit: h,
                 entry: widget.notebooks[h.notebookId],
                 onTap: () => widget.onOpen(h)),
+          ],
           if (shown.length < hits.length)
             Padding(
               padding: const EdgeInsets.only(top: 4),
