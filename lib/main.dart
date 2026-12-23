@@ -20,7 +20,7 @@ import 'package:abelnotes/core/platform/web_bootstrap.dart';
 import 'package:abelnotes/core/platform/web_tab.dart';
 import 'package:abelnotes/core/providers/app_mode_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart'
-    show CanvasNotifier, CanvasSyncBookkeeping, canvasProvider;
+    show CanvasNotifier, CanvasSyncApi, canvasProvider;
 import 'package:abelnotes/core/providers/remote_store_provider.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/auth_provider.dart';

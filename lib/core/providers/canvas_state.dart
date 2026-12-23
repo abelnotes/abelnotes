@@ -836,3 +836,11 @@ void sealHistory(List<UndoEntry> stack, Map<String, PageData> pages,
     next[e.pageFileName] = e.pageData;
   }
 }
+
+/// Ends every open step before a merge changes the pages under it, so undo
+/// takes back only local work (lib/core/sync/README.md, "Undo").
+List<UndoEntry> sealForMerge(
+    List<UndoEntry> stack, Map<String, PageData> beforeMerge) {
+  sealHistory(stack, beforeMerge, byMerge: true);
+  return stack;
+}

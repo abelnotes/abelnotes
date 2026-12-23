@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:abelnotes/core/notebook/page_transfer.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
+import 'package:abelnotes/core/providers/canvas/page_encoder.dart';
 import 'package:abelnotes/core/providers/canvas/sync_records.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
@@ -18,25 +19,21 @@ import 'package:abelnotes/shared/utils/stamp.dart';
 class NotebookSave {
   NotebookSave(
     this._core,
-    this._records, {
+    this._records,
+    this._encoder, {
     required bool Function() writeBlocked,
-    required Future<Map<String, Uint8List>>
-            Function(Map<String, PageData> pages, {bool evictMissing})
-        encodePages,
     required String? Function() remoteMetaEtag,
     required void Function() residencyTick,
   })  : _writeBlocked = writeBlocked,
-        _encodePagesWithCache = encodePages,
         _remoteMetaEtag = remoteMetaEtag,
         _residencyTick = residencyTick;
 
   final CanvasCore _core;
   final SyncRecords _records;
+  final PageEncoder _encoder;
 
   /// True for a preview or a snapshot being shown: nothing is written.
   final bool Function() _writeBlocked;
-  final Future<Map<String, Uint8List>> Function(Map<String, PageData> pages,
-      {bool evictMissing}) _encodePagesWithCache;
   final String? Function() _remoteMetaEtag;
 
   /// Called after [storedPages] advances, so page residency re-evaluates the
@@ -261,7 +258,7 @@ class NotebookSave {
         modifiedAt: contentChanged ? stampNow() : s.metadata.modifiedAt,
       );
       final encoded =
-          await _encodePagesWithCache(changed, evictMissing: !hasStore);
+          await _encoder.encode(changed, evictMissing: !hasStore);
       final hasSymbols = s.symbolLibraries.isNotEmpty;
       // A stroke changes a page and the metadata, not the page list or the
       // symbols: those files stay as they are on disk.

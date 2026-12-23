@@ -7,7 +7,9 @@ import 'package:abelnotes/core/e2e/e2e_controller.dart' show E2eMode;
 import 'package:abelnotes/core/notebook/page_transfer.dart';
 import 'package:abelnotes/core/providers/canvas/asset_cache.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
+import 'package:abelnotes/core/providers/canvas/disk_pages.dart';
 import 'package:abelnotes/core/providers/canvas/pdf_sources.dart';
+import 'package:abelnotes/core/providers/canvas/remote_merge.dart';
 import 'package:abelnotes/core/providers/canvas/sync_push.dart';
 import 'package:abelnotes/core/providers/canvas/sync_records.dart';
 import 'package:abelnotes/core/providers/canvas/sync_session.dart';
@@ -39,36 +41,27 @@ class SyncPull {
     this._sync,
     this._records,
     this._status,
-    this._push, {
+    this._push,
+    this._disk,
+    this._merge, {
     required this.isPullingFromRemote,
     required this.pullProgress,
     required PdfSources pdfSources,
     required AssetCache assets,
     required bool Function() isPreview,
-    required Future<void> Function(NotebookMetadata, DocumentStructure,
-            Map<String, PageData>, Map<String, Uint8List>)
-        savePulledChangesLocally,
-    required Future<void> Function() save,
-    required void Function() acceptRemoteChanges,
-    required bool Function() pageResidency,
-    required Future<bool> Function(String fileName, PageData page)
-        storePulledPage,
-    required Future<void> Function(String fileName) removePulledPage,
+    required Future<void> Function() requestSave,
   })  : _pdfSources = pdfSources,
         _assets = assets,
         _isPreview = isPreview,
-        _savePulledChangesLocally = savePulledChangesLocally,
-        _save = save,
-        _acceptRemoteChanges = acceptRemoteChanges,
-        _pageResidency = pageResidency,
-        _storePulledPage = storePulledPage,
-        _removePulledPage = removePulledPage;
+        _requestSave = requestSave;
 
   final CanvasCore _core;
   final SyncSession _sync;
   final SyncRecords _records;
   final SyncStatus _status;
   final SyncPush _push;
+  final DiskPages _disk;
+  final RemoteMerge _merge;
 
   /// The editor state; a pull that finds the notifier gone stops here.
   CanvasState? get _state {
@@ -81,24 +74,7 @@ class SyncPull {
   final PdfSources _pdfSources;
   final AssetCache _assets;
   final bool Function() _isPreview;
-  final Future<void> Function(NotebookMetadata, DocumentStructure,
-      Map<String, PageData>, Map<String, Uint8List>) _savePulledChangesLocally;
-  final Future<void> Function() _save;
-  final void Function() _acceptRemoteChanges;
-
-  /// Page residency (README): read live so a test that flips the flag
-  /// between pulls is seen. Off => the pull behaves exactly as before.
-  final bool Function() _pageResidency;
-
-  /// Writes a pulled page straight to the local store (page residency):
-  /// the page is not resident, so it must not enter memory. False when the
-  /// write did not land — the pull then treats the page as failed and keeps
-  /// its old ETag, so the next pull retries.
-  final Future<bool> Function(String fileName, PageData page) _storePulledPage;
-
-  /// Removes a store page the server deleted while it was kept on disk
-  /// (page residency): store copy and caches go, like the resident path.
-  final Future<void> Function(String fileName) _removePulledPage;
+  final Future<void> Function() _requestSave;
 
   /// True while a background pull is downloading for the open notebook.
   final ValueNotifier<bool> isPullingFromRemote;
@@ -106,7 +82,6 @@ class SyncPull {
   /// Progress of the current pull: (done, total); total 0 is indeterminate.
   final ValueNotifier<({int done, int total})> pullProgress;
 
-  static const int _ghostPruneThreshold = 3;
   static const int _maxInconsistentPulls = 6;
   static const Duration _inconsistentWindow = Duration(seconds: 60);
   static const int idlePullThreshold = 3;
@@ -415,7 +390,7 @@ class SyncPull {
       // to fetch regardless of what the server says.
       // Page residency: a page kept on disk counts as local data; the
       // length check alone would force the slow path forever. Flag off
-      // (_pagesOnDisk empty) it degrades to the exact old comparison.
+      // (nothing on disk) it degrades to the exact old comparison.
       final selfConsistent = _core.pagesOnDisk.isEmpty
           ? s0.pages.length >= s0.document.pages.length
           : s0.document.pages.every((e) => _core.hasPage(e.fileName));
@@ -939,49 +914,6 @@ class SyncPull {
       mergedDocument: mergedDocument,
       orphanSynthEntries: orphanSynthEntries
     );
-  }
-
-  /// Builds the set of fileNames the merged document should KEEP, applying the
-  /// ghost-prune policy. Starts from [withData] (pages that have page bytes)
-  /// and walks every current [docPages] entry that lacks data, classifying it:
-  ///   • a confirmed remote deletion ([remoteDeleted])  → drop (honour delete)
-  ///   • still on the server ([serverFileNames])        → keep (will hydrate)
-  ///   • otherwise a ghost → keep until it has accrued [_ghostPruneThreshold]
-  ///     strikes, then drop so the state can finally converge.
-  /// Ripe (pruned) ghosts are also evicted from the ETag cache so a later pull
-  /// doesn't resurrect them.
-  Set<String> survivingFileNames({
-    required Iterable<String> withData,
-    required List<PageEntry> docPages,
-    required Set<String> serverFileNames,
-    required Set<String> remoteDeleted,
-  }) {
-    final keep = <String>{...withData};
-    final ghostCandidates = <String>{};
-    for (final e in docPages) {
-      final fn = e.fileName;
-      if (keep.contains(fn)) continue;
-      if (remoteDeleted.contains(fn)) continue; // honour confirmed deletion
-      if (serverFileNames.contains(fn)) {
-        keep.add(fn); // pending hydration — the page is on the server
-      } else {
-        ghostCandidates.add(fn);
-      }
-    }
-    final ripe = _updateGhostStrikes(ghostCandidates);
-    keep.addAll(ghostCandidates.where((fn) => !ripe.contains(fn)));
-    if (ripe.isNotEmpty) {
-      for (final fn in ripe) {
-        _sync.lastPageEtags.remove(fn);
-      }
-      print('[Canvas] Pruning ${ripe.length} ghost document entr'
-          '${ripe.length == 1 ? "y" : "ies"} (no data locally or on server '
-          'for $_ghostPruneThreshold+ pulls): '
-          '${ripe.take(3).join(", ")}${ripe.length > 3 ? "…" : ""}');
-      unawaited(CrashLogger.append(
-          '[Pull] pruned ${ripe.length} ghost entries → state can converge'));
-    }
-    return keep;
   }
 
   Duration pullIntervalForIdle() {

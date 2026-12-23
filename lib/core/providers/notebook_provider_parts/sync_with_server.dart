@@ -120,7 +120,7 @@ extension NotebookListSyncWithServer on NotebookListNotifier {
 
       // Skip if the currently-open notebook in the canvas owns this row.
       // The canvas has an authoritative in-memory state and just persisted
-      // the fresh version locally via _savePulledChangesLocally / save().
+      // the fresh version locally via RemoteMerge.savePulledLocally / save().
       // Overwriting its .abelnote with the server's stale root ZIP while the
       // user is editing would trample pulled pages (the "orphan page_071
       // hydrated then vanished" bug).
@@ -177,7 +177,7 @@ extension NotebookListSyncWithServer on NotebookListNotifier {
             // Even though we skip the download, refresh the DB from the local
             // .abelnote so the library card always shows correct page-count/title.
             // Without this, a notebook that was never opened on this device
-            // (so _savePulledChangesLocally never ran) can show stale metadata.
+            // (so RemoteMerge.savePulledLocally never ran) can show stale metadata.
             final nbId = localRow['id'] as String;
             try {
               final localBytes = await fileService.readNotebookFile(nbId);

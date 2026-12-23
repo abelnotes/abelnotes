@@ -146,7 +146,7 @@ extension CanvasStrokeOps on CanvasNotifier {
       {CanvasState Function(CanvasState)? alsoState}) async {
     final onDisk = [
       for (final e in _core.state!.document.pages)
-        if (_pagesOnDisk.contains(e.fileName)) e.fileName,
+        if (_disk.onDisk.contains(e.fileName)) e.fileName,
     ];
     if (onDisk.isEmpty) {
       _editResidentRuledPages(edit, alsoState);
@@ -157,7 +157,7 @@ extension CanvasStrokeOps on CanvasNotifier {
       final whole = await forEachPage(onDisk, (fn, page) async {
         if (!CanvasNotifier.isRuledPaperPage(page) || edit(page) == null) return;
         // Pinned: the residency tick must not drop it before the edit.
-        _residency.pin(fn, 'edit');
+        _disk.pin(fn);
         toLoad.add(fn);
       });
       if (!whole) return;
@@ -168,7 +168,7 @@ extension CanvasStrokeOps on CanvasNotifier {
       _editResidentRuledPages(edit, alsoState);
     } finally {
       for (final fn in toLoad) {
-        _residency.unpin(fn, 'edit');
+        _disk.unpin(fn);
       }
     }
   }

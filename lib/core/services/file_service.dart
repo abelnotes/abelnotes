@@ -78,7 +78,7 @@ class FileService {
   bool get isInitialized => _initialized;
 
   /// Per-notebook save serialisation. Two concurrent writers (e.g. save()
-  /// and _savePulledChangesLocally()) must not race on the same .abelnote
+  /// and RemoteMerge.savePulledLocally()) must not race on the same .abelnote
   /// path or the later rename can truncate the earlier ZIP mid-flush.
   final Map<String, Future<void>> _saveLocks = {};
 

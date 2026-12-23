@@ -133,7 +133,7 @@ extension _SyncPullApplyLock on SyncPull {
       // the next save() / pull can race the pulled ZIP rewrite on disk:
       //   • save() would overwrite the on-disk file before the pulled
       //     pages are persisted → pulled edits lost on next open
-      //   • the _pageJsonCache would be re-populated out of order
+      //   • the page encoder would be re-populated out of order
       final pendingSave = _sync.pendingPulledLocalSave;
       if (pendingSave == null) {
         _sync.releaseLock(pullLockToken);
@@ -196,9 +196,9 @@ extension _SyncPullApplyLock on SyncPull {
         if (localPage == null) {
           // Page residency: the copy may live on disk (evicted after a
           // pull wrote it, or written straight by an earlier pull). The
-          // store copy goes through _removePulledPage in the download
+          // store copy goes through DiskPages.removePulled in the download
           // flow; the merge prunes the document entry as usual. Flag off
-          // _pagesOnDisk is empty: same result as before. A disk page is
+          // nothing is on disk: same result as before. A disk page is
           // clean by construction (eviction drops it only when clean), so
           // the locally-edited conflict below cannot apply to it.
           if (_core.hasPage(fileName)) {
@@ -318,7 +318,7 @@ extension _SyncPullApplyLock on SyncPull {
           pendingRemoteChanges: pending,
           clearPendingConflicts: true,
         );
-        _acceptRemoteChanges();
+        _merge.acceptRemoteChanges();
         // Any healed orphan means the server's document.json/metadata.json
         // is inconsistent (page files exist in pages/ but aren't listed
         // in document). Mark dirty so the next save() pushes the repaired
@@ -358,14 +358,14 @@ extension _SyncPullApplyLock on SyncPull {
               '${corruptedPages.length > 3 ? "..." : ""}) — will re-upload '
               'from local on the next save (auto-scheduled)');
           // Schedule save just after the current pull releases its sync
-          // lock. 500ms gives the in-flight _savePulledChangesLocally
+          // lock. 500ms gives the in-flight RemoteMerge.savePulledLocally
           // time to land; save() acquires the lock cooperatively so a
           // race here just queues behind the local persist instead of
           // being dropped.
           Timer(const Duration(milliseconds: 500), () {
             if (_core.isDisposed) return;
             if (_state == null || _state!.metadata.id != s.metadata.id) return;
-            unawaited(_save());
+            unawaited(_requestSave());
           });
         }
       } else {
@@ -381,19 +381,4 @@ extension _SyncPullApplyLock on SyncPull {
     }
   }
 
-  /// Records a strike for each ghost [candidates] fileName this pull and
-  /// returns those confirmed dead for [SyncPull._ghostPruneThreshold] consecutive pulls
-  /// (i.e. safe to prune from the document). Candidates absent this cycle have
-  /// their strike count reset, so a page that reappears on the server before
-  /// ripening is never pruned.
-  Set<String> _updateGhostStrikes(Set<String> candidates) {
-    _sync.ghostEntryStrikes.removeWhere((fn, _) => !candidates.contains(fn));
-    final ripe = <String>{};
-    for (final fn in candidates) {
-      final n = (_sync.ghostEntryStrikes[fn] ?? 0) + 1;
-      _sync.ghostEntryStrikes[fn] = n;
-      if (n >= SyncPull._ghostPruneThreshold) ripe.add(fn);
-    }
-    return ripe;
-  }
 }

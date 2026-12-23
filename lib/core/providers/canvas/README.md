@@ -1,3 +1,21 @@
+# The open notebook
+
+`CanvasNotifier` holds the editor state and the edits. Saving and syncing live
+in their own classes, which see it only as `CanvasCore`:
+
+| Class | Does |
+|---|---|
+| `SaveFlow` | a save from start to end, and draining all of it on close |
+| `NotebookSave` | writes to the local store |
+| `SyncPush` / `SyncPull` | upload and download |
+| `PullLoop` | when to ask the server for changes |
+| `RemoteMerge` | takes a pull into the notebook, conflicts included |
+| `DiskPages` | the pages kept on disk (below) |
+| `OrphanAssets`, `PageListRepair`, `PageEncoder` | unused assets, pages the list forgot, page JSON |
+| `SyncSession`, `SyncRecords`, `SyncStatus` | what this session knows of the server, what is remembered on disk, what the pill shows |
+
+`sync_api.dart` is the only door for the screens.
+
 # Page residency
 
 A notebook can have thousands of pages; an iPad browser tab dies long before
@@ -15,8 +33,8 @@ rest in the local store.
 
 ## Who reads pages on disk
 Find, thumbnails, export, asset cleanup and sync read pages from
-the store one batch at a time (`forEachPage`, `findStubs`, `diskThumbs`,
-`_diskAssetRefs`) and never make them resident.
+the store one batch at a time (`DiskPages`: `forEachPage`, `findStubs`,
+`thumbs`, `assetRefs`) and never make them resident.
 
 ## Pull and first download
 - A pull that changes a page kept on disk writes it straight to the store; its

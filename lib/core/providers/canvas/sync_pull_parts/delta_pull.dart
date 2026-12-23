@@ -190,7 +190,7 @@ extension _SyncPullDeltaPull on SyncPull {
         // entries than real pages) finally converges instead of pinning the
         // pull in a hot retry loop forever.
         final live = _state!;
-        final surviving = survivingFileNames(
+        final surviving = _merge.survivingFileNames(
           withData: {...live.pages.keys, ..._core.pagesOnDisk},
           docPages: live.document.pages,
           serverFileNames: remotePageEtags.keys.toSet(),
@@ -239,7 +239,7 @@ extension _SyncPullDeltaPull on SyncPull {
           // with the meta ETag now marked seen, a reopen loaded the old
           // page list from disk and never pulled it again.
           if (!needsPush) {
-            _sync.pendingPulledLocalSave = _savePulledChangesLocally(
+            _sync.pendingPulledLocalSave = _merge.savePulledLocally(
                 finalMeta, finalDoc, live.pages, live.assetBytes);
           }
           print('[Canvas] Pull noop: merged metadata/structure '
@@ -327,7 +327,7 @@ extension _SyncPullDeltaPull on SyncPull {
     // recorded. The merge below prunes their document entries.
     if (run.diskDeletions.isNotEmpty) {
       for (final fn in run.diskDeletions) {
-        await _removePulledPage(fn);
+        await _disk.removePulled(fn);
       }
     }
 

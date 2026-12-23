@@ -1,113 +1,104 @@
-part of '../canvas_provider.dart';
+import 'dart:async';
+import 'dart:convert';
 
-extension CanvasPullOps on CanvasNotifier {
-  void _startPullTimer() {
-    _sync.pullTimer?.cancel();
-    if (_disposed) return;
-    _sync.pullAbandoned = false;
-    // Immediate pull on notebook open — don't wait first interval.
-    // Track the future so closeNotebook can await it.
-    // _disposed guard avoids scheduling a pull whose continuation could
-    // race a `closeNotebook` issued seconds later on a slow link
-    // (downloads keep arriving and try to mutate a torn-down state).
-    _sync.pullLoopOn = true;
-    _pullThenSchedule();
-  }
+import 'package:flutter/foundation.dart';
 
-  /// Runs a pull and arms the next tick only once it has finished, so the
-  /// interval reflects how this pull went (the failure backoff counted one
-  /// pull late when the next tick was armed at the start).
-  void _pullThenSchedule() {
-    final f = _pull.pullRemoteChanges();
-    _sync.pendingPullFuture = f;
-    f.then((_) {}, onError: (_) {}).whenComplete(() {
-      if (!_disposed && _sync.pullLoopOn) compactIfGateClosed();
-      if (!_disposed && _sync.pullLoopOn) _schedulePullTick();
-    });
-  }
+import 'package:abelnotes/config/app_config.dart';
+import 'package:abelnotes/core/notebook/page_transfer.dart';
+import 'package:abelnotes/core/providers/canvas/asset_cache.dart';
+import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
+import 'package:abelnotes/core/providers/canvas/disk_pages.dart';
+import 'package:abelnotes/core/providers/canvas/notebook_save.dart';
+import 'package:abelnotes/core/providers/canvas/page_encoder.dart';
+import 'package:abelnotes/core/providers/canvas/pages_and_chapters.dart';
+import 'package:abelnotes/core/providers/canvas/sync_records.dart';
+import 'package:abelnotes/core/providers/canvas/sync_session.dart';
+import 'package:abelnotes/core/providers/canvas/thumbnails.dart';
+import 'package:abelnotes/core/providers/canvas_state.dart';
+import 'package:abelnotes/core/providers/offline_providers.dart'
+    show fileServiceProvider;
+import 'package:abelnotes/core/services/crash_logger.dart';
+import 'package:abelnotes/core/sync/page_merge.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
+import 'package:abelnotes/shared/utils/stamp.dart';
 
-  /// Restart the pull timer when coming back from a teardown that killed it
-  /// (e.g. previous `paused` lifecycle event). No-op if a timer is already
-  /// running. Called from the canvas screen on `AppLifecycleState.resumed`.
-  void restartPullTimerIfNeeded() {
-    if (_preview) return;
-    if (_disposed) return;
-    if (_core.state == null) return;
-    if (_sync.pullTimer != null) return;
-    debugPrint('[Canvas] Resume: restarting pull timer');
-    _sync.idlePullCount = 0;
-    _startPullTimer();
-  }
+/// What a pull brought, taken into the open notebook: the merge with what the
+/// user did meanwhile, the answers to conflicts, and the write to the store.
+class RemoteMerge {
+  RemoteMerge(this._core, this._sync, this._records, this._save, this._disk,
+      this._encoder, this._assets, this._thumbnails,
+      {required Future<void> Function() requestSave})
+      : _requestSave = requestSave;
 
-  /// Drops a backed-off pull cadence straight back to the fast one: someone
-  /// is using this device, so remote edits should show up promptly.
-  void _wakePullFromIdle() {
-    if (_sync.idlePullCount < SyncPull.idlePullThreshold) return;
-    _sync.idlePullCount = 0;
-    if (_sync.pullTimer != null) _schedulePullTick();
-  }
+  final CanvasCore _core;
+  final SyncSession _sync;
+  final SyncRecords _records;
+  final NotebookSave _save;
+  final DiskPages _disk;
+  final PageEncoder _encoder;
+  final AssetCache _assets;
+  final Thumbnails _thumbnails;
+  final Future<void> Function() _requestSave;
 
-  /// Self-rescheduling pull tick. Adds random jitter per cycle so multiple
-  /// devices don't hit the server in lockstep, and skips firing while a
-  /// save() is still holding the sync lock (save releases the lock only
-  /// after its remote upload commits — running a pull against our own
-  /// half-committed upload would show the just-saved state as a remote
-  /// "conflict").
-  ///
-  /// Adaptive interval: starts at [AppConfig.deltaPullInterval] (2 s) for
-  /// snappy convergence right after a notebook open or a real change.
-  /// After [SyncPull.idlePullThreshold] consecutive noop pulls we exponentially
-  /// back off up to [_idlePullMaxInterval] so an idle notebook doesn't
-  /// keep PROPFIND'ing the server and parsing a 215-entry XML payload
-  /// every 2 s — that was burning 100 % of one CPU core for no benefit.
-  /// On any real change ([_sync.idlePullCount] reset by [_pullRemoteChanges])
-  /// we drop straight back to the fast cadence.
-  void _schedulePullTick() {
-    if (_disposed) return;
-    if (_sync.idlePullCount >= SyncPull.deepIdleThreshold)
-      unawaited(SyncThrift.refresh());
-    final base = _pull.pullIntervalForIdle();
-    final jitterMs =
-        _pullJitterRng.nextInt(AppConfig.deltaPullJitter.inMilliseconds + 1);
-    // A deferred batch (web): the rest of the pages come on the next tick,
-    // so pull again soon instead of waiting the idle interval.
-    final next = _sync.pullDeferred &&
-            (_core.state?.pendingRemoteChanges == null) &&
-            (_core.state?.pendingConflicts.isEmpty ?? true)
-        ? const Duration(milliseconds: 300)
-        : base + Duration(milliseconds: jitterMs);
-    _sync.pullTimer?.cancel();
-    _sync.pullTimer = Timer(next, () {
-      if (_disposed) return;
-      // Skip while the user is actively dragging / zooming. The pull's
-      // network HEAD response-handling microtasks would otherwise
-      // schedule on the same event loop as pointer events, and the
-      // resulting context switches show up as occasional pan stutter.
-      // The next tick (re-armed below) will fire the moment the user
-      // stops moving (the 150 ms guard window naturally lapses).
-      //
-      // ALSO skip while a pen stroke or eraser drag is mid-flight
-      // (strokeActiveProbe — _isInteractingRecent is only bumped by
-      // pan/zoom, NOT by drawing). The safety-net tick runs a full
-      // pages/ PROPFIND whose XML parse takes tens of ms on a
-      // 400-page notebook; landing that mid-stroke coalesced pointer
-      // samples away and segmented the curve being drawn.
-      if (_isInteractingRecent ||
-          (strokeActiveProbe?.call() ?? false) ||
-          _core.state?.eraserCursorPos != null) {
-        _schedulePullTick();
-        return;
+  static const int _ghostPruneThreshold = 3;
+
+  /// Builds the set of fileNames the merged document should KEEP, applying the
+  /// ghost-prune policy. Starts from [withData] (pages that have page bytes)
+  /// and walks every current [docPages] entry that lacks data, classifying it:
+  ///   • a confirmed remote deletion ([remoteDeleted])  → drop (honour delete)
+  ///   • still on the server ([serverFileNames])        → keep (will hydrate)
+  ///   • otherwise a ghost → keep until it has accrued [_ghostPruneThreshold]
+  ///     strikes, then drop so the state can finally converge.
+  /// Ripe (pruned) ghosts are also evicted from the ETag cache so a later pull
+  /// doesn't resurrect them.
+  Set<String> survivingFileNames({
+    required Iterable<String> withData,
+    required List<PageEntry> docPages,
+    required Set<String> serverFileNames,
+    required Set<String> remoteDeleted,
+  }) {
+    final keep = <String>{...withData};
+    final ghostCandidates = <String>{};
+    for (final e in docPages) {
+      final fn = e.fileName;
+      if (keep.contains(fn)) continue;
+      if (remoteDeleted.contains(fn)) continue; // honour confirmed deletion
+      if (serverFileNames.contains(fn)) {
+        keep.add(fn); // pending hydration — the page is on the server
+      } else {
+        ghostCandidates.add(fn);
       }
-      // Skip if a pull or save is still in flight. _pull.pullRemoteChanges()
-      // early-returns on _sync.isPulling already, but we also want to back off
-      // when save() is uploading so a concurrent PROPFIND doesn't see our
-      // half-committed delta folder and mis-diagnose it as a remote change.
-      if (!_sync.isPulling && _sync.lock == null && !_bulkOperationInProgress) {
-        _pullThenSchedule();
-        return;
+    }
+    final ripe = _updateGhostStrikes(ghostCandidates);
+    keep.addAll(ghostCandidates.where((fn) => !ripe.contains(fn)));
+    if (ripe.isNotEmpty) {
+      for (final fn in ripe) {
+        _sync.lastPageEtags.remove(fn);
       }
-      _schedulePullTick();
-    });
+      print('[Canvas] Pruning ${ripe.length} ghost document entr'
+          '${ripe.length == 1 ? "y" : "ies"} (no data locally or on server '
+          'for $_ghostPruneThreshold+ pulls): '
+          '${ripe.take(3).join(", ")}${ripe.length > 3 ? "…" : ""}');
+      unawaited(CrashLogger.append(
+          '[Pull] pruned ${ripe.length} ghost entries → state can converge'));
+    }
+    return keep;
+  }
+
+  /// Records a strike for each ghost [candidates] fileName this pull and
+  /// returns those confirmed dead for [_ghostPruneThreshold] consecutive pulls
+  /// (i.e. safe to prune from the document). Candidates absent this cycle have
+  /// their strike count reset, so a page that reappears on the server before
+  /// ripening is never pruned.
+  Set<String> _updateGhostStrikes(Set<String> candidates) {
+    _sync.ghostEntryStrikes.removeWhere((fn, _) => !candidates.contains(fn));
+    final ripe = <String>{};
+    for (final fn in candidates) {
+      final n = (_sync.ghostEntryStrikes[fn] ?? 0) + 1;
+      _sync.ghostEntryStrikes[fn] = n;
+      if (n >= _ghostPruneThreshold) ripe.add(fn);
+    }
+    return ripe;
   }
 
   /// User accepted the incoming remote changes — apply them to the canvas.
@@ -127,7 +118,7 @@ extension CanvasPullOps on CanvasNotifier {
     }
 
     // ── Self-healing: repair duplicate fileNames introduced by the merge ──
-    final repaired = CanvasNotifier._repairDuplicateFileNames(
+    final repaired = repairDuplicateFileNames(
         pending.document, pending.pages);
 
     // ── Merge page DATA: preserve strokes drawn during the pull window ──
@@ -235,8 +226,8 @@ extension CanvasPullOps on CanvasNotifier {
     // pull that wrote a brand-new page straight to the store must keep its
     // document entry here too, or the merge drops it and the save then
     // deletes the fresh store copy. Flag off the disk set is empty.
-    final surviving = _pull.survivingFileNames(
-      withData: {...mergedPages.keys, ..._pagesOnDisk},
+    final surviving = survivingFileNames(
+      withData: {...mergedPages.keys, ..._disk.onDisk},
       docPages: s.document.pages,
       serverFileNames: pending.remotePageFileNames,
       remoteDeleted: pending.remoteDeletedFileNames,
@@ -251,12 +242,12 @@ extension CanvasPullOps on CanvasNotifier {
       survivingFileNames: surviving,
     );
     final finalDoc = merged.document;
-    _unlistedOnDisk.removeAll(finalDoc.pages.map((e) => e.fileName));
+    _disk.unlisted.removeAll(finalDoc.pages.map((e) => e.fileName));
     final finalMeta =
         merged.metadata.copyWith(pageCount: finalDoc.pages.length);
 
     final landing = PagesAndChapters.landAfterMerge(s, finalMeta, finalDoc,
-        (fn) => mergedPages.containsKey(fn) || _pagesOnDisk.contains(fn));
+        (fn) => mergedPages.containsKey(fn) || _disk.onDisk.contains(fn));
 
     // ── Preserve locally-added assets that haven't been uploaded yet ──
     // pending.assets contains only what the server currently has; merge any
@@ -268,8 +259,8 @@ extension CanvasPullOps on CanvasNotifier {
     _sync.uploadedAssetKeys.addAll(pending.assets.keys);
 
     _core.state = s.copyWith(
-      undoStack: CanvasNotifier._sealForMerge(s.undoStack, s.pages),
-      redoStack: CanvasNotifier._sealForMerge(s.redoStack, s.pages),
+      undoStack: sealForMerge(s.undoStack, s.pages),
+      redoStack: sealForMerge(s.redoStack, s.pages),
       metadata: finalMeta,
       document: finalDoc,
       pages: mergedPages,
@@ -285,7 +276,7 @@ extension CanvasPullOps on CanvasNotifier {
     // straight to the store; they never enter the merge) must survive this
     // rebuild, or eviction/dirty-pin checks would treat them as dirty.
     final diskBaselines = <String, PageData>{
-      for (final fn in _pagesOnDisk)
+      for (final fn in _disk.onDisk)
         if (_sync.lastSyncedPages[fn] case final p?) fn: p,
     };
     _sync.lastSyncedPages = {...newLastSynced, ...diskBaselines};
@@ -310,7 +301,7 @@ extension CanvasPullOps on CanvasNotifier {
     // and the NEXT consistent pull marks dirty then.
     // Page residency: a page kept on disk backs its entry too.
     final docConsistent = finalDoc.pages
-        .every((e) => mergedPages.containsKey(e.fileName) || _pagesOnDisk.contains(e.fileName));
+        .every((e) => mergedPages.containsKey(e.fileName) || _disk.onDisk.contains(e.fileName));
     final needsPush = docConsistent &&
         (anyAutoMerged ||
             documentStructurallyDiffers(finalDoc, repaired.document) ||
@@ -337,7 +328,7 @@ extension CanvasPullOps on CanvasNotifier {
     // in time).
     //
     // Validate BEFORE kicking off the save: the merged state already lives
-    // in the notifier's state, so if we let _savePulledChangesLocally's own
+    // in the notifier's state, so if we let savePulledLocally's own
     // skip conditions trigger later, the in-memory merge survives but disk
     // never catches up → first re-open reverts to pre-merge .abelnote and
     // the pulled pages silently vanish.
@@ -351,7 +342,7 @@ extension CanvasPullOps on CanvasNotifier {
     // stale → a later save would delete those pages on the server.
     final missingCount = finalDoc.pages
         .where((e) => !mergedPages.containsKey(e.fileName) &&
-            !_pagesOnDisk.contains(e.fileName))
+            !_disk.onDisk.contains(e.fileName))
         .length;
     if (mergedPages.isEmpty && finalDoc.pages.isNotEmpty) {
       print('[Canvas] acceptRemoteChanges: merged pages empty — '
@@ -378,7 +369,7 @@ extension CanvasPullOps on CanvasNotifier {
     // Only (b) can race a concurrent save(): the in-memory state has just
     // been replaced with `repaired.pages`, but the rebuilt ZIP hasn't hit
     // disk yet.  If save() fires first it writes the CORRECT state, then
-    // _savePulledChangesLocally lands later with an older snapshot and
+    // savePulledLocally lands later with an older snapshot and
     // silently truncates the user's latest edits ("accepted, drew, exited,
     // on re-open stroke is gone").
     //
@@ -386,7 +377,7 @@ extension CanvasPullOps on CanvasNotifier {
     // so all we need in (b) is to hold the lock while this pulled-save
     // actually writes.  `_sync.isPulling` tells us which case we're in.
     if (_sync.isPulling) {
-      _sync.pendingPulledLocalSave = _savePulledChangesLocally(
+      _sync.pendingPulledLocalSave = savePulledLocally(
         finalMeta,
         finalDoc,
         mergedPages,
@@ -410,7 +401,7 @@ extension CanvasPullOps on CanvasNotifier {
   /// first-sync.
   Future<void> _persistPulledMetaOnly(NotebookMetadata metadata) async {
     try {
-      final fileService = _ref.read(fileServiceProvider);
+      final fileService = _core.ref.read(fileServiceProvider);
       final s = _core.state;
       final existingSize =
           s == null ? 0 : await fileService.looseStoreSize(metadata.id);
@@ -421,7 +412,7 @@ extension CanvasPullOps on CanvasNotifier {
         // Leave syncStatus as 'modified' so the next sync cycle will retry
         // the missing pages (synced would mask the incomplete state).
         etag: _sync.remoteMetaEtag,
-        // Use now() — see _savePulledChangesLocally for the rationale:
+        // Use now() — see savePulledLocally for the rationale:
         // the library's overwrite guard compares local_modified_at against
         // the root .abelnote's server mtime. If we stamp a server timestamp
         // here, the next library refresh sees "server newer" and trample
@@ -442,7 +433,7 @@ extension CanvasPullOps on CanvasNotifier {
     }
   }
 
-  /// Runs [_savePulledChangesLocally] while holding the sync lock so a
+  /// Runs [savePulledLocally] while holding the sync lock so a
   /// concurrent `save()` can't land a newer ZIP on disk before the pulled
   /// state has been persisted (or vice-versa — either ordering loses data
   /// when they run in parallel).
@@ -455,7 +446,7 @@ extension CanvasPullOps on CanvasNotifier {
     final pulledSaveToken = await _sync.acquireLock();
     if (pulledSaveToken == null) return;
     try {
-      await _savePulledChangesLocally(metadata, document, pages, assets);
+      await savePulledLocally(metadata, document, pages, assets);
     } finally {
       _sync.releaseLock(pulledSaveToken);
     }
@@ -564,11 +555,11 @@ extension CanvasPullOps on CanvasNotifier {
 
     // A removed page shifts the ones after it.
     final landing = PagesAndChapters.landAfterMerge(s, s.metadata, updatedDoc,
-        (fn) => updatedPages.containsKey(fn) || _pagesOnDisk.contains(fn));
+        (fn) => updatedPages.containsKey(fn) || _disk.onDisk.contains(fn));
 
     _core.state = s.copyWith(
-      undoStack: CanvasNotifier._sealForMerge(s.undoStack, s.pages),
-      redoStack: CanvasNotifier._sealForMerge(s.redoStack, s.pages),
+      undoStack: sealForMerge(s.undoStack, s.pages),
+      redoStack: sealForMerge(s.redoStack, s.pages),
       pages: updatedPages,
       document: updatedDoc,
       currentPageIndex: landing.pageIndex,
@@ -616,17 +607,7 @@ extension CanvasPullOps on CanvasNotifier {
     if (_core.state == null) return;
     // Mark dirty so save() picks it up
     _core.state = _core.state!.copyWith(isDirty: true);
-    await save();
-  }
-
-  /// Accept remote changes and navigate to a specific page.
-  void acceptAndGoToPage(int pageIndex) {
-    acceptRemoteChanges();
-    if (_core.state != null &&
-        pageIndex >= 0 &&
-        pageIndex < _core.state!.document.pages.length) {
-      goToPage(pageIndex);
-    }
+    await _requestSave();
   }
 
   /// Build a ZIP from the pulled state and save it locally so changes
@@ -642,7 +623,7 @@ extension CanvasPullOps on CanvasNotifier {
   /// first-time pull a single transient failure threw away every already-
   /// downloaded page, forcing the whole thing to restart from zero on every
   /// app launch.
-  Future<void> _savePulledChangesLocally(
+  Future<void> savePulledLocally(
     NotebookMetadata metadata,
     DocumentStructure document,
     Map<String, PageData> pages,
@@ -652,7 +633,7 @@ extension CanvasPullOps on CanvasNotifier {
     // non-empty one — that's a sign the call chain is broken, not a
     // recoverable missing-page scenario.
     if (pages.isEmpty && document.pages.isNotEmpty) {
-      print('[Canvas] _savePulledChangesLocally: refusing to save — '
+      print('[Canvas] savePulledLocally: refusing to save — '
           'pages map is empty but document has ${document.pages.length} entries');
       return;
     }
@@ -668,11 +649,11 @@ extension CanvasPullOps on CanvasNotifier {
     DocumentStructure persistedDoc = document;
     NotebookMetadata persistedMeta = metadata;
     bool backed(String fn) =>
-        pages.containsKey(fn) || _pagesOnDisk.contains(fn);
+        pages.containsKey(fn) || _disk.onDisk.contains(fn);
     final missingEntries =
         document.pages.where((e) => !backed(e.fileName)).toList();
     if (missingEntries.isNotEmpty) {
-      print('[Canvas] _savePulledChangesLocally: saving PARTIAL snapshot — '
+      print('[Canvas] savePulledLocally: saving PARTIAL snapshot — '
           '${missingEntries.length} / ${document.pages.length} entries have '
           'no data yet, deferred to next pull');
       persistedDoc = DocumentStructure(
@@ -703,7 +684,7 @@ extension CanvasPullOps on CanvasNotifier {
     Map<String, Uint8List> assets,
   ) async {
     try {
-      final fileService = _ref.read(fileServiceProvider);
+      final fileService = _core.ref.read(fileServiceProvider);
       final id = metadata.id;
       final hasStore = await fileService.hasLooseStore(id);
       final toWrite = <String, PageData>{
@@ -720,11 +701,11 @@ extension CanvasPullOps on CanvasNotifier {
         for (final fn in _save.storedPages.keys)
           if (!pages.containsKey(fn) &&
               !docFiles.contains(fn) &&
-              !_unlistedOnDisk.contains(fn))
+              !_disk.unlisted.contains(fn))
             fn,
       ];
       final symbols = _core.state?.symbolLibraries ?? const <SymbolLibrary>[];
-      final encoded = await _encodePagesWithCache(toWrite, evictMissing: false);
+      final encoded = await _encoder.encode(toWrite, evictMissing: false);
       await fileService.saveNotebookIncremental(
         id,
         metadataJson:
@@ -786,52 +767,5 @@ extension CanvasPullOps on CanvasNotifier {
           CrashLogger.append('[Pull] local save of pulled pages FAILED: $e'));
       if (_core.state?.metadata.id == metadata.id) _save.pulledWriteFailed(e);
     }
-  }
-
-  /// Encodes every page in [pages] to JSON bytes, reusing cached encodings for
-  /// pages whose [PageData] instance hasn't changed since the last save.
-  ///
-  /// Returns a fresh Map safe to ship to a background isolate. Stale cache
-  /// entries (for pages that were deleted) are evicted.
-  ///
-  /// Yields to the event loop every [_encodeYieldBatch] pages so first-save
-  /// on a large notebook (e.g. 140 pages) doesn't block the UI thread for
-  /// hundreds of ms on low-end hardware (Linux laptops, iPads, phones).
-  /// Cache hits are free — the yield only fires during actual re-encoding.
-  /// [evictMissing] must stay true only when [pages] is the FULL page
-  /// map — the eviction pass treats anything not in [pages] as deleted.
-  /// The dirty-only pre-encode in [_saveInner] passes false.
-  Future<Map<String, Uint8List>> _encodePagesWithCache(
-    Map<String, PageData> pages, {
-    bool evictMissing = true,
-  }) async {
-    final result = <String, Uint8List>{};
-    final seen = <String>{};
-    var encodedSinceYield = 0;
-    for (final entry in pages.entries) {
-      seen.add(entry.key);
-      final cached = _pageJsonCache[entry.key];
-      if (cached != null && identical(cached.page, entry.value)) {
-        result[entry.key] = cached.bytes;
-        continue;
-      }
-      // Cache miss → a real jsonEncode is coming (10-50 ms for a dense
-      // page). Hold it while the pen is down so the encode chunk never
-      // steals pointer samples from a stroke in progress.
-      await _waitForQuietPointer();
-      final bytes = encodePageBytes(entry.value);
-      _pageJsonCache[entry.key] = _CachedPageJson(entry.value, bytes);
-      result[entry.key] = bytes;
-      encodedSinceYield++;
-      if (encodedSinceYield >= CanvasNotifier._encodeYieldBatch) {
-        encodedSinceYield = 0;
-        await Future<void>.delayed(Duration.zero);
-      }
-    }
-    // Evict deleted pages from the cache.
-    if (evictMissing) {
-      _pageJsonCache.removeWhere((k, _) => !seen.contains(k));
-    }
-    return result;
   }
 }

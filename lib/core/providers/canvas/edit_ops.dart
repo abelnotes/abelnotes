@@ -330,7 +330,7 @@ extension CanvasEditOps on CanvasNotifier {
   /// pan event loop.
   void _bumpInteract() {
     _lastInteractAt = DateTime.now();
-    _wakePullFromIdle();
+    _pullLoop.wake();
   }
 
   void setPanOffset(Offset offset) {

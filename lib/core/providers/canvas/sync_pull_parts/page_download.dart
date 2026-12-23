@@ -147,9 +147,9 @@ extension _SyncPullPageDownload on SyncPull {
           // and relies on them matching lastPageEtags).
           // Live state, not the snapshot: a page that became resident while
           // it downloaded takes the in-memory path.
-          if (_pageResidency() &&
+          if (DiskPages.enabled &&
               (_core.state?.pages ?? s.pages)[pageFileName] == null) {
-            final stored = await _storePulledPage(pageFileName, remotePage);
+            final stored = await _disk.storePulled(pageFileName, remotePage);
             if (!stored) {
               throw StateError('store write for $pageFileName did not land');
             }
@@ -272,7 +272,7 @@ extension _SyncPullPageDownload on SyncPull {
     // on every pull, forever. Left alone until another device rewrites it.
     // Page residency: a page kept on disk HAS a local copy (hasPage covers
     // memory and the store), so it is healable too — the save loads it
-    // from the store. Flag off _pagesOnDisk is always empty: same result.
+    // from the store. Flag off nothing is ever on disk: same result.
     final unhealable = corruptedPages
         .where((fn) => !s.pages.containsKey(fn) && !_core.hasPage(fn))
         .toList();
@@ -434,7 +434,7 @@ extension _SyncPullPageDownload on SyncPull {
       // them as soon as they're decoded).
       //
       // We also no longer flip `isDirty=true`: the assets are reachable
-      // from `_pageJsonCache` lookups and will be flushed by the NEXT
+      // from the page encoder and will be flushed by the NEXT
       // user-driven save, which is enough — flipping dirty here triggered
       // a full-notebook 50 MB ZIP rebuild + remote sync just because some
       // bytes arrived from the server, which is exactly the work we want
@@ -481,7 +481,7 @@ extension _SyncPullPageDownload on SyncPull {
             _state = _state!.copyWith(assetBytes: merged);
             // Anything we just pulled from the server is by definition
             // server-confirmed. Mark these as eligible for future
-            // server-side DELETE (used by _pruneOrphanAssets).
+            // server-side DELETE (used by OrphanAssets.prune).
             _sync.uploadedAssetKeys.addAll(bgDownloaded.keys);
           }
         }());

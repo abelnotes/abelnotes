@@ -116,6 +116,8 @@ String? resolveChapter(
 final pageFileRe = RegExp(r'page_(\d+)(?:_[a-z0-9]+)?\.json');
 final _rand = Random.secure();
 
+/// `page_NNN_xxxx.json`: two devices adding a page before they sync must not
+/// pick the same name, or the merge fuses the two pages into one.
 String mintPageFileName(int number) {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
   final tag =
@@ -133,6 +135,59 @@ String nextPageFileName(Iterable<String> existing) {
     if (n > maxNum) maxNum = n;
   }
   return mintPageFileName(maxNum + 1);
+}
+
+/// Scans [doc].pages for duplicate fileNames and renames every second-or-
+/// later occurrence to a fresh, unique name.  The corresponding [PageData]
+/// is copied to the new key so content is preserved.
+///
+/// Called at notebook-open and after every remote-pull merge so that
+/// collisions introduced by concurrent sessions are healed before the user
+/// ever navigates to the affected pages.
+({DocumentStructure document, Map<String, PageData> pages})
+    repairDuplicateFileNames(
+        DocumentStructure doc, Map<String, PageData> pages) {
+  // Compute the current max numeric suffix so we can mint fresh names.
+  int maxNum = 0;
+  for (final p in doc.pages) {
+    final m = pageFileRe.firstMatch(p.fileName);
+    if (m != null) {
+      final n = int.tryParse(m.group(1)!) ?? 0;
+      if (n > maxNum) maxNum = n;
+    }
+  }
+
+  final seen = <String>{};
+  final repairedEntries = <PageEntry>[];
+  final repairedPages = Map<String, PageData>.from(pages);
+  bool anyFixed = false;
+
+  for (final entry in doc.pages) {
+    if (seen.contains(entry.fileName)) {
+      // Duplicate: assign a new non-colliding fileName.
+      maxNum++;
+      final newFileName = mintPageFileName(maxNum);
+      // Copy the PageData under the new key so the content is not lost.
+      final originalData = repairedPages[entry.fileName];
+      if (originalData != null) {
+        repairedPages[newFileName] = originalData;
+      }
+      repairedEntries.add(entry.copyWith(fileName: newFileName));
+      anyFixed = true;
+      print('[Canvas] repairDuplicateFileNames: '
+          '${entry.fileName} → $newFileName (pageId ${entry.pageId})');
+    } else {
+      seen.add(entry.fileName);
+      repairedEntries.add(entry);
+    }
+  }
+
+  if (!anyFixed) return (document: doc, pages: pages);
+
+  return (
+    document: doc.copyWith(pages: repairedEntries),
+    pages: repairedPages,
+  );
 }
 
 List<PageEntry> _renumbered(List<PageEntry> pages) => [

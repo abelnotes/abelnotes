@@ -1,7 +1,221 @@
-part of '../canvas_provider.dart';
+import 'dart:async';
+import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
-extension CanvasDiskPages on CanvasNotifier {
-  /// Paints [page] into a small raster for [diskThumbs]: the same painter
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
+
+import 'package:abelnotes/core/providers/canvas/asset_cache.dart';
+import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
+import 'package:abelnotes/core/providers/canvas/disk_page_thumbs.dart';
+import 'package:abelnotes/core/providers/canvas/notebook_save.dart';
+import 'package:abelnotes/core/providers/canvas/page_encoder.dart';
+import 'package:abelnotes/core/providers/canvas/page_residency.dart';
+import 'package:abelnotes/core/providers/canvas/sync_session.dart';
+import 'package:abelnotes/core/providers/canvas_state.dart';
+import 'package:abelnotes/core/providers/notebook_provider.dart'
+    show syncServiceProvider;
+import 'package:abelnotes/core/providers/offline_providers.dart'
+    show fileServiceProvider;
+import 'package:abelnotes/core/render/render_engine.dart'
+    show CanvasRenderEngine;
+import 'package:abelnotes/core/render/thumbnail_simplify.dart';
+import 'package:abelnotes/core/services/crash_logger.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
+
+typedef PageLoader = Future<Map<String, PageData>> Function(
+    String notebookId, List<String> fileNames);
+
+/// The pages of the open notebook that are in the local store and not in
+/// memory (README.md, "Page residency"): which they are, reading them, and
+/// what may leave memory.
+class DiskPages {
+  DiskPages(this._core, this._sync, this._save, this._assets, this._encoder);
+
+  final CanvasCore _core;
+  final SyncSession _sync;
+  final NotebookSave _save;
+  final AssetCache _assets;
+  final PageEncoder _encoder;
+
+  /// Keep only the pages near the viewed one in memory. Off: every page stays
+  /// in memory and [onDisk] is always empty.
+  static bool enabled = false;
+
+  /// Loads pages of a notebook from the local store; tests replace it.
+  static PageLoader? debugPageLoader;
+
+  /// Pages that left memory but are known to be in the local store (page
+  /// residency). Empty while nothing is ever evicted.
+  final Set<String> onDisk = <String>{};
+
+  /// Page files on disk the document does not list yet: a pull wrote them
+  /// before the page list arrived, or the app died in between. Absent from the
+  /// document they look deleted; they never are.
+  final Set<String> unlisted = <String>{};
+
+  /// How often a pull rewrote each stored page: a load that started before
+  /// the last rewrite holds an old copy.
+  final Map<String, int> _storeRevision = <String, int>{};
+
+  /// Text-only copies (strokes removed) of the pages that are on disk and not
+  /// in memory, keyed by file name, for find in notebook (page residency,
+  /// [findStubs]). A page merged into memory or deleted leaves the cache; a
+  /// page evicted from memory is cached right away. Replaced (new map
+  /// instance) whenever a stub is added or dropped, kept stable between.
+  final Map<String, PageData> _findStubs = {};
+
+  /// Unmodifiable snapshot of [_findStubs] handed out by [findStubs]; null
+  /// whenever [_findStubs] changes (set null in [_cacheFindStub],
+  /// [_dropFindStub] and at the clears), rebuilt on the next [findStubs].
+  /// Callers may hold the instance (identity guards in find), so it must
+  /// never be the live mutable map.
+  Map<String, PageData>? _findStubsSnapshot;
+
+  /// Asset keys of the pages kept on disk (not in memory), keyed by file
+  /// name (page residency): the asset GC must know what the pages it cannot
+  /// see reference. Same lifecycle as [_findStubs]: written when a page
+  /// leaves memory ([_cacheFindStub]), dropped when it is loaded into memory
+  /// or deleted ([_dropFindStub]), cleared at open and close. A name without
+  /// an entry means "refs unknown": [OrphanAssets] then returns
+  /// null and the prune refuses to prune until the scan lands.
+  final Map<String, Set<String>> _diskAssetRefs = {};
+
+  /// Window/pin bookkeeping of the open notebook (README: page residency).
+  /// A fresh instance at open and close.
+  PageResidency _residency = PageResidency();
+
+  /// The document [_residency.setOrder] was last given (tick step 1).
+  DocumentStructure? _residencyOrderDoc;
+
+  /// True while a residency tick is queued: many state writes in one frame
+  /// give one tick.
+  bool _tickScheduled = false;
+
+  /// File names the store loader already reported as unreadable: logged once.
+  final Set<String> _unreadableLogged = <String>{};
+
+  /// Raster thumbnails of the pages on disk and not in memory (page
+  /// residency), lazily built on the first [thumbs] access. Never holds
+  /// a PageData; cleared at open/close, forgotten per page transition.
+  DiskPageThumbs? _diskThumbs;
+
+  /// Page writes that must fail: the pull keeps the old ETag and retries.
+  final Set<String> debugStoreWriteFailures = <String>{};
+
+  /// Another notebook opens, or this one closed.
+  void reset() {
+    onDisk.clear();
+    unlisted.clear();
+    _storeRevision.clear();
+    _diskThumbs?.clear();
+    _findStubsSnapshot = null;
+    _findStubs.clear();
+    _diskAssetRefs.clear();
+    _residency = PageResidency();
+    _residencyOrderDoc = null;
+    _unreadableLogged.clear();
+  }
+
+  void dispose() => _diskThumbs?.dispose();
+
+  /// The open notebook is on screen: [stored] names the pages the store holds;
+  /// those not in memory are kept on disk.
+  void opened(CanvasState st, Set<String> stored) {
+    onDisk.addAll(stored.difference(st.pages.keys.toSet()));
+    _residency.setOrder(st.document.pages.map((e) => e.fileName).toList());
+    _residency.view(st.currentPageIndex);
+    for (final e in st.pages.entries) {
+      _residency.loaded(e.key, pagePointCount(e.value));
+    }
+  }
+
+  /// Keeps [fileName] in memory until [unpin]: an edit is about to touch it.
+  void pin(String fileName) => _residency.pin(fileName, 'edit');
+  void unpin(String fileName) => _residency.unpin(fileName, 'edit');
+
+  /// Asset keys of a page on disk; null when nobody read them yet.
+  Set<String>? assetRefs(String fileName) => _diskAssetRefs[fileName];
+
+  /// The page is deleted: nothing of it is kept here any more.
+  void forget(String fileName) {
+    onDisk.remove(fileName);
+    _dropFindStub(fileName);
+    _diskThumbs?.forget(fileName);
+  }
+
+  /// Small rendered images of the on-disk pages, for the Pages grid and the
+  /// page strip (see [DiskPageThumbs]). Tiles rebuild on its [version].
+  DiskPageThumbs get thumbs => _diskThumbs ??= DiskPageThumbs(
+        load: (names) async {
+          final s = _core.state;
+          if (s == null) return const {};
+          return loadFromStore(s.metadata.id, names);
+        },
+        render: _renderDiskThumb,
+      );
+
+  bool hasPage(String fileName) =>
+      (_core.state?.pages.containsKey(fileName) ?? false) ||
+      onDisk.contains(fileName);
+
+  /// ensurePage calls in flight, one per file name: concurrent asks for the
+  /// same page share a single store load.
+  final Map<String, Future<PageData?>> _pageEnsures =
+      <String, Future<PageData?>>{};
+
+  Future<PageData?> ensurePage(String fileName) {
+    final resident = _core.state?.pages[fileName];
+    if (resident != null) return Future.value(resident);
+    // The async path is taken ONLY for a page that left memory (page
+    // residency); never while residency keeps everything in memory.
+    if (!onDisk.contains(fileName)) return Future.value(null);
+    final existing = _pageEnsures[fileName];
+    if (existing != null) return existing;
+    final future = _loadPageFromStore(fileName);
+    _pageEnsures[fileName] = future;
+    unawaited(future.whenComplete(() => _pageEnsures.remove(fileName)));
+    return future;
+  }
+
+  /// A text-only copy of [page] for [_findStubs]: every stroke element
+  /// removed, everything [findInNotebook] reads kept (ids, size, PDF text
+  /// layer). Never painted, never merged into state.
+  static PageData _findStubOf(PageData page) => PageData(
+        pageId: page.pageId,
+        pageNumber: page.pageNumber,
+        width: page.width,
+        height: page.height,
+        layers: RenderingLayers(
+          background: page.layers.background,
+          content: [
+            for (final e in page.layers.content)
+              if (e is! StrokeElement) e,
+          ],
+        ),
+        assetReferences: page.assetReferences,
+        createdAt: page.createdAt,
+        modifiedAt: page.modifiedAt,
+        pdfTextLayer: page.pdfTextLayer,
+      );
+
+  /// Asset keys [page] references: its [PageData.assetReferences] plus the
+  /// asset path of every image element. The one rule behind
+  /// [OrphanAssets] and the [_diskAssetRefs] cache (the find stub
+  /// keeps both, so a stub gives the same refs as the full page).
+  static Set<String> assetRefsOf(PageData page) {
+    final refs = <String>{};
+    refs.addAll(page.assetReferences);
+    for (final el in page.layers.content) {
+      if (el is ImageElement) {
+        final p = el.data.assetPath;
+        if (p.isNotEmpty) refs.add(p);
+      }
+    }
+    return refs;
+  }
+  /// Paints [page] into a small raster for [thumbs]: the same painter
   /// the grid tiles draw live pages with (simplified, preview strokes), at
   /// [widthPx] device pixels wide. Its image assets come from
   /// [imagesForPage] (store reads included); the temporary decodes are
@@ -10,13 +224,13 @@ extension CanvasDiskPages on CanvasNotifier {
   Future<ui.Image?> _renderDiskThumb(PageData page, int widthPx) async {
     if (widthPx <= 0 || page.width <= 0 || page.height <= 0) return null;
     final heightPx = max(1, (widthPx * page.height / page.width).round());
-    final gen = _openGeneration;
+    final gen = _core.openGeneration;
     final id = _core.state?.metadata.id;
-    final decoded = await imagesForPage(page);
-    if (_disposed ||
+    final decoded = await _assets.imagesForPage(page);
+    if (_core.isDisposed ||
         _core.state == null ||
         _core.state!.metadata.id != id ||
-        _openGeneration != gen) {
+        _core.openGeneration != gen) {
       for (final t in decoded.temporary) {
         t.dispose();
       }
@@ -48,13 +262,13 @@ extension CanvasDiskPages on CanvasNotifier {
   /// Pages of [notebookId] from the local store (page residency): the default
   /// loader behind [debugPageLoader]. Unreadable pages are simply not loaded
   /// and logged once.
-  Future<Map<String, PageData>> _loadPagesFromStore(
+  Future<Map<String, PageData>> loadFromStore(
       String notebookId, List<String> fileNames) async {
-    final loader = CanvasNotifier.debugPageLoader;
+    final loader = debugPageLoader;
     if (loader != null) return loader(notebookId, fileNames);
-    final sync = _ref.read(syncServiceProvider);
+    final sync = _core.ref.read(syncServiceProvider);
     if (sync == null) return const {};
-    final fileService = _ref.read(fileServiceProvider);
+    final fileService = _core.ref.read(fileServiceProvider);
     try {
       final result = await sync.loadStorePages(
           fileService.notebookStoreDir(notebookId), fileNames);
@@ -73,25 +287,25 @@ extension CanvasDiskPages on CanvasNotifier {
   }
 
   /// Loads [fileName] from the store and merges it like the load step of
-  /// [_residencyTick]. Returns null when the page cannot be shown: no such
+  /// [tick]. Returns null when the page cannot be shown: no such
   /// page, unreadable copy, or the notebook / open generation changed.
   Future<PageData?> _loadPageFromStore(String fileName) async {
-    final gen = _openGeneration;
+    final gen = _core.openGeneration;
     final start = _core.state;
-    if (_disposed || start == null) return null;
+    if (_core.isDisposed || start == null) return null;
     final id = start.metadata.id;
     // Again when a pull rewrote the page while it was being read.
     for (var attempt = 0; attempt < 4; attempt++) {
       final revisions = Map.of(_storeRevision);
-      final loaded = await _loadPagesFromStore(id, [fileName]);
-      if (_disposed || _core.state == null) return null;
-      if (_core.state!.metadata.id != id || _openGeneration != gen) return null;
+      final loaded = await loadFromStore(id, [fileName]);
+      if (_core.isDisposed || _core.state == null) return null;
+      if (_core.state!.metadata.id != id || _core.openGeneration != gen) return null;
       final there = _core.state!.pages[fileName];
       if (there != null) return there;
       if (loaded[fileName] == null) return null;
       await _mergeLoadedPages(_core.state!, loaded, gen, revisions);
-      if (_disposed || _core.state == null) return null;
-      if (_core.state!.metadata.id != id || _openGeneration != gen) return null;
+      if (_core.isDisposed || _core.state == null) return null;
+      if (_core.state!.metadata.id != id || _core.openGeneration != gen) return null;
       final page = _core.state!.pages[fileName];
       if (page != null) return page;
       if (_storeRevision[fileName] == revisions[fileName]) return null;
@@ -103,7 +317,7 @@ extension CanvasDiskPages on CanvasNotifier {
   /// so the page counts as missing and the next pull downloads it.
   void forgetUnreadablePage(String fileName) {
     if (_core.state?.pages.containsKey(fileName) ?? true) return;
-    _pagesOnDisk.remove(fileName);
+    onDisk.remove(fileName);
     unawaited(CrashLogger.append('[Canvas] page $fileName unreadable, now missing'));
   }
 
@@ -118,13 +332,13 @@ extension CanvasDiskPages on CanvasNotifier {
       Future<void> Function(String fileName, PageData page) visit,
       {int batch = 8}) async {
     final start = _core.state;
-    if (_disposed || start == null) return false;
+    if (_core.isDisposed || start == null) return false;
     final id = start.metadata.id;
-    final gen = _openGeneration;
+    final gen = _core.openGeneration;
     var pending = <String>[];
     for (final fn in fileNames) {
-      if (_disposed || _core.state == null) return false;
-      if (_core.state!.metadata.id != id || _openGeneration != gen) return false;
+      if (_core.isDisposed || _core.state == null) return false;
+      if (_core.state!.metadata.id != id || _core.openGeneration != gen) return false;
       final resident = _core.state!.pages[fn];
       if (resident != null) {
         await visit(fn, resident);
@@ -148,9 +362,9 @@ extension CanvasDiskPages on CanvasNotifier {
       Future<void> Function(String fileName, PageData page) visit,
       String id,
       int gen) async {
-    final loaded = await _loadPagesFromStore(id, names);
-    if (_disposed || _core.state == null) return false;
-    if (_core.state!.metadata.id != id || _openGeneration != gen) return false;
+    final loaded = await loadFromStore(id, names);
+    if (_core.isDisposed || _core.state == null) return false;
+    if (_core.state!.metadata.id != id || _core.openGeneration != gen) return false;
     for (final fn in names) {
       final page = loaded[fn] ?? _core.state!.pages[fn];
       if (page == null) continue;
@@ -163,19 +377,19 @@ extension CanvasDiskPages on CanvasNotifier {
   /// in memory, for find in notebook (page residency). Built once per page
   /// and cached by file name ([_findStubs]); a page loaded into memory or
   /// deleted leaves the cache, an evicted page is cached right away. Empty
-  /// when [pageResidency] is off. Find searches over {...stubs, ...state.pages}
+  /// when [enabled] is off. Find searches over {...stubs, ...state.pages}
   /// (resident pages win), so the stubs only need what [findInNotebook]
   /// reads: text and math elements and the PDF text layer, never strokes.
   Future<Map<String, PageData>> findStubs() async {
-    if (!CanvasNotifier.pageResidency) return const {};
+    if (!enabled) return const {};
     final start = _core.state;
-    if (_disposed || start == null) return const {};
+    if (_core.isDisposed || start == null) return const {};
     final missing =
-        _pagesOnDisk.where((fn) => !_findStubs.containsKey(fn)).toList();
+        onDisk.where((fn) => !_findStubs.containsKey(fn)).toList();
     if (missing.isNotEmpty) {
       await forEachPage(missing, (fn, page) async {
         // A page merged into memory mid-load keeps its real copy.
-        if (!_pagesOnDisk.contains(fn)) return;
+        if (!onDisk.contains(fn)) return;
         _cacheFindStub(fn, page);
       });
     }
@@ -186,15 +400,15 @@ extension CanvasDiskPages on CanvasNotifier {
 
   void _cacheFindStub(String fileName, PageData page) {
     _findStubsSnapshot = null;
-    _findStubs[fileName] = CanvasNotifier._findStubOf(page);
+    _findStubs[fileName] = _findStubOf(page);
     // Page residency: every stub is a page on disk, so its asset refs are
     // known here too (the asset GC reads them from [_diskAssetRefs]).
-    if (CanvasNotifier.pageResidency) _diskAssetRefs[fileName] = CanvasNotifier._assetRefsOf(page);
+    if (enabled) _diskAssetRefs[fileName] = assetRefsOf(page);
   }
 
   void _dropFindStub(String fileName) {
     // The refs go BEFORE the early return: a page can have a disk-refs
-    // entry without a find stub (filled by [_ensureDiskAssetRefs]).
+    // entry without a find stub (filled by [ensureAssetRefs]).
     _diskAssetRefs.remove(fileName);
     if (_findStubs.remove(fileName) != null) _findStubsSnapshot = null;
   }
@@ -202,44 +416,33 @@ extension CanvasDiskPages on CanvasNotifier {
   /// Page residency: fills [_diskAssetRefs] for every page kept on disk,
   /// reading them from the local store a batch at a time WITHOUT keeping
   /// them resident. True only when, at the end, every name in
-  /// [_pagesOnDisk] has an entry AND the notebook id and the open
+  /// [onDisk] has an entry AND the notebook id and the open
   /// generation never changed: an unreadable page leaves a gap and no
   /// prune may trust the refs while one is missing.
-  Future<bool> _ensureDiskAssetRefs() async {
+  Future<bool> ensureAssetRefs() async {
     final start = _core.state;
-    if (_disposed || start == null) return false;
+    if (_core.isDisposed || start == null) return false;
     final id = start.metadata.id;
-    final gen = _openGeneration;
+    final gen = _core.openGeneration;
     final missing =
-        _pagesOnDisk.where((fn) => !_diskAssetRefs.containsKey(fn)).toList();
+        onDisk.where((fn) => !_diskAssetRefs.containsKey(fn)).toList();
     if (missing.isNotEmpty) {
       await forEachPage(missing, (fn, page) async {
-        if (_openGeneration != gen) return;
+        if (_core.openGeneration != gen) return;
         // A page merged into memory mid-load keeps its real copy.
-        if (!_pagesOnDisk.contains(fn)) return;
-        _diskAssetRefs[fn] = CanvasNotifier._assetRefsOf(page);
+        if (!onDisk.contains(fn)) return;
+        _diskAssetRefs[fn] = assetRefsOf(page);
       });
     }
-    if (_disposed || _core.state == null) return false;
-    if (_core.state!.metadata.id != id || _openGeneration != gen) return false;
-    return _pagesOnDisk.every((fn) => _diskAssetRefs.containsKey(fn));
+    if (_core.isDisposed || _core.state == null) return false;
+    if (_core.state!.metadata.id != id || _core.openGeneration != gen) return false;
+    return onDisk.every((fn) => _diskAssetRefs.containsKey(fn));
   }
-
-  /// Decoded images for [page]'s image assets, reading the local store when
-  /// the bytes are not in memory (page residency export). See
-  /// [AssetCache.imagesForPage]; the caller disposes `temporary` when done.
-  Future<({Map<String, ui.Image> images, List<ui.Image> temporary})>
-      imagesForPage(PageData page) => _assets.imagesForPage(page);
-
-  /// [path] at full resolution, owned by the caller; see
-  /// [AssetCache.fullResolution].
-  Future<ui.Image?> fullResolutionImage(String path) =>
-      _assets.fullResolution(path);
 
   /// The one place residency pages enter memory (tick step 2, [ensurePage]):
   /// [loaded] pages the document knows and memory lacks are merged with their
   /// missing assets in ONE state write, then the sync/save
-  /// baselines, [_pagesOnDisk] and the residency bookkeeping catch up.
+  /// baselines, [onDisk] and the residency bookkeeping catch up.
   /// Returns the merged pages; bails without writing when the notifier is
   /// disposed or the notebook / open generation changed mid-load. A page that
   /// became resident meanwhile, or that a pull rewrote since [revisions] was
@@ -255,7 +458,7 @@ extension CanvasDiskPages on CanvasNotifier {
       merged[e.key] = e.value;
     }
     if (merged.isEmpty) return const {};
-    final fileService = _ref.read(fileServiceProvider);
+    final fileService = _core.ref.read(fileServiceProvider);
     final assetKeys = <String>{};
     for (final page in merged.values) {
       assetKeys.addAll(page.assetReferences);
@@ -273,8 +476,8 @@ extension CanvasDiskPages on CanvasNotifier {
       final bytes = await fileService.readStoreAsset(id, key);
       if (bytes != null) newAssets[key] = bytes;
     }
-    if (_disposed || _core.state == null) return const {};
-    if (_core.state!.metadata.id != id || _openGeneration != gen) return const {};
+    if (_core.isDisposed || _core.state == null) return const {};
+    if (_core.state!.metadata.id != id || _core.openGeneration != gen) return const {};
     final st2 = _core.state!;
     merged.removeWhere((fn, _) =>
         st2.pages.containsKey(fn) || _storeRevision[fn] != revisions[fn]);
@@ -282,7 +485,6 @@ extension CanvasDiskPages on CanvasNotifier {
     for (final k in newAssets.keys) {
       _save.storedAssets.add(k);
     }
-    // One write for every page that came from storage.
     _core.state = st2.copyWith(
       pages: {...st2.pages, ...merged},
       assetBytes: newAssets.isEmpty
@@ -292,7 +494,7 @@ extension CanvasDiskPages on CanvasNotifier {
     for (final e in merged.entries) {
       _sync.lastSyncedPages[e.key] = e.value;
       _save.storedPages[e.key] = e.value;
-      _pagesOnDisk.remove(e.key);
+      onDisk.remove(e.key);
       _dropFindStub(e.key);
       _diskThumbs?.forget(e.key);
       _residency.loaded(e.key, pagePointCount(e.value));
@@ -307,27 +509,27 @@ extension CanvasDiskPages on CanvasNotifier {
   /// keep in memory (evicted, or new outside the window). The received
   /// PageData — stroke chunks already folded by the download — is written
   /// straight to the store, never into memory. Durability comes first: the
-  /// baselines, [_pagesOnDisk] and the caches update only AFTER the store
+  /// baselines, [onDisk] and the caches update only AFTER the store
   /// write landed, so compaction / corrupt heal never upload a store copy
   /// that does not match [SyncSession.lastPageEtags]. Returns false when
   /// the write did not land; the pull then keeps the old ETag and retries.
-  Future<bool> _storePulledPage(String fileName, PageData page) async {
+  Future<bool> storePulled(String fileName, PageData page) async {
     final st = _core.state;
-    if (st == null || _disposed) return false;
+    if (st == null || _core.isDisposed) return false;
     final id = st.metadata.id;
     if (debugStoreWriteFailures.contains(fileName)) {
       throw StateError('debug: store write for $fileName failed');
     }
     final encoded =
-        await _encodePagesWithCache({fileName: page}, evictMissing: false);
+        await _encoder.encode({fileName: page}, evictMissing: false);
     final bytes = encoded[fileName];
     if (bytes == null) return false;
-    final fileService = _ref.read(fileServiceProvider);
+    final fileService = _core.ref.read(fileServiceProvider);
     // Page-file-only write: metadataJson/documentJson stay null, so the
     // store document.json is not touched here (the merge persists it).
     await fileService.saveNotebookIncremental(id, changedPages: {fileName: bytes});
     _storeRevision[fileName] = (_storeRevision[fileName] ?? 0) + 1;
-    if (_disposed || _core.state == null || _core.state!.metadata.id != id) return false;
+    if (_core.isDisposed || _core.state == null || _core.state!.metadata.id != id) return false;
     // The page may have become resident while it downloaded (the user went
     // to it, the tick loaded the old store copy). Clean: show the remote
     // version. Edited meanwhile: keep the user's copy and report failure,
@@ -346,9 +548,9 @@ extension CanvasDiskPages on CanvasNotifier {
     // pin fires when either differs — same pair [_mergeLoadedPages] sets.
     _sync.lastSyncedPages[fileName] = page;
     _save.storedPages[fileName] = page;
-    if (resident == null) _pagesOnDisk.add(fileName);
+    if (resident == null) onDisk.add(fileName);
     if (!_core.state!.document.pages.any((e) => e.fileName == fileName)) {
-      _unlistedOnDisk.add(fileName);
+      unlisted.add(fileName);
     }
     // Stub + asset refs of the NEW version: an asset only the new version
     // references must never look orphaned to the prune.
@@ -363,11 +565,11 @@ extension CanvasDiskPages on CanvasNotifier {
   /// entry like the resident path. Best effort on the store write: the
   /// caches always clear, a leftover file is retried by the next pull
   /// (the ETag of a deleted page is gone, so it never comes back).
-  Future<void> _removePulledPage(String fileName) async {
+  Future<void> removePulled(String fileName) async {
     final st = _core.state;
-    if (st == null || _disposed) return;
+    if (st == null || _core.isDisposed) return;
     final id = st.metadata.id;
-    final fileService = _ref.read(fileServiceProvider);
+    final fileService = _core.ref.read(fileServiceProvider);
     try {
       await fileService.saveNotebookIncremental(id, deletedPages: [fileName]);
     } catch (e) {
@@ -383,19 +585,19 @@ extension CanvasDiskPages on CanvasNotifier {
       }
     }
     _storeRevision[fileName] = (_storeRevision[fileName] ?? 0) + 1;
-    _pagesOnDisk.remove(fileName);
-    _unlistedOnDisk.remove(fileName);
+    onDisk.remove(fileName);
+    unlisted.remove(fileName);
     _dropFindStub(fileName);
     _diskThumbs?.forget(fileName);
   }
 
   /// Schedules one residency tick, coalescing many state writes in one frame.
-  void _scheduleResidencyTick() {
-    if (_residencyTickScheduled || !CanvasNotifier.pageResidency) return;
-    _residencyTickScheduled = true;
+  void scheduleTick() {
+    if (_tickScheduled || !enabled) return;
+    _tickScheduled = true;
     scheduleMicrotask(() {
-      _residencyTickScheduled = false;
-      unawaited(_residencyTick());
+      _tickScheduled = false;
+      unawaited(tick());
     });
   }
 
@@ -403,11 +605,11 @@ extension CanvasDiskPages on CanvasNotifier {
   /// the window from disk, drop what left it. Bails out when the notifier is
   /// disposed, the state is null, or the notebook / open generation changed
   /// while it waited on the store.
-  Future<void> _residencyTick() async {
-    if (!CanvasNotifier.pageResidency) return;
-    final gen = _openGeneration;
+  Future<void> tick() async {
+    if (!enabled) return;
+    final gen = _core.openGeneration;
     final start = _core.state;
-    if (_disposed || start == null) return;
+    if (_core.isDisposed || start == null) return;
     final id = start.metadata.id;
     // 1. Order and view.
     if (!identical(start.document, _residencyOrderDoc)) {
@@ -418,20 +620,20 @@ extension CanvasDiskPages on CanvasNotifier {
     _updateResidencyPins(start);
 
     // 2. Load: the window pages that are still on disk.
-    final want = _residency.toLoad().where(_pagesOnDisk.contains).toList();
+    final want = _residency.toLoad().where(onDisk.contains).toList();
     if (want.isNotEmpty) {
       final revisions = Map.of(_storeRevision);
-      final loaded = await _loadPagesFromStore(id, want);
-      if (_disposed || _core.state == null) return;
-      if (_core.state!.metadata.id != id || _openGeneration != gen) return;
+      final loaded = await loadFromStore(id, want);
+      if (_core.isDisposed || _core.state == null) return;
+      if (_core.state!.metadata.id != id || _core.openGeneration != gen) return;
       await _mergeLoadedPages(_core.state!, loaded, gen, revisions);
     }
 
     // 3. Drop: resident pages that left the window, are not pinned and match
     // both dirty-detection baselines (nothing to push or write).
     final s = _core.state;
-    if (_disposed || s == null) return;
-    if (s.metadata.id != id || _openGeneration != gen) return;
+    if (_core.isDisposed || s == null) return;
+    if (s.metadata.id != id || _core.openGeneration != gen) return;
     final toRemove = <String>[];
     for (final fn in _residency.toDrop()) {
       final page = s.pages[fn];
@@ -447,7 +649,6 @@ extension CanvasDiskPages on CanvasNotifier {
     for (final fn in toRemove) {
       pages.remove(fn);
     }
-    // Storage-side drop: the pages stay in the document, only memory lets go.
     _core.state = s.copyWith(pages: pages);
     for (final fn in toRemove) {
       // The stub is cheap right here (the page is still in memory), so the
@@ -455,7 +656,7 @@ extension CanvasDiskPages on CanvasNotifier {
       _cacheFindStub(fn, s.pages[fn]!);
       _sync.lastSyncedPages.remove(fn);
       _save.storedPages.remove(fn);
-      _pagesOnDisk.add(fn);
+      onDisk.add(fn);
       // The disk thumbnail must not keep showing a copy older than the
       // memory copy just evicted; the next tile build requests it again.
       _diskThumbs?.forget(fn);
@@ -502,11 +703,11 @@ extension CanvasDiskPages on CanvasNotifier {
   /// Page residency: persisted dirty page keys that live on disk are loaded
   /// back into memory BEFORE [_restoreUnpushed] builds its baseline, so a
   /// page edited offline behaves exactly as it does when it stayed in memory.
-  Future<Map<String, PageData>> _loadUnpushedOnDiskPages(String notebookId,
+  Future<Map<String, PageData>> loadUnpushed(String notebookId,
       Map<String, PageData> pages, Set<String> onDisk) async {
     final Set<String> keys;
     try {
-      keys = await _ref.read(fileServiceProvider).dirtyPagesOf(notebookId);
+      keys = await _core.ref.read(fileServiceProvider).dirtyPagesOf(notebookId);
     } catch (_) {
       return pages;
     }
@@ -514,8 +715,8 @@ extension CanvasDiskPages on CanvasNotifier {
         .where((k) => !k.startsWith('asset:') && onDisk.contains(k))
         .toList();
     if (want.isEmpty) return pages;
-    final loaded = await _loadPagesFromStore(notebookId, want);
-    if (_disposed || _core.state == null || _core.state!.metadata.id != notebookId) {
+    final loaded = await loadFromStore(notebookId, want);
+    if (_core.isDisposed || _core.state == null || _core.state!.metadata.id != notebookId) {
       return pages;
     }
     final merged = <String, PageData>{};
@@ -528,7 +729,7 @@ extension CanvasDiskPages on CanvasNotifier {
     for (final e in merged.entries) {
       _sync.lastSyncedPages[e.key] = e.value;
       _save.storedPages[e.key] = e.value;
-      _pagesOnDisk.remove(e.key);
+      onDisk.remove(e.key);
       _dropFindStub(e.key);
       _diskThumbs?.forget(e.key);
       _residency.loaded(e.key, pagePointCount(e.value));
@@ -539,40 +740,15 @@ extension CanvasDiskPages on CanvasNotifier {
   /// Test hook for page residency: [fileName] leaves memory but stays on
   /// disk. The dirty-detection baselines forget it too, so later saves look
   /// like a real eviction. Never marks the notebook dirty.
-  @visibleForTesting
-  void debugEvictPage(String fileName) {
+  void debugEvict(String fileName) {
     final s = _core.state;
     if (s == null || !s.pages.containsKey(fileName)) return;
     _cacheFindStub(fileName, s.pages[fileName]!);
     _diskThumbs?.forget(fileName);
-    _pagesOnDisk.add(fileName);
+    onDisk.add(fileName);
     final pages = Map<String, PageData>.from(s.pages)..remove(fileName);
     _core.state = s.copyWith(pages: pages);
     _sync.lastSyncedPages.remove(fileName);
     _save.storedPages.remove(fileName);
   }
-
-  /// Test hook: the orphan asset sweep exactly as the delete-save path runs
-  /// it. With page residency on and some page on disk without cached asset
-  /// refs this starts the disk scan instead of pruning right away.
-  @visibleForTesting
-  void debugPruneOrphanAssets() => _pruneOrphanAssets();
-
-  /// Test hook: the asset-refs answer the orphan sweep and the PDF source
-  /// retire share. Null while a page kept on disk has refs nobody cached
-  /// (page residency); never null with the flag off.
-  @visibleForTesting
-  Set<String>? debugAllReferencedAssetIds(
-          DocumentStructure document, Map<String, PageData> pages) =>
-      _allReferencedAssetIds(document, pages);
-
-  /// Test hook: the compaction queue as the save path leaves it — the pages
-  /// on disk a save was asked to carry but could not load stay queued.
-  @visibleForTesting
-  Set<String> debugCompactQueue() => Set<String>.unmodifiable(_sync.compactNext);
-
-  /// Test hook (page residency): the pull's straight-to-store write.
-  @visibleForTesting
-  Future<bool> debugStorePulledPage(String fileName, PageData page) =>
-      _storePulledPage(fileName, page);
 }

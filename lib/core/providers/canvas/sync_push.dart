@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
+import 'package:abelnotes/core/providers/canvas/disk_pages.dart';
 import 'package:abelnotes/core/providers/canvas/notebook_save.dart';
 import 'package:abelnotes/core/providers/canvas/pdf_sources.dart';
 import 'package:abelnotes/core/providers/canvas/sync_records.dart';
@@ -31,31 +32,25 @@ class SyncPush {
     this._core,
     this._sync,
     this._records,
-    this._status, {
+    this._status,
+    this._disk, {
     required NotebookSave save,
     required PdfSources pdfSources,
     required this.remoteSaveInFlight,
     required this.keptLocal,
     required Future<void> Function() pullRemoteChanges,
-    required void Function() residencyTick,
   })  : _save = save,
         _pdfSources = pdfSources,
-        _pullRemoteChanges = pullRemoteChanges,
-        _residencyTick = residencyTick;
+        _pullRemoteChanges = pullRemoteChanges;
 
   final CanvasCore _core;
   final SyncSession _sync;
   final SyncRecords _records;
   final SyncStatus _status;
+  final DiskPages _disk;
   final NotebookSave _save;
   final PdfSources _pdfSources;
   final Future<void> Function() _pullRemoteChanges;
-
-  /// Called after [SyncSession.lastSyncedPages] advances: a confirmed push
-  /// lands without a state write, so page residency has to re-evaluate its
-  /// dirty pins itself — otherwise a page pinned 'dirty' while the upload
-  /// was running stays resident forever after the push succeeds.
-  final void Function() _residencyTick;
 
   /// An upload is running: isDirty is cleared before it starts, so without
   /// this the pill read "synced" for the whole upload.
@@ -309,7 +304,9 @@ class SyncPush {
           for (final e in changedPages.entries)
             if (s.pages.containsKey(e.key)) e.key: e.value,
         };
-        _residencyTick();
+        // No state write follows: without this a page pinned 'dirty' during
+        // the upload would stay in memory for good.
+        _disk.scheduleTick();
         await _sync.clearAttempted(updatedMeta.id);
         // Advance the structure/metadata baselines to exactly what we just
         // uploaded (the `s` snapshot + the committed metadata), so the next
@@ -319,7 +316,7 @@ class SyncPush {
         for (final k in snapshotDirtyAssetKeys) {
           _sync.dirtyAssetKeys.remove(k);
           // Mark these asset IDs as having a server-side counterpart.
-          // _pruneOrphanAssets uses this set to decide whether to queue
+          // OrphanAssets.prune uses this set to decide whether to queue
           // a server DELETE — a local-only asset (never uploaded) must
           // never produce a DELETE because the server might 404 forever
           // OR delete a totally unrelated file with the same name created

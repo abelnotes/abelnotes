@@ -198,16 +198,7 @@ extension CanvasOpenOps on CanvasNotifier {
     Set<String> pagesOnDisk = const {},
   }) async {
     _preview = preview;
-    _pagesOnDisk.clear();
-    _unlistedOnDisk.clear();
-    _storeRevision.clear();
-    _diskThumbs?.clear();
-    _findStubsSnapshot = null;
-    _findStubs.clear();
-    _diskAssetRefs.clear();
-    _residency = PageResidency();
-    _residencyOrderDoc = null;
-    _unreadableLogged.clear();
+    _disk.reset();
     // Refuse notebooks written by a NEWER format than this build supports.
     // Freezed fromJson silently defaults unknown fields, so opening (and
     // then saving) a newer-format notebook would strip data the newer app
@@ -235,14 +226,9 @@ extension CanvasOpenOps on CanvasNotifier {
     if (CanvasNotifier.pageResidency) {
       final st = _core.state;
       if (st != null) {
-        _pagesOnDisk.addAll(pagesOnDisk.difference(st.pages.keys.toSet()));
-        _residency.setOrder(st.document.pages.map((e) => e.fileName).toList());
-        _residency.view(st.currentPageIndex);
-        for (final e in st.pages.entries) {
-          _residency.loaded(e.key, pagePointCount(e.value));
-        }
-        await _healUnlistedOnDisk();
-        await _residencyTick();
+        _disk.opened(st, pagesOnDisk);
+        await _repair.unlistedOnDisk();
+        await _disk.tick();
       }
     }
   }
@@ -293,7 +279,7 @@ extension CanvasOpenOps on CanvasNotifier {
     // same sequential fileName (e.g. page_068.json) for different pages.
     // Detect and rename any such duplicates so every PageEntry has a
     // unique key into the pages map.
-    final repaired = CanvasNotifier._repairDuplicateFileNames(document, pages);
+    final repaired = repairDuplicateFileNames(document, pages);
 
     // Fold whatever symbols this notebook carries into the device-wide
     // library. That covers the collection a user had before the library was
@@ -382,13 +368,13 @@ extension CanvasOpenOps on CanvasNotifier {
     _assets.resetOnOpen(metadata.id);
     _assetsByLength.clear();
     _assetIndexBuilt = false;
-    _pageJsonCache.clear();
+    _encoder.clear();
     _sync.dirtyAssetKeys.clear();
     // Page residency: unpushed pages sitting on disk load back into memory
     // BEFORE the baseline is built, so they behave as they do in memory.
     var pagesForRestore = repaired.pages;
     if (CanvasNotifier.pageResidency && !_preview) {
-      pagesForRestore = await _loadUnpushedOnDiskPages(
+      pagesForRestore = await _disk.loadUnpushed(
           metadata.id, repaired.pages, pagesOnDisk);
     }
     if (!_preview) await _restoreUnpushed(metadata.id, pagesForRestore);
@@ -412,7 +398,7 @@ extension CanvasOpenOps on CanvasNotifier {
     // 109" scenario where the pull-save-pull cycle self-perpetuates the
     // corruption).  Must run SYNCHRONOUSLY before the pull timer so the
     // open renders with the full page list, not just the corrupt subset.
-    _healOrphanedPagesInState();
+    _repair.inState();
 
     // Pre-populate page ETags so the first pull doesn't see every page as
     // "changed" (empty cache vs all remote ETags → false positives).
@@ -420,7 +406,7 @@ extension CanvasOpenOps on CanvasNotifier {
       _sync.baselineLoad = _records.loadBaseline(metadata.id);
       _records.loadPending(metadata.id,
           commitWaits: _push.scheduleMetaCommitRetry);
-      _startPullTimer();
+      _pullLoop.start();
     }
 
     // If there's a cross-notebook clipboard pending, apply it to this canvas
@@ -496,116 +482,6 @@ extension CanvasOpenOps on CanvasNotifier {
       _assets.recoverTruncatedFromServer();
     });
   }
-  /// Returns the set of asset keys referenced by ANY page in the document,
-  /// or null when page residency is on and some page the document lists is
-  /// neither in [pages] nor in [_diskAssetRefs]: the refs of that page are
-  /// unknown, so its assets would look orphaned and nothing may be deleted
-  /// on this answer (the caller fills the gap and asks again).
-  /// Used to detect orphan entries in `assetBytes`/`imageCache` left behind
-  /// after the pages that referenced them were deleted (e.g. when the user
-  /// re-imports a PDF after dropping the prior pages — the new pages get
-  /// fresh asset IDs and the old bytes would otherwise sit in storage and
-  /// keep showing up in corrupt-asset logs forever).
-  /// Flag off: never null — pages missing from memory are skipped exactly
-  /// as before residency.
-  Set<String>? _allReferencedAssetIds(
-      DocumentStructure doc, Map<String, PageData> pages) {
-    final refs = <String>{};
-    for (final entry in doc.pages) {
-      final page = pages[entry.fileName];
-      if (page != null) {
-        refs.addAll(CanvasNotifier._assetRefsOf(page));
-        continue;
-      }
-      if (!CanvasNotifier.pageResidency) continue;
-      final cached = _diskAssetRefs[entry.fileName];
-      if (cached == null) return null;
-      refs.addAll(cached);
-    }
-    return refs;
-  }
-
-  /// Removes asset entries no longer referenced by any page from
-  /// `state.assetBytes`, `state.imageCache`, and the local corrupt-id set.
-  /// Stages orphan IDs into [_sync.pendingAssetDeletes] so the next save —
-  /// even if this one's remote upload throws — will retry the server-side
-  /// delete. Symbol assets (assetPath prefixed with `symbol_`) are kept as
-  /// they live in `imageCache` only and are never stored in `assetBytes`
-  /// to begin with — the difference here naturally excludes them.
-  void _pruneOrphanAssets() {
-    final s = _core.state;
-    if (s == null) return;
-    final referenced = _allReferencedAssetIds(s.document, s.pages);
-    // Page residency: null refs mean some page on disk has no cached asset
-    // refs. Fill them from the store (at most one scan in flight) and prune
-    // again when it lands; until then nothing is deleted. Flag off never
-    // yields null, so this branch is residency-only.
-    if (referenced == null) {
-      if (_diskAssetRefScan != null || _disposed) return;
-      final id = s.metadata.id;
-      final gen = _openGeneration;
-      _diskAssetRefScan = () async {
-        final ok = await _ensureDiskAssetRefs();
-        _diskAssetRefScan = null;
-        if (!ok) return;
-        final st = _core.state;
-        if (st == null || _disposed) return;
-        if (st.metadata.id != id || _openGeneration != gen) return;
-        _pruneOrphanAssets();
-      }();
-      return;
-    }
-    final orphans = <String>[];
-    for (final key in s.assetBytes.keys) {
-      if (!referenced.contains(key)) orphans.add(key);
-    }
-    // Also catch imageCache entries with no assetBytes backing AND no page
-    // reference — these come from symbol elements that get deleted; we
-    // don't return them as server deletes (no server-side asset file
-    // exists for symbols), just dispose locally.
-    final cacheOnlyOrphans = <String>[];
-    for (final key in s.imageCache.keys) {
-      if (!referenced.contains(key) && !s.assetBytes.containsKey(key)) {
-        cacheOnlyOrphans.add(key);
-      }
-    }
-    if (orphans.isEmpty && cacheOnlyOrphans.isEmpty) return;
-
-    final newAssets = Map<String, Uint8List>.from(s.assetBytes);
-    final newCache = Map<String, ui.Image>.from(s.imageCache);
-    for (final id in orphans) {
-      newAssets.remove(id);
-      newCache.remove(id)?.dispose();
-      _assets.forgetOrphan(id);
-      _sync.dirtyAssetKeys.remove(id);
-    }
-    for (final id in cacheOnlyOrphans) {
-      newCache.remove(id)?.dispose();
-      _assets.forgetCacheOnlyOrphan(id);
-    }
-    _core.state = s.copyWith(
-      assetBytes: newAssets,
-      imageCache: newCache,
-    );
-    imageCacheVersion.value++;
-    // Stage server-side deletes for orphans we're CONFIDENT exist on the
-    // server (we successfully uploaded them at least once in this session
-    // or pulled them from remote). Local-only orphans (created but never
-    // synced) skip the queue — issuing a DELETE for an asset the server
-    // never had can race a concurrent upload from another device that
-    // happens to use the same id, or just spin in a 404 retry.
-    final serverConfirmed =
-        orphans.where(_sync.uploadedAssetKeys.contains).toList();
-    _sync.pendingAssetDeletes.addAll(serverConfirmed);
-    // Drop the no-longer-tracked orphan ids from the uploaded set so it
-    // doesn't grow unbounded over a long session.
-    for (final id in orphans) {
-      _sync.uploadedAssetKeys.remove(id);
-    }
-    print('[Canvas] Pruned ${orphans.length} orphan assets '
-        '(${serverConfirmed.length} queued for server delete, '
-        '${cacheOnlyOrphans.length} cache-only) — freeing storage');
-  }
 
   /// Suspend until no pen stroke / eraser drag is in flight, polling at
   /// 50 ms. Hard cap so lifecycle-driven saves (close, background) can
@@ -613,9 +489,7 @@ extension CanvasOpenOps on CanvasNotifier {
   Future<void> _waitForQuietPointer() async {
     var waitedMs = 0;
     const capMs = 3000;
-    while (waitedMs < capMs &&
-        ((strokeActiveProbe?.call() ?? false) ||
-            _core.state?.eraserCursorPos != null)) {
+    while (waitedMs < capMs && _penOrEraserDown) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       waitedMs += 50;
     }

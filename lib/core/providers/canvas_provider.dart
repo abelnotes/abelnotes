@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
@@ -14,7 +13,6 @@ import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart'
     show remoteStoreProvider;
 import 'package:abelnotes/core/services/sync_baselines.dart';
-import 'package:abelnotes/core/services/sync_thrift.dart';
 import 'package:abelnotes/core/render/render_engine.dart'
     show
         CanvasRenderEngine,
@@ -26,7 +24,6 @@ import 'package:abelnotes/core/render/render_engine.dart'
 import 'package:abelnotes/core/render/math_rasterizer.dart';
 import 'package:abelnotes/core/render/text_measure.dart';
 import 'package:abelnotes/shared/models/read_ink.dart';
-import 'package:abelnotes/core/render/thumbnail_simplify.dart';
 import 'package:abelnotes/core/notebook/page_transfer.dart';
 import 'package:abelnotes/core/render/shape_recognizer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
@@ -42,7 +39,13 @@ import 'package:abelnotes/core/providers/canvas/disk_page_thumbs.dart';
 import 'package:abelnotes/core/providers/canvas/element_editor.dart';
 import 'package:abelnotes/core/providers/canvas/eraser_throttle.dart';
 import 'package:abelnotes/core/providers/canvas/notebook_save.dart';
-import 'package:abelnotes/core/providers/canvas/page_residency.dart';
+import 'package:abelnotes/core/providers/canvas/disk_pages.dart';
+import 'package:abelnotes/core/providers/canvas/orphan_assets.dart';
+import 'package:abelnotes/core/providers/canvas/page_encoder.dart';
+import 'package:abelnotes/core/providers/canvas/page_list_repair.dart';
+import 'package:abelnotes/core/providers/canvas/pull_loop.dart';
+import 'package:abelnotes/core/providers/canvas/remote_merge.dart';
+import 'package:abelnotes/core/providers/canvas/save_flow.dart';
 import 'package:abelnotes/core/providers/canvas/pages_and_chapters.dart';
 import 'package:abelnotes/core/providers/canvas/pdf_sources.dart';
 import 'package:abelnotes/core/providers/canvas/selection_actions.dart';
@@ -54,15 +57,12 @@ import 'package:abelnotes/core/providers/canvas/sync_status.dart';
 import 'package:abelnotes/core/providers/canvas/symbols_library.dart';
 import 'package:abelnotes/core/providers/canvas/thumbnails.dart';
 import 'package:abelnotes/core/providers/canvas/tool_prefs.dart';
-import 'package:abelnotes/core/notebook/page_codec.dart';
 import 'package:abelnotes/core/notebook/start_position.dart';
 import 'package:abelnotes/core/render/element_geometry.dart';
 import 'package:abelnotes/core/pdf/pdf_text_carry.dart';
 import 'package:abelnotes/core/pdf/pdf_export.dart'
     show hasFullPageBackground;
 import 'package:abelnotes/core/sync/page_merge.dart' as page_merge;
-import 'package:abelnotes/core/sync/stroke_ops.dart'
-    show StrokeOps, splitPageVersion;
 import 'package:abelnotes/core/sync/page_merge.dart' hide placeByLocalOrder;
 import 'package:abelnotes/shared/utils/stamp.dart';
 // Re-export so all existing import canvas_provider.dart files keep getting
@@ -71,12 +71,10 @@ export 'package:abelnotes/core/providers/canvas_state.dart';
 export 'package:abelnotes/core/notebook/page_codec.dart';
 export 'package:abelnotes/core/pdf/pdf_text_carry.dart';
 
-part 'canvas/pull_ops.dart';
-part 'canvas/disk_pages.dart';
+part 'canvas/sync_api.dart';
 part 'canvas/stroke_ops.dart';
 
 part 'canvas/open_ops.dart';
-part 'canvas/sync_bookkeeping.dart';
 part 'canvas/edit_ops.dart';
 part 'canvas/element_ops.dart';
 part 'canvas/save_ops.dart';
@@ -117,53 +115,84 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   late final SyncStatus _status = SyncStatus(this, _sync);
   late final SymbolsLibrary _symbolsLib = SymbolsLibrary(this);
   late final AssetCache _assets = AssetCache(this);
-  late final PdfSources _pdfSources = PdfSources(this, _allReferencedAssetIds);
+  late final PdfSources _pdfSources = PdfSources(this,
+      (document, pages) => _orphans.referencedIds(document, pages));
   late final EraserThrottle _eraser = EraserThrottle(this);
   late final ElementEditor _elements = ElementEditor(this, _assets);
   late final SelectionActions _selection = SelectionActions(this);
   late final ClipboardActions _clip =
       ClipboardActions(this, _assets, _selection.applySelectionTransform);
+  late final PageEncoder _encoder = PageEncoder(_waitForQuietPointer);
   late final NotebookSave _save = NotebookSave(
     this,
     _records,
-    writeBlocked: () => _preview || _loadingSnapshotId != null,
-    encodePages: _encodePagesWithCache,
+    _encoder,
+    writeBlocked: _writeBlocked,
     remoteMetaEtag: () => _sync.remoteMetaEtag,
-    residencyTick: _scheduleResidencyTick,
+    residencyTick: () => _disk.scheduleTick(),
   );
+  late final DiskPages _disk = DiskPages(this, _sync, _save, _assets, _encoder);
+  late final OrphanAssets _orphans = OrphanAssets(this, _sync, _assets, _disk);
+  late final PageListRepair _repair = PageListRepair(this, _records, _disk);
   late final PagesAndChapters _pages =
       PagesAndChapters(this, _assets, _nextPageFileName, _settleSelection);
   late final Thumbnails _thumbnails = Thumbnails(this, _waitForQuietPointer);
+  late final RemoteMerge _merge = RemoteMerge(
+      this, _sync, _records, _save, _disk, _encoder, _assets, _thumbnails,
+      requestSave: save);
   late final SyncPull _pull = SyncPull(
     this,
     _sync,
     _records,
     _status,
     _push,
+    _disk,
+    _merge,
     isPullingFromRemote: isPullingFromRemote,
     pullProgress: pullProgress,
     pdfSources: _pdfSources,
     assets: _assets,
     isPreview: () => _preview,
-    savePulledChangesLocally: _savePulledChangesLocally,
-    save: save,
-    acceptRemoteChanges: acceptRemoteChanges,
-    pageResidency: () => pageResidency,
-    storePulledPage: _storePulledPage,
-    removePulledPage: _removePulledPage,
+    requestSave: save,
+  );
+  late final PullLoop _pullLoop = PullLoop(
+    this,
+    _sync,
+    _pull,
+    isPreview: () => _preview,
+    isBusy: () => _isInteractingRecent || _penOrEraserDown,
+    afterPull: compactIfGateClosed,
   );
   late final SyncPush _push = SyncPush(
     this,
     _sync,
     _records,
     _status,
+    _disk,
     save: _save,
     pdfSources: _pdfSources,
     remoteSaveInFlight: remoteSaveInFlight,
     keptLocal: keptLocal,
     pullRemoteChanges: () => _pull.pullRemoteChanges(),
-    residencyTick: _scheduleResidencyTick,
   );
+  late final SaveFlow _saveFlow = SaveFlow(
+    this,
+    _sync,
+    _records,
+    _save,
+    _push,
+    _disk,
+    _encoder,
+    _orphans,
+    _repair,
+    _thumbnails,
+    writeBlocked: _writeBlocked,
+    wakePull: () => _pullLoop.wake(),
+    pullNow: () => _pull.pullRemoteChanges(),
+    rememberPosition: _saveLastPosition,
+  );
+
+  bool _writeBlocked() => _preview || _loadingSnapshotId != null;
 
   // Typed view used by the part-file extensions: StateNotifier.state is
   // @protected there, CanvasCore.state is not.
@@ -174,157 +203,34 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   String? _diagStrokeId;
   String? _diagStrokePage;
 
-  /// Pages that left memory but are known to be in the local store (page
-  /// residency). Empty while nothing is ever evicted.
-  final Set<String> _pagesOnDisk = <String>{};
-
-  /// Page files on disk the document does not list yet: a pull wrote them
-  /// before the page list arrived, or the app died in between. Absent from the
-  /// document they look deleted; they never are.
-  final Set<String> _unlistedOnDisk = <String>{};
-  @override
-  Set<String> get unlistedOnDisk => _unlistedOnDisk;
-
-  /// How often a pull rewrote each stored page: a load that started before
-  /// the last rewrite holds an old copy.
-  final Map<String, int> _storeRevision = <String, int>{};
-
-  /// Text-only copies (strokes removed) of the pages that are on disk and not
-  /// in memory, keyed by file name, for find in notebook (page residency,
-  /// [findStubs]). A page merged into memory or deleted leaves the cache; a
-  /// page evicted from memory is cached right away. Replaced (new map
-  /// instance) whenever a stub is added or dropped, kept stable between.
-  final Map<String, PageData> _findStubs = {};
-
-  /// Unmodifiable snapshot of [_findStubs] handed out by [findStubs]; null
-  /// whenever [_findStubs] changes (set null in [_cacheFindStub],
-  /// [_dropFindStub] and at the clears), rebuilt on the next [findStubs].
-  /// Callers may hold the instance (identity guards in find), so it must
-  /// never be the live mutable map.
-  Map<String, PageData>? _findStubsSnapshot;
-
-  /// Asset keys of the pages kept on disk (not in memory), keyed by file
-  /// name (page residency): the asset GC must know what the pages it cannot
-  /// see reference. Same lifecycle as [_findStubs]: written when a page
-  /// leaves memory ([_cacheFindStub]), dropped when it is loaded into memory
-  /// or deleted ([_dropFindStub]), cleared at open and close. A name without
-  /// an entry means "refs unknown": [_allReferencedAssetIds] then returns
-  /// null and [_pruneOrphanAssets] refuses to prune until the scan lands.
-  final Map<String, Set<String>> _diskAssetRefs = {};
-
-  /// The [_ensureDiskAssetRefs] scan in flight (null when none): a prune
-  /// that found refs unknown starts at most one.
-  Future<void>? _diskAssetRefScan;
-
   /// Page residency (README): keep only pages near the viewed one in memory.
-  /// Off until every whole-notebook reader streams from disk.
-  static bool pageResidency = false;
+  static bool get pageResidency => DiskPages.enabled;
+  static set pageResidency(bool on) => DiskPages.enabled = on;
 
-  /// Loads pages of [notebookId] from the local store; tests replace it.
+  /// Loads pages of a notebook from the local store; tests replace it.
   @visibleForTesting
-  static Future<Map<String, PageData>> Function(
-      String notebookId, List<String> fileNames)? debugPageLoader;
-
-  /// Window/pin bookkeeping of the open notebook (README: page residency).
-  /// A fresh instance at open and close.
-  PageResidency _residency = PageResidency();
-
-  /// The document [_residency.setOrder] was last given (tick step 1).
-  DocumentStructure? _residencyOrderDoc;
-
-  /// True while a residency tick is queued: many state writes in one frame
-  /// give one tick.
-  bool _residencyTickScheduled = false;
-
-  /// File names the store loader already reported as unreadable: logged once.
-  final Set<String> _unreadableLogged = <String>{};
-
-  /// Raster thumbnails of the pages on disk and not in memory (page
-  /// residency), lazily built on the first [diskThumbs] access. Never holds
-  /// a PageData; cleared at open/close, forgotten per page transition.
-  DiskPageThumbs? _diskThumbs;
-
-  /// Small rendered images of the on-disk pages, for the Pages grid and the
-  /// page strip (see [DiskPageThumbs]). Tiles rebuild on its [version].
-  DiskPageThumbs get diskThumbs => _diskThumbs ??= DiskPageThumbs(
-        load: (names) async {
-          final s = state;
-          if (s == null) return const {};
-          return _loadPagesFromStore(s.metadata.id, names);
-        },
-        render: _renderDiskThumb,
-      );
-
-  @override
-  bool hasPage(String fileName) =>
-      (state?.pages.containsKey(fileName) ?? false) ||
-      _pagesOnDisk.contains(fileName);
-
-  @override
-  Set<String> get pagesOnDisk => Set<String>.unmodifiable(_pagesOnDisk);
-
-  /// ensurePage calls in flight, one per file name: concurrent asks for the
-  /// same page share a single store load.
-  final Map<String, Future<PageData?>> _pageEnsures =
-      <String, Future<PageData?>>{};
-
-  @override
-  Future<PageData?> ensurePage(String fileName) {
-    final resident = state?.pages[fileName];
-    if (resident != null) return Future.value(resident);
-    // The async path is taken ONLY for a page that left memory (page
-    // residency); never while residency keeps everything in memory.
-    if (!_pagesOnDisk.contains(fileName)) return Future.value(null);
-    final existing = _pageEnsures[fileName];
-    if (existing != null) return existing;
-    final future = _loadPageFromStore(fileName);
-    _pageEnsures[fileName] = future;
-    unawaited(future.whenComplete(() => _pageEnsures.remove(fileName)));
-    return future;
-  }
-
-  /// A text-only copy of [page] for [_findStubs]: every stroke element
-  /// removed, everything [findInNotebook] reads kept (ids, size, PDF text
-  /// layer). Never painted, never merged into state.
-  static PageData _findStubOf(PageData page) => PageData(
-        pageId: page.pageId,
-        pageNumber: page.pageNumber,
-        width: page.width,
-        height: page.height,
-        layers: RenderingLayers(
-          background: page.layers.background,
-          content: [
-            for (final e in page.layers.content)
-              if (e is! StrokeElement) e,
-          ],
-        ),
-        assetReferences: page.assetReferences,
-        createdAt: page.createdAt,
-        modifiedAt: page.modifiedAt,
-        pdfTextLayer: page.pdfTextLayer,
-      );
-
-  /// Asset keys [page] references: its [PageData.assetReferences] plus the
-  /// asset path of every image element. The one rule behind
-  /// [_allReferencedAssetIds] and the [_diskAssetRefs] cache (the find stub
-  /// keeps both, so a stub gives the same refs as the full page).
-  static Set<String> _assetRefsOf(PageData page) {
-    final refs = <String>{};
-    refs.addAll(page.assetReferences);
-    for (final el in page.layers.content) {
-      if (el is ImageElement) {
-        final p = el.data.assetPath;
-        if (p.isNotEmpty) refs.add(p);
-      }
-    }
-    return refs;
-  }
-
-  /// Test hook (page residency): fileNames whose straight-to-store pull
-  /// write must fail. The pull sees the failure, keeps the old ETag and
-  /// retries the page on the next pull.
+  static PageLoader? get debugPageLoader => DiskPages.debugPageLoader;
   @visibleForTesting
-  final Set<String> debugStoreWriteFailures = <String>{};
+  static set debugPageLoader(PageLoader? loader) =>
+      DiskPages.debugPageLoader = loader;
+
+  /// Raster thumbnails of the pages on disk, for the Pages grid and the strip.
+  DiskPageThumbs get diskThumbs => _disk.thumbs;
+
+  @override
+  bool hasPage(String fileName) => _disk.hasPage(fileName);
+
+  @override
+  Set<String> get pagesOnDisk => Set<String>.unmodifiable(_disk.onDisk);
+
+  @override
+  Set<String> get unlistedOnDisk => _disk.unlisted;
+
+  @override
+  Future<PageData?> ensurePage(String fileName) => _disk.ensurePage(fileName);
+
+  @visibleForTesting
+  Set<String> get debugStoreWriteFailures => _disk.debugStoreWriteFailures;
 
   /// Tests: one pull now, instead of waiting for the next tick (whose
   /// interval grows while idle and can outlast a test's wait under load).
@@ -354,7 +260,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
         (prev == null ||
             value.currentPageIndex != prev.currentPageIndex ||
             !identical(value.document, prev.document))) {
-      _scheduleResidencyTick();
+      _disk.scheduleTick();
     }
   }
 
@@ -377,16 +283,8 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// would otherwise see its freshly-set state immediately nulled out,
   /// producing a stuck "Nessun notebook aperto" canvas.
   int _openGeneration = 0;
-
-  static const int _maxPreSaveGuardAborts = 3;
-  static const Duration _preSaveGuardWindow = Duration(seconds: 10);
-
-  /// Cache of encoded page JSON bytes per fileName. Reused when the current
-  /// [PageData] instance is identical to the one that produced the cached
-  /// bytes — i.e. the page wasn't mutated since the last save. For big
-  /// notebooks where only one page changes per save, this avoids re-encoding
-  /// every other page on every write.
-  final Map<String, _CachedPageJson> _pageJsonCache = {};
+  @override
+  int get openGeneration => _openGeneration;
 
   /// True while a multi-step bulk operation (e.g. PDF import) is in
   /// progress. Pull cycles are suppressed so an intervening network
@@ -397,90 +295,8 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   @override
   bool get bulkOperationInProgress => _bulkOperationInProgress;
 
-  // ── Page filename helpers ────────────────────────────────────────────────
-
-  /// Returns a safe, non-colliding fileName for a **new** page.
-  ///
-  /// Uses `max(existing numeric suffix) + 1` rather than
-  /// `document.pages.length + 1`.  The two values diverge whenever pages
-  /// are reordered, deleted, or merged from multiple sessions — which is
-  /// exactly when the simple `length + 1` scheme re-uses an already-taken
-  /// number and causes the "chapter mixing / duplicate page" bug.
-  /// `page_NNN.json`, or `page_NNN_xxxx.json` for pages created here: two
-  /// devices adding a page before syncing used to mint the same name, and
-  /// the merge then fused the two different pages into one.
-  static final _rand = Random.secure();
-  static String _mintPageFileName(int number) {
-    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-    final tag =
-        List.generate(4, (_) => chars[_rand.nextInt(chars.length)]).join();
-    return 'page_${number.toString().padLeft(3, '0')}_$tag.json';
-  }
-
-  String _nextPageFileName(CanvasState s) {
-    int maxNum = s.document.pages.length; // safe lower bound
-    for (final p in s.document.pages) {
-      final m = pageFileRe.firstMatch(p.fileName);
-      if (m != null) {
-        final n = int.tryParse(m.group(1)!) ?? 0;
-        if (n > maxNum) maxNum = n;
-      }
-    }
-    return _mintPageFileName(maxNum + 1);
-  }
-
-  /// Scans [doc].pages for duplicate fileNames and renames every second-or-
-  /// later occurrence to a fresh, unique name.  The corresponding [PageData]
-  /// is copied to the new key so content is preserved.
-  ///
-  /// Called at notebook-open and after every remote-pull merge so that
-  /// collisions introduced by concurrent sessions are healed before the user
-  /// ever navigates to the affected pages.
-  static ({DocumentStructure document, Map<String, PageData> pages})
-      _repairDuplicateFileNames(
-          DocumentStructure doc, Map<String, PageData> pages) {
-    // Compute the current max numeric suffix so we can mint fresh names.
-    int maxNum = 0;
-    for (final p in doc.pages) {
-      final m = pageFileRe.firstMatch(p.fileName);
-      if (m != null) {
-        final n = int.tryParse(m.group(1)!) ?? 0;
-        if (n > maxNum) maxNum = n;
-      }
-    }
-
-    final seen = <String>{};
-    final repairedEntries = <PageEntry>[];
-    final repairedPages = Map<String, PageData>.from(pages);
-    bool anyFixed = false;
-
-    for (final entry in doc.pages) {
-      if (seen.contains(entry.fileName)) {
-        // Duplicate: assign a new non-colliding fileName.
-        maxNum++;
-        final newFileName = _mintPageFileName(maxNum);
-        // Copy the PageData under the new key so the content is not lost.
-        final originalData = repairedPages[entry.fileName];
-        if (originalData != null) {
-          repairedPages[newFileName] = originalData;
-        }
-        repairedEntries.add(entry.copyWith(fileName: newFileName));
-        anyFixed = true;
-        print('[Canvas] _repairDuplicateFileNames: '
-            '${entry.fileName} → $newFileName (pageId ${entry.pageId})');
-      } else {
-        seen.add(entry.fileName);
-        repairedEntries.add(entry);
-      }
-    }
-
-    if (!anyFixed) return (document: doc, pages: pages);
-
-    return (
-      document: doc.copyWith(pages: repairedEntries),
-      pages: repairedPages,
-    );
-  }
+  String _nextPageFileName(CanvasState s) =>
+      nextPageFileName(s.document.pages.map((e) => e.fileName));
 
   @visibleForTesting
   static PageData unionPageElementsForTest(
@@ -492,13 +308,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   @visibleForTesting
   static List<UndoEntry> sealForMergeForTest(
           List<UndoEntry> stack, Map<String, PageData> beforeMerge) =>
-      _sealForMerge(stack, beforeMerge);
-
-  static List<UndoEntry> _sealForMerge(
-      List<UndoEntry> stack, Map<String, PageData> beforeMerge) {
-    sealHistory(stack, beforeMerge, byMerge: true);
-    return stack;
-  }
+      sealForMerge(stack, beforeMerge);
 
   @visibleForTesting
   static List<PageEntry> placeByLocalOrder(List<PageEntry> base,
@@ -1155,9 +965,6 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   //  PULL TIMER — receive remote changes from other devices
   // ══════════════════════════════════════════════════════════════
 
-  /// Random source for per-device pull-interval jitter.
-  final _pullJitterRng = Random();
-
   @override
   void dispose() {
     _sync.pullLoopOn = false;
@@ -1173,7 +980,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     _toolPrefs.dispose();
     _thumbnails.dispose();
     _assets.dispose();
-    _diskThumbs?.dispose();
+    _disk.dispose();
     // Dispose the ValueNotifier instances so any still-subscribed listeners
     // (e.g. the sync pill widget) get cleaned up instead of leaking their
     // attached callbacks on hot-restart / provider container teardown.
@@ -1192,13 +999,9 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     super.dispose();
   }
 
-  /// After this many consecutive noop pulls the cap stretches to
-  /// [_deepIdleMaxInterval], or [_deepIdleThriftyInterval] on metered
-  /// data / battery saver. Local activity resets it ([_wakePullFromIdle]).
-
   /// Set to a "pan/zoom is happening RIGHT NOW" timestamp by the canvas
   /// screen on every pointer-move during pan/zoom. While this stamp is
-  /// recent, [_schedulePullTick] skips the network call so the HEAD's
+  /// recent, [PullLoop] skips the network call so the HEAD's
   /// response-handling microtask never lands mid-drag and never causes
   /// a frame-time spike. The stamp is bumped from setPanOffset and
   /// setZoom-and-pan paths, and naturally goes stale within ~150 ms of
@@ -1206,6 +1009,8 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// stops moving.
   DateTime _lastInteractAt = DateTime.fromMillisecondsSinceEpoch(0);
   static const Duration _interactGuard = Duration(milliseconds: 150);
+  bool get _penOrEraserDown =>
+      (strokeActiveProbe?.call() ?? false) || state?.eraserCursorPos != null;
   bool get _isInteractingRecent =>
       DateTime.now().difference(_lastInteractAt) < _interactGuard;
   // _isSyncing tracked by _sync.lock mutex
@@ -1221,14 +1026,4 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     _save.dirtyAssetKeys.add(assetKey);
   }
 
-  static const int _encodeYieldBatch = 3;
-}
-
-/// Tiny record tying cached encoded bytes to the exact [PageData] instance
-/// they were produced from. Identity check (`identical`) is enough because
-/// [PageData] is a freezed/immutable model.
-class _CachedPageJson {
-  final PageData page;
-  final Uint8List bytes;
-  const _CachedPageJson(this.page, this.bytes);
 }

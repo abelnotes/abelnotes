@@ -15,6 +15,10 @@ abstract interface class CanvasCore {
   /// True once the notifier is disposed: async work must stop touching it.
   bool get isDisposed;
 
+  /// Moves on every notebook open: async work that started under another
+  /// number belongs to a notebook no longer on screen.
+  int get openGeneration;
+
   /// True when [fileName]'s data exists: in memory, or in the local store but
   /// not loaded (page residency). Absence from state.pages alone means "not
   /// loaded", never "missing" or "deleted".
