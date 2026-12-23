@@ -7,7 +7,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'native_engine.dart';
+import 'package:abelnotes/core/native/native_engine.dart';
 
 /// Pixels per page-width the detector expects.
 const double kModelPageWidthPx = 1024;

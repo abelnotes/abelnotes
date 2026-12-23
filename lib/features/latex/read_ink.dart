@@ -1,6 +1,6 @@
 // Lassoed handwriting as typed text, and formulas where it has some.
 
-import 'package:abelnotes/features/modules/selection_action.dart' show ReadInk;
+import 'package:abelnotes/shared/models/read_ink.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'page_groups.dart';

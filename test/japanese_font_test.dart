@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:abelnotes/core/config/japanese_font.dart';
-import 'package:abelnotes/features/canvas/data/pdf_export.dart';
+import 'package:abelnotes/core/pdf/pdf_export.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

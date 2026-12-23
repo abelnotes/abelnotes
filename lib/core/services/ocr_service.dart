@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// On-device handwriting recognition (HTR).

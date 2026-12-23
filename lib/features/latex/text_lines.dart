@@ -4,7 +4,7 @@
 
 import 'dart:math' as math;
 
-import 'package:abelnotes/features/search/ink_text.dart' show InkSegment;
+import 'package:abelnotes/core/search/ink_text.dart' show InkSegment;
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Wider than this many times its height, a line is cut if a word gap allows.

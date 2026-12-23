@@ -8,8 +8,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
-import 'package:abelnotes/features/canvas/data/zoom_snapshot.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
+import 'package:abelnotes/core/render/zoom_snapshot.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 const _w = 400, _h = 600;

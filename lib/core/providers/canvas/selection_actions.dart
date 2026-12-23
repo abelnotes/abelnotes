@@ -2,10 +2,10 @@ import 'dart:ui';
 
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
-import 'package:abelnotes/features/canvas/data/element_geometry.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart'
+import 'package:abelnotes/core/render/element_geometry.dart';
+import 'package:abelnotes/core/render/render_engine.dart'
     show shapeOutline;
-import 'package:abelnotes/features/canvas/data/shape_recognizer.dart';
+import 'package:abelnotes/core/render/shape_recognizer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Lasso and single-element selection: picking, the pending move/rotate/scale

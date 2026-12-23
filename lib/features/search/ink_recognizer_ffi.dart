@@ -4,10 +4,10 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
-import 'package:abelnotes/features/canvas/data/circuit_recognizer/native_engine_ffi.dart'
+import 'package:abelnotes/core/native/native_engine_ffi.dart'
     show circuitEngineLibrary;
-import 'package:abelnotes/features/search/ink_decode.dart';
-import 'package:abelnotes/features/search/ink_text.dart';
+import 'package:abelnotes/core/search/ink_decode.dart';
+import 'package:abelnotes/core/search/ink_text.dart';
 
 typedef _LoadC = Pointer<Void> Function(Pointer<Uint8>, Size);
 typedef _Load = Pointer<Void> Function(Pointer<Uint8>, int);

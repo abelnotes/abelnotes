@@ -26,8 +26,8 @@ import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/vault/vault_convert_io.dart';
 import 'package:abelnotes/core/vault/vault_keeper.dart';
-import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
-import 'package:abelnotes/features/search/search_index.dart';
+import 'package:abelnotes/core/pdf/pdf_sources.dart';
+import 'package:abelnotes/core/search/search_index.dart';
 import 'package:abelnotes/features/search/search_indexer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 

@@ -1,6 +1,6 @@
 import 'package:archive/archive.dart';
 
-import 'package:abelnotes/features/import/data/import_limits.dart';
+import 'package:abelnotes/core/services/import_limits.dart';
 
 /// Decodes a notebook package, refusing one that declares far more content
 /// than its own size (a zip bomb): past [ImportLimits.ratioCheckFloorBytes],

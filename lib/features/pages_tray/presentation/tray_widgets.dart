@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import 'package:abelnotes/features/pages_tray/application/pages_tray_provider.dart';
-import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
+import 'package:abelnotes/core/notebook/pages_tray.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/shared/utils/chapter_title.dart';
 import 'package:abelnotes/ui/primitives/hw_glass.dart';

@@ -7,7 +7,7 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
 import 'package:abelnotes/features/import/data/frontmatter.dart';
-import 'package:abelnotes/features/import/data/import_limits.dart';
+import 'package:abelnotes/core/services/import_limits.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/markdown_block_parser.dart';
 import 'package:abelnotes/features/import/data/obsidian_syntax.dart';

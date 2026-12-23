@@ -18,8 +18,8 @@ import 'package:abelnotes/core/providers/canvas_provider.dart'
     show compactPageJson;
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/features/pages_tray/data/closed_notebook_editor.dart';
-import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
-import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
+import 'package:abelnotes/core/notebook/page_transfer.dart';
+import 'package:abelnotes/core/notebook/pages_tray.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class _FakePathProvider extends PathProviderPlatform

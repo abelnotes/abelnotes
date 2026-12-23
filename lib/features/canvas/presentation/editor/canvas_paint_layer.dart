@@ -7,8 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
-import 'package:abelnotes/features/canvas/data/zoom_snapshot.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
+import 'package:abelnotes/core/render/zoom_snapshot.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/editor_pointer_controller.dart';
 import 'package:abelnotes/features/canvas/presentation/pdf_sharpener.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';

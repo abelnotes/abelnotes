@@ -14,7 +14,7 @@ import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
 import 'package:abelnotes/features/canvas/presentation/canvas_screen.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';

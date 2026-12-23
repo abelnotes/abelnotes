@@ -4,7 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:abelnotes/features/canvas/data/pdf_import_support.dart';
 import 'package:abelnotes/features/canvas/data/pdf_source_renderer.dart';
-import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
+import 'package:abelnotes/core/pdf/pdf_sources.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 
 /// One rendered PDF background: a white, opaque PNG and the source page's

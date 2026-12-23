@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:abelnotes/core/platform/io.dart' show File;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,12 +18,10 @@ import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/app_windows.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/core/services/file_service.dart';
-import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
+import 'package:abelnotes/core/pdf/pdf_sources.dart';
 import 'package:abelnotes/core/services/pending_remote_deletes.dart';
 import 'package:abelnotes/core/services/pending_root_uploads.dart';
-import 'package:abelnotes/core/services/search_service.dart';
-import 'package:abelnotes/features/search/search_indexer.dart';
-import 'package:abelnotes/features/latex/page_groups.dart' show pageGroupsAsset;
+import 'package:abelnotes/core/search/search_service.dart';
 import 'package:abelnotes/core/services/remote_baselines.dart';
 import 'package:abelnotes/core/services/sync_baselines.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
@@ -32,7 +29,6 @@ import 'package:abelnotes/core/services/sync_thrift.dart';
 import 'package:abelnotes/core/services/unpushed_guard.dart';
 import 'package:abelnotes/core/sync/page_merge.dart'
     show documentStructurallyDiffers, samePageContent;
-import 'package:abelnotes/features/pages_tray/application/pages_tray_provider.dart';
 import 'package:abelnotes/core/e2e/encrypted_remote_store.dart'
     show E2eLockedException;
 import 'package:abelnotes/core/services/remote_store.dart';
@@ -56,32 +52,13 @@ part 'notebook_provider_parts/upload.dart';
 final searchServiceProvider = Provider<SearchService>(
     (ref) => SearchService(ref.watch(fileServiceProvider)));
 
-/// Keeps the search index current; started by the library screen.
-final searchIndexerProvider = Provider<SearchIndexer>((ref) {
-  final indexer =
-      SearchIndexer(ref.watch(fileServiceProvider), inkModel: loadInkModel);
-  ref.onDispose(indexer.dispose);
-  return indexer;
+/// Ids of notebooks deleted on this device, as it happens; a feature that
+/// holds on to a notebook (the pages tray) listens.
+final notebookDeletionsProvider = Provider<StreamController<String>>((ref) {
+  final c = StreamController<String>.broadcast(sync: true);
+  ref.onDispose(c.close);
+  return c;
 });
-
-/// The bundled handwriting model (runs on the C engine: native, or WebAssembly on the web).
-Future<InkModel> loadInkModel() async {
-  final meta =
-      await rootBundle.loadString('assets/models/handwriting_text.json');
-  final data = await rootBundle.load('assets/models/handwriting_text.abnn');
-  final version =
-      (jsonDecode(meta) as Map<String, dynamic>)['version'] as String;
-  final lexicon =
-      await rootBundle.loadString('assets/models/handwriting_lexicon.tsv');
-  final pages = await rootBundle.load(pageGroupsAsset);
-  return (
-    bytes: data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-    metaJson: meta,
-    version: version,
-    lexicon: lexicon,
-    pages: pages.buffer.asUint8List(pages.offsetInBytes, pages.lengthInBytes),
-  );
-}
 
 /// Un notebook nella libreria (metadata + info remote).
 /// Deleting a notebook this device doesn't hold needs a copy for the trash
@@ -586,9 +563,7 @@ class NotebookListNotifier
     if (deletedElsewhere.value.contains(id)) {
       await dismissDeletedElsewhere(id);
     }
-    unawaited(_ref
-        .read(pagesTrayProvider.notifier)
-        .onNotebookDeleted(entry.metadata.id));
+    _ref.read(notebookDeletionsProvider).add(entry.metadata.id);
     if (!remotePending && webdav != null) _deleteSettled.add(id);
     return (trashId: trashId, remotePending: remotePending);
   }

@@ -8,8 +8,8 @@ import 'package:abelnotes/core/notebook/asset_key.dart';
 import 'package:abelnotes/core/providers/canvas/asset_cache.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
-import 'package:abelnotes/features/canvas/data/element_geometry.dart';
-import 'package:abelnotes/features/canvas/data/text_measure.dart';
+import 'package:abelnotes/core/render/element_geometry.dart';
+import 'package:abelnotes/core/render/text_measure.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Create, edit, move, resize and delete single text, image, shape and math

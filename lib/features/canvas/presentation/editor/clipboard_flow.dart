@@ -9,7 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
 import 'package:abelnotes/shared/utils/rich_paste.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/shared/utils/html_text.dart';

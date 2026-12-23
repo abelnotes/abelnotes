@@ -10,10 +10,10 @@ import 'package:abelnotes/shared/models/folder_doc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:abelnotes/core/services/pen_key_channel.dart';
-import 'package:abelnotes/features/eink/eink_display.dart';
+import 'package:abelnotes/core/platform/eink_display.dart';
 import 'package:abelnotes/core/vault/local_vault.dart';
 
-export 'package:abelnotes/features/eink/eink_display.dart' show EinkSetting;
+export 'package:abelnotes/core/platform/eink_display.dart' show EinkSetting;
 
 /// Library sort strategies.
 enum LibrarySortMode {

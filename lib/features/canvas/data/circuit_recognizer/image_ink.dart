@@ -6,7 +6,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'native_engine.dart';
+import 'package:abelnotes/core/native/native_engine.dart';
 import 'raster.dart';
 
 /// One traced line in source image pixels: flat [x0, y0, x1, y1, ...], the

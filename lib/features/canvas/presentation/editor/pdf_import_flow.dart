@@ -11,7 +11,7 @@ import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/canvas/data/pdf_source_renderer.dart'
     show pdfImageToPng, pdfSourceBytes;
-import 'package:abelnotes/features/canvas/data/pdf_sources.dart' show PdfSourceIndex;
+import 'package:abelnotes/core/pdf/pdf_sources.dart' show PdfSourceIndex;
 import 'package:abelnotes/features/canvas/presentation/pdf_sharpener.dart';
 import 'package:abelnotes/features/canvas/data/pdf_import_support.dart';
 import 'package:abelnotes/features/canvas/data/pdf_text_extractor.dart';

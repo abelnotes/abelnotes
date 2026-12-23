@@ -3,9 +3,9 @@ import 'dart:js_interop_unsafe';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:abelnotes/features/canvas/data/circuit_recognizer/engine_worker_web.dart';
-import 'package:abelnotes/features/search/ink_decode.dart';
-import 'package:abelnotes/features/search/ink_text.dart';
+import 'package:abelnotes/core/native/engine_worker_web.dart';
+import 'package:abelnotes/core/search/ink_decode.dart';
+import 'package:abelnotes/core/search/ink_text.dart';
 
 /// Handwriting lines on the web: raster and model (abnn) as WebAssembly in the
 /// engine's worker, decoding here; only the async forms answer.

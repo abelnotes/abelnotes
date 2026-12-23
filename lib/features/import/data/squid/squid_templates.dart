@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../core/services/zip_guard.dart';
-import '../import_limits.dart';
+import 'package:abelnotes/core/services/import_limits.dart';
 
 /// One SVG layer of a Squid template. Sizes and margins are CSS px (96 dpi).
 class SquidTemplateLayer {

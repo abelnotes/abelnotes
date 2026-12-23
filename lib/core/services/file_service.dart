@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:abelnotes/core/services/zip_guard.dart';
-import 'package:abelnotes/features/canvas/data/pdf_sources.dart' show kPdfSourcesDir;
+import 'package:abelnotes/core/pdf/pdf_sources.dart' show kPdfSourcesDir;
 import 'package:abelnotes/core/platform/io.dart';
 import 'dart:math' as math;
 
@@ -13,7 +13,7 @@ import 'package:abelnotes/core/platform/store_snapshot.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'package:abelnotes/config/app_config.dart';
-import 'package:abelnotes/features/search/search_index.dart' show SearchIndex;
+import 'package:abelnotes/core/search/search_index.dart' show SearchIndex;
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/vault/named_folder.dart';
 import 'package:abelnotes/core/vault/vault_cells.dart';

@@ -12,7 +12,7 @@ import 'dart:math' show sqrt;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart'
+import 'package:abelnotes/core/render/render_engine.dart'
     show CanvasRenderEngine;
 
 /// High-performance stroke tracker — bypasses Riverpod so every new point

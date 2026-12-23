@@ -13,7 +13,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:abelnotes/features/canvas/data/shape_recognizer.dart';
+import 'package:abelnotes/core/render/shape_recognizer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 // ── geometry helpers ─────────────────────────────────────────────

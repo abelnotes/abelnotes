@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:abelnotes/core/providers/canvas_provider.dart'
     show decodePageBytes, encodePageBytes;
-import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
+import 'package:abelnotes/core/notebook/pages_tray.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/vault/named_folder.dart';

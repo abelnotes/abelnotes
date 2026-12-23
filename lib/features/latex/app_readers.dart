@@ -6,12 +6,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:abelnotes/core/providers/notebook_provider.dart' show loadInkModel;
+import 'package:abelnotes/features/search/search_providers.dart' show loadInkModel;
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/circuit_recognizer_service.dart';
 import 'package:abelnotes/features/canvas/data/ink_recognizer/ink_recognizer_service.dart' as math_ink;
-import 'package:abelnotes/features/search/ink_decode.dart';
+import 'package:abelnotes/core/search/ink_decode.dart';
 import 'package:abelnotes/features/search/ink_recognizer.dart';
-import 'package:abelnotes/features/search/ink_text.dart';
+import 'package:abelnotes/core/search/ink_text.dart';
 
 import 'page_groups.dart';
 import 'page_reader.dart';

@@ -1,7 +1,7 @@
 // Shape outlines as traced for circuit recognition.
 import 'dart:math';
 
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:flutter_test/flutter_test.dart';
 

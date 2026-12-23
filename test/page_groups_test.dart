@@ -1,7 +1,7 @@
 import 'dart:ffi';
 import 'dart:io';
 
-import 'package:abelnotes/features/canvas/data/circuit_recognizer/native_engine_ffi.dart' show circuitEngineLibrary;
+import 'package:abelnotes/core/native/native_engine_ffi.dart' show circuitEngineLibrary;
 import 'package:abelnotes/features/latex/page_groups.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:ffi/ffi.dart';

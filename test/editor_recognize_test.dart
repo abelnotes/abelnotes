@@ -21,7 +21,7 @@ import 'editor_e2e_test.dart' show loopAround, key;
 import 'package:abelnotes/core/providers/canvas_provider.dart'
     show CanvasEditOps, CanvasElementOps;
 
-import 'package:abelnotes/features/canvas/data/element_geometry.dart' show elementBounds;
+import 'package:abelnotes/core/render/element_geometry.dart' show elementBounds;
 
 import 'support/editor_harness.dart';
 

@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:abelnotes/core/services/file_service.dart';
-import 'package:abelnotes/features/search/ink_guess.dart';
-import 'package:abelnotes/features/search/ink_text.dart';
-import 'package:abelnotes/features/search/page_text.dart';
-import 'package:abelnotes/features/search/search_index.dart';
+import 'package:abelnotes/core/search/ink_guess.dart';
+import 'package:abelnotes/core/search/ink_text.dart';
+import 'package:abelnotes/core/search/page_text.dart';
+import 'package:abelnotes/core/search/search_index.dart';
 import 'package:abelnotes/shared/utils/text_fold.dart';
 
 /// Full-text search over every notebook, answered from the `page_text` index

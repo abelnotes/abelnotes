@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:abelnotes/features/canvas/data/pdf_export.dart';
+import 'package:abelnotes/core/pdf/pdf_export.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 Uint8List png(int w, int h) =>

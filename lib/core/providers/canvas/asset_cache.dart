@@ -16,7 +16,7 @@ import 'package:abelnotes/core/providers/offline_providers.dart'
     show fileServiceProvider;
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
-import 'package:abelnotes/features/canvas/data/math_rasterizer.dart';
+import 'package:abelnotes/core/render/math_rasterizer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Decoded-image window and LRU cache, typeset-math raster cache and the

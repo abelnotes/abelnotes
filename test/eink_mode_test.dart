@@ -1,7 +1,7 @@
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
 import 'package:abelnotes/features/canvas/presentation/canvas_painter_notifiers.dart';
-import 'package:abelnotes/features/eink/eink_display.dart';
+import 'package:abelnotes/core/platform/eink_display.dart';
 import 'package:abelnotes/features/eink/eink_providers.dart';
 import 'package:abelnotes/ui/primitives/hw_glass.dart';
 import 'package:abelnotes/ui/primitives/hw_progress.dart';

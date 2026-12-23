@@ -20,10 +20,10 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart'
     show compactPageJson;
 import 'package:abelnotes/core/services/file_service.dart';
-import 'package:abelnotes/core/services/search_service.dart';
-import 'package:abelnotes/features/search/ink_text.dart';
-import 'package:abelnotes/features/search/page_text.dart';
-import 'package:abelnotes/features/search/search_index.dart';
+import 'package:abelnotes/core/search/search_service.dart';
+import 'package:abelnotes/core/search/ink_text.dart';
+import 'package:abelnotes/core/search/page_text.dart';
+import 'package:abelnotes/core/search/search_index.dart';
 import 'package:abelnotes/features/search/search_indexer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 

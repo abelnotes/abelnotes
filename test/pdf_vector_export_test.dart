@@ -4,9 +4,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:abelnotes/features/canvas/data/pdf_export.dart';
-import 'package:abelnotes/features/canvas/data/pdf_vector_canvas.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
+import 'package:abelnotes/core/pdf/pdf_export.dart';
+import 'package:abelnotes/core/render/pdf_vector_canvas.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 // A wobbly handwriting-like line, enough points to exercise interpolation.

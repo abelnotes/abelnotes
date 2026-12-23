@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:abelnotes/features/search/ink_decode.dart';
+import 'package:abelnotes/core/search/ink_decode.dart';
 
 const _chars = [' ', 'a', 'c', 'e', 'o', 'r', 't', 'n', '1'];
 

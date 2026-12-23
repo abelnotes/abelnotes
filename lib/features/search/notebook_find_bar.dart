@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:abelnotes/features/search/ink_text.dart';
+import 'package:abelnotes/core/search/ink_text.dart';
 import 'package:abelnotes/features/search/notebook_find.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';

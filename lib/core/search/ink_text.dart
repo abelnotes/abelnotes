@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:abelnotes/features/search/ink_decode.dart';
-import 'package:abelnotes/features/search/ink_guess.dart';
+import 'package:abelnotes/core/search/ink_decode.dart';
+import 'package:abelnotes/core/search/ink_guess.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 

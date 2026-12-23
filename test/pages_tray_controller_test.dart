@@ -16,14 +16,15 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/features/pages_tray/application/pages_tray_provider.dart';
 import 'package:abelnotes/features/pages_tray/data/closed_notebook_editor.dart';
 import 'package:abelnotes/features/pages_tray/data/tray_store.dart';
-import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
-import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
+import 'package:abelnotes/core/notebook/page_transfer.dart';
+import 'package:abelnotes/core/notebook/pages_tray.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class _FakePathProvider extends PathProviderPlatform
@@ -579,6 +580,21 @@ void main() {
       final r = await restarted.pasteIntoClosed('B');
       expect(r.status, PasteStatus.ok);
       expect(restarted.state.tray, isNotNull, reason: 'a copy stays');
+    });
+
+    test('the tray hears of a deletion made in the library', () async {
+      await seedAll();
+      await takeFromA(TrayMode.move, {1});
+      final library = c.read(notebookListProvider.notifier);
+      await library.reloadFromLocal();
+      final a = c
+          .read(notebookListProvider)
+          .requireValue
+          .singleWhere((e) => e.metadata.id == 'A');
+      await library.deleteNotebook(a);
+      await pumpEventQueue();
+      expect(tray.state.tray!.mode, TrayMode.copy);
+      expect(tray.state.tray!.sourceDeleted, isTrue);
     });
 
     test('deleting another notebook leaves the move alone', () async {

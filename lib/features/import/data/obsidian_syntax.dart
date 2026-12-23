@@ -1,4 +1,4 @@
-import 'package:abelnotes/features/import/data/import_limits.dart';
+import 'package:abelnotes/core/services/import_limits.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/markdown_block_parser.dart';
 

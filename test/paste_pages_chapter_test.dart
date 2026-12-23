@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
-import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
+import 'package:abelnotes/core/notebook/page_transfer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 final _t0 = DateTime(2026);
@@ -143,7 +143,7 @@ void main() {
     n.state = _twoChapters(active: 'X', current: 3);
     pasteForeign(const PasteSlot(afterPageId: 'x2', chapterId: 'X'));
     final s = n.state!;
-    final saved = CanvasNotifier.chaptersWithMembershipForTest(
+    final saved = chaptersWithMembership(
         s.metadata.chapters, s.document);
     final ids = {for (final ch in saved) ch.id: ch.pageIds};
     final pastedIds =
@@ -168,7 +168,7 @@ void main() {
         {for (final e in d.pages) e.pageId: e.chapterId};
     final expectChapters = chapterById(local.document);
     final localMeta = local.metadata.copyWith(
-        chapters: CanvasNotifier.chaptersWithMembershipForTest(
+        chapters: chaptersWithMembership(
             local.metadata.chapters, local.document));
     // Server still has the pre-paste notebook.
     final merged = CanvasNotifier.merge3WayForTest(
@@ -219,7 +219,7 @@ void main() {
     n.assignPagesToChapter([0, 4], 'Y');
     expect(chaptersOf(n.state!), ['Y', 'X', 'Y', 'Y', 'Y']);
     final s = n.state!;
-    final saved = CanvasNotifier.chaptersWithMembershipForTest(
+    final saved = chaptersWithMembership(
         s.metadata.chapters, s.document);
     expect(saved.firstWhere((ch) => ch.id == 'Y').pageIds.length, 4);
   });

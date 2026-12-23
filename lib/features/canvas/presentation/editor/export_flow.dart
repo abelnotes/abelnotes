@@ -25,11 +25,11 @@ import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart'
     show fileServiceProvider;
 import 'package:abelnotes/core/services/sync_service.dart' as sync_svc;
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
-import 'package:abelnotes/features/canvas/data/math_rasterizer.dart';
-import 'package:abelnotes/features/canvas/data/pdf_export.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
+import 'package:abelnotes/core/render/math_rasterizer.dart';
+import 'package:abelnotes/core/pdf/pdf_export.dart';
 import 'package:abelnotes/core/config/japanese_font.dart';
-import 'package:abelnotes/features/canvas/data/pdf_vector_canvas.dart';
+import 'package:abelnotes/core/render/pdf_vector_canvas.dart';
 import 'package:abelnotes/features/latex/app_readers.dart';
 import 'package:abelnotes/features/latex/latex_document.dart';
 import 'package:abelnotes/features/latex/markdown_document.dart';

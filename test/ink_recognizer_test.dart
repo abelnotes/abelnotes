@@ -2,7 +2,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:abelnotes/features/search/ink_text.dart';
+import 'package:abelnotes/core/search/ink_text.dart';
 
 void main() {
   test('InkLine survives its JSON round trip', () {

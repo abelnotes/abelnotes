@@ -13,8 +13,8 @@ import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/core/services/thumbnail_service.dart';
 import 'package:abelnotes/features/pages_tray/data/closed_notebook_editor.dart';
 import 'package:abelnotes/features/pages_tray/data/tray_store.dart';
-import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
-import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
+import 'package:abelnotes/core/notebook/page_transfer.dart';
+import 'package:abelnotes/core/notebook/pages_tray.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 // Controller of the pages tray; the flows and their invariants are in
@@ -171,9 +171,15 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
         _renderThumbs = renderThumbs ?? _defaultThumbs(_ref),
         _reloadLibrary = reloadLibrary ?? _defaultReload(_ref),
         _push = pushClosedNotebooks ?? _defaultPush(_ref),
-        super(const PagesTrayState());
+        super(const PagesTrayState()) {
+    _deletions = _ref
+        .read(notebookDeletionsProvider)
+        .stream
+        .listen((id) => unawaited(onNotebookDeleted(id)));
+  }
 
   final Ref _ref;
+  late final StreamSubscription<String> _deletions;
   TrayStore? _store;
   final Future<List<List<int>>> Function(
       List<TrayPage> pages, Map<String, Uint8List> assets) _renderThumbs;
@@ -244,6 +250,7 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
 
   @override
   void dispose() {
+    unawaited(_deletions.cancel());
     _toastTimer?.cancel();
     _landingTimer?.cancel();
     super.dispose();

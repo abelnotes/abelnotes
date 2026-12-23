@@ -17,11 +17,11 @@ import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/dark_page.dart';
 
 import 'package:abelnotes/core/providers/canvas_provider.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
-import 'package:abelnotes/features/canvas/data/thumbnail_simplify.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
+import 'package:abelnotes/core/render/thumbnail_simplify.dart';
 import 'package:abelnotes/features/canvas/presentation/preview_rasters.dart';
-import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
-import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
+import 'package:abelnotes/core/notebook/page_transfer.dart';
+import 'package:abelnotes/core/notebook/pages_tray.dart';
 import 'package:abelnotes/features/pages_tray/presentation/tray_widgets.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';

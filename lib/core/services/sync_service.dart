@@ -7,9 +7,9 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:abelnotes/config/app_config.dart';
-import 'package:abelnotes/core/providers/canvas_provider.dart'
-    show CanvasNotifier, decodePageBytes, encodePageBytes;
-import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
+import 'package:abelnotes/core/notebook/page_codec.dart';
+import 'package:abelnotes/core/notebook/start_position.dart';
+import 'package:abelnotes/core/pdf/pdf_sources.dart';
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/request_gate.dart';
 import 'package:abelnotes/core/services/webdav_batch.dart';
@@ -1147,7 +1147,7 @@ Future<LooseStoreStart?> _loadLooseStoreStartImpl(
     final document = DocumentStructure.fromJson(jsonDecode(utf8.decode(
             File(p.join(dir, AppConfig.documentFile)).openBytesSync()))
         as Map<String, dynamic>);
-    final pos = CanvasNotifier.startPosition(
+    final pos = startPosition(
         metadata, document, savedChapter, savedPage);
     if (pos.pageIndex < 0 || pos.pageIndex >= document.pages.length) {
       return null;

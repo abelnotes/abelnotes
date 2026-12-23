@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:abelnotes/features/search/search_providers.dart';
 import 'package:abelnotes/ui/services/pick_files.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, compute, debugPrint, defaultTargetPlatform, kIsWeb;
@@ -63,10 +64,10 @@ import 'package:abelnotes/ui/services/notebook_opener.dart';
 import 'package:abelnotes/ui/primitives/page_size_picker.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
 import 'package:abelnotes/features/pages_tray/application/pages_tray_provider.dart';
-import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
+import 'package:abelnotes/core/notebook/pages_tray.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 import 'package:abelnotes/ui/screens/library_search_results.dart';
-import 'package:abelnotes/core/services/search_service.dart';
+import 'package:abelnotes/core/search/search_service.dart';
 import 'package:abelnotes/features/search/search_indexer.dart';
 import 'package:abelnotes/features/search/notebook_find_bar.dart' show pendingFindProvider;
 import 'package:abelnotes/ui/primitives/file_drop_zone.dart';

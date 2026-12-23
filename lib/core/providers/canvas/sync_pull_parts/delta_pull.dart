@@ -53,7 +53,7 @@ extension _SyncPullDeltaPull on SyncPull {
       _sync.remoteMetaEtag = metaEtag;
       if (_sync.consecutiveFailedPulls > 0) {
         _sync.consecutiveFailedPulls = 0;
-        _recomputeSyncStatus();
+        _status.recompute();
       }
       // Real progress (ETag advanced) → reset the inconsistent-loop
       // watchdog. The next inconsistent pull starts a fresh window.
@@ -62,7 +62,7 @@ extension _SyncPullDeltaPull on SyncPull {
       // Persist so next cold-start's first pull can skip immediately.
       // Awaited: SharedPreferences.setString is a few ms, and we need
       // it on disk before the caller assumes the ETag survived a crash.
-      await _persistRemoteMetaEtag(pullNotebookId);
+      await _records.saveMetaEtag(pullNotebookId);
       unawaited(CrashLogger.append(
         '[Pull] ETag advanced: $metaEtag',
       ));
@@ -71,7 +71,7 @@ extension _SyncPullDeltaPull on SyncPull {
       print('[Canvas] Pull batch done — more pages next tick');
     } else if (_sync.pullHadFailures) {
       _sync.consecutiveFailedPulls++;
-      _recomputeSyncStatus();
+      _status.recompute();
       print('[Canvas] Pull had failures — leaving _sync.remoteMetaEtag stale '
           'so next sync retries missing content');
       unawaited(CrashLogger.append(
@@ -273,7 +273,7 @@ extension _SyncPullDeltaPull on SyncPull {
     // 'noop' tick of the pull loop, and if the unawaited write hadn't
     // landed yet the next open would reset _sync.lastPageEtags to empty and
     // force a full 183-page re-sync next time.
-    await _persistLastPageEtags(s.metadata.id);
+    await _records.savePageEtags(s.metadata.id);
     return false;
   }
 
@@ -356,7 +356,7 @@ extension _SyncPullDeltaPull on SyncPull {
       } catch (_) {}
     }
     // Awaited: a close right after the pull must not lose the baseline.
-    await _persistLastPageEtags(s.metadata.id);
+    await _records.savePageEtags(s.metadata.id);
     return run.anyPageChanged;
   }
 

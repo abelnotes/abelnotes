@@ -1,5 +1,5 @@
 // Covers the scale-aware stroke simplification the page-manager grid uses
-// for its previews (see lib/features/canvas/data/thumbnail_simplify.dart).
+// for its previews (see lib/core/render/thumbnail_simplify.dart).
 //
 // The contract has two halves, and both matter:
 //   - Pages drawn at or near full size must come back UNTOUCHED, by identity
@@ -12,8 +12,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
-import 'package:abelnotes/features/canvas/data/thumbnail_simplify.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
+import 'package:abelnotes/core/render/thumbnail_simplify.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// AppConfig.scratchPageSize — a free-sketch page.

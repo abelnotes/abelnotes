@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:abelnotes/features/canvas/data/pdf_tiles.dart';
+import 'package:abelnotes/core/render/pdf_tiles.dart';
 
 Future<ui.Image> _img(int w, int h) {
   final rec = ui.PictureRecorder();

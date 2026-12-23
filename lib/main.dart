@@ -34,7 +34,7 @@ import 'package:abelnotes/core/services/temp_copies.dart';
 import 'package:abelnotes/core/services/thumbnail_service.dart';
 import 'package:abelnotes/core/vault/vault_keeper.dart';
 import 'package:abelnotes/features/e2e/vault_gate.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
 import 'package:abelnotes/features/eink/eink_binding.dart';
 import 'package:abelnotes/features/eink/eink_providers.dart';
 import 'package:abelnotes/features/app_update/flatpak_notice.dart';

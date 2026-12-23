@@ -15,7 +15,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import '../circuit_recognizer/native_engine.dart';
+import 'package:abelnotes/core/native/native_engine.dart';
 
 /// y[m, n] = x[m, k] · wᵀ + bias, with `w` shaped [n, k] and `bias` length n.
 ///

@@ -34,11 +34,8 @@ extension CanvasSyncBookkeeping on CanvasNotifier {
     final orphans = _pagesOnDisk.where((fn) => !listed.contains(fn)).toList();
     if (orphans.isEmpty) return;
     _unlistedOnDisk.addAll(orphans);
-    final prefs = await SharedPreferences.getInstance();
     // Deleted here, the server not told yet: the file is a leftover.
-    final deleted = prefs.getStringList(
-            CanvasNotifier._pendingPageDeletesPrefsKey(start.metadata.id)) ??
-        const <String>[];
+    final deleted = await _records.pendingPageDeletes(start.metadata.id);
     _unlistedOnDisk.removeAll(deleted);
     for (var i = 0; i < orphans.length; i += 20) {
       final batch = [
@@ -57,7 +54,7 @@ extension CanvasSyncBookkeeping on CanvasNotifier {
 
   void _listOrphanPages(CanvasState s, Map<String, PageData> pages) {
     final docFileNames = s.document.pages.map((p) => p.fileName).toSet();
-    final pageIdToChapter = CanvasNotifier._chapterByPageId(s.metadata);
+    final pageIdToChapter = chapterByPageId(s.metadata);
 
     final orphans = <PageEntry>[];
     int recoveredChapter = 0;
@@ -94,7 +91,7 @@ extension CanvasSyncBookkeeping on CanvasNotifier {
     // only orphans among themselves so their relative order is
     // deterministic across devices when a heal actually recovers files.
     orphans.sort(
-        (a, b) => CanvasNotifier._filenameNum(a.fileName).compareTo(CanvasNotifier._filenameNum(b.fileName)));
+        (a, b) => pageFileNumber(a.fileName).compareTo(pageFileNumber(b.fileName)));
     final combined = [...s.document.pages, ...orphans];
     for (var i = 0; i < combined.length; i++) {
       combined[i] = combined[i].copyWith(pageNumber: i + 1);
@@ -109,222 +106,6 @@ extension CanvasSyncBookkeeping on CanvasNotifier {
       metadata: s.metadata.copyWith(pageCount: combined.length),
       isDirty: true,
     );
-  }
-
-  /// Store folder of [notebookId] and the server its baseline is for.
-  Future<({String dir, String? identity})> _baselineTarget(
-      String notebookId) async {
-    try {
-      final dir = _ref.read(fileServiceProvider).notebookStoreDir(notebookId);
-      final remote = _ref.read(remoteStoreProvider);
-      return (dir: dir, identity: await SyncBaselines.identityOf(remote));
-    } catch (_) {
-      return (dir: '', identity: null); // no store or disposed: prefs only
-    }
-  }
-
-  Future<void> _forgetBaseline(String notebookId) async {
-    final t = await _baselineTarget(notebookId);
-    await SyncBaselines.forget(t.dir, notebookId, t.identity);
-  }
-
-  /// Restore [_sync.lastPageEtags] from disk. This MUST reflect the ETags of the
-  /// page content we actually have locally — i.e. only ETags that were
-  /// successfully downloaded or uploaded. Never pre-populate from live
-  /// server state on open: the server may have moved while we were closed,
-  /// and pre-filling with current server ETags would silently make the
-  /// first pull think 'nothing changed' even though our local .abelnote is
-  /// stale (the 'iPad wrote page_164 while PC was offline → PC opens but
-  /// pull is no-op → local stays stale forever' bug).
-  ///
-  /// Also primes [_sync.remoteMetaEtag]. Both come from [SyncBaselines]:
-  /// the store's shared file, else this install's prefs.
-  Future<void> _initPageEtags(String notebookId) async {
-    try {
-      final t = await _baselineTarget(notebookId);
-      final base = await SyncBaselines.read(t.dir, notebookId, t.identity);
-
-      // Last-saved meta ETag lets the first pull skip cheaply when the
-      // server hasn't moved. Kept if already in memory (same notebook).
-      if (_sync.remoteMetaEtag == null && base.metaEtag != null) {
-        _sync.remoteMetaEtag = base.metaEtag;
-      }
-
-      // Empty on a fresh install with no shared baseline: the first pull
-      // then treats every page as potentially changed and downloads it.
-      _sync.lastPageEtags = base.pageEtags;
-      final sync = _ref.read(syncServiceProvider);
-      if (StrokeOps.writing && sync != null && !sync.isOffline) {
-        sync.offerOpsSeeds(notebookId,
-            await SyncBaselines.readOpsPrints(t.dir, notebookId, t.identity));
-      }
-      unawaited(CrashLogger.append('[Pull] baseline: '
-          '${base.pageEtags.length} page versions, '
-          'meta ${base.metaEtag != null ? "known" : "unknown"}'));
-
-      // NOTE: we intentionally do NOT seed _sync.lastPageEtags from the server's
-      // current state when prefs is empty. Seeding from live server state
-      // is UNSAFE: if another device (iPad) has uploaded new page content
-      // but the ordered commit didn't finish (metadata.json still stale),
-      // the server's page ETags are newer than what our local .abelnote
-      // reflects — caching them as-is lies to the pull diff ('cached ==
-      // server, nothing to download') and the iPad edits stay invisible
-      // forever. Silent data loss.
-      //
-      // Acceptable cost: first post-upgrade open re-downloads every page
-      // once. After that, the persisted cache kicks in and cross-device
-      // sync works with 2 s latency. Correctness > bandwidth.
-
-      debugPrint(
-          '[Canvas] Initialized ${_sync.lastPageEtags.length} page ETags '
-          '(persisted meta etag: ${_sync.remoteMetaEtag != null})');
-    } catch (e) {
-      debugPrint('[Canvas] Could not init page ETags: $e');
-    }
-  }
-
-  /// Drives the library's out-of-space notice, which only the library's own
-  /// sync used to set and nothing ever cleared.
-  void _reportStorageFull(bool full) {
-    try {
-      final n = _ref.read(notebookListProvider.notifier).storageFull;
-      if (n.value != full) n.value = full;
-    } catch (_) {}
-  }
-
-  /// Keeps the library's "server not reachable" notice in step with what
-  /// the editor sees.
-  void _reportReachable(bool reachable) {
-    try {
-      final n = _ref.read(notebookListProvider.notifier).serverUnreachable;
-      if (n.value == reachable) n.value = !reachable;
-    } catch (_) {}
-  }
-
-  /// The notes are safe, but the next sync may repeat or miss a step. Only
-  /// the type goes in the log: a parse error quotes titles.
-  void _bookkeepingFailed(String what, Object e) =>
-      unawaited(CrashLogger.append('[Sync] $what FAILED: ${e.runtimeType}'));
-
-  Future<void> _loadPendingDeletes(String notebookId) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final p = prefs.getStringList(CanvasNotifier._pendingPageDeletesPrefsKey(notebookId));
-      final a = openNames(
-          prefs.getStringList(CanvasNotifier._pendingAssetDeletesPrefsKey(notebookId)) ??
-              const []);
-      _sync.pendingPageDeletes
-        ..clear()
-        ..addAll(p ?? const []);
-      _sync.pendingAssetDeletes
-        ..clear()
-        ..addAll(a);
-      if (_sync.pendingPageDeletes.isNotEmpty ||
-          _sync.pendingAssetDeletes.isNotEmpty) {
-        debugPrint('[Canvas] Loaded pending deletes: '
-            '${_sync.pendingPageDeletes.length} pages, '
-            '${_sync.pendingAssetDeletes.length} assets');
-      }
-      // Pending metadata commit: a previous run may have left the server
-      // half-committed (pages + document landed but metadata.json
-      // upload failed). Pick up where we left off — retry every minute
-      // until it lands. Other devices' meta-ETag won't advance until
-      // this commits, so cross-device sync is stuck without it.
-      final metaB64 =
-          CanvasNotifier._opened(prefs.getString(CanvasNotifier._pendingMetaCommitPrefsKey(notebookId)));
-      if (metaB64 != null && metaB64.isNotEmpty) {
-        try {
-          _sync.pendingMetaCommitBytes = base64Decode(metaB64);
-          debugPrint('[Canvas] Loaded pending metadata commit: '
-              '${_sync.pendingMetaCommitBytes!.length} bytes');
-          _push.scheduleMetaCommitRetry();
-        } catch (_) {
-          await prefs.remove(CanvasNotifier._pendingMetaCommitPrefsKey(notebookId));
-        }
-      }
-    } catch (e) {
-      _bookkeepingFailed('reading pending deletes', e);
-    }
-  }
-
-  Future<void> _persistPendingDeletes(String notebookId) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(CanvasNotifier._pendingPageDeletesPrefsKey(notebookId),
-          _sync.pendingPageDeletes.toList());
-      await prefs.setStringList(CanvasNotifier._pendingAssetDeletesPrefsKey(notebookId),
-          sealNames(_sync.pendingAssetDeletes));
-    } catch (e) {
-      _bookkeepingFailed('saving pending deletes', e);
-    }
-  }
-
-  Future<void> _persistPendingMetaCommit(
-      String notebookId, Uint8List? bytes) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (bytes == null) {
-        await prefs.remove(CanvasNotifier._pendingMetaCommitPrefsKey(notebookId));
-      } else {
-        await prefs.setString(CanvasNotifier._pendingMetaCommitPrefsKey(notebookId),
-            LocalVault.sealText(base64Encode(bytes)));
-      }
-    } catch (e) {
-      _bookkeepingFailed('saving the pending metadata commit', e);
-    }
-  }
-
-  void _recomputeSyncStatus() {
-    if (_disposed) return; // a push that finished after the editor closed
-    final next = _sync.consecutiveSyncFailures > 0 ||
-        _sync.pendingMetaCommitBytes != null ||
-        _sync.pullUnreachable ||
-        _sync.consecutiveFailedPulls >= SyncPull.failedPullsShown;
-    if (next) SessionHealth.markTrouble();
-    if (hasSyncFailure.value != next) hasSyncFailure.value = next;
-  }
-
-  /// Persist [_sync.lastPageEtags] to disk. Called after every pull/save cycle
-  /// that updates the map so a cold restart resumes with the ETag state
-  /// that matches our local .abelnote content.
-  Future<void> _persistLastPageEtags(String notebookId) async {
-    // The disk misses a write: versions it does not hold must not be recorded
-    // as here. The write that catches up records them.
-    if (_save.isBehind) return;
-    final t = await _baselineTarget(notebookId);
-    final sync = _ref.read(syncServiceProvider);
-    await SyncBaselines.write(t.dir, notebookId, t.identity,
-        pageEtags: Map.of(_sync.lastPageEtags),
-        opsPrints: StrokeOps.writing && sync != null && !sync.isOffline
-            ? sync.opsPrints(notebookId)
-            : null);
-  }
-
-  /// Persist the current [_sync.remoteMetaEtag] so next app launch can skip the
-  /// redundant first pull when nothing changed on the server.
-  ///
-  /// Also mirrors the ETag into the SQLite notebooks row. Without that, the
-  /// library's background sync (which reads the etag from the DB) sees a
-  /// stale value for any notebook that was pulled WITHOUT a save() cycle —
-  /// and then re-downloads every page of every notebook on the next BgSync
-  /// tick, burning Tailscale bandwidth and delaying the real sync of the
-  /// notebook the user currently has open ("0 new, 109 refresh" x every
-  /// notebook in the library).
-  Future<void> _persistRemoteMetaEtag(String notebookId) async {
-    final etag = _sync.remoteMetaEtag;
-    if (etag == null || etag.isEmpty || _save.isBehind) return;
-    final t = await _baselineTarget(notebookId);
-    await SyncBaselines.write(t.dir, notebookId, t.identity, metaEtag: etag);
-    // Mirror into the DB so BgSync's ETag comparison sees the current value.
-    try {
-      final fileService = _ref.read(fileServiceProvider);
-      final doc = _core.state?.document;
-      if (doc == null || _sync.allPagesSent(doc)) {
-        await fileService.markNotebookSynced(notebookId, etag);
-      }
-    } catch (e) {
-      debugPrint('[Canvas] Could not mirror meta ETag to DB: $e');
-    }
   }
 
   /// Drain every in-flight pull / pulled-save / remote-save so the .abelnote +

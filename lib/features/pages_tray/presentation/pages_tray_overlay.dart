@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/pages_tray/application/pages_tray_provider.dart';
-import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
-import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
+import 'package:abelnotes/core/notebook/page_transfer.dart';
+import 'package:abelnotes/core/notebook/pages_tray.dart';
 import 'package:abelnotes/features/pages_tray/presentation/tray_widgets.dart';
 import 'package:abelnotes/features/sync/sync_notices.dart' show syncNavigatorKey;
 import 'package:abelnotes/l10n/app_localizations.dart';

@@ -30,7 +30,7 @@ extension _SyncPullApplyLock on SyncPull {
     // for nothing. The reset now happens deeper in the function, only
     // when [changeState.metaEtag != _sync.remoteMetaEtag] (true work to
     // do).
-    final pullLockToken = await _acquireSyncLock();
+    final pullLockToken = await _sync.acquireLock();
     if (pullLockToken == null) return;
     try {
       _alive();
@@ -134,7 +134,7 @@ extension _SyncPullApplyLock on SyncPull {
       //   • the _pageJsonCache would be re-populated out of order
       final pendingSave = _sync.pendingPulledLocalSave;
       if (pendingSave == null) {
-        _releaseSyncLock(pullLockToken);
+        _sync.releaseLock(pullLockToken);
       } else {
         () async {
           try {
@@ -147,7 +147,7 @@ extension _SyncPullApplyLock on SyncPull {
             if (identical(_sync.pendingPulledLocalSave, pendingSave)) {
               _sync.pendingPulledLocalSave = null;
             }
-            _releaseSyncLock(pullLockToken);
+            _sync.releaseLock(pullLockToken);
           }
         }();
       }

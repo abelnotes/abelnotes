@@ -31,14 +31,15 @@ import 'package:abelnotes/core/providers/offline_providers.dart'
 import 'package:abelnotes/core/providers/cross_notebook_clipboard_provider.dart';
 import 'package:abelnotes/core/providers/pending_import_provider.dart';
 import 'package:abelnotes/core/providers/preset_colors_provider.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
-import 'package:abelnotes/features/canvas/data/zoom_snapshot.dart';
-import 'package:abelnotes/features/canvas/data/pdf_export.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
+import 'package:abelnotes/core/render/zoom_snapshot.dart';
+import 'package:abelnotes/core/pdf/pdf_export.dart';
 import 'package:abelnotes/features/canvas/presentation/pdf_text_selection.dart';
 import 'package:abelnotes/features/search/notebook_find_bar.dart';
 import 'package:abelnotes/features/search/region_route.dart' show RegionKind;
 import 'package:abelnotes/core/providers/notebook_provider.dart'
-    show searchIndexerProvider, syncServiceProvider;
+    show syncServiceProvider;
+import 'package:abelnotes/features/search/search_providers.dart';
 import 'package:abelnotes/core/services/app_windows.dart';
 import 'package:abelnotes/features/canvas/presentation/remote_changes_banner.dart';
 import 'package:abelnotes/features/canvas/presentation/conflict_resolution_screen.dart';

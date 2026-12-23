@@ -2,7 +2,7 @@
 import 'dart:math';
 import 'dart:ui';
 
-import 'package:abelnotes/features/canvas/data/render_engine.dart'
+import 'package:abelnotes/core/render/render_engine.dart'
     show shapeEllipseRect, triangleCorners;
 import 'package:abelnotes/shared/models/notebook_format.dart';
 

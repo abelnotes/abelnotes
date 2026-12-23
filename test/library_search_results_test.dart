@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:abelnotes/core/providers/notebook_provider.dart'
     show NotebookEntry;
-import 'package:abelnotes/core/services/search_service.dart';
+import 'package:abelnotes/core/search/search_service.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/ui/screens/library_search_results.dart';

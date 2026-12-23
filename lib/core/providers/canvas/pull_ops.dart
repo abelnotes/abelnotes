@@ -213,7 +213,7 @@ extension CanvasPullOps on CanvasNotifier {
         .toList();
     if (revived.isNotEmpty) {
       _sync.pendingPageDeletes.removeAll(revived);
-      unawaited(_persistPendingDeletes(s.metadata.id));
+      unawaited(_records.savePendingDeletes(s.metadata.id));
       print('[Canvas] Dropped queued delete for remotely edited page(s): '
           '${revived.join(", ")}');
     }

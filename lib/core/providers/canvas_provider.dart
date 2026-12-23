@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
-import 'package:abelnotes/core/services/session_health.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/cross_notebook_clipboard_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
@@ -16,7 +15,7 @@ import 'package:abelnotes/core/providers/remote_store_provider.dart'
     show remoteStoreProvider;
 import 'package:abelnotes/core/services/sync_baselines.dart';
 import 'package:abelnotes/core/services/sync_thrift.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart'
+import 'package:abelnotes/core/render/render_engine.dart'
     show
         CanvasRenderEngine,
         ballpointWidthFactor,
@@ -24,12 +23,12 @@ import 'package:abelnotes/features/canvas/data/render_engine.dart'
         circleDragBox,
         circleResizeBox,
         scaledShapeResizeBox;
-import 'package:abelnotes/features/canvas/data/math_rasterizer.dart';
-import 'package:abelnotes/features/canvas/data/text_measure.dart';
-import 'package:abelnotes/features/modules/selection_action.dart' show ReadInk;
-import 'package:abelnotes/features/canvas/data/thumbnail_simplify.dart';
-import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
-import 'package:abelnotes/features/canvas/data/shape_recognizer.dart';
+import 'package:abelnotes/core/render/math_rasterizer.dart';
+import 'package:abelnotes/core/render/text_measure.dart';
+import 'package:abelnotes/shared/models/read_ink.dart';
+import 'package:abelnotes/core/render/thumbnail_simplify.dart';
+import 'package:abelnotes/core/notebook/page_transfer.dart';
+import 'package:abelnotes/core/render/shape_recognizer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/shared/utils/rich_paste.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,27 +48,28 @@ import 'package:abelnotes/core/providers/canvas/pdf_sources.dart';
 import 'package:abelnotes/core/providers/canvas/selection_actions.dart';
 import 'package:abelnotes/core/providers/canvas/sync_pull.dart';
 import 'package:abelnotes/core/providers/canvas/sync_push.dart';
+import 'package:abelnotes/core/providers/canvas/sync_records.dart';
 import 'package:abelnotes/core/providers/canvas/sync_session.dart';
+import 'package:abelnotes/core/providers/canvas/sync_status.dart';
 import 'package:abelnotes/core/providers/canvas/symbols_library.dart';
 import 'package:abelnotes/core/providers/canvas/thumbnails.dart';
 import 'package:abelnotes/core/providers/canvas/tool_prefs.dart';
 import 'package:abelnotes/core/notebook/page_codec.dart';
-import 'package:abelnotes/features/canvas/data/element_geometry.dart';
-import 'package:abelnotes/features/canvas/data/pdf_text_carry.dart';
-import 'package:abelnotes/features/canvas/data/pdf_export.dart'
+import 'package:abelnotes/core/notebook/start_position.dart';
+import 'package:abelnotes/core/render/element_geometry.dart';
+import 'package:abelnotes/core/pdf/pdf_text_carry.dart';
+import 'package:abelnotes/core/pdf/pdf_export.dart'
     show hasFullPageBackground;
 import 'package:abelnotes/core/sync/page_merge.dart' as page_merge;
 import 'package:abelnotes/core/sync/stroke_ops.dart'
     show StrokeOps, splitPageVersion;
 import 'package:abelnotes/core/sync/page_merge.dart' hide placeByLocalOrder;
-import 'package:abelnotes/core/vault/local_vault.dart';
-import 'package:abelnotes/core/vault/vault_cells.dart';
 import 'package:abelnotes/shared/utils/stamp.dart';
 // Re-export so all existing import canvas_provider.dart files keep getting
 // CanvasState, CanvasTool, PaperType, etc. without any change.
 export 'package:abelnotes/core/providers/canvas_state.dart';
 export 'package:abelnotes/core/notebook/page_codec.dart';
-export 'package:abelnotes/features/canvas/data/pdf_text_carry.dart';
+export 'package:abelnotes/core/pdf/pdf_text_carry.dart';
 
 part 'canvas/pull_ops.dart';
 part 'canvas/disk_pages.dart';
@@ -112,6 +112,9 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   bool get isDisposed => _disposed;
   late final ToolPrefs _toolPrefs;
   late final SyncSession _sync = SyncSession(isDisposed: () => _disposed);
+  late final SyncRecords _records =
+      SyncRecords(this, _sync, storeIsBehind: () => _save.isBehind);
+  late final SyncStatus _status = SyncStatus(this, _sync);
   late final SymbolsLibrary _symbolsLib = SymbolsLibrary(this);
   late final AssetCache _assets = AssetCache(this);
   late final PdfSources _pdfSources = PdfSources(this, _allReferencedAssetIds);
@@ -122,13 +125,10 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
       ClipboardActions(this, _assets, _selection.applySelectionTransform);
   late final NotebookSave _save = NotebookSave(
     this,
+    _records,
     writeBlocked: () => _preview || _loadingSnapshotId != null,
-    persistUnpushedBase: _persistUnpushedBase,
     encodePages: _encodePagesWithCache,
-    chaptersWithMembership: _chaptersWithMembership,
     remoteMetaEtag: () => _sync.remoteMetaEtag,
-    persistRemoteMetaEtag: _persistRemoteMetaEtag,
-    persistLastPageEtags: _persistLastPageEtags,
     residencyTick: _scheduleResidencyTick,
   );
   late final PagesAndChapters _pages =
@@ -137,26 +137,17 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   late final SyncPull _pull = SyncPull(
     this,
     _sync,
+    _records,
+    _status,
+    _push,
     isPullingFromRemote: isPullingFromRemote,
     pullProgress: pullProgress,
     pdfSources: _pdfSources,
     assets: _assets,
     isPreview: () => _preview,
-    isLocalOnly: _isLocalOnly,
-    acquireSyncLock: _sync.acquireLock,
-    releaseSyncLock: _sync.releaseLock,
-    persistLastPageEtags: _persistLastPageEtags,
-    persistRemoteMetaEtag: _persistRemoteMetaEtag,
     savePulledChangesLocally: _savePulledChangesLocally,
-    onRemoteReachable: _push.onRemoteReachable,
-    remoteNotebookGone: _push.remoteNotebookGone,
-    onRemoteNotebookGone: _push.onRemoteNotebookGone,
-    reportReachable: _reportReachable,
-    recomputeSyncStatus: _recomputeSyncStatus,
     save: save,
     acceptRemoteChanges: acceptRemoteChanges,
-    filenameNum: _filenameNum,
-    chapterByPageId: _chapterByPageId,
     pageResidency: () => pageResidency,
     storePulledPage: _storePulledPage,
     removePulledPage: _removePulledPage,
@@ -164,23 +155,13 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   late final SyncPush _push = SyncPush(
     this,
     _sync,
+    _records,
+    _status,
     save: _save,
     pdfSources: _pdfSources,
     remoteSaveInFlight: remoteSaveInFlight,
     keptLocal: keptLocal,
-    isLocalOnly: _isLocalOnly,
-    markLocalOnly: (id) => _localOnlyCache[id] = true,
-    persistUnpushedBase: _persistUnpushedBase,
-    clearUnpushedBase: _clearUnpushedBase,
-    persistPendingDeletes: _persistPendingDeletes,
-    persistPendingMetaCommit: _persistPendingMetaCommit,
-    persistRemoteMetaEtag: _persistRemoteMetaEtag,
-    persistLastPageEtags: _persistLastPageEtags,
-    reportStorageFull: _reportStorageFull,
-    reportReachable: _reportReachable,
-    recomputeSyncStatus: _recomputeSyncStatus,
     pullRemoteChanges: () => _pull.pullRemoteChanges(),
-    forgetBaseline: _forgetBaseline,
     residencyTick: _scheduleResidencyTick,
   );
 
@@ -428,7 +409,6 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// `page_NNN.json`, or `page_NNN_xxxx.json` for pages created here: two
   /// devices adding a page before syncing used to mint the same name, and
   /// the merge then fused the two different pages into one.
-  static final _pageFileRe = RegExp(r'page_(\d+)(?:_[a-z0-9]+)?\.json');
   static final _rand = Random.secure();
   static String _mintPageFileName(int number) {
     const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -440,7 +420,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   String _nextPageFileName(CanvasState s) {
     int maxNum = s.document.pages.length; // safe lower bound
     for (final p in s.document.pages) {
-      final m = _pageFileRe.firstMatch(p.fileName);
+      final m = pageFileRe.firstMatch(p.fileName);
       if (m != null) {
         final n = int.tryParse(m.group(1)!) ?? 0;
         if (n > maxNum) maxNum = n;
@@ -462,7 +442,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     // Compute the current max numeric suffix so we can mint fresh names.
     int maxNum = 0;
     for (final p in doc.pages) {
-      final m = _pageFileRe.firstMatch(p.fileName);
+      final m = pageFileRe.firstMatch(p.fileName);
       if (m != null) {
         final n = int.tryParse(m.group(1)!) ?? 0;
         if (n > maxNum) maxNum = n;
@@ -626,16 +606,10 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
       _sync.consecutiveSyncFailures = 0;
       _sync.consecutiveFailedPulls = 0;
       _sync.pullUnreachable = false;
-      _recomputeSyncStatus();
+      _status.recompute();
       _push.retryUnpushed();
     });
   }
-  static String? _opened(String? stored) =>
-      stored == null ? null : LocalVault.openText(stored);
-
-  static String _unpushedBaseDocKey(String id) => 'unpushed_base_doc_$id';
-  static String _unpushedBaseMetaKey(String id) => 'unpushed_base_meta_$id';
-
   /// Pan for [page] (default: the current one) at [zoom]: centred across,
   /// and down the screen centred when it fits, else top edge at the top.
   @override
@@ -671,46 +645,6 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// whole notebook.
   final ValueNotifier<bool> pagesLoading = ValueNotifier<bool>(false);
 
-  /// Chapter and page a notebook opens on: the saved position when it still
-  /// fits the document, else the first chapter that has pages.
-  static ({String? chapterId, int pageIndex}) startPosition(
-    NotebookMetadata metadata,
-    DocumentStructure document,
-    String? savedChapter,
-    int savedPage,
-  ) {
-    // Validate saved chapter still exists AND has at least one page that
-    // matches its id in document.pages. If metadata.chapters[].pageIds is
-    // stale (references a pageId no longer present in any page_*.json),
-    // restoring activeChapterId to that chapter would leave the user
-    // stuck on "— / 0" with all other pages hidden by the chapter filter.
-    bool hasPagesIn(String cid) =>
-        document.pages.any((p) => p.chapterId == cid);
-    if (savedChapter != null &&
-        metadata.chapters.any((c) => c.id == savedChapter) &&
-        hasPagesIn(savedChapter)) {
-      // Validate saved page index is within range AND belongs to this chapter.
-      // After a pull/merge the document may be reordered, so savedPage might
-      // now point to a page in a different chapter → shows "—/N" in the nav.
-      if (savedPage >= 0 &&
-          savedPage < document.pages.length &&
-          document.pages[savedPage].chapterId == savedChapter) {
-        return (chapterId: savedChapter, pageIndex: savedPage);
-      }
-      // Page out of range or in wrong chapter: find first page of the chapter
-      final idx = document.pages.indexWhere((p) => p.chapterId == savedChapter);
-      return (chapterId: savedChapter, pageIndex: idx >= 0 ? idx : 0);
-    }
-    // No valid saved chapter — default to the first chapter that
-    // actually has pages, or to null (all-pages view) if none qualifies.
-    final firstWithPages = metadata.chapters
-        .map((c) => c.id)
-        .firstWhere(hasPagesIn, orElse: () => '');
-    if (firstWithPages.isEmpty) return (chapterId: null, pageIndex: 0);
-    final idx = document.pages.indexWhere((p) => p.chapterId == firstWithPages);
-    return (chapterId: firstWithPages, pageIndex: idx >= 0 ? idx : 0);
-  }
-
   /// Set by the canvas screen: returns true while a pen stroke is
   /// mid-flight (the screen-local ActiveStrokeNotifier, which bypasses
   /// Riverpod, is the only component that knows). Save's heavy prep
@@ -719,36 +653,6 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// page — that was the "scatto" that dropped pointer samples and kinked
   /// the stroke being written.
   bool Function()? strokeActiveProbe;
-
-  /// Extract the numeric suffix from a `page_NNN.json` filename so we can
-  /// sort pages by creation order — much more reliable than the
-  /// `pageNumber` field stored inside each PageData JSON, which past bugs
-  /// have been observed to leave duplicated or out-of-range.
-  static int _filenameNum(String fn) {
-    final m = _pageFileRe.firstMatch(fn);
-    return m != null ? (int.tryParse(m.group(1)!) ?? 99999) : 99999;
-  }
-
-  /// Chapter membership lists rebuilt from the authoritative
-  /// PageEntry.chapterId (addPage & co. only set the entry, so the lists
-  /// written to metadata.json went stale).
-  static List<Chapter> _chaptersWithMembership(
-      List<Chapter> chapters, DocumentStructure doc) {
-    final byChapter = <String, List<String>>{};
-    for (final e in doc.pages) {
-      final cid = e.chapterId;
-      if (cid != null) (byChapter[cid] ??= []).add(e.pageId);
-    }
-    return [
-      for (final c in chapters)
-        c.copyWith(pageIds: byChapter[c.id] ?? const <String>[]),
-    ];
-  }
-
-  @visibleForTesting
-  static List<Chapter> chaptersWithMembershipForTest(
-          List<Chapter> chapters, DocumentStructure doc) =>
-      _chaptersWithMembership(chapters, doc);
 
   @visibleForTesting
   static ({NotebookMetadata metadata, DocumentStructure document})
@@ -769,21 +673,6 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
               localDoc: localDoc,
               remoteDoc: remoteDoc,
               survivingFileNames: survivingFileNames);
-
-  /// Build a `pageId → chapterId` map from the canonical chapter list in
-  /// metadata.  This is what lets the heal pass restore the user's
-  /// chapter assignments instead of dropping every orphan into "no
-  /// chapter" (the bug that caused the navigator to show "- / -" on
-  /// 100+ pages after a botched repair).
-  static Map<String, String> _chapterByPageId(NotebookMetadata meta) {
-    final out = <String, String>{};
-    for (final ch in meta.chapters) {
-      for (final pid in ch.pageIds) {
-        out[pid] = ch.id;
-      }
-    }
-    return out;
-  }
 
   /// Web builds up to 0.38.1 could read WebDAV pages back from the service
   /// worker cache (same-origin proxy): stale content stored under fresh
@@ -821,7 +710,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// flaps under a green cloud icon. The UI combines this with
   /// state.isDirty and state.pendingConflicts to pick the final
   /// HwSyncState (conflict > offline > pending > ok).
-  final ValueNotifier<bool> hasSyncFailure = ValueNotifier<bool>(false);
+  ValueNotifier<bool> get hasSyncFailure => _status.failing;
 
   /// An upload is running: isDirty is cleared before it starts, so without
   /// this the pill read "synced" for the whole upload.
@@ -830,12 +719,6 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// The open notebook never syncs: kept on this device, or no server.
   final ValueNotifier<bool> keptLocal = ValueNotifier<bool>(false);
 
-  static String _pendingPageDeletesPrefsKey(String notebookId) =>
-      'pending_page_deletes_$notebookId';
-  static String _pendingAssetDeletesPrefsKey(String notebookId) =>
-      'pending_asset_deletes_$notebookId';
-  static String _pendingMetaCommitPrefsKey(String notebookId) =>
-      'pending_meta_commit_$notebookId';
 
   static const _widthSteps = [
     0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 16.0,
@@ -1164,7 +1047,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     final id = s.metadata.id;
     if (syncService == null ||
         syncService.isOffline ||
-        await _isLocalOnly(id)) {
+        await _records.isLocalOnly(id)) {
       return (reachable: false, noServer: true, goneFromServer: missing);
     }
     try {
@@ -1267,13 +1150,6 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// True while a pull, retry or commit-retry timer is armed.
   @visibleForTesting
   bool get hasSyncTimers => _sync.hasTimers;
-
-  /// Whether the open notebook is one the user keeps off the remote.
-  ///
-  /// Cached per notebook: it is read on every save and every pull tick, and
-  /// it only changes when the user flips it, which goes through
-  /// [forgetLocalOnly].
-  final Map<String, bool> _localOnlyCache = {};
 
   // ══════════════════════════════════════════════════════════════
   //  PULL TIMER — receive remote changes from other devices

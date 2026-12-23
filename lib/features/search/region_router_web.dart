@@ -2,7 +2,7 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
-import 'package:abelnotes/features/canvas/data/circuit_recognizer/engine_worker_web.dart';
+import 'package:abelnotes/core/native/engine_worker_web.dart';
 import 'package:abelnotes/features/search/region_route.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 

@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 
 import '../../../../core/services/zip_guard.dart';
-import '../import_limits.dart';
+import 'package:abelnotes/core/services/import_limits.dart';
 import '../import_models.dart';
 import 'sqlite_lite.dart';
 import 'squid_page.dart';

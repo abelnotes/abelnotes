@@ -1,9 +1,9 @@
 import 'dart:ui';
 
-import 'package:abelnotes/features/canvas/data/text_paragraph_factory.dart';
-import 'package:abelnotes/features/search/ink_guess.dart';
-import 'package:abelnotes/features/search/ink_text.dart';
-import 'package:abelnotes/features/search/page_text.dart';
+import 'package:abelnotes/core/render/text_paragraph_factory.dart';
+import 'package:abelnotes/core/search/ink_guess.dart';
+import 'package:abelnotes/core/search/ink_text.dart';
+import 'package:abelnotes/core/search/page_text.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/shared/utils/text_fold.dart';
 

@@ -14,7 +14,7 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'circuit_recognizer_service.dart';
 import 'circuit_strokes.dart';
 import 'image_ink.dart';
-import 'native_engine.dart';
+import 'package:abelnotes/core/native/native_engine.dart';
 import 'raster.dart';
 import 'package:abelnotes/shared/utils/stamp.dart';
 

@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
 import 'package:abelnotes/features/search/notebook_find_bar.dart';
 import 'package:abelnotes/ui/primitives/file_drop_zone.dart';
 

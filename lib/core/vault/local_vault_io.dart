@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import 'package:abelnotes/core/e2e/e2e_names.dart';
 import 'package:abelnotes/core/vault/local_vault_errors.dart';
-import 'package:abelnotes/features/canvas/data/circuit_recognizer/native_engine_ffi.dart'
+import 'package:abelnotes/core/native/native_engine_ffi.dart'
     show circuitEngineLibrary;
 
 typedef _SegmentC = Int32 Function(

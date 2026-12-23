@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:sqflite/sqflite.dart';
 
-import 'package:abelnotes/features/search/ink_guess.dart';
-import 'package:abelnotes/features/search/ink_text.dart';
-import 'package:abelnotes/features/search/page_text.dart';
+import 'package:abelnotes/core/search/ink_guess.dart';
+import 'package:abelnotes/core/search/ink_text.dart';
+import 'package:abelnotes/core/search/page_text.dart';
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/vault/vault_cells.dart';
 

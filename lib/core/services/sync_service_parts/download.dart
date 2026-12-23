@@ -488,7 +488,7 @@ extension SyncServiceDownload on SyncService {
     );
   }
 
-  /// Just the page a notebook opens on (see [CanvasNotifier.startPosition])
+  /// Just the page a notebook opens on (see [startPosition])
   /// and the assets it shows, so the editor can appear while
   /// [loadLooseStoreFromDisk] reads the rest. Null when the store or that
   /// page cannot be read: the caller then waits for the full load.

@@ -8,7 +8,7 @@ import 'dart:typed_data';
 
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/detector.dart';
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/image_ink.dart';
-import 'package:abelnotes/features/canvas/data/circuit_recognizer/native_engine.dart';
+import 'package:abelnotes/core/native/native_engine.dart';
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/raster.dart';
 import 'package:abelnotes/features/canvas/data/ink_recognizer/model_file.dart';
 import 'package:flutter_test/flutter_test.dart';

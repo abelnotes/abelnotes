@@ -10,9 +10,9 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:abelnotes/features/latex/page_groups.dart';
-import 'package:abelnotes/features/search/ink_decode.dart';
+import 'package:abelnotes/core/search/ink_decode.dart';
 import 'package:abelnotes/features/search/ink_recognizer.dart';
-import 'package:abelnotes/features/search/ink_text.dart';
+import 'package:abelnotes/core/search/ink_text.dart';
 import 'package:abelnotes/features/search/region_router.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 

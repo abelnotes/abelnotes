@@ -6,7 +6,9 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas/notebook_save.dart';
 import 'package:abelnotes/core/providers/canvas/pdf_sources.dart';
+import 'package:abelnotes/core/providers/canvas/sync_records.dart';
 import 'package:abelnotes/core/providers/canvas/sync_session.dart';
+import 'package:abelnotes/core/providers/canvas/sync_status.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart'
     show e2eControllerProvider;
@@ -27,61 +29,27 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
 class SyncPush {
   SyncPush(
     this._core,
-    this._sync, {
+    this._sync,
+    this._records,
+    this._status, {
     required NotebookSave save,
     required PdfSources pdfSources,
     required this.remoteSaveInFlight,
     required this.keptLocal,
-    required Future<bool> Function(String id) isLocalOnly,
-    required void Function(String id) markLocalOnly,
-    required Future<void> Function(String id) persistUnpushedBase,
-    required Future<void> Function(String id) clearUnpushedBase,
-    required Future<void> Function(String id) persistPendingDeletes,
-    required Future<void> Function(String id, Uint8List? bytes)
-        persistPendingMetaCommit,
-    required Future<void> Function(String id) persistRemoteMetaEtag,
-    required Future<void> Function(String id) persistLastPageEtags,
-    required void Function(bool full) reportStorageFull,
-    required void Function(bool reachable) reportReachable,
-    required void Function() recomputeSyncStatus,
     required Future<void> Function() pullRemoteChanges,
-    required Future<void> Function(String id) forgetBaseline,
     required void Function() residencyTick,
   })  : _save = save,
         _pdfSources = pdfSources,
-        _isLocalOnly = isLocalOnly,
-        _markLocalOnly = markLocalOnly,
-        _persistUnpushedBase = persistUnpushedBase,
-        _clearUnpushedBase = clearUnpushedBase,
-        _persistPendingDeletes = persistPendingDeletes,
-        _persistPendingMetaCommit = persistPendingMetaCommit,
-        _persistRemoteMetaEtag = persistRemoteMetaEtag,
-        _persistLastPageEtags = persistLastPageEtags,
-        _reportStorageFull = reportStorageFull,
-        _reportReachable = reportReachable,
-        _recomputeSyncStatus = recomputeSyncStatus,
         _pullRemoteChanges = pullRemoteChanges,
-        _forgetBaseline = forgetBaseline,
         _residencyTick = residencyTick;
 
   final CanvasCore _core;
   final SyncSession _sync;
+  final SyncRecords _records;
+  final SyncStatus _status;
   final NotebookSave _save;
   final PdfSources _pdfSources;
-  final Future<bool> Function(String id) _isLocalOnly;
-  final void Function(String id) _markLocalOnly;
-  final Future<void> Function(String id) _persistUnpushedBase;
-  final Future<void> Function(String id) _clearUnpushedBase;
-  final Future<void> Function(String id) _persistPendingDeletes;
-  final Future<void> Function(String id, Uint8List? bytes)
-      _persistPendingMetaCommit;
-  final Future<void> Function(String id) _persistRemoteMetaEtag;
-  final Future<void> Function(String id) _persistLastPageEtags;
-  final void Function(bool full) _reportStorageFull;
-  final void Function(bool reachable) _reportReachable;
-  final void Function() _recomputeSyncStatus;
   final Future<void> Function() _pullRemoteChanges;
-  final Future<void> Function(String id) _forgetBaseline;
 
   /// Called after [SyncSession.lastSyncedPages] advances: a confirmed push
   /// lands without a state write, so page residency has to re-evaluate its
@@ -134,7 +102,7 @@ class SyncPush {
 
   /// The server answered: the offline state is over, push what is waiting.
   void onRemoteReachable() {
-    _reportReachable(true);
+    _status.reportReachable(true);
     final wasFailing =
         _sync.consecutiveSyncFailures > 0 || _sync.pullUnreachable;
     _sync.pullUnreachable = false;
@@ -142,7 +110,7 @@ class SyncPush {
       _sync.consecutiveSyncFailures = 0;
       retryUnpushed();
     }
-    if (wasFailing) _recomputeSyncStatus();
+    if (wasFailing) _status.recompute();
   }
 
   static const _metaRetryBaseMs = 60 * 1000;
@@ -194,12 +162,12 @@ class SyncPush {
       _sync.pendingMetaCommitTimer?.cancel();
       _sync.pendingMetaCommitTimer = null;
       _sync.metaRetryAttempts = 0;
-      await _persistPendingMetaCommit(notebookId, null);
+      await _records.savePendingMetaCommit(notebookId, null);
       if (etag != null && etag.isNotEmpty) {
         _sync.remoteMetaEtag = etag;
-        await _persistRemoteMetaEtag(notebookId);
+        await _records.saveMetaEtag(notebookId);
       }
-      _recomputeSyncStatus();
+      _status.recompute();
       print('[Canvas] Pending metadata commit replayed successfully '
           '(etag=$etag) — server is consistent again');
     } catch (e) {
@@ -281,13 +249,13 @@ class SyncPush {
         if (uploaded) _sync.serverMovedStreak = 0;
         // Remote commit succeeded — clear the failure streak so the
         // pill flips back from offline to pending/ok.
-        _reportStorageFull(false);
-        _reportReachable(true);
+        _status.reportStorageFull(false);
+        _status.reportReachable(true);
         if (_sync.consecutiveSyncFailures > 0 || _sync.pullUnreachable) {
           _sync.consecutiveSyncFailures = 0;
           _sync.pullUnreachable = false;
           _sync.remoteRetryTimer?.cancel();
-          _recomputeSyncStatus();
+          _status.recompute();
         }
         _sync.movedChecks = 0;
         // The full chain (pages + document + metadata) just landed,
@@ -300,8 +268,8 @@ class SyncPush {
           _sync.pendingMetaCommitTimer?.cancel();
           _sync.pendingMetaCommitTimer = null;
           _sync.metaRetryAttempts = 0;
-          await _persistPendingMetaCommit(updatedMeta.id, null);
-          _recomputeSyncStatus();
+          await _records.savePendingMetaCommit(updatedMeta.id, null);
+          _status.recompute();
         }
         // Remote commit succeeded — NOW it's safe to advance the dirty
         // snapshot. If we do this optimistically (before remote returns),
@@ -353,8 +321,8 @@ class SyncPush {
             debugPrint('[Canvas] Local save reported failure — '
                 'skipping ETag persist to avoid lying about sync state');
           } else {
-            await _persistRemoteMetaEtag(updatedMeta.id);
-            await _persistLastPageEtags(updatedMeta.id);
+            await _records.saveMetaEtag(updatedMeta.id);
+            await _records.savePageEtags(updatedMeta.id);
           }
         } catch (e) {
           debugPrint('[Canvas] Local save errored, skipping ETag '
@@ -370,13 +338,13 @@ class SyncPush {
         // metadata-only retry timer typically wins first.
         debugPrint('[Canvas] Remote sync: pages+document committed but '
             'metadata.json failed — staging for replay: $e');
-        if (e.cause is RemoteStorageFullException) _reportStorageFull(true);
+        if (e.cause is RemoteStorageFullException) _status.reportStorageFull(true);
         await _sync.noteAttempted(updatedMeta.id, changedPages);
         _sync.pendingMetaCommitBytes = e.metadataBytes;
-        await _persistPendingMetaCommit(updatedMeta.id, e.metadataBytes);
+        await _records.savePendingMetaCommit(updatedMeta.id, e.metadataBytes);
         scheduleMetaCommitRetry();
         _sync.consecutiveSyncFailures++;
-        _recomputeSyncStatus();
+        _status.recompute();
         try {
           await fileService.markNotebookDirty(updatedMeta.id);
         } catch (_) {}
@@ -391,7 +359,7 @@ class SyncPush {
             for (final k in snapshotDirtyAssetKeys) 'asset:$k',
             'doc',
           ]);
-          await _persistUnpushedBase(updatedMeta.id);
+          await _records.saveUnpushedBase(updatedMeta.id);
         } catch (_) {}
         _pullThenPush();
       } on _RemoteGoneException {
@@ -406,9 +374,9 @@ class SyncPush {
         }
         debugPrint('[Canvas] Remote sync deferred (offline?): $e');
         await _sync.noteAttempted(updatedMeta.id, changedPages);
-        if (e is RemoteStorageFullException) _reportStorageFull(true);
+        if (e is RemoteStorageFullException) _status.reportStorageFull(true);
         _sync.consecutiveSyncFailures++;
-        _recomputeSyncStatus();
+        _status.recompute();
         scheduleRemoteRetry();
         // Leave _sync.lastSyncedPages and _sync.dirtyAssetKeys untouched so the
         // failed pages are detected as dirty again on the next save.
@@ -425,7 +393,7 @@ class SyncPush {
               for (final k in snapshotDirtyAssetKeys) 'asset:$k',
               'doc',
             ]);
-            await _persistUnpushedBase(updatedMeta.id);
+            await _records.saveUnpushedBase(updatedMeta.id);
           }
         } catch (_) {}
       } finally {
@@ -550,7 +518,7 @@ class SyncPush {
     final files = _core.ref.read(fileServiceProvider);
     await files.setNotebookLocalOnly(id, true);
     await files.clearDirtyPages(id);
-    _markLocalOnly(id);
+    _records.markLocalOnly(id);
     keptLocal.value = true;
     _sync.remoteRetryTimer?.cancel();
     _sync.pendingMetaCommitBytes = null;
@@ -563,11 +531,11 @@ class SyncPush {
     _sync.lastPageEtags = {};
     _sync.consecutiveSyncFailures = 0;
     _sync.pullUnreachable = false;
-    _recomputeSyncStatus();
-    await _persistPendingDeletes(id);
-    await _persistPendingMetaCommit(id, null);
-    await _clearUnpushedBase(id);
-    await _forgetBaseline(id);
+    _status.recompute();
+    await _records.savePendingDeletes(id);
+    await _records.savePendingMetaCommit(id, null);
+    await _records.clearUnpushedBase(id);
+    await _records.forgetBaseline(id);
     unawaited(CrashLogger.append('[Sync] $id deleted on the server: kept '
         'on this device only'));
     _core.ref.read(notebookListProvider.notifier).noteDeletedElsewhere(id);
@@ -616,7 +584,7 @@ class SyncPush {
     final mergedDeletedAssets =
         _sync.pendingAssetDeletes.take(deleteBatchPerSave).toList();
 
-    if (syncService.isOffline || await _isLocalOnly(updatedMeta.id)) {
+    if (syncService.isOffline || await _records.isLocalOnly(updatedMeta.id)) {
       debugPrint('[Canvas] Skipping delta sync for ${updatedMeta.id} — '
           'notebook is kept on this device only');
       // Remember what the server never got: reconnecting or resuming sync
@@ -627,7 +595,7 @@ class SyncPush {
           for (final k in dirtyAssets?.keys ?? const <String>[]) 'asset:$k',
           'doc',
         ]);
-        await _persistUnpushedBase(updatedMeta.id);
+        await _records.saveUnpushedBase(updatedMeta.id);
       } catch (_) {}
       return false;
     }
@@ -705,7 +673,7 @@ class SyncPush {
     _sync.pendingAssetDeletes
       ..removeAll(attemptedAssetDeletes)
       ..addAll(result.failedAssetDeletes);
-    await _persistPendingDeletes(updatedMeta.id);
+    await _records.savePendingDeletes(updatedMeta.id);
 
     _sync.remoteMetaEtag = result.metaEtag;
     _sync.remoteDocVersion = result.docVersion ?? _sync.remoteDocVersion;
@@ -773,7 +741,7 @@ class SyncPush {
       try {
         final files = _core.ref.read(fileServiceProvider);
         await files.clearDirtyPages(id);
-        await _clearUnpushedBase(id);
+        await _records.clearUnpushedBase(id);
         if (state?.metadata.id != id) return;
         final newer = <String>[
           for (final e in _save.storedPages.entries)
@@ -788,7 +756,7 @@ class SyncPush {
         ];
         if (newer.isEmpty) return;
         await files.addDirtyPages(id, newer);
-        await _persistUnpushedBase(id);
+        await _records.saveUnpushedBase(id);
         await files.markNotebookDirty(id);
       } catch (e) {
         debugPrint('[Canvas] Could not reset dirty marks: $e');

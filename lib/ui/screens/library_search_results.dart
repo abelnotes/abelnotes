@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:abelnotes/core/providers/notebook_provider.dart'
     show NotebookEntry;
-import 'package:abelnotes/core/services/search_service.dart';
+import 'package:abelnotes/core/search/search_service.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/primitives/sync_badge.dart'
     show CoverPatternPainter, CoverStyle;

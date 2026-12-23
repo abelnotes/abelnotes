@@ -19,7 +19,7 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
 import '../ink_recognizer/model_file.dart';
 import 'circuit_graph.dart';
 import 'detector.dart';
-import 'native_engine.dart';
+import 'package:abelnotes/core/native/native_engine.dart';
 import 'raster.dart';
 
 const String kCircuitModelFileName = 'circuit_detector.ablm';

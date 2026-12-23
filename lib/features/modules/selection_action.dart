@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
+import 'package:abelnotes/shared/models/read_ink.dart';
 
 /// Cheap facts about the selection, checked whenever a menu is built.
 class SelectionSummary {
@@ -44,9 +45,6 @@ class InsertMath extends SelectionOutcome {
   final Set<String> removedIds;
   final String latex;
 }
-
-/// Handwriting read as typed text ([text]) or as a formula ([latex]).
-typedef ReadInk = ({Set<String> ids, String? text, String? latex});
 
 /// Swap each part's ink for what it says, in its place.
 class InsertRead extends SelectionOutcome {

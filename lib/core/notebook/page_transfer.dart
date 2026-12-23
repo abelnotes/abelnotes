@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:uuid/uuid.dart';
 
-import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
+import 'package:abelnotes/core/notebook/pages_tray.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 // Pure planners behind the pages tray; rationale in ../README.md.
@@ -113,7 +113,7 @@ String? resolveChapter(
   return chapterForPage(chapters, neighbour);
 }
 
-final _pageFileRe = RegExp(r'page_(\d+)(?:_[a-z0-9]+)?\.json');
+final pageFileRe = RegExp(r'page_(\d+)(?:_[a-z0-9]+)?\.json');
 final _rand = Random.secure();
 
 String mintPageFileName(int number) {
@@ -128,7 +128,7 @@ String nextPageFileName(Iterable<String> existing) {
   final names = existing.toList();
   var maxNum = names.length;
   for (final fn in names) {
-    final m = _pageFileRe.firstMatch(fn);
+    final m = pageFileRe.firstMatch(fn);
     final n = m == null ? 0 : int.tryParse(m.group(1)!) ?? 0;
     if (n > maxNum) maxNum = n;
   }
@@ -139,6 +139,30 @@ List<PageEntry> _renumbered(List<PageEntry> pages) => [
       for (var i = 0; i < pages.length; i++)
         pages[i].copyWith(pageNumber: i + 1),
     ];
+
+/// Extract the numeric suffix from a `page_NNN.json` filename so we can
+/// sort pages by creation order — much more reliable than the
+/// `pageNumber` field stored inside each PageData JSON, which past bugs
+/// have been observed to leave duplicated or out-of-range.
+int pageFileNumber(String fn) {
+  final m = pageFileRe.firstMatch(fn);
+  return m != null ? (int.tryParse(m.group(1)!) ?? 99999) : 99999;
+}
+
+/// Build a `pageId → chapterId` map from the canonical chapter list in
+/// metadata.  This is what lets the heal pass restore the user's
+/// chapter assignments instead of dropping every orphan into "no
+/// chapter" (the bug that caused the navigator to show "- / -" on
+/// 100+ pages after a botched repair).
+Map<String, String> chapterByPageId(NotebookMetadata meta) {
+  final out = <String, String>{};
+  for (final ch in meta.chapters) {
+    for (final pid in ch.pageIds) {
+      out[pid] = ch.id;
+    }
+  }
+  return out;
+}
 
 /// Chapter membership lists rebuilt from the entries, as every save does.
 List<Chapter> chaptersWithMembership(

@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:abelnotes/features/search/ink_decode.dart';
-import 'package:abelnotes/features/search/ink_text.dart';
+import 'package:abelnotes/core/search/ink_decode.dart';
+import 'package:abelnotes/core/search/ink_text.dart';
 
 /// No native engine on this platform: handwriting is not searchable.
 class InkRecognizer {

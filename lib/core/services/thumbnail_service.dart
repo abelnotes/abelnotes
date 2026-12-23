@@ -13,7 +13,7 @@ import 'dart:typed_data';
 
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/notebook/page_codec.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/vault/named_folder.dart';

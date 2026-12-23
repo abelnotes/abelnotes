@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:abelnotes/core/notebook/page_transfer.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
+import 'package:abelnotes/core/providers/canvas/sync_records.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/app_windows.dart';
@@ -15,39 +17,27 @@ import 'package:abelnotes/shared/utils/stamp.dart';
 /// the store holds, the retry after a failed write and the error shown.
 class NotebookSave {
   NotebookSave(
-    this._core, {
+    this._core,
+    this._records, {
     required bool Function() writeBlocked,
-    required Future<void> Function(String id) persistUnpushedBase,
     required Future<Map<String, Uint8List>>
             Function(Map<String, PageData> pages, {bool evictMissing})
         encodePages,
-    required List<Chapter> Function(List<Chapter>, DocumentStructure)
-        chaptersWithMembership,
     required String? Function() remoteMetaEtag,
-    required Future<void> Function(String id) persistRemoteMetaEtag,
-    required Future<void> Function(String id) persistLastPageEtags,
     required void Function() residencyTick,
   })  : _writeBlocked = writeBlocked,
-        _persistUnpushedBase = persistUnpushedBase,
         _encodePagesWithCache = encodePages,
-        _chaptersWithMembership = chaptersWithMembership,
         _remoteMetaEtag = remoteMetaEtag,
-        _persistRemoteMetaEtag = persistRemoteMetaEtag,
-        _persistLastPageEtags = persistLastPageEtags,
         _residencyTick = residencyTick;
 
   final CanvasCore _core;
+  final SyncRecords _records;
 
   /// True for a preview or a snapshot being shown: nothing is written.
   final bool Function() _writeBlocked;
-  final Future<void> Function(String id) _persistUnpushedBase;
   final Future<Map<String, Uint8List>> Function(Map<String, PageData> pages,
       {bool evictMissing}) _encodePagesWithCache;
-  final List<Chapter> Function(List<Chapter>, DocumentStructure)
-      _chaptersWithMembership;
   final String? Function() _remoteMetaEtag;
-  final Future<void> Function(String id) _persistRemoteMetaEtag;
-  final Future<void> Function(String id) _persistLastPageEtags;
 
   /// Called after [storedPages] advances, so page residency re-evaluates the
   /// dirty pins: a page written to disk may now be identical on both
@@ -259,7 +249,7 @@ class NotebookSave {
         for (final k in assets.keys) 'asset:$k',
         if (writeDoc) 'doc',
       ]);
-      await _persistUnpushedBase(id);
+      await _records.saveUnpushedBase(id);
 
       final contentChanged = changed.isNotEmpty ||
           deleted.isNotEmpty ||
@@ -267,7 +257,7 @@ class NotebookSave {
           !identical(s.document, storedDoc);
       final meta = s.metadata.copyWith(
         pageCount: s.document.pages.length,
-        chapters: _chaptersWithMembership(s.metadata.chapters, s.document),
+        chapters: chaptersWithMembership(s.metadata.chapters, s.document),
         modifiedAt: contentChanged ? stampNow() : s.metadata.modifiedAt,
       );
       final encoded =
@@ -363,8 +353,8 @@ class NotebookSave {
     // An upload that went through meanwhile skipped its ETag persist; the
     // disk now holds at least what it sent, so record them now.
     if (recovered && _core.state?.metadata.id == id) {
-      unawaited(_persistRemoteMetaEtag(id));
-      unawaited(_persistLastPageEtags(id));
+      unawaited(_records.saveMetaEtag(id));
+      unawaited(_records.savePageEtags(id));
     }
   }
 

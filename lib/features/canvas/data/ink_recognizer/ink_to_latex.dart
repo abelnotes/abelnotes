@@ -24,7 +24,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import '../circuit_recognizer/native_engine.dart';
+import 'package:abelnotes/core/native/native_engine.dart';
 import 'ink_features.dart';
 import 'latex_grammar.dart';
 import 'model_file.dart';

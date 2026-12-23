@@ -1,37 +1,6 @@
 part of '../canvas_provider.dart';
 
 extension CanvasOpenOps on CanvasNotifier {
-  /// Keeps the last server-confirmed page list and metadata across closing
-  /// the notebook. Written once: later failures share the same baseline.
-  Future<void> _persistUnpushedBase(String id) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final doc = _sync.lastSyncedDocument;
-      final meta = _sync.lastSyncedMetadata;
-      if (doc != null && !prefs.containsKey(CanvasNotifier._unpushedBaseDocKey(id))) {
-        await prefs.setString(CanvasNotifier._unpushedBaseDocKey(id),
-            LocalVault.sealText(jsonEncode(doc.toJson())));
-      }
-      if (meta != null && !prefs.containsKey(CanvasNotifier._unpushedBaseMetaKey(id))) {
-        await prefs.setString(CanvasNotifier._unpushedBaseMetaKey(id),
-            LocalVault.sealText(jsonEncode(meta.toJson())));
-      }
-    } catch (e) {
-      _bookkeepingFailed('saving the merge base', e);
-    }
-  }
-
-  Future<void> _clearUnpushedBase(String id) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(CanvasNotifier._unpushedBaseDocKey(id));
-      await prefs.remove(CanvasNotifier._unpushedBaseMetaKey(id));
-    } catch (e) {
-      _bookkeepingFailed('clearing the merge base', e);
-    }
-    await _sync.clearAttempted(id);
-  }
-
   /// Pages and assets a previous session failed to upload: dropped from the
   /// baseline so the next save pushes them, and a save is scheduled.
   Future<void> _restoreUnpushed(
@@ -44,24 +13,7 @@ extension CanvasOpenOps on CanvasNotifier {
       return;
     }
     if (keys.isEmpty) return;
-    // The page list's 3-way merge needs the server's baseline, not the local
-    // copy just loaded: with that as base, a move made offline read as "no
-    // change" and the remote order won.
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final doc = CanvasNotifier._opened(prefs.getString(CanvasNotifier._unpushedBaseDocKey(notebookId)));
-      final meta = CanvasNotifier._opened(prefs.getString(CanvasNotifier._unpushedBaseMetaKey(notebookId)));
-      if (doc != null) {
-        _sync.lastSyncedDocument =
-            DocumentStructure.fromJson(jsonDecode(doc) as Map<String, dynamic>);
-      }
-      if (meta != null) {
-        _sync.lastSyncedMetadata =
-            NotebookMetadata.fromJson(jsonDecode(meta) as Map<String, dynamic>);
-      }
-    } catch (e) {
-      _bookkeepingFailed('reading the merge base', e);
-    }
+    await _records.restoreUnpushedBase(notebookId);
     final pageKeys = keys.where((k) => !k.startsWith('asset:')).toSet();
     // Baseline for those pages: the page emptied. The server's real
     // baseline is unknown, and an empty one makes a page that another
@@ -313,7 +265,7 @@ extension CanvasOpenOps on CanvasNotifier {
     } catch (_) {
       // SharedPreferences failed — fall back to first chapter with pages
     }
-    final start = CanvasNotifier.startPosition(metadata, document, savedChapter, savedPage);
+    final start = startPosition(metadata, document, savedChapter, savedPage);
     final restoredChapterId = start.chapterId;
     final startPageIndex = start.pageIndex;
 
@@ -402,7 +354,7 @@ extension CanvasOpenOps on CanvasNotifier {
     remoteSaveInFlight.value = false;
     keptLocal.value = _preview ||
         (_ref.read(syncServiceProvider)?.isOffline ?? true) ||
-        await _isLocalOnly(metadata.id);
+        await _records.isLocalOnly(metadata.id);
     // Hold the same ref — _sync.lastSyncedPages is a dirty-detection sidetable
     // (we only ever read identity via `identical(s.pages[k], _sync.lastSyncedPages[k])`),
     // and `pages` itself is treated as immutable: every edit replaces it
@@ -465,8 +417,9 @@ extension CanvasOpenOps on CanvasNotifier {
     // Pre-populate page ETags so the first pull doesn't see every page as
     // "changed" (empty cache vs all remote ETags → false positives).
     if (!_preview) {
-      _sync.baselineLoad = _initPageEtags(metadata.id);
-      _loadPendingDeletes(metadata.id);
+      _sync.baselineLoad = _records.loadBaseline(metadata.id);
+      _records.loadPending(metadata.id,
+          commitWaits: _push.scheduleMetaCommitRetry);
       _startPullTimer();
     }
 

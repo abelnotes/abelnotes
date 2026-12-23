@@ -16,8 +16,8 @@ import 'package:abelnotes/shared/utils/text_controller_scope.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/features/canvas/presentation/page_grid.dart';
 import 'package:abelnotes/features/pages_tray/application/pages_tray_provider.dart';
-import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
-import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
+import 'package:abelnotes/core/notebook/page_transfer.dart';
+import 'package:abelnotes/core/notebook/pages_tray.dart';
 import 'package:abelnotes/features/pages_tray/presentation/notebook_chooser.dart';
 import 'package:abelnotes/features/pages_tray/presentation/pages_tray_overlay.dart'
     show showTrayMenu;

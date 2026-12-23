@@ -24,7 +24,7 @@ import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart';
 import 'package:abelnotes/core/services/file_service.dart';
-import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
+import 'package:abelnotes/core/notebook/page_transfer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 const _nbId = '0c4a0000-characterization';

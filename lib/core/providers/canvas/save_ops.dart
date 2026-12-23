@@ -307,7 +307,7 @@ extension CanvasSaveOps on CanvasNotifier {
     final updatedMeta = s.metadata.copyWith(
       modifiedAt: stampNow(),
       pageCount: s.document.pages.length,
-      chapters: CanvasNotifier._chaptersWithMembership(s.metadata.chapters, s.document),
+      chapters: chaptersWithMembership(s.metadata.chapters, s.document),
     );
 
     // ── Detect which pages actually changed (identity comparison) ──
@@ -416,7 +416,7 @@ extension CanvasSaveOps on CanvasNotifier {
       // success path: if the upload fails (offline) and the app dies
       // before the next successful save, an unpersisted delete is lost
       // and the page resurrects from the server on the next pull.
-      unawaited(_persistPendingDeletes(s.metadata.id));
+      unawaited(_records.savePendingDeletes(s.metadata.id));
     }
 
     debugPrint('[Canvas] Dirty: ${changedPages.length} pages, '
@@ -471,26 +471,12 @@ extension CanvasSaveOps on CanvasNotifier {
     return localSaveFuture;
   }
 
-  Future<bool> _isLocalOnly(String notebookId) async {
-    final cached = _localOnlyCache[notebookId];
-    if (cached != null) return cached;
-    try {
-      final flag =
-          await _ref.read(fileServiceProvider).isNotebookLocalOnly(notebookId);
-      return _localOnlyCache[notebookId] = flag;
-    } catch (_) {
-      // Unknown: assume it syncs, which is the pre-existing behaviour. The
-      // opposite guess would silently stop syncing a notebook.
-      return false;
-    }
-  }
-
   /// Drops the cached answer after the user changes the setting.
   void forgetLocalOnly(String notebookId) {
-    _localOnlyCache.remove(notebookId);
+    _records.forgetLocalOnly(notebookId);
     final st = _core.state;
     if (st != null && st.metadata.id == notebookId) {
-      unawaited(_isLocalOnly(notebookId).then((v) => keptLocal.value =
+      unawaited(_records.isLocalOnly(notebookId).then((v) => keptLocal.value =
           v || (_ref.read(syncServiceProvider)?.isOffline ?? true)));
     }
   }

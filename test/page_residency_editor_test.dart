@@ -21,7 +21,7 @@ import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/sync/stroke_ops.dart';
 import 'package:abelnotes/features/pages_tray/application/pages_tray_provider.dart';
-import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart'
+import 'package:abelnotes/core/notebook/pages_tray.dart'
     show TrayMode;
 import 'package:abelnotes/shared/models/notebook_format.dart';
 

@@ -1,4 +1,4 @@
-import 'package:abelnotes/core/providers/canvas_provider.dart';
+import 'package:abelnotes/core/notebook/start_position.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,7 +22,7 @@ void main() {
           fileName: 'page_$i.json',
           chapterId: i < 2 ? 'a' : 'b'),
   ]);
-  final start = CanvasNotifier.startPosition;
+  final start = startPosition;
 
   test('a saved page inside its saved chapter is kept', () {
     expect(start(meta, doc, 'b', 3), (chapterId: 'b', pageIndex: 3));

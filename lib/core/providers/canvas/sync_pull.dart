@@ -4,10 +4,14 @@ import 'package:flutter/foundation.dart';
 
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/e2e/e2e_controller.dart' show E2eMode;
+import 'package:abelnotes/core/notebook/page_transfer.dart';
 import 'package:abelnotes/core/providers/canvas/asset_cache.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas/pdf_sources.dart';
+import 'package:abelnotes/core/providers/canvas/sync_push.dart';
+import 'package:abelnotes/core/providers/canvas/sync_records.dart';
 import 'package:abelnotes/core/providers/canvas/sync_session.dart';
+import 'package:abelnotes/core/providers/canvas/sync_status.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart'
     show backendStoreProvider, e2eControllerProvider;
@@ -32,29 +36,20 @@ part 'sync_pull_parts/apply_lock.dart';
 class SyncPull {
   SyncPull(
     this._core,
-    this._sync, {
+    this._sync,
+    this._records,
+    this._status,
+    this._push, {
     required this.isPullingFromRemote,
     required this.pullProgress,
     required PdfSources pdfSources,
     required AssetCache assets,
     required bool Function() isPreview,
-    required Future<bool> Function(String id) isLocalOnly,
-    required Future<int?> Function() acquireSyncLock,
-    required void Function(int token) releaseSyncLock,
-    required Future<void> Function(String id) persistLastPageEtags,
-    required Future<void> Function(String id) persistRemoteMetaEtag,
     required Future<void> Function(NotebookMetadata, DocumentStructure,
             Map<String, PageData>, Map<String, Uint8List>)
         savePulledChangesLocally,
-    required void Function() onRemoteReachable,
-    required Future<bool> Function(SyncService sync) remoteNotebookGone,
-    required Future<void> Function() onRemoteNotebookGone,
-    required void Function(bool reachable) reportReachable,
-    required void Function() recomputeSyncStatus,
     required Future<void> Function() save,
     required void Function() acceptRemoteChanges,
-    required int Function(String fileName) filenameNum,
-    required Map<String, String> Function(NotebookMetadata) chapterByPageId,
     required bool Function() pageResidency,
     required Future<bool> Function(String fileName, PageData page)
         storePulledPage,
@@ -62,27 +57,18 @@ class SyncPull {
   })  : _pdfSources = pdfSources,
         _assets = assets,
         _isPreview = isPreview,
-        _isLocalOnly = isLocalOnly,
-        _acquireSyncLock = acquireSyncLock,
-        _releaseSyncLock = releaseSyncLock,
-        _persistLastPageEtags = persistLastPageEtags,
-        _persistRemoteMetaEtag = persistRemoteMetaEtag,
         _savePulledChangesLocally = savePulledChangesLocally,
-        _onRemoteReachable = onRemoteReachable,
-        _remoteNotebookGone = remoteNotebookGone,
-        _onRemoteNotebookGone = onRemoteNotebookGone,
-        _reportReachable = reportReachable,
-        _recomputeSyncStatus = recomputeSyncStatus,
         _save = save,
         _acceptRemoteChanges = acceptRemoteChanges,
-        _filenameNum = filenameNum,
-        _chapterByPageId = chapterByPageId,
         _pageResidency = pageResidency,
         _storePulledPage = storePulledPage,
         _removePulledPage = removePulledPage;
 
   final CanvasCore _core;
   final SyncSession _sync;
+  final SyncRecords _records;
+  final SyncStatus _status;
+  final SyncPush _push;
 
   /// The editor state; a pull that finds the notifier gone stops here.
   CanvasState? get _state {
@@ -95,22 +81,10 @@ class SyncPull {
   final PdfSources _pdfSources;
   final AssetCache _assets;
   final bool Function() _isPreview;
-  final Future<bool> Function(String id) _isLocalOnly;
-  final Future<int?> Function() _acquireSyncLock;
-  final void Function(int token) _releaseSyncLock;
-  final Future<void> Function(String id) _persistLastPageEtags;
-  final Future<void> Function(String id) _persistRemoteMetaEtag;
   final Future<void> Function(NotebookMetadata, DocumentStructure,
       Map<String, PageData>, Map<String, Uint8List>) _savePulledChangesLocally;
-  final void Function() _onRemoteReachable;
-  final Future<bool> Function(SyncService sync) _remoteNotebookGone;
-  final Future<void> Function() _onRemoteNotebookGone;
-  final void Function(bool reachable) _reportReachable;
-  final void Function() _recomputeSyncStatus;
   final Future<void> Function() _save;
   final void Function() _acceptRemoteChanges;
-  final int Function(String fileName) _filenameNum;
-  final Map<String, String> Function(NotebookMetadata) _chapterByPageId;
 
   /// Page residency (README): read live so a test that flips the flag
   /// between pulls is seen. Off => the pull behaves exactly as before.
@@ -157,7 +131,6 @@ class SyncPull {
 
   static const Duration _absentAssetRetry = Duration(minutes: 10);
   static const int _failedPullsBackoff = 3;
-  static const int failedPullsShown = 5;
   static const Duration _failedPullMaxInterval = Duration(minutes: 5);
 
   /// Pages one pull takes in the browser; the rest wait for the next pull.
@@ -243,8 +216,8 @@ class SyncPull {
         // before the lock landed: retract the flag.
         if (_sync.pullUnreachable) {
           _sync.pullUnreachable = false;
-          _reportReachable(true);
-          _recomputeSyncStatus();
+          _status.reportReachable(true);
+          _status.recompute();
         }
         return null;
       }
@@ -255,7 +228,7 @@ class SyncPull {
     if (syncService == null || syncService.isOffline) return null;
     final pullNotebookId = _state!.metadata.id;
     // Nothing to pull for a notebook that was never meant to leave.
-    if (await _isLocalOnly(pullNotebookId)) return null;
+    if (await _records.isLocalOnly(pullNotebookId)) return null;
     // A diff against a baseline still loading would fetch every page.
     await _sync.baselineLoad;
     _alive();
@@ -304,16 +277,16 @@ class SyncPull {
     // getDeltaMetaEtag folds errors into null; null for a notebook we
     // already know is on the server means the server isn't answering.
     if (fastMetaEtag != null) {
-      _onRemoteReachable();
+      _push.onRemoteReachable();
     } else if (_sync.remoteMetaEtag != null && !_sync.pullUnreachable) {
-      if (await _remoteNotebookGone(syncService)) {
-        await _onRemoteNotebookGone();
+      if (await _push.remoteNotebookGone(syncService)) {
+        await _push.onRemoteNotebookGone();
         return null;
       }
       _alive();
       _sync.pullUnreachable = true;
-      _reportReachable(false);
-      _recomputeSyncStatus();
+      _status.reportReachable(false);
+      _status.recompute();
     }
     // Delta folder never seen from here (the first save creates it): the
     // full fetch below would only repeat the same 404s. The safety net looks.
@@ -360,8 +333,8 @@ class SyncPull {
       } on RemoteStoreException catch (e) {
         // WebDAV and Drive alike
         if (e.statusCode == 404) {
-          if (await _remoteNotebookGone(syncService)) {
-            await _onRemoteNotebookGone();
+          if (await _push.remoteNotebookGone(syncService)) {
+            await _push.onRemoteNotebookGone();
             return null;
           }
           // Remote .sync/<id>/ doesn't exist yet — a freshly created
@@ -528,7 +501,7 @@ class SyncPull {
     // Find pages whose WebDAV ETag changed since last pull, OR that exist
     // on the server but are missing from the local state.
     //
-    // The second condition handles stale local caches: _initPageEtags may
+    // The second condition handles stale local caches: loadBaseline may
     // have pre-populated _sync.lastPageEtags from the server, so a stale local
     // notebook (e.g. opened with 1 page when server has 100) would have
     // matching ETags for all 100 pages and download nothing. Checking
@@ -861,7 +834,7 @@ class SyncPull {
       ...remoteFileNames,
       ...localOnlyEntries.map((e) => e.fileName),
     };
-    final orphanPageIdToChapter = _chapterByPageId(remoteMeta.metadata);
+    final orphanPageIdToChapter = chapterByPageId(remoteMeta.metadata);
     // A page another device just added is an orphan here until its page
     // list lands, and is in no chapter list yet: without a chapter it fell
     // out of every chapter view. New pages go after the last one.
@@ -931,7 +904,7 @@ class SyncPull {
     // appear deterministically across devices when the heal actually
     // recovers something.
     orphanSynthEntries.sort(
-        (a, b) => _filenameNum(a.fileName).compareTo(_filenameNum(b.fileName)));
+        (a, b) => pageFileNumber(a.fileName).compareTo(pageFileNumber(b.fileName)));
     // Pages only this device lists go back where they were locally,
     // after their local predecessor; appending them moved a page added
     // or kept offline to the end of the notebook.

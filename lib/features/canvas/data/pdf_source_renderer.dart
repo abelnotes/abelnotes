@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:pdfrx/pdfrx.dart';
 
-import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
+import 'package:abelnotes/core/pdf/pdf_sources.dart';
 
 /// Renders tiles of imported pages from their source PDFs (PDFium).
 class PdfSourceRenderer {

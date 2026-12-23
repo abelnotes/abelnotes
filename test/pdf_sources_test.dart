@@ -8,7 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
 
 import 'package:abelnotes/features/canvas/data/pdf_source_renderer.dart';
-import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
+import 'package:abelnotes/core/pdf/pdf_sources.dart';
 
 /// Three A4 pages; page i has a black square at (100 + 100 i, 100) pt.
 Future<Uint8List> _threePages() {

@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
-import 'package:abelnotes/features/canvas/data/circuit_recognizer/native_engine_ffi.dart' show circuitEngineLibrary;
+import 'package:abelnotes/core/native/native_engine_ffi.dart' show circuitEngineLibrary;
 
 import 'page_net_stub.dart' show PageNetResult;
 

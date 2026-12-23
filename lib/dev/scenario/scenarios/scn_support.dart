@@ -10,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
-import 'package:abelnotes/core/services/store_open.dart';
+import 'package:abelnotes/core/providers/canvas/store_open.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Loads and opens a notebook on the canvas the way the library card does

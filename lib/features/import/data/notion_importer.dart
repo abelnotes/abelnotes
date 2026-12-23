@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:abelnotes/core/notebook/asset_key.dart';
 import 'package:abelnotes/features/import/data/frontmatter.dart';
-import 'package:abelnotes/features/import/data/import_limits.dart';
+import 'package:abelnotes/core/services/import_limits.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/markdown_block_parser.dart';
 

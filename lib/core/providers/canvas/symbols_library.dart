@@ -6,7 +6,7 @@ import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/symbol_library_service.dart';
-import 'package:abelnotes/features/canvas/data/element_geometry.dart';
+import 'package:abelnotes/core/render/element_geometry.dart';
 import 'package:abelnotes/shared/utils/stamp.dart';
 
 /// Reusable symbols & libraries. The library is device-wide (FileService.

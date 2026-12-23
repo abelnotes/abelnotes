@@ -17,7 +17,7 @@ import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/core/services/pen_input_channel.dart'
     if (dart.library.js_interop) 'package:abelnotes/core/services/pen_input_channel_web.dart';
-import 'package:abelnotes/features/canvas/data/render_engine.dart';
+import 'package:abelnotes/core/render/render_engine.dart';
 import 'package:abelnotes/features/canvas/presentation/canvas_painter_notifiers.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/editor_types.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/element_hit_test.dart';

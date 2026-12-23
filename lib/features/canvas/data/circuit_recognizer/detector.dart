@@ -10,8 +10,8 @@ import 'dart:typed_data';
 
 import '../ink_recognizer/model_file.dart';
 import '../ink_recognizer/ops.dart';
-import 'engine_graph.dart';
-import 'native_engine.dart';
+import 'package:abelnotes/core/native/engine_graph.dart';
+import 'package:abelnotes/core/native/native_engine.dart';
 
 /// One detected symbol, in input-image pixels.
 class Detection {

@@ -1,7 +1,7 @@
-// Words looked up in the reader's probabilities (lib/features/search/ink_guess.dart).
+// Words looked up in the reader's probabilities (lib/core/search/ink_guess.dart).
 import 'dart:typed_data';
 
-import 'package:abelnotes/features/search/ink_guess.dart';
+import 'package:abelnotes/core/search/ink_guess.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Columns of a reader that saw [text], with other letters nearly as likely.

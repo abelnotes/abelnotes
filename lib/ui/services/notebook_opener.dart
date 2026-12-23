@@ -12,7 +12,7 @@ import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/server_reach.dart';
-import 'package:abelnotes/core/services/store_open.dart';
+import 'package:abelnotes/core/providers/canvas/store_open.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
 import 'package:abelnotes/features/canvas/presentation/canvas_screen.dart';
 import 'package:abelnotes/features/canvas/presentation/notebook_preview.dart';

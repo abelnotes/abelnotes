@@ -10,8 +10,8 @@ import 'package:uuid/uuid.dart';
 import 'package:abelnotes/core/notebook/asset_key.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/config/japanese_font.dart';
-import 'package:abelnotes/features/canvas/data/pdf_sources.dart';
-import 'package:abelnotes/features/canvas/data/text_paragraph_factory.dart';
+import 'package:abelnotes/core/pdf/pdf_sources.dart';
+import 'package:abelnotes/core/render/text_paragraph_factory.dart';
 import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/onenote_ffi.dart'
     if (dart.library.js_interop) 'package:abelnotes/features/import/data/onenote_ffi_web.dart';

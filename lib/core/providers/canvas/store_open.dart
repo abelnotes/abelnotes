@@ -2,6 +2,7 @@
 // half of the library card's open path, also used by the dev scenarios.
 import 'dart:typed_data';
 
+import 'package:abelnotes/core/notebook/start_position.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/services/file_service.dart';
 import 'package:abelnotes/core/services/sync_service.dart';
@@ -27,7 +28,7 @@ Future<bool> openStoreWindowed(CanvasNotifier notifier, SyncService sync,
   if (idx == null) return false;
   mark('index');
   final fns = idx.document.pages.map((e) => e.fileName).toList();
-  final start = CanvasNotifier.startPosition(
+  final start = startPosition(
       idx.metadata, idx.document, savedChapter, savedPage);
   const radius = 3; // PageResidency's default: the tick keeps it after open
   final from = (start.pageIndex - radius).clamp(0, fns.length);

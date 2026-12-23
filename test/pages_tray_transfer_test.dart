@@ -2,8 +2,8 @@
 // get, insertion, removal and in-notebook moves.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
-import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart';
+import 'package:abelnotes/core/notebook/page_transfer.dart';
+import 'package:abelnotes/core/notebook/pages_tray.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 final _t0 = DateTime(2026);

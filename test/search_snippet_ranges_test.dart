@@ -2,7 +2,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:abelnotes/core/services/search_service.dart';
+import 'package:abelnotes/core/search/search_service.dart';
 
 void main() {
   test('a one-letter token beside longer ones is bold only as a word', () {

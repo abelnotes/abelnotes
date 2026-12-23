@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:abelnotes/features/search/ink_text.dart';
+import 'package:abelnotes/core/search/ink_text.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/shared/utils/text_fold.dart';
 

@@ -7,9 +7,9 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/providers/canvas/asset_cache.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
-import 'package:abelnotes/features/canvas/data/pdf_text_carry.dart';
-import 'package:abelnotes/features/pages_tray/domain/page_transfer.dart';
-import 'package:abelnotes/features/pages_tray/domain/pages_tray.dart'
+import 'package:abelnotes/core/pdf/pdf_text_carry.dart';
+import 'package:abelnotes/core/notebook/page_transfer.dart';
+import 'package:abelnotes/core/notebook/pages_tray.dart'
     show TrayPage;
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/shared/utils/stamp.dart';

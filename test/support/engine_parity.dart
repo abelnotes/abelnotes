@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:abelnotes/features/latex/page_groups.dart';
 import 'package:abelnotes/features/latex/text_lines.dart';
-import 'package:abelnotes/features/search/ink_text.dart';
+import 'package:abelnotes/core/search/ink_text.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// The fixture file both compare against.
