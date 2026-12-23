@@ -4968,4 +4968,34 @@ class AppLocalizationsRu extends AppLocalizations {
   String e2eFailed(String error) {
     return 'Не удалось завершить: $error';
   }
+
+  @override
+  String get updateGateTitle => 'Обновите, чтобы продолжить';
+
+  @override
+  String get updateGateBody =>
+      'Это обновление исправляет важную проблему. Ваши заметки останутся на месте.';
+
+  @override
+  String get updateGateButton => 'Обновить';
+
+  @override
+  String get updateNoticeReady => 'Доступна новая версия AbelNotes.';
+
+  @override
+  String get updateNoticeRunning => 'AbelNotes обновляется…';
+
+  @override
+  String get flatpakUpdateInstalled =>
+      'Обновление установлено. Перезапустите AbelNotes.';
+
+  @override
+  String get flatpakUpdateFailed =>
+      'Обновление не завершено. Попробуйте через магазин приложений или flatpak update.';
+
+  @override
+  String get updateNoticeLater => 'Позже';
+
+  @override
+  String get webUpdateReload => 'Перезагрузить';
 }

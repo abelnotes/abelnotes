@@ -55,6 +55,15 @@ class WebFs {
   final Set<String> dirs = {};
   web.IDBDatabase? _db;
   Future<void> _writes = Future.value();
+  int _pending = 0;
+  DateTime _lastWrite = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Everything written so far is in IndexedDB, and nothing was for [quiet]:
+  /// a reload now loses nothing.
+  bool settledFor(Duration quiet) =>
+      _pending == 0 &&
+      persistError.value == null &&
+      DateTime.now().difference(_lastWrite) >= quiet;
 
   /// Last IndexedDB write failure (e.g. QuotaExceededError). The in-memory
   /// tree still has the data, but it won't survive a reload.
@@ -121,6 +130,7 @@ class WebFs {
   void _persist(void Function(web.IDBObjectStore s) op) {
     final db = _db;
     if (db == null) return;
+    _pending++;
     _writes = _writes.then((_) {
       final c = Completer<void>();
       final tx = db.transaction(_store.toJS, 'readwrite');
@@ -138,6 +148,9 @@ class WebFs {
       // A throw here must not poison the chain: every later write would be skipped.
       persistError.value = '$e';
       print('[WebFs] IndexedDB write failed: $e');
+    }).whenComplete(() {
+      _pending--;
+      _lastWrite = DateTime.now();
     });
   }
 

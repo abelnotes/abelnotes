@@ -1290,5 +1290,14 @@
   "e2eFailed": "Não foi possível concluir: {error}",
   "e2eElsewhereMigratingDesc": "A criptografia está sendo ativada em outro dispositivo. A sincronização fica pausada até terminar; depois, desbloqueie este dispositivo.",
   "e2eElsewhereDisablingDesc": "A criptografia está sendo desativada em outro dispositivo. A sincronização fica pausada até terminar.",
-  "e2eDisablingPendingDesc": "Removendo a criptografia…"
+  "e2eDisablingPendingDesc": "Removendo a criptografia…",
+  "updateGateTitle": "Atualize para continuar",
+  "updateGateBody": "Esta atualização corrige um problema importante. Suas notas ficam onde estão.",
+  "updateGateButton": "Atualizar",
+  "updateNoticeReady": "Uma nova versão do AbelNotes está pronta.",
+  "updateNoticeRunning": "Atualizando o AbelNotes…",
+  "flatpakUpdateInstalled": "Atualização instalada. Reinicie o AbelNotes para usá-la.",
+  "flatpakUpdateFailed": "A atualização não terminou. Tente pela loja de apps ou com flatpak update.",
+  "updateNoticeLater": "Mais tarde",
+  "webUpdateReload": "Recarregar"
 }

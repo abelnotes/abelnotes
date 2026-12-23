@@ -50,6 +50,8 @@ class OpenGate {
     return ++_gen;
   }
 
+  bool get inUse => _busy || _leftSave != null;
+
   /// The save of the editor last left, while it runs.
   Future<void>? get pendingLeave => _leftSave;
 
@@ -84,6 +86,9 @@ class OpenGate {
 }
 
 final _openGate = OpenGate();
+
+/// A notebook is opening, open, or still saving after being left.
+bool get notebookInUse => _openGate.inUse;
 
 /// Opens a notebook: loads it (local first, server fallback), populates
 /// canvasProvider, then pushes the editor screen. Mirrors the legacy

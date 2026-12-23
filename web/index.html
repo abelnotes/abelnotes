@@ -130,9 +130,37 @@
         // Safari checks a registered worker for a new build only about once a
         // day; ask on every launch so a deploy arrives on the next open.
         navigator.serviceWorker.register('flutter_service_worker.js')
-            .then(function (r) { return r.update(); })
+            .then(function (r) {
+              // A tab or home-screen app can stay open for days: ask again on
+              // coming back to it, and once an hour.
+              var asked = Date.now();
+              function ask() {
+                if (document.hidden || Date.now() - asked < 15 * 60000) return;
+                asked = Date.now();
+                r.update().catch(function () {});
+              }
+              document.addEventListener('visibilitychange', ask);
+              setInterval(ask, 60 * 60000);
+              return r.update();
+            })
             .catch(function () {});
       }
+      // A new worker took over: tell the app when its build is not this one
+      // (lib/features/app_update). Only once its script is here, so a reload
+      // works offline too.
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        fetch('flutter_bootstrap.js').then(function (r) { return r.text(); })
+            .then(function (text) {
+              var m = /"mainJsPath":"(main\.dart\.\d+\.js)"/.exec(text);
+              if (!m || m[1] === window.abelnotesBuild || !window.abelnotesBuild) return;
+              return caches.match(m[1], { ignoreSearch: true }).then(function (hit) {
+                if (!hit) return;
+                window.abelnotesNewBuild = m[1];
+                window.dispatchEvent(new Event('abelnotes-new-build'));
+              });
+            })
+            .catch(function () {});
+      });
       window.addEventListener('flutter-first-frame', register, { once: true });
       // A build that never paints must still be replaceable by the next one.
       setTimeout(register, 10000);

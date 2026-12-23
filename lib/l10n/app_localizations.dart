@@ -7641,6 +7641,60 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Impossibile completare: {error}'**
   String e2eFailed(String error);
+
+  /// No description provided for @updateGateTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Aggiorna per continuare'**
+  String get updateGateTitle;
+
+  /// No description provided for @updateGateBody.
+  ///
+  /// In it, this message translates to:
+  /// **'Questo aggiornamento risolve un problema importante. Le tue note restano dove sono.'**
+  String get updateGateBody;
+
+  /// No description provided for @updateGateButton.
+  ///
+  /// In it, this message translates to:
+  /// **'Aggiorna'**
+  String get updateGateButton;
+
+  /// No description provided for @updateNoticeReady.
+  ///
+  /// In it, this message translates to:
+  /// **'È pronta una nuova versione di AbelNotes.'**
+  String get updateNoticeReady;
+
+  /// No description provided for @updateNoticeRunning.
+  ///
+  /// In it, this message translates to:
+  /// **'Aggiornamento di AbelNotes…'**
+  String get updateNoticeRunning;
+
+  /// No description provided for @flatpakUpdateInstalled.
+  ///
+  /// In it, this message translates to:
+  /// **'Aggiornamento installato. Riavvia AbelNotes per usarlo.'**
+  String get flatpakUpdateInstalled;
+
+  /// No description provided for @flatpakUpdateFailed.
+  ///
+  /// In it, this message translates to:
+  /// **'L\'aggiornamento non è riuscito. Prova dal gestore delle app o con flatpak update.'**
+  String get flatpakUpdateFailed;
+
+  /// No description provided for @updateNoticeLater.
+  ///
+  /// In it, this message translates to:
+  /// **'Più tardi'**
+  String get updateNoticeLater;
+
+  /// No description provided for @webUpdateReload.
+  ///
+  /// In it, this message translates to:
+  /// **'Ricarica'**
+  String get webUpdateReload;
 }
 
 class _AppLocalizationsDelegate

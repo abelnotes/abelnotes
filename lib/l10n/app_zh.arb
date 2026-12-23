@@ -1290,5 +1290,14 @@
   "e2eFailed": "无法完成：{error}",
   "e2eElsewhereMigratingDesc": "正在另一台设备上开启加密。完成前同步已暂停，完成后请解锁这台设备。",
   "e2eElsewhereDisablingDesc": "正在另一台设备上关闭加密。完成前同步已暂停。",
-  "e2eDisablingPendingDesc": "正在移除加密…"
+  "e2eDisablingPendingDesc": "正在移除加密…",
+  "updateGateTitle": "更新后即可继续",
+  "updateGateBody": "此更新修复了一个重要问题。你的笔记会保留在原处。",
+  "updateGateButton": "更新",
+  "updateNoticeReady": "AbelNotes 有新版本可用。",
+  "updateNoticeRunning": "正在更新 AbelNotes…",
+  "flatpakUpdateInstalled": "更新已安装。重启 AbelNotes 后生效。",
+  "flatpakUpdateFailed": "更新未完成。请通过应用商店或 flatpak update 重试。",
+  "updateNoticeLater": "稍后",
+  "webUpdateReload": "重新加载"
 }

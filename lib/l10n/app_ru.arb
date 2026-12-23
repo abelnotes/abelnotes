@@ -1325,5 +1325,14 @@
   "e2eFailed": "Не удалось завершить: {error}",
   "e2eElsewhereMigratingDesc": "Шифрование включается на другом устройстве. Синхронизация приостановлена до завершения; затем разблокируйте это устройство.",
   "e2eElsewhereDisablingDesc": "Шифрование отключается на другом устройстве. Синхронизация приостановлена до завершения.",
-  "e2eDisablingPendingDesc": "Снятие шифрования…"
+  "e2eDisablingPendingDesc": "Снятие шифрования…",
+  "updateGateTitle": "Обновите, чтобы продолжить",
+  "updateGateBody": "Это обновление исправляет важную проблему. Ваши заметки останутся на месте.",
+  "updateGateButton": "Обновить",
+  "updateNoticeReady": "Доступна новая версия AbelNotes.",
+  "updateNoticeRunning": "AbelNotes обновляется…",
+  "flatpakUpdateInstalled": "Обновление установлено. Перезапустите AbelNotes.",
+  "flatpakUpdateFailed": "Обновление не завершено. Попробуйте через магазин приложений или flatpak update.",
+  "updateNoticeLater": "Позже",
+  "webUpdateReload": "Перезагрузить"
 }

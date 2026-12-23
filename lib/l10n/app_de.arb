@@ -1325,5 +1325,14 @@
   "e2eFailed": "Konnte nicht abgeschlossen werden: {error}",
   "e2eElsewhereMigratingDesc": "Die Verschlüsselung wird auf einem anderen Gerät eingeschaltet. Die Synchronisierung pausiert bis zum Abschluss; danach dieses Gerät entsperren.",
   "e2eElsewhereDisablingDesc": "Die Verschlüsselung wird auf einem anderen Gerät ausgeschaltet. Die Synchronisierung pausiert bis zum Abschluss.",
-  "e2eDisablingPendingDesc": "Verschlüsselung wird entfernt…"
+  "e2eDisablingPendingDesc": "Verschlüsselung wird entfernt…",
+  "updateGateTitle": "Zum Fortfahren aktualisieren",
+  "updateGateBody": "Dieses Update behebt ein wichtiges Problem. Deine Notizen bleiben, wo sie sind.",
+  "updateGateButton": "Aktualisieren",
+  "updateNoticeReady": "Eine neue Version von AbelNotes ist bereit.",
+  "updateNoticeRunning": "AbelNotes wird aktualisiert…",
+  "flatpakUpdateInstalled": "Update installiert. Starte AbelNotes neu, um es zu nutzen.",
+  "flatpakUpdateFailed": "Das Update wurde nicht abgeschlossen. Versuche es in deinem App-Store oder mit flatpak update.",
+  "updateNoticeLater": "Später",
+  "webUpdateReload": "Neu laden"
 }

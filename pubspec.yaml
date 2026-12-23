@@ -116,6 +116,9 @@ dependencies:
   # Play In-App Review, called only in ABEL_DIST=play builds; the FOSS
   # build swaps it for packages/foss_stubs/in_app_review.
   in_app_review: ^2.0.12
+  # Play In-App Updates, for critical updates only (lib/features/app_update).
+  # FOSS builds swap it for packages/foss_stubs/in_app_update.
+  in_app_update: ^5.0.0
   cryptography: ^2.9.0
   cryptography_flutter: ^2.3.4
 

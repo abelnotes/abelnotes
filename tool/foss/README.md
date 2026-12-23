@@ -21,7 +21,7 @@ fetches packages; `build` compiles; `all` (the default) does both and
 restores the tree on exit. F-Droid runs `prepare` in `prebuild`, so the
 scanner sees every fetched package, and `build` in `build`.
 
-1. `pubspec_overrides.yaml`: `google_sign_in`, `in_app_review` and
+1. `pubspec_overrides.yaml`: `google_sign_in`, `in_app_review`, `in_app_update` and
    `pdfium_dart` point at `packages/foss_stubs/` (see the README there).
 2. A `hooks:` block appended to `pubspec.yaml` (hook settings are read only
    from there):

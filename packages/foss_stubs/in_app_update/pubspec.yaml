@@ -1,0 +1,7 @@
+name: in_app_update
+description: FOSS stand-in for in_app_update. Same Dart surface, no Play Core. See ../README.md.
+version: 5.0.0
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'

@@ -1325,5 +1325,14 @@
   "e2eFailed": "Impossible de terminer : {error}",
   "e2eElsewhereMigratingDesc": "Le chiffrement est en cours d'activation depuis un autre appareil. La synchronisation est en pause jusqu'à la fin ; déverrouillez ensuite cet appareil.",
   "e2eElsewhereDisablingDesc": "Le chiffrement est en cours de désactivation depuis un autre appareil. La synchronisation est en pause jusqu'à la fin.",
-  "e2eDisablingPendingDesc": "Suppression du chiffrement…"
+  "e2eDisablingPendingDesc": "Suppression du chiffrement…",
+  "updateGateTitle": "Mettez à jour pour continuer",
+  "updateGateBody": "Cette mise à jour corrige un problème important. Vos notes restent où elles sont.",
+  "updateGateButton": "Mettre à jour",
+  "updateNoticeReady": "Une nouvelle version d'AbelNotes est prête.",
+  "updateNoticeRunning": "Mise à jour d'AbelNotes…",
+  "flatpakUpdateInstalled": "Mise à jour installée. Redémarrez AbelNotes pour l'utiliser.",
+  "flatpakUpdateFailed": "La mise à jour n'a pas abouti. Essayez depuis votre logithèque ou avec flatpak update.",
+  "updateNoticeLater": "Plus tard",
+  "webUpdateReload": "Recharger"
 }

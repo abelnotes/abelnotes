@@ -4596,4 +4596,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String e2eFailed(String error) {
     return '无法完成：$error';
   }
+
+  @override
+  String get updateGateTitle => '更新后即可继续';
+
+  @override
+  String get updateGateBody => '此更新修复了一个重要问题。你的笔记会保留在原处。';
+
+  @override
+  String get updateGateButton => '更新';
+
+  @override
+  String get updateNoticeReady => 'AbelNotes 有新版本可用。';
+
+  @override
+  String get updateNoticeRunning => '正在更新 AbelNotes…';
+
+  @override
+  String get flatpakUpdateInstalled => '更新已安装。重启 AbelNotes 后生效。';
+
+  @override
+  String get flatpakUpdateFailed => '更新未完成。请通过应用商店或 flatpak update 重试。';
+
+  @override
+  String get updateNoticeLater => '稍后';
+
+  @override
+  String get webUpdateReload => '重新加载';
 }

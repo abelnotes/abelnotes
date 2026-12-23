@@ -47,6 +47,8 @@ dependency_overrides:
     path: packages/foss_stubs/google_sign_in
   in_app_review:
     path: packages/foss_stubs/in_app_review
+  in_app_update:
+    path: packages/foss_stubs/in_app_update
   pdfium_dart:
     path: packages/foss_stubs/pdfium_dart
 EOF

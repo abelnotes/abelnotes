@@ -1325,5 +1325,14 @@
   "e2eFailed": "No se pudo completar: {error}",
   "e2eElsewhereMigratingDesc": "El cifrado se está activando desde otro dispositivo. La sincronización está en pausa hasta que termine; después, desbloquea este dispositivo.",
   "e2eElsewhereDisablingDesc": "El cifrado se está desactivando desde otro dispositivo. La sincronización está en pausa hasta que termine.",
-  "e2eDisablingPendingDesc": "Quitando el cifrado…"
+  "e2eDisablingPendingDesc": "Quitando el cifrado…",
+  "updateGateTitle": "Actualiza para continuar",
+  "updateGateBody": "Esta actualización corrige un problema importante. Tus notas se quedan donde están.",
+  "updateGateButton": "Actualizar",
+  "updateNoticeReady": "Hay una nueva versión de AbelNotes.",
+  "updateNoticeRunning": "Actualizando AbelNotes…",
+  "flatpakUpdateInstalled": "Actualización instalada. Reinicia AbelNotes para usarla.",
+  "flatpakUpdateFailed": "La actualización no terminó. Prueba desde tu tienda de apps o con flatpak update.",
+  "updateNoticeLater": "Más tarde",
+  "webUpdateReload": "Recargar"
 }

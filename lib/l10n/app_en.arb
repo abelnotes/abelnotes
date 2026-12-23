@@ -1329,5 +1329,14 @@
   "e2eFailed": "Could not finish: {error}",
   "e2eElsewhereMigratingDesc": "Encryption is being turned on from another device. Sync is paused until it finishes; then unlock this device.",
   "e2eElsewhereDisablingDesc": "Encryption is being turned off from another device. Sync is paused until it finishes.",
-  "e2eDisablingPendingDesc": "Removing encryption…"
+  "e2eDisablingPendingDesc": "Removing encryption…",
+  "updateGateTitle": "Update to continue",
+  "updateGateBody": "This update fixes an important problem. Your notes stay where they are.",
+  "updateGateButton": "Update",
+  "updateNoticeReady": "A new version of AbelNotes is ready.",
+  "updateNoticeRunning": "Updating AbelNotes…",
+  "flatpakUpdateInstalled": "Update installed. Restart AbelNotes to use it.",
+  "flatpakUpdateFailed": "The update did not finish. Try from your app store or with flatpak update.",
+  "updateNoticeLater": "Later",
+  "webUpdateReload": "Reload"
 }

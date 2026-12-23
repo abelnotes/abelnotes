@@ -5,6 +5,7 @@
 #include <gdk/gdkx.h>
 #endif
 
+#include "flatpak_update.h"
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
@@ -25,6 +26,9 @@ struct _MyApplication {
   // Notebook files a later launch hands over ("abelnotes/file_open", the
   // channel the Windows runner uses for the same purpose).
   FlMethodChannel* file_open_channel;  // owned
+  // Update notice of Flatpak installs (see flatpak_update.h).
+  FlMethodChannel* update_channel;  // owned
+  FlatpakUpdate* flatpak_update;    // owned, null outside Flatpak
   GtkWindow* window;                   // owned by the application
 };
 
@@ -167,6 +171,35 @@ static void window_method_cb(FlMethodChannel* channel,
   fl_method_call_respond_success(method_call, nullptr, nullptr);
 }
 
+static void on_flatpak_update(FlatpakUpdateState state, gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  static const char* const kNames[] = {"available", "running", "installed",
+                                       "failed"};
+  g_autoptr(FlValue) arg = fl_value_new_string(kNames[state]);
+  fl_method_channel_invoke_method(self->update_channel, "state", arg, nullptr,
+                                  nullptr, nullptr);
+}
+
+// "watch" starts looking for updates, "install" installs the one found.
+static void update_method_cb(FlMethodChannel* channel,
+                             FlMethodCall* method_call, gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gchar* name = fl_method_call_get_name(method_call);
+  if (g_strcmp0(name, "watch") == 0) {
+    if (self->flatpak_update == nullptr) {
+      self->flatpak_update = flatpak_update_new(on_flatpak_update, self);
+    }
+  } else if (g_strcmp0(name, "install") == 0) {
+    if (self->flatpak_update != nullptr) {
+      flatpak_update_install(self->flatpak_update);
+    }
+  } else {
+    fl_method_call_respond_not_implemented(method_call, nullptr);
+    return;
+  }
+  fl_method_call_respond_success(method_call, nullptr, nullptr);
+}
+
 // Set the window (and taskbar) icon from the bundled Flutter asset.
 // Resolves data/flutter_assets/assets/icon/app_icon.png relative to the
 // running executable so it works from both the build tree and an installed
@@ -273,6 +306,11 @@ static void my_application_activate(GApplication* application) {
   self->file_open_channel = fl_method_channel_new(
       fl_engine_get_binary_messenger(engine), "abelnotes/file_open",
       FL_METHOD_CODEC(codec));
+  self->update_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(engine), "abelnotes/flatpak_update",
+      FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->update_channel,
+                                            update_method_cb, self, nullptr);
   // Permission-free pressure path: a source-agnostic GtkGestureDrag that
   // reads the GDK pressure axis off its events (see forward_drag_pressure).
   // CAPTURE phase + never claiming = observe without stealing the event from
@@ -371,6 +409,8 @@ static void my_application_dispose(GObject* object) {
   g_clear_object(&self->pen_channel);
   g_clear_object(&self->window_channel);
   g_clear_object(&self->file_open_channel);
+  g_clear_pointer(&self->flatpak_update, flatpak_update_free);
+  g_clear_object(&self->update_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

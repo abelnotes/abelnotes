@@ -1325,5 +1325,14 @@
   "e2eFailed": "完了できませんでした: {error}",
   "e2eElsewhereMigratingDesc": "別の端末で暗号化を有効にしています。完了するまで同期は一時停止します。完了後、この端末のロックを解除してください。",
   "e2eElsewhereDisablingDesc": "別の端末で暗号化を無効にしています。完了するまで同期は一時停止します。",
-  "e2eDisablingPendingDesc": "暗号化を解除しています…"
+  "e2eDisablingPendingDesc": "暗号化を解除しています…",
+  "updateGateTitle": "続けるにはアップデートしてください",
+  "updateGateBody": "このアップデートは重要な問題を修正します。ノートはそのまま残ります。",
+  "updateGateButton": "アップデート",
+  "updateNoticeReady": "AbelNotes の新しいバージョンがあります。",
+  "updateNoticeRunning": "AbelNotes をアップデート中…",
+  "flatpakUpdateInstalled": "アップデートをインストールしました。再起動すると使えます。",
+  "flatpakUpdateFailed": "アップデートが完了しませんでした。アプリストアか flatpak update でお試しください。",
+  "updateNoticeLater": "後で",
+  "webUpdateReload": "再読み込み"
 }

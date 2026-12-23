@@ -3830,5 +3830,14 @@
         "type": "String"
       }
     }
-  }
+  },
+  "updateGateTitle": "Aggiorna per continuare",
+  "updateGateBody": "Questo aggiornamento risolve un problema importante. Le tue note restano dove sono.",
+  "updateGateButton": "Aggiorna",
+  "updateNoticeReady": "È pronta una nuova versione di AbelNotes.",
+  "updateNoticeRunning": "Aggiornamento di AbelNotes…",
+  "flatpakUpdateInstalled": "Aggiornamento installato. Riavvia AbelNotes per usarlo.",
+  "flatpakUpdateFailed": "L'aggiornamento non è riuscito. Prova dal gestore delle app o con flatpak update.",
+  "updateNoticeLater": "Più tardi",
+  "webUpdateReload": "Ricarica"
 }

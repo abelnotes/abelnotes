@@ -8,6 +8,7 @@
   var config = { fontFallbackBaseUrl: new URL('fonts/fallback/', document.baseURI).href };
   function load() { _flutter.loader.load({ config: config }); }
   var build = _flutter.buildConfig.builds.filter(function (b) { return b.mainJsPath; })[0];
+  if (build) window.abelnotesBuild = build.mainJsPath;
   var sw = navigator.serviceWorker && navigator.serviceWorker.controller;
   if (!build || !sw) return load();
   var path = build.mainJsPath, started = false;

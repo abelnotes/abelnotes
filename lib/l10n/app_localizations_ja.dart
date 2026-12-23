@@ -4647,4 +4647,32 @@ class AppLocalizationsJa extends AppLocalizations {
   String e2eFailed(String error) {
     return '完了できませんでした: $error';
   }
+
+  @override
+  String get updateGateTitle => '続けるにはアップデートしてください';
+
+  @override
+  String get updateGateBody => 'このアップデートは重要な問題を修正します。ノートはそのまま残ります。';
+
+  @override
+  String get updateGateButton => 'アップデート';
+
+  @override
+  String get updateNoticeReady => 'AbelNotes の新しいバージョンがあります。';
+
+  @override
+  String get updateNoticeRunning => 'AbelNotes をアップデート中…';
+
+  @override
+  String get flatpakUpdateInstalled => 'アップデートをインストールしました。再起動すると使えます。';
+
+  @override
+  String get flatpakUpdateFailed =>
+      'アップデートが完了しませんでした。アプリストアか flatpak update でお試しください。';
+
+  @override
+  String get updateNoticeLater => '後で';
+
+  @override
+  String get webUpdateReload => '再読み込み';
 }

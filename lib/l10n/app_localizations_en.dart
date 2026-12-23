@@ -4798,4 +4798,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String e2eFailed(String error) {
     return 'Could not finish: $error';
   }
+
+  @override
+  String get updateGateTitle => 'Update to continue';
+
+  @override
+  String get updateGateBody =>
+      'This update fixes an important problem. Your notes stay where they are.';
+
+  @override
+  String get updateGateButton => 'Update';
+
+  @override
+  String get updateNoticeReady => 'A new version of AbelNotes is ready.';
+
+  @override
+  String get updateNoticeRunning => 'Updating AbelNotes…';
+
+  @override
+  String get flatpakUpdateInstalled =>
+      'Update installed. Restart AbelNotes to use it.';
+
+  @override
+  String get flatpakUpdateFailed =>
+      'The update did not finish. Try from your app store or with flatpak update.';
+
+  @override
+  String get updateNoticeLater => 'Later';
+
+  @override
+  String get webUpdateReload => 'Reload';
 }

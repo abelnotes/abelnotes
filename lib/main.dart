@@ -29,6 +29,9 @@ import 'package:abelnotes/core/services/thumbnail_service.dart';
 import 'package:abelnotes/features/canvas/data/render_engine.dart';
 import 'package:abelnotes/features/eink/eink_binding.dart';
 import 'package:abelnotes/features/eink/eink_providers.dart';
+import 'package:abelnotes/features/app_update/flatpak_notice.dart';
+import 'package:abelnotes/features/app_update/update_gate.dart';
+import 'package:abelnotes/features/app_update/web_update_notice.dart';
 import 'package:abelnotes/features/onboarding/onboarding_screen.dart';
 import 'package:abelnotes/features/pages_tray/presentation/pages_tray_overlay.dart';
 import 'package:abelnotes/features/sync/sync_notices.dart';
@@ -202,7 +205,11 @@ class AbelNotesApp extends ConsumerWidget {
       home: HwThemeScope(
         palette: palette,
         variant: variant,
-        child: const _AuthGate(),
+        child: const WebUpdateNotice(
+          child: FlatpakUpdateNotice(
+            child: UpdateGate(child: _AuthGate()),
+          ),
+        ),
       ),
       builder: (context, child) {
         final japanese = Localizations.localeOf(context).languageCode == 'ja';
