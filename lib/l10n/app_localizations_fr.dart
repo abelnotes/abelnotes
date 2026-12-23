@@ -3852,6 +3852,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Reconnaît la formule manuscrite sélectionnée et la transforme en LaTeX modifiable. Vérifiez le résultat : certains symboles peuvent être faux.';
 
   @override
+  String get modTextInkName => 'Écriture manuscrite en texte';
+
+  @override
+  String get modTextInkDesc =>
+      'Transforme l\'écriture manuscrite sélectionnée en texte saisi, et ses formules en LaTeX. Alphabet latin uniquement. Vérifiez le résultat : certains mots peuvent être faux.';
+
+  @override
   String get csRecognizeMathFailed => 'Aucune formule reconnue';
 
   @override
@@ -3895,6 +3902,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get csRecognizedAsFormula => 'Reconnu comme formule';
+
+  @override
+  String get csRecognizedAsText => 'Reconnu comme texte';
 
   @override
   String get csRecognizedAsCircuit => 'Reconnu comme circuit';
@@ -4395,6 +4405,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get srchSection => 'Dans vos notes';
+
+  @override
+  String get srchLikely => 'Peut-être ici, écriture peu lisible';
 
   @override
   String srchHitsCount(int count) {
@@ -5018,17 +5031,32 @@ class AppLocalizationsFr extends AppLocalizations {
       'L\'autre onglet contient encore des notes que le navigateur n\'a pas pu enregistrer. Retournez-y et libérez d\'abord de l\'espace.';
 
   @override
-  String get modTextInkName => 'Écriture manuscrite en texte';
+  String whatsNewTitle(String version) {
+    return 'Nouveautés d\'AbelNotes $version';
+  }
 
   @override
-  String get modTextInkDesc =>
-      'Transforme l\'écriture manuscrite sélectionnée en texte saisi, et ses formules en LaTeX. Alphabet latin uniquement. Vérifiez le résultat : certains mots peuvent être faux.';
+  String get whatsNewPages =>
+      'Touchez le numéro de page dans un carnet pour voir toutes ses pages. Sur un écran large, vous pouvez les épingler à côté de la page.';
 
   @override
-  String get csRecognizedAsText => 'Reconnu comme texte';
+  String whatsNewDarkPage(String name) {
+    return '« $name » dans le menu du carnet : écrivez en clair sur fond sombre. Vos notes ne changent pas.';
+  }
 
   @override
-  String get srchLikely => 'Peut-être ici, écriture peu lisible';
+  String get whatsNewBigNotebooks =>
+      'Les gros carnets utilisent beaucoup moins de mémoire.';
+
+  @override
+  String get whatsNewEncryptedDevice =>
+      'Avec le chiffrement de bout en bout activé, vos notes sont désormais chiffrées aussi sur cet appareil.';
+
+  @override
+  String get whatsNewSettings => 'Nouveautés';
+
+  @override
+  String get whatsNewShow => 'Afficher';
 
   @override
   String get rvIntro => 'Touchez un élément pour le comparer à votre encre.';

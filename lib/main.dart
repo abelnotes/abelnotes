@@ -4,6 +4,8 @@ import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/platform/app_dirs.dart';
 import 'package:abelnotes/core/platform/io.dart';
 import 'package:path/path.dart' as p;
+import 'package:abelnotes/ui/screens/support_nudge.dart';
+import 'package:abelnotes/ui/screens/settings_screen.dart';
 import 'package:abelnotes/ui/services/snackbar_route_observer.dart';
 
 import 'package:flutter/foundation.dart';
@@ -41,6 +43,7 @@ import 'package:abelnotes/features/app_update/flatpak_notice.dart';
 import 'package:abelnotes/features/app_update/update_gate.dart';
 import 'package:abelnotes/features/app_update/web_tab_screen.dart';
 import 'package:abelnotes/features/app_update/web_update_notice.dart';
+import 'package:abelnotes/features/app_update/whats_new.dart';
 import 'package:abelnotes/features/onboarding/onboarding_screen.dart';
 import 'package:abelnotes/features/pages_tray/presentation/pages_tray_overlay.dart';
 import 'package:abelnotes/features/sync/sync_notices.dart';
@@ -226,6 +229,9 @@ class AbelNotesApp extends ConsumerWidget {
         ref.watch(appSettingsProvider.select((s) => s.speedWidth));
     final variant = resolveThemeVariant(
         themeMode, themeChoice, MediaQuery.platformBrightnessOf(context));
+    final sponsorOpened = ref.watch(
+            appSettingsProvider.select((s) => s.supportNudgeDismissedAt)) ==
+        -1;
     final eink = ref.watch(einkActiveProvider);
     AbelBinding.einkAnimationsOff = eink;
     CanvasRenderEngine.einkContrast = eink;
@@ -264,9 +270,19 @@ class AbelNotesApp extends ConsumerWidget {
       home: HwThemeScope(
         palette: palette,
         variant: variant,
-        child: const WebUpdateNotice(
+        child: WebUpdateNotice(
           child: FlatpakUpdateNotice(
-            child: UpdateGate(child: _AuthGate()),
+            child: UpdateGate(
+              child: WhatsNewNotice(
+                onSupport: kSponsorLink && !sponsorOpened
+                    ? (context) => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) => const SettingsScreenV2(
+                                initialSection: 'support')))
+                    : null,
+                child: const _AuthGate(),
+              ),
+            ),
           ),
         ),
       ),

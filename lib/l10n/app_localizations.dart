@@ -5968,6 +5968,18 @@ abstract class AppLocalizations {
   /// **'Riconosce la formula scritta a mano selezionata e la trasforma in LaTeX modificabile. Controlla il risultato: qualche simbolo può essere sbagliato.'**
   String get modMathInkDesc;
 
+  /// No description provided for @modTextInkName.
+  ///
+  /// In it, this message translates to:
+  /// **'Scrittura a mano in testo'**
+  String get modTextInkName;
+
+  /// No description provided for @modTextInkDesc.
+  ///
+  /// In it, this message translates to:
+  /// **'Trasforma la scrittura a mano selezionata in testo digitato, e le formule che contiene in LaTeX. Solo alfabeto latino. Controlla il risultato: qualche parola può essere sbagliata.'**
+  String get modTextInkDesc;
+
   /// No description provided for @csRecognizeMathFailed.
   ///
   /// In it, this message translates to:
@@ -6057,6 +6069,12 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Riconosciuto come formula'**
   String get csRecognizedAsFormula;
+
+  /// No description provided for @csRecognizedAsText.
+  ///
+  /// In it, this message translates to:
+  /// **'Riconosciuto come testo'**
+  String get csRecognizedAsText;
 
   /// No description provided for @csRecognizedAsCircuit.
   ///
@@ -6861,6 +6879,12 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Nelle tue note'**
   String get srchSection;
+
+  /// No description provided for @srchLikely.
+  ///
+  /// In it, this message translates to:
+  /// **'Forse qui, scrittura poco chiara'**
+  String get srchLikely;
 
   /// No description provided for @srchHitsCount.
   ///
@@ -7930,29 +7954,47 @@ abstract class AppLocalizations {
   /// **'L\'altra scheda ha ancora appunti che il browser non è riuscito a salvare. Torna lì e libera prima un po\' di spazio.'**
   String get webTabRefused;
 
-  /// No description provided for @modTextInkName.
+  /// No description provided for @whatsNewTitle.
   ///
   /// In it, this message translates to:
-  /// **'Scrittura a mano in testo'**
-  String get modTextInkName;
+  /// **'Novità di AbelNotes {version}'**
+  String whatsNewTitle(String version);
 
-  /// No description provided for @modTextInkDesc.
+  /// No description provided for @whatsNewPages.
   ///
   /// In it, this message translates to:
-  /// **'Trasforma la scrittura a mano selezionata in testo digitato, e le formule che contiene in LaTeX. Solo alfabeto latino. Controlla il risultato: qualche parola può essere sbagliata.'**
-  String get modTextInkDesc;
+  /// **'Tocca il numero di pagina in un taccuino per vedere tutte le pagine. Su uno schermo largo puoi fissarle accanto alla pagina.'**
+  String get whatsNewPages;
 
-  /// No description provided for @csRecognizedAsText.
+  /// No description provided for @whatsNewDarkPage.
   ///
   /// In it, this message translates to:
-  /// **'Riconosciuto come testo'**
-  String get csRecognizedAsText;
+  /// **'«{name}» nel menu del taccuino: scrivi chiaro su scuro. Le note non cambiano.'**
+  String whatsNewDarkPage(String name);
 
-  /// No description provided for @srchLikely.
+  /// No description provided for @whatsNewBigNotebooks.
   ///
   /// In it, this message translates to:
-  /// **'Forse qui, scrittura poco chiara'**
-  String get srchLikely;
+  /// **'I taccuini grandi usano molta meno memoria.'**
+  String get whatsNewBigNotebooks;
+
+  /// No description provided for @whatsNewEncryptedDevice.
+  ///
+  /// In it, this message translates to:
+  /// **'Con la crittografia end-to-end attiva, ora gli appunti sono cifrati anche su questo dispositivo.'**
+  String get whatsNewEncryptedDevice;
+
+  /// No description provided for @whatsNewSettings.
+  ///
+  /// In it, this message translates to:
+  /// **'Novità'**
+  String get whatsNewSettings;
+
+  /// No description provided for @whatsNewShow.
+  ///
+  /// In it, this message translates to:
+  /// **'Mostra'**
+  String get whatsNewShow;
 
   /// No description provided for @rvIntro.
   ///

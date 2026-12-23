@@ -3853,6 +3853,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Erkennt die ausgewählte handgeschriebene Formel und wandelt sie in bearbeitbares LaTeX um. Prüfe das Ergebnis: Einzelne Symbole können falsch sein.';
 
   @override
+  String get modTextInkName => 'Handschrift in Text';
+
+  @override
+  String get modTextInkDesc =>
+      'Wandelt die ausgewählte Handschrift in getippten Text um und enthaltene Formeln in LaTeX. Nur lateinisches Alphabet. Prüfe das Ergebnis: Einzelne Wörter können falsch sein.';
+
+  @override
   String get csRecognizeMathFailed => 'Keine Formel erkannt';
 
   @override
@@ -3896,6 +3903,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get csRecognizedAsFormula => 'Als Formel erkannt';
+
+  @override
+  String get csRecognizedAsText => 'Als Text erkannt';
 
   @override
   String get csRecognizedAsCircuit => 'Als Schaltung erkannt';
@@ -4396,6 +4406,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get srchSection => 'In deinen Notizen';
+
+  @override
+  String get srchLikely => 'Vielleicht hier, schwer lesbar';
 
   @override
   String srchHitsCount(int count) {
@@ -5015,17 +5028,32 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der andere Tab enthält noch Notizen, die der Browser nicht speichern konnte. Geh dorthin zurück und schaffe zuerst Platz.';
 
   @override
-  String get modTextInkName => 'Handschrift in Text';
+  String whatsNewTitle(String version) {
+    return 'Neu in AbelNotes $version';
+  }
 
   @override
-  String get modTextInkDesc =>
-      'Wandelt die ausgewählte Handschrift in getippten Text um und enthaltene Formeln in LaTeX. Nur lateinisches Alphabet. Prüfe das Ergebnis: Einzelne Wörter können falsch sein.';
+  String get whatsNewPages =>
+      'Tippe in einem Notizbuch auf die Seitenzahl, um alle Seiten zu sehen. Auf einem breiten Bildschirm kannst du sie neben der Seite anheften.';
 
   @override
-  String get csRecognizedAsText => 'Als Text erkannt';
+  String whatsNewDarkPage(String name) {
+    return '„$name“ im Menü des Notizbuchs: hell auf dunkel schreiben. Deine Notizen ändern sich nicht.';
+  }
 
   @override
-  String get srchLikely => 'Vielleicht hier, schwer lesbar';
+  String get whatsNewBigNotebooks =>
+      'Große Notizbücher brauchen viel weniger Speicher.';
+
+  @override
+  String get whatsNewEncryptedDevice =>
+      'Mit Ende-zu-Ende-Verschlüsselung sind deine Notizen jetzt auch auf diesem Gerät verschlüsselt.';
+
+  @override
+  String get whatsNewSettings => 'Neuigkeiten';
+
+  @override
+  String get whatsNewShow => 'Anzeigen';
 
   @override
   String get rvIntro =>

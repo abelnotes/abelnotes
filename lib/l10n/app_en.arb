@@ -1044,6 +1044,8 @@
   "modCircuitsDesc": "Recognizes the selected hand-drawn circuit and redraws it with clean symbols and wires. Check the result: some parts may be wrong.",
   "modMathInkName": "Formula recognition",
   "modMathInkDesc": "Recognizes the selected handwritten formula and turns it into editable LaTeX. Check the result: some symbols may be wrong.",
+  "modTextInkName": "Handwriting to text",
+  "modTextInkDesc": "Turns the selected handwriting into typed text, and the formulas in it into LaTeX. Latin alphabet only. Check the result: some words may be wrong.",
   "csRecognizeMathFailed": "No formula recognised",
   "mathEditTitle": "Edit formula",
   "mathCopyLatex": "Copy LaTeX",
@@ -1059,6 +1061,7 @@
   "csRecognizeImageMissing": "Image not loaded yet",
   "csRecognize": "Recognize",
   "csRecognizedAsFormula": "Recognized as a formula",
+  "csRecognizedAsText": "Recognized as text",
   "csRecognizedAsCircuit": "Recognized as a circuit",
   "csRecognizeChange": "Change",
   "csRecognizeAs": "Recognize as",
@@ -1193,6 +1196,7 @@
   "donGuidedFull": "The queue is full: send or discard some samples first.",
   "donGuidedTabTitle": "Contribute · AbelNotes",
   "srchSection": "In your notes",
+  "srchLikely": "Maybe here, hard to read",
   "srchHitsCount": "{count, plural, one{{count} match in your notes} other{{count} matches in your notes}}",
   "srchPageN": "Page {page}",
   "srchShowMore": "Show {count} more",
@@ -1381,10 +1385,15 @@
   "webTabUse": "Use it here",
   "webTabSaving": "Saving in the other tab…",
   "webTabRefused": "The other tab still has notes this browser couldn't store. Go back to it and free some space first.",
-  "modTextInkName": "Handwriting to text",
-  "modTextInkDesc": "Turns the selected handwriting into typed text, and the formulas in it into LaTeX. Latin alphabet only. Check the result: some words may be wrong.",
-  "csRecognizedAsText": "Recognized as text",
-  "srchLikely": "Maybe here, hard to read",
+  "whatsNewTitle": "What's new in AbelNotes {version}",
+  "@whatsNewTitle": {"placeholders": {"version": {"type": "String"}}},
+  "whatsNewPages": "Tap the page number in a notebook to see all its pages. On a wide screen you can pin them beside the page.",
+  "whatsNewDarkPage": "“{name}” in the notebook menu: write light on dark. Your notes do not change.",
+  "@whatsNewDarkPage": {"placeholders": {"name": {"type": "String"}}},
+  "whatsNewBigNotebooks": "Big notebooks use much less memory.",
+  "whatsNewEncryptedDevice": "With end-to-end encryption on, your notes are now encrypted on this device too.",
+  "whatsNewSettings": "What's new",
+  "whatsNewShow": "Show",
   "rvIntro": "Tap a piece to compare it with your ink.",
   "rvEdit": "Edit",
   "rvEditText": "Edit text",
@@ -1394,11 +1403,5 @@
   "rvCircuitCode": "Circuit, exported as circuitikz code",
   "rvLeaveBody": "Your corrections are lost if you leave now.",
   "rvToCheck": "{count} to check",
-  "@rvToCheck": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  }
+  "@rvToCheck": {"placeholders": {"count": {"type": "int"}}}
 }

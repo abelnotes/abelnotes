@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:abelnotes/features/app_update/ink_line.dart';
 import 'package:abelnotes/ui/primitives/hw_button.dart';
+import 'package:abelnotes/ui/theme/hw_icons.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 
 class UpdateAction {
@@ -14,19 +15,27 @@ class UpdateAction {
 class UpdateCard {
   const UpdateCard({
     required this.text,
+    this.points = const [],
     this.line = true,
     this.writing = false,
     this.primary,
     this.secondary,
+    this.aside,
   });
 
   final String text;
+
+  /// Short sentences below the text, one per line.
+  final List<String> points;
   final bool line;
 
   /// The ink line keeps drawing itself: work in progress.
   final bool writing;
   final UpdateAction? primary;
   final UpdateAction? secondary;
+
+  /// A quiet link across from the buttons.
+  final UpdateAction? aside;
 }
 
 /// Shows [card] at the bottom of [child], sliding in and out.
@@ -36,6 +45,10 @@ class UpdateCardHost extends StatelessWidget {
   final UpdateCard? card;
   final Widget child;
 
+  /// Whether a host above [context] has its card out: it sits in the same place.
+  static bool cardAbove(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_CardOut>()?.out ?? false;
+
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
@@ -43,7 +56,7 @@ class UpdateCardHost extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        child,
+        _CardOut(out: card != null || cardAbove(context), child: child),
         Positioned(
           left: 16,
           right: 16,
@@ -64,7 +77,7 @@ class UpdateCardHost extends StatelessWidget {
               child: card == null
                   ? const SizedBox.shrink()
                   : KeyedSubtree(
-                      key: const ValueKey('card'), child: _paper(context, card)),
+                      key: const ValueKey('card'), child: UpdatePaper(card)),
             ),
           ),
         ),
@@ -72,11 +85,29 @@ class UpdateCardHost extends StatelessWidget {
     );
   }
 
-  Widget _paper(BuildContext context, UpdateCard card) {
+}
+
+class _CardOut extends InheritedWidget {
+  const _CardOut({required this.out, required super.child});
+  final bool out;
+
+  @override
+  bool updateShouldNotify(_CardOut old) => out != old.out;
+}
+
+/// The card itself, also used in a dialog.
+class UpdatePaper extends StatelessWidget {
+  const UpdatePaper(this.card, {super.key});
+  final UpdateCard card;
+
+  @override
+  Widget build(BuildContext context) {
     final p = HwThemeScope.of(context);
     final primary = card.primary, secondary = card.secondary;
+    final aside = card.aside;
     return Container(
-      constraints: const BoxConstraints(maxWidth: 440),
+      constraints: BoxConstraints(
+          maxWidth: 440, maxHeight: MediaQuery.sizeOf(context).height * .7),
       decoration: BoxDecoration(
         color: p.paper0,
         borderRadius: BorderRadius.circular(18),
@@ -121,11 +152,27 @@ class UpdateCardHost extends StatelessWidget {
                   ),
                 ],
               ),
+              if (card.points.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(children: [
+                      for (final point in card.points) _point(p, point),
+                    ]),
+                  ),
+                ),
+              ],
               if (primary != null || secondary != null) ...[
                 const SizedBox(height: 10),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    Expanded(
+                      child: aside == null
+                          ? const SizedBox.shrink()
+                          : Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: _aside(p, aside)),
+                    ),
                     if (secondary != null)
                       HwButton(
                           label: secondary.label,
@@ -149,4 +196,37 @@ class UpdateCardHost extends StatelessWidget {
       ),
     );
   }
+
+  Widget _aside(HwPalette p, UpdateAction aside) => TextButton.icon(
+        onPressed: aside.onPressed,
+        icon: HwIcon('heart', size: 15, color: p.accent),
+        label: Text(aside.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+        style: TextButton.styleFrom(
+          foregroundColor: p.ink1,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+        ),
+      );
+
+  Widget _point(HwPalette p, String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 14,
+              height: 2.5,
+              margin: const EdgeInsets.only(top: 9, right: 12, left: 2),
+              decoration: BoxDecoration(
+                  color: p.accent, borderRadius: BorderRadius.circular(2)),
+            ),
+            Expanded(
+              child: Text(text,
+                  style: TextStyle(fontSize: 14, height: 1.4, color: p.ink1)),
+            ),
+          ],
+        ),
+      );
 }

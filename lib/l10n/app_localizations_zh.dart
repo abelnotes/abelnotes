@@ -3671,6 +3671,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modMathInkDesc => '识别选中的手写公式，并转换为可编辑的 LaTeX。请检查结果：部分符号可能有误。';
 
   @override
+  String get modTextInkName => '手写转文字';
+
+  @override
+  String get modTextInkDesc =>
+      '将选中的手写内容转换为输入文字，其中的公式转换为 LaTeX。仅支持拉丁字母。请检查结果：部分单词可能有误。';
+
+  @override
   String get csRecognizeMathFailed => '未识别出公式';
 
   @override
@@ -3714,6 +3721,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get csRecognizedAsFormula => '已识别为公式';
+
+  @override
+  String get csRecognizedAsText => '已识别为文字';
 
   @override
   String get csRecognizedAsCircuit => '已识别为电路';
@@ -4183,6 +4193,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get srchSection => '在你的笔记中';
+
+  @override
+  String get srchLikely => '可能在这里，字迹不清';
 
   @override
   String srchHitsCount(int count) {
@@ -4758,17 +4771,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webTabRefused => '另一个标签页中还有浏览器未能保存的笔记。请先返回该标签页并释放一些空间。';
 
   @override
-  String get modTextInkName => '手写转文字';
+  String whatsNewTitle(String version) {
+    return 'AbelNotes $version 的新功能';
+  }
 
   @override
-  String get modTextInkDesc =>
-      '将选中的手写内容转换为输入文字，其中的公式转换为 LaTeX。仅支持拉丁字母。请检查结果：部分单词可能有误。';
+  String get whatsNewPages => '在笔记本中点按页码即可查看所有页面。在宽屏上可以将它们固定在页面旁。';
 
   @override
-  String get csRecognizedAsText => '已识别为文字';
+  String whatsNewDarkPage(String name) {
+    return '笔记本菜单中的“$name”：在深色页面上用浅色书写，笔记内容不会改变。';
+  }
 
   @override
-  String get srchLikely => '可能在这里，字迹不清';
+  String get whatsNewBigNotebooks => '大型笔记本占用的内存大幅减少。';
+
+  @override
+  String get whatsNewEncryptedDevice => '开启端到端加密后，笔记现在在此设备上也会加密。';
+
+  @override
+  String get whatsNewSettings => '新功能';
+
+  @override
+  String get whatsNewShow => '查看';
 
   @override
   String get rvIntro => '点按任意部分可与您的笔迹对照。';

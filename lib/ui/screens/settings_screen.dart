@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:async';
 
+import 'package:abelnotes/features/app_update/whats_new.dart';
 import 'package:abelnotes/features/e2e/e2e_ui.dart';
 import 'package:abelnotes/core/services/pen_key_channel.dart';
 import 'package:abelnotes/core/services/honor_swipe_settings.dart';
@@ -81,6 +82,7 @@ class _SettingsScreenV2State extends ConsumerState<SettingsScreenV2> {
         'shortcuts' => _ShortcutsSection(),
         'storage' => _StorageSection(),
         'advanced' => const _AdvancedSection(),
+        'support' when kSponsorLink => const _SupportSection(),
         'about' => _AboutSection(),
         _ => _GeneralSection(),
       };
@@ -162,6 +164,7 @@ List<(String, String, String)> _sectionItems(AppLocalizations l10n,
       ('storage', l10n.setSectionStorage, 'pages'),
       ('shortcuts', l10n.setSectionShortcuts, 'keyboard'),
       if (hasAdvanced) ('advanced', l10n.setSectionAdvanced, 'arrow'),
+      if (kSponsorLink) ('support', l10n.supportTitle, 'heart'),
       ('about', l10n.setSectionAbout, 'help'),
     ];
 
@@ -1928,6 +1931,33 @@ class _AdvancedSection extends ConsumerWidget {
   }
 }
 
+class _SupportSection extends ConsumerWidget {
+  const _SupportSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final opened = ref.watch(
+            appSettingsProvider.select((s) => s.supportNudgeDismissedAt)) ==
+        -1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SectionHeader(l10n.supportTitle),
+        SupportCard(
+          title: l10n.supportNudge,
+          body: l10n.supportAboutBody,
+          showUses: true,
+          thanks: opened,
+          onOpen: () => ref
+              .read(appSettingsProvider.notifier)
+              .dismissSupportNudge(forever: true),
+        ),
+      ],
+    );
+  }
+}
+
 class _AboutSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -1968,29 +1998,14 @@ class _AboutSection extends StatelessWidget {
             style: TextStyle(
                 fontSize: 12, color: p.ink2, fontFamily: HwTheme.fontMono)),
         const SizedBox(height: 32),
-        if (kSponsorLink) ...[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: Consumer(builder: (context, ref, _) {
-                final opened = ref.watch(appSettingsProvider
-                        .select((s) => s.supportNudgeDismissedAt)) ==
-                    -1;
-                return SupportCard(
-                  title: l10n.supportTitle,
-                  body: l10n.supportAboutBody,
-                  showUses: true,
-                  thanks: opened,
-                  onOpen: () => ref
-                      .read(appSettingsProvider.notifier)
-                      .dismissSupportNudge(forever: true),
-                );
-              }),
-            ),
-          ),
-          const SizedBox(height: 32),
-        ],
+        _Row(
+            title: l10n.whatsNewSettings,
+            sub: '${l10n.setAboutAppName} ${WhatsNew.version}',
+            control: HwButton(
+                label: l10n.whatsNewShow,
+                style: HwButtonStyle.solid,
+                onPressed: () => WhatsNew.show(context))),
+        const SizedBox(height: 16),
         if (AppConfig.isPlayBuild) ...[
           _Row(
               title: l10n.setRateOnPlay,

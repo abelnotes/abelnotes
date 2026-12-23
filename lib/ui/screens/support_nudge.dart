@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
+import 'package:abelnotes/features/app_update/update_card.dart';
+import 'package:abelnotes/features/app_update/whats_new.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/primitives/hw_button.dart';
 import 'package:abelnotes/ui/screens/backup_nudge.dart';
@@ -49,6 +51,10 @@ class SupportNudge extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(appSettingsProvider);
     final now = DateTime.now().millisecondsSinceEpoch;
+    // The news card has its own link: never two at once.
+    if (UpdateCardHost.cardAbove(context) || WhatsNewNotice.askedSupport) {
+      return const SizedBox.shrink();
+    }
     if (!shouldShowSupportNudge(
       allowed: allowed,
       backupShown: isBackupNudgeShown(ref, now),
@@ -80,7 +86,7 @@ class SupportNudge extends ConsumerWidget {
 }
 
 /// Why support matters, three facts, what it pays for (when [showUses]) and
-/// one button. Library card and Settings > About share it.
+/// one button. The library card and Settings > Support share it.
 class SupportCard extends StatelessWidget {
   const SupportCard({
     super.key,

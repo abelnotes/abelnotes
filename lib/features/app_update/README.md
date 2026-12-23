@@ -49,3 +49,17 @@ A tab without it shows `WebTabApp`: "Use it here" asks the other tab, over a
 answer within 12 seconds (put to sleep by the browser) loses the lock and
 reloads without storing anything. A tab holding notes the browser refused to
 store keeps the lock and says so. Plain HTTP pages have no locks and no check.
+
+## What's new, once after an update
+
+`WhatsNewNotice` shows a card at the bottom of the library the first time a
+version with something to tell runs over an older one. A new install is told
+nothing. The card waits while an update card is out and is never in front of an
+open notebook. Settings > About shows it again at any time. Builds that may link
+to GitHub Sponsors (`kSponsorLink`, never the stores) add a quiet link to
+Settings > Support; the library's own card then stays away for that session.
+
+For a release that brings something users can see: set `WhatsNew.version`,
+rewrite the `whatsNew*` sentences in every ARB file (four at most, what it does
+and where it is) and list them in `WhatsNew.points`. A release with fixes only
+leaves everything alone: who skipped a version still reads the last news.

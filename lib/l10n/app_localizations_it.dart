@@ -3842,6 +3842,13 @@ class AppLocalizationsIt extends AppLocalizations {
       'Riconosce la formula scritta a mano selezionata e la trasforma in LaTeX modificabile. Controlla il risultato: qualche simbolo può essere sbagliato.';
 
   @override
+  String get modTextInkName => 'Scrittura a mano in testo';
+
+  @override
+  String get modTextInkDesc =>
+      'Trasforma la scrittura a mano selezionata in testo digitato, e le formule che contiene in LaTeX. Solo alfabeto latino. Controlla il risultato: qualche parola può essere sbagliata.';
+
+  @override
   String get csRecognizeMathFailed => 'Nessuna formula riconosciuta';
 
   @override
@@ -3886,6 +3893,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get csRecognizedAsFormula => 'Riconosciuto come formula';
+
+  @override
+  String get csRecognizedAsText => 'Riconosciuto come testo';
 
   @override
   String get csRecognizedAsCircuit => 'Riconosciuto come circuito';
@@ -4382,6 +4392,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get srchSection => 'Nelle tue note';
+
+  @override
+  String get srchLikely => 'Forse qui, scrittura poco chiara';
 
   @override
   String srchHitsCount(int count) {
@@ -5002,17 +5015,32 @@ class AppLocalizationsIt extends AppLocalizations {
       'L\'altra scheda ha ancora appunti che il browser non è riuscito a salvare. Torna lì e libera prima un po\' di spazio.';
 
   @override
-  String get modTextInkName => 'Scrittura a mano in testo';
+  String whatsNewTitle(String version) {
+    return 'Novità di AbelNotes $version';
+  }
 
   @override
-  String get modTextInkDesc =>
-      'Trasforma la scrittura a mano selezionata in testo digitato, e le formule che contiene in LaTeX. Solo alfabeto latino. Controlla il risultato: qualche parola può essere sbagliata.';
+  String get whatsNewPages =>
+      'Tocca il numero di pagina in un taccuino per vedere tutte le pagine. Su uno schermo largo puoi fissarle accanto alla pagina.';
 
   @override
-  String get csRecognizedAsText => 'Riconosciuto come testo';
+  String whatsNewDarkPage(String name) {
+    return '«$name» nel menu del taccuino: scrivi chiaro su scuro. Le note non cambiano.';
+  }
 
   @override
-  String get srchLikely => 'Forse qui, scrittura poco chiara';
+  String get whatsNewBigNotebooks =>
+      'I taccuini grandi usano molta meno memoria.';
+
+  @override
+  String get whatsNewEncryptedDevice =>
+      'Con la crittografia end-to-end attiva, ora gli appunti sono cifrati anche su questo dispositivo.';
+
+  @override
+  String get whatsNewSettings => 'Novità';
+
+  @override
+  String get whatsNewShow => 'Mostra';
 
   @override
   String get rvIntro =>

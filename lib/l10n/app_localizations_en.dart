@@ -3820,6 +3820,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Recognizes the selected handwritten formula and turns it into editable LaTeX. Check the result: some symbols may be wrong.';
 
   @override
+  String get modTextInkName => 'Handwriting to text';
+
+  @override
+  String get modTextInkDesc =>
+      'Turns the selected handwriting into typed text, and the formulas in it into LaTeX. Latin alphabet only. Check the result: some words may be wrong.';
+
+  @override
   String get csRecognizeMathFailed => 'No formula recognised';
 
   @override
@@ -3863,6 +3870,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get csRecognizedAsFormula => 'Recognized as a formula';
+
+  @override
+  String get csRecognizedAsText => 'Recognized as text';
 
   @override
   String get csRecognizedAsCircuit => 'Recognized as a circuit';
@@ -4356,6 +4366,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get srchSection => 'In your notes';
+
+  @override
+  String get srchLikely => 'Maybe here, hard to read';
 
   @override
   String srchHitsCount(int count) {
@@ -4970,17 +4983,31 @@ class AppLocalizationsEn extends AppLocalizations {
       'The other tab still has notes this browser couldn\'t store. Go back to it and free some space first.';
 
   @override
-  String get modTextInkName => 'Handwriting to text';
+  String whatsNewTitle(String version) {
+    return 'What\'s new in AbelNotes $version';
+  }
 
   @override
-  String get modTextInkDesc =>
-      'Turns the selected handwriting into typed text, and the formulas in it into LaTeX. Latin alphabet only. Check the result: some words may be wrong.';
+  String get whatsNewPages =>
+      'Tap the page number in a notebook to see all its pages. On a wide screen you can pin them beside the page.';
 
   @override
-  String get csRecognizedAsText => 'Recognized as text';
+  String whatsNewDarkPage(String name) {
+    return '“$name” in the notebook menu: write light on dark. Your notes do not change.';
+  }
 
   @override
-  String get srchLikely => 'Maybe here, hard to read';
+  String get whatsNewBigNotebooks => 'Big notebooks use much less memory.';
+
+  @override
+  String get whatsNewEncryptedDevice =>
+      'With end-to-end encryption on, your notes are now encrypted on this device too.';
+
+  @override
+  String get whatsNewSettings => 'What\'s new';
+
+  @override
+  String get whatsNewShow => 'Show';
 
   @override
   String get rvIntro => 'Tap a piece to compare it with your ink.';

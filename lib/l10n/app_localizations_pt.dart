@@ -3840,6 +3840,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'Reconhece a fórmula manuscrita selecionada e a converte em LaTeX editável. Confira o resultado: algum símbolo pode sair errado.';
 
   @override
+  String get modTextInkName => 'Escrita à mão em texto';
+
+  @override
+  String get modTextInkDesc =>
+      'Converte a escrita à mão selecionada em texto digitado, e as fórmulas dela em LaTeX. Somente alfabeto latino. Confira o resultado: alguma palavra pode sair errada.';
+
+  @override
   String get csRecognizeMathFailed => 'Nenhuma fórmula reconhecida';
 
   @override
@@ -3884,6 +3891,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get csRecognizedAsFormula => 'Reconhecido como fórmula';
+
+  @override
+  String get csRecognizedAsText => 'Reconhecido como texto';
 
   @override
   String get csRecognizedAsCircuit => 'Reconhecido como circuito';
@@ -4379,6 +4389,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get srchSection => 'Nas suas notas';
+
+  @override
+  String get srchLikely => 'Talvez aqui, letra pouco clara';
 
   @override
   String srchHitsCount(int count) {
@@ -4995,17 +5008,32 @@ class AppLocalizationsPt extends AppLocalizations {
       'A outra aba ainda tem notas que o navegador não conseguiu salvar. Volte a ela e libere espaço primeiro.';
 
   @override
-  String get modTextInkName => 'Escrita à mão em texto';
+  String whatsNewTitle(String version) {
+    return 'Novidades do AbelNotes $version';
+  }
 
   @override
-  String get modTextInkDesc =>
-      'Converte a escrita à mão selecionada em texto digitado, e as fórmulas dela em LaTeX. Somente alfabeto latino. Confira o resultado: alguma palavra pode sair errada.';
+  String get whatsNewPages =>
+      'Toque no número da página em um caderno para ver todas as páginas. Em uma tela larga, você pode fixá-las ao lado da página.';
 
   @override
-  String get csRecognizedAsText => 'Reconhecido como texto';
+  String whatsNewDarkPage(String name) {
+    return '“$name” no menu do caderno: escreva em claro sobre escuro. Suas notas não mudam.';
+  }
 
   @override
-  String get srchLikely => 'Talvez aqui, letra pouco clara';
+  String get whatsNewBigNotebooks =>
+      'Cadernos grandes usam muito menos memória.';
+
+  @override
+  String get whatsNewEncryptedDevice =>
+      'Com a criptografia de ponta a ponta ativada, suas notas agora também são criptografadas neste dispositivo.';
+
+  @override
+  String get whatsNewSettings => 'Novidades';
+
+  @override
+  String get whatsNewShow => 'Mostrar';
 
   @override
   String get rvIntro => 'Toque em uma parte para comparar com a sua tinta.';

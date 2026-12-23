@@ -3705,6 +3705,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '選択した手書きの数式を認識し、編集可能な LaTeX に変換します。結果を確認してください。一部の記号が間違っている可能性があります。';
 
   @override
+  String get modTextInkName => '手書きをテキストに変換';
+
+  @override
+  String get modTextInkDesc =>
+      '選択した手書き文字を入力テキストに、含まれる数式を LaTeX に変換します。ラテン文字のみ対応です。結果を確認してください。一部の単語が間違っている可能性があります。';
+
+  @override
   String get csRecognizeMathFailed => '数式を認識できませんでした';
 
   @override
@@ -3748,6 +3755,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get csRecognizedAsFormula => '数式として認識しました';
+
+  @override
+  String get csRecognizedAsText => 'テキストとして認識しました';
 
   @override
   String get csRecognizedAsCircuit => '回路として認識しました';
@@ -4226,6 +4236,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get srchSection => 'ノート内';
+
+  @override
+  String get srchLikely => 'ここかもしれません（判読しにくい文字）';
 
   @override
   String srchHitsCount(int count) {
@@ -4811,17 +4824,31 @@ class AppLocalizationsJa extends AppLocalizations {
       '別のタブに、ブラウザーが保存できなかったノートが残っています。先にそのタブに戻り、空き容量を増やしてください。';
 
   @override
-  String get modTextInkName => '手書きをテキストに変換';
+  String whatsNewTitle(String version) {
+    return 'AbelNotes $version の新機能';
+  }
 
   @override
-  String get modTextInkDesc =>
-      '選択した手書き文字を入力テキストに、含まれる数式を LaTeX に変換します。ラテン文字のみ対応です。結果を確認してください。一部の単語が間違っている可能性があります。';
+  String get whatsNewPages =>
+      'ノートブックのページ番号をタップすると、すべてのページを表示できます。広い画面ではページの横に固定できます。';
 
   @override
-  String get csRecognizedAsText => 'テキストとして認識しました';
+  String whatsNewDarkPage(String name) {
+    return 'ノートブックのメニューの「$name」：暗いページに明るい色で書けます。ノートの内容は変わりません。';
+  }
 
   @override
-  String get srchLikely => 'ここかもしれません（判読しにくい文字）';
+  String get whatsNewBigNotebooks => '大きなノートブックのメモリ使用量が大幅に減りました。';
+
+  @override
+  String get whatsNewEncryptedDevice =>
+      'エンドツーエンド暗号化がオンのとき、ノートはこのデバイス上でも暗号化されるようになりました。';
+
+  @override
+  String get whatsNewSettings => '新機能';
+
+  @override
+  String get whatsNewShow => '表示';
 
   @override
   String get rvIntro => '部分をタップすると手書きと見比べられます。';

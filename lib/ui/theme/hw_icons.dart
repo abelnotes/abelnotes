@@ -184,6 +184,9 @@ class _HwIconPainter extends CustomPainter {
       case 'check':
         p('M4 10l4 4 8-8');
         break;
+      case 'heart':
+        p('M10 16.4C6 13.4 3 10.8 3 7.6A3.6 3.6 0 0 1 10 6.2A3.6 3.6 0 0 1 17 7.6C17 10.8 14 13.4 10 16.4z');
+        break;
       case 'star':
         p('M10 3l2.2 4.5 5 .7-3.6 3.5.85 5L10 14.3 5.55 16.7l.85-5L2.8 8.2l5-.7L10 3z');
         break;

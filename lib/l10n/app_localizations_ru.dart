@@ -3971,6 +3971,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Распознаёт выделенную рукописную формулу и преобразует её в редактируемый код LaTeX. Проверьте результат: некоторые символы могут быть распознаны неверно.';
 
   @override
+  String get modTextInkName => 'Рукописный текст в печатный';
+
+  @override
+  String get modTextInkDesc =>
+      'Преобразует выделенный рукописный текст в печатный, а формулы в нём в LaTeX. Только латиница. Проверьте результат: некоторые слова могут быть распознаны неверно.';
+
+  @override
   String get csRecognizeMathFailed => 'Формула не распознана';
 
   @override
@@ -4014,6 +4021,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get csRecognizedAsFormula => 'Распознано как формула';
+
+  @override
+  String get csRecognizedAsText => 'Распознано как текст';
 
   @override
   String get csRecognizedAsCircuit => 'Распознано как схема';
@@ -4524,6 +4534,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get srchSection => 'В ваших заметках';
+
+  @override
+  String get srchLikely => 'Возможно, здесь: почерк неразборчив';
 
   @override
   String srchHitsCount(int count) {
@@ -5139,17 +5152,32 @@ class AppLocalizationsRu extends AppLocalizations {
       'В другой вкладке остались заметки, которые браузер не смог сохранить. Вернитесь в неё и сначала освободите место.';
 
   @override
-  String get modTextInkName => 'Рукописный текст в печатный';
+  String whatsNewTitle(String version) {
+    return 'Что нового в AbelNotes $version';
+  }
 
   @override
-  String get modTextInkDesc =>
-      'Преобразует выделенный рукописный текст в печатный, а формулы в нём в LaTeX. Только латиница. Проверьте результат: некоторые слова могут быть распознаны неверно.';
+  String get whatsNewPages =>
+      'Нажмите номер страницы в блокноте, чтобы увидеть все его страницы. На широком экране их можно закрепить рядом со страницей.';
 
   @override
-  String get csRecognizedAsText => 'Распознано как текст';
+  String whatsNewDarkPage(String name) {
+    return '«$name» в меню блокнота: пишите светлым по тёмному. Сами заметки не меняются.';
+  }
 
   @override
-  String get srchLikely => 'Возможно, здесь: почерк неразборчив';
+  String get whatsNewBigNotebooks =>
+      'Большие блокноты занимают гораздо меньше памяти.';
+
+  @override
+  String get whatsNewEncryptedDevice =>
+      'При включённом сквозном шифровании заметки теперь зашифрованы и на этом устройстве.';
+
+  @override
+  String get whatsNewSettings => 'Что нового';
+
+  @override
+  String get whatsNewShow => 'Показать';
 
   @override
   String get rvIntro => 'Нажмите на фрагмент, чтобы сравнить его с рукописным.';

@@ -620,16 +620,7 @@
   "csExportLatexSubtitle": "Formule, testo e circuiti letti dalla scrittura. Controlla il risultato.",
   "@csExportLatexSubtitle": {},
   "csGeneratingLatex": "Leggo pagina {page} di {total}…",
-  "@csGeneratingLatex": {
-    "placeholders": {
-      "page": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
+  "@csGeneratingLatex": {"placeholders": {"page": {"type": "int"}, "total": {"type": "int"}}},
   "csLatexExported": "LaTeX esportato",
   "@csLatexExported": {},
   "csExportAsMarkdown": "Esporta come Markdown",
@@ -1135,7 +1126,7 @@
   "@setSpeedThicknessSub": {},
   "setStrokeContinuation": "Continuazione tratto",
   "@setStrokeContinuation": {},
-  "setStrokeContinuationSub": "Compensa brevi interruzioni del sensore (es. punto della i)",
+  "setStrokeContinuationSub": "Compensa brevi interruzioni del sensore (es. punto della\u00a0i)",
   "@setStrokeContinuationSub": {},
   "setPencilDoubleTap": "Doppio tocco Pencil",
   "@setPencilDoubleTap": {},
@@ -3150,6 +3141,10 @@
   "@modMathInkName": {},
   "modMathInkDesc": "Riconosce la formula scritta a mano selezionata e la trasforma in LaTeX modificabile. Controlla il risultato: qualche simbolo può essere sbagliato.",
   "@modMathInkDesc": {},
+  "modTextInkName": "Scrittura a mano in testo",
+  "@modTextInkName": {},
+  "modTextInkDesc": "Trasforma la scrittura a mano selezionata in testo digitato, e le formule che contiene in LaTeX. Solo alfabeto latino. Controlla il risultato: qualche parola può essere sbagliata.",
+  "@modTextInkDesc": {},
   "csRecognizeMathFailed": "Nessuna formula riconosciuta",
   "@csRecognizeMathFailed": {},
   "mathEditTitle": "Modifica formula",
@@ -3180,6 +3175,8 @@
   "@csRecognize": {},
   "csRecognizedAsFormula": "Riconosciuto come formula",
   "@csRecognizedAsFormula": {},
+  "csRecognizedAsText": "Riconosciuto come testo",
+  "@csRecognizedAsText": {},
   "csRecognizedAsCircuit": "Riconosciuto come circuito",
   "@csRecognizedAsCircuit": {},
   "csRecognizeChange": "Cambia",
@@ -3554,6 +3551,7 @@
   "donGuidedTabTitle": "Contribuisci · AbelNotes",
   "@donGuidedTabTitle": {},
   "srchSection": "Nelle tue note",
+  "srchLikely": "Forse qui, scrittura poco chiara",
   "@srchSection": {},
   "srchHitsCount": "{count, plural, one{{count} risultato nelle note} other{{count} risultati nelle note}}",
   "@srchHitsCount": {
@@ -3944,13 +3942,15 @@
   "webTabUse": "Usa qui",
   "webTabSaving": "Salvataggio nell'altra scheda…",
   "webTabRefused": "L'altra scheda ha ancora appunti che il browser non è riuscito a salvare. Torna lì e libera prima un po' di spazio.",
-  "modTextInkName": "Scrittura a mano in testo",
-  "@modTextInkName": {},
-  "modTextInkDesc": "Trasforma la scrittura a mano selezionata in testo digitato, e le formule che contiene in LaTeX. Solo alfabeto latino. Controlla il risultato: qualche parola può essere sbagliata.",
-  "@modTextInkDesc": {},
-  "csRecognizedAsText": "Riconosciuto come testo",
-  "@csRecognizedAsText": {},
-  "srchLikely": "Forse qui, scrittura poco chiara",
+  "whatsNewTitle": "Novità di AbelNotes {version}",
+  "@whatsNewTitle": {"placeholders": {"version": {"type": "String"}}},
+  "whatsNewPages": "Tocca il numero di pagina in un taccuino per vedere tutte le pagine. Su uno schermo largo puoi fissarle accanto alla pagina.",
+  "whatsNewDarkPage": "«{name}» nel menu del taccuino: scrivi chiaro su scuro. Le note non cambiano.",
+  "@whatsNewDarkPage": {"placeholders": {"name": {"type": "String"}}},
+  "whatsNewBigNotebooks": "I taccuini grandi usano molta meno memoria.",
+  "whatsNewEncryptedDevice": "Con la crittografia end-to-end attiva, ora gli appunti sono cifrati anche su questo dispositivo.",
+  "whatsNewSettings": "Novità",
+  "whatsNewShow": "Mostra",
   "rvIntro": "Tocca un pezzo per confrontarlo con il tuo inchiostro.",
   "@rvIntro": {},
   "rvEdit": "Modifica",
@@ -3968,11 +3968,5 @@
   "rvLeaveBody": "Se esci ora perdi le correzioni.",
   "@rvLeaveBody": {},
   "rvToCheck": "{count} da controllare",
-  "@rvToCheck": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  }
+  "@rvToCheck": {"placeholders": {"count": {"type": "int"}}}
 }
