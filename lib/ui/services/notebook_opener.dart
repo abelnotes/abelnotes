@@ -222,9 +222,10 @@ Future<void> _openNotebookAndNavigate(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const HwSpinner(),
-              const SizedBox(height: 16),
-              Text(l10n.nbOpeningNotebook),
+              OpenProgress(
+                  progress:
+                      ref.read(notebookListProvider.notifier).fetchProgress,
+                  id: entry.metadata.id),
               const SizedBox(height: 8),
               TextButton(
                 onPressed: () {
@@ -466,6 +467,52 @@ Future<void> _openNotebookAndNavigate(
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
+    );
+  }
+}
+
+/// The spinner of an opening notebook, or a bar with how far its download is
+/// when this device does not hold it yet.
+@visibleForTesting
+class OpenProgress extends StatelessWidget {
+  const OpenProgress({super.key, required this.progress, required this.id});
+  final ValueListenable<Map<String, ({int done, int total})>> progress;
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return ValueListenableBuilder(
+      valueListenable: progress,
+      builder: (context, all, _) {
+        final p = all[id];
+        if (p == null) {
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            const HwSpinner(),
+            const SizedBox(height: 16),
+            Text(l10n.nbOpeningNotebook),
+          ]);
+        }
+        final listed = p.total > 0;
+        final small = Theme.of(context).textTheme.bodySmall;
+        return SizedBox(
+          width: 240,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(l10n.nbDownloadingNotebook, textAlign: TextAlign.center),
+            const SizedBox(height: 4),
+            Text(l10n.nbNotOnDeviceYet,
+                textAlign: TextAlign.center, style: small),
+            const SizedBox(height: 16),
+            // Full but still storing: back to the moving one.
+            HwProgressBar(
+                minHeight: 6,
+                value: listed && p.done < p.total ? p.done / p.total : null),
+            const SizedBox(height: 8),
+            // Always there, so the card keeps its size.
+            Text(listed ? '${p.done} / ${p.total}' : '', style: small),
+          ]),
+        );
+      },
     );
   }
 }

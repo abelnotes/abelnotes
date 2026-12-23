@@ -4444,6 +4444,18 @@ abstract class AppLocalizations {
   /// **'Apertura taccuino…'**
   String get nbOpeningNotebook;
 
+  /// No description provided for @nbDownloadingNotebook.
+  ///
+  /// In it, this message translates to:
+  /// **'Scaricamento taccuino…'**
+  String get nbDownloadingNotebook;
+
+  /// No description provided for @nbNotOnDeviceYet.
+  ///
+  /// In it, this message translates to:
+  /// **'Non è ancora su questo dispositivo.'**
+  String get nbNotOnDeviceYet;
+
   /// No description provided for @nbNoLocalCopyOffline.
   ///
   /// In it, this message translates to:

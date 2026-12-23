@@ -1152,6 +1152,11 @@ class NotebookListNotifier
 
   final Map<String, Future<ExplodedNotebook>> _fetching = {};
 
+  /// Files received of each notebook [fetchToDevice] is bringing down; a
+  /// total of 0 until the server has listed them.
+  final fetchProgress =
+      ValueNotifier<Map<String, ({int done, int total})>>(const {});
+
   /// Downloads a notebook this device lists but does not hold and stores it.
   /// Concurrent calls for the same id share one download.
   /// Throws [ServerUnreachableException] soon after the server goes silent.
@@ -1177,7 +1182,15 @@ class NotebookListNotifier
       try {
         final sync = _ref.read(syncServiceProvider);
         if (sync == null || sync.isOffline) throw NoLocalCopyOfflineException();
-        final r = await sync.downloadWhole(id, remotePath);
+        fetchProgress.value = {...fetchProgress.value, id: (done: 0, total: 0)};
+        final r = await sync.downloadWhole(id, remotePath,
+            onProgress: (done, total) {
+          if (!mounted) return;
+          fetchProgress.value = {
+            ...fetchProgress.value,
+            id: (done: done, total: total),
+          };
+        });
         try {
           await _storeFetched(_ref.read(fileServiceProvider), id, remotePath, r);
         } catch (e) {
@@ -1188,6 +1201,9 @@ class NotebookListNotifier
         return r;
       } finally {
         _fetching.remove(id);
+        if (mounted) {
+          fetchProgress.value = {...fetchProgress.value}..remove(id);
+        }
       }
     }();
   }

@@ -2674,6 +2674,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nbOpeningNotebook => 'Opening notebook…';
 
   @override
+  String get nbDownloadingNotebook => 'Downloading notebook…';
+
+  @override
+  String get nbNotOnDeviceYet => 'It is not on this device yet.';
+
+  @override
   String get nbNoLocalCopyOffline =>
       'No local copy of this notebook, and you are not connected to a server to download it.';
 

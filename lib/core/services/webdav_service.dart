@@ -79,6 +79,11 @@ class WebDavService implements BatchingStore, ReachableStore, RemoteStore {
   /// request timeout, behind the undismissable "opening notebook" loader.
   static const Duration _connectTimeout = Duration(seconds: 15);
 
+  /// Silence after which a read is suspected to sit on a dead connection: a
+  /// phone that changed network keeps sockets nobody will ever answer on.
+  @visibleForTesting
+  static Duration readSilence = const Duration(seconds: 15);
+
   final String serverUrl;
   final String username;
   final String password;
@@ -1679,18 +1684,48 @@ class _GuardedClient extends http.BaseClient {
   final http.Client _inner;
   final WebDavService _owner;
 
+  /// Reads given up since the last answer. Each retry waits twice as long,
+  /// for the server that is just slow to start.
+  int _givenUp = 0;
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     _owner._checkGate();
-    final response = await _inner.send(request);
+    final watch = !kIsWeb && request is http.Request && request.method == 'GET'
+        ? _ReadWatch(_owner, WebDavService.readSilence * (1 << _givenUp.clamp(0, 2)))
+        : null;
+    final http.StreamedResponse response;
+    try {
+      response = await _inner
+          .send(watch == null ? request : watch.guard(request as http.Request));
+    } catch (_) {
+      watch?.stop();
+      if (watch?.gaveUp ?? false) _givenUp = watch!.strikes(WebDavService.readSilence);
+      rethrow;
+    }
     _owner._observeResponse(response);
-    if (isServerDownStatus(response.statusCode)) return response;
+    if (isServerDownStatus(response.statusCode)) {
+      watch?.stop();
+      return response;
+    }
+    _givenUp = 0;
     _owner.lastAnswer = DateTime.now();
     return http.StreamedResponse(
-      response.stream.map((chunk) {
-        _owner.lastAnswer = DateTime.now();
-        return chunk;
-      }),
+      response.stream.transform(StreamTransformer.fromHandlers(
+        handleData: (chunk, sink) {
+          _owner.lastAnswer = DateTime.now();
+          watch?.heard();
+          sink.add(chunk);
+        },
+        handleError: (e, st, sink) {
+          watch?.stop();
+          sink.addError(e, st);
+        },
+        handleDone: (sink) {
+          watch?.stop();
+          sink.close();
+        },
+      )),
       response.statusCode,
       contentLength: response.contentLength,
       request: response.request,
@@ -1703,6 +1738,52 @@ class _GuardedClient extends http.BaseClient {
 
   @override
   void close() => _inner.close();
+}
+
+/// Aborts one read that has gone silent while the server answers on a new
+/// connection. Only that request ends: uploads under way are left alone.
+class _ReadWatch {
+  _ReadWatch(this._owner, this._patience) {
+    heard();
+  }
+  final WebDavService _owner;
+  final Duration _patience;
+  final _abort = Completer<void>();
+  Timer? _timer;
+  bool _stopped = false;
+  bool gaveUp = false;
+
+  http.BaseRequest guard(http.Request r) =>
+      http.AbortableRequest(r.method, r.url, abortTrigger: _abort.future)
+        ..headers.addAll(r.headers)
+        ..followRedirects = r.followRedirects
+        ..maxRedirects = r.maxRedirects
+        ..persistentConnection = r.persistentConnection;
+
+  /// The next number of reads given up, from the patience this one had.
+  int strikes(Duration first) =>
+      (_patience.inSeconds ~/ first.inSeconds).bitLength;
+
+  void heard() {
+    _timer?.cancel();
+    if (!_stopped) _timer = Timer(_patience, _check);
+  }
+
+  Future<void> _check() async {
+    final asked = _timer;
+    final alive = await _owner.reachable();
+    if (_stopped || !identical(asked, _timer)) return; // heard meanwhile
+    // A silent server is told by whoever waits (see whileReachable).
+    if (!alive) return heard();
+    gaveUp = true;
+    stop();
+    _abort.complete();
+  }
+
+  void stop() {
+    _stopped = true;
+    _timer?.cancel();
+  }
 }
 
 /// Eccezione specifica per errori WebDAV.

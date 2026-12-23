@@ -2688,6 +2688,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nbOpeningNotebook => 'Abriendo cuaderno…';
 
   @override
+  String get nbDownloadingNotebook => 'Descargando cuaderno…';
+
+  @override
+  String get nbNotOnDeviceYet => 'Aún no está en este dispositivo.';
+
+  @override
   String get nbNoLocalCopyOffline =>
       'No hay una copia local de este cuaderno y no estás conectado a un servidor para descargarlo.';
 

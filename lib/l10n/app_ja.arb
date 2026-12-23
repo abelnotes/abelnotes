@@ -771,6 +771,8 @@
   "nbUntitled": "無題",
   "nbDefaultChapterTitle": "第1章",
   "nbOpeningNotebook": "ノートブックを開いています…",
+  "nbDownloadingNotebook": "ノートブックをダウンロード中…",
+  "nbNotOnDeviceYet": "この端末にはまだありません。",
   "nbNoLocalCopyOffline": "このノートブックのローカルコピーはなく、ダウンロードするためのサーバーに接続されていません。",
   "nbServerDown": "サーバーが応答しないため、このノートブックを今はダウンロードできません。サーバーが復旧したらもう一度お試しください。",
   "nbOpenFailed": "開けませんでした：{error}",

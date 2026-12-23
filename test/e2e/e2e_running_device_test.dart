@@ -58,8 +58,8 @@ void main() {
     b.c = ProviderContainer(overrides: [
       fileServiceProvider.overrideWithValue(b.fs),
       backendStoreProvider.overrideWithValue(b.store),
-      e2eControllerProvider.overrideWith(
-          (ref) => E2eController(b.store, vault: MemoryVault())),
+      e2eControllerProvider
+          .overrideWith((ref) => E2eController(b.store, vault: MemoryVault())),
     ]);
     other = E2eController(server, vault: MemoryVault());
   });
@@ -105,7 +105,8 @@ void main() {
 
   Future<int> trashed() async => (await b.fs.listTrash()).length;
 
-  test('key file appears: pauses, nothing trashed, asks to unlock, then '
+  test(
+      'key file appears: pauses, nothing trashed, asks to unlock, then '
       'lists the encrypted library', () async {
     await twoSyncedNotebooks();
     await onOther(() async {
@@ -123,8 +124,9 @@ void main() {
     expect(await trashed(), 0);
 
     await onOther(() async => expect((await other.migrate()).complete, isTrue));
-    expect(server.files.keys.where((k) =>
-        k.endsWith(AppConfig.storageExtension) && !k.contains('.e2e/')),
+    expect(
+        server.files.keys.where((k) =>
+            k.endsWith(AppConfig.storageExtension) && !k.contains('.e2e/')),
         isEmpty);
 
     await b.run(() async {
@@ -137,6 +139,36 @@ void main() {
       await b.library.refresh();
       expect(e2eOf(b).value.mode, E2eMode.unlocked);
       expect(titles(b), ['Due', 'Uno']);
+    });
+    expect(await trashed(), 0);
+  });
+
+  test('a locked library with a notebook open is not "server unreachable"',
+      () async {
+    await twoSyncedNotebooks();
+    await b.run(() async {
+      await b.library.refresh();
+      final be = (b.c.read(notebookListProvider).valueOrNull ?? [])
+          .singleWhere((x) => x.metadata.title == 'Uno');
+      await b.open(be);
+      await b.waitFor(() => b.state != null && b.state!.pages.isNotEmpty);
+    });
+
+    // Device a turns encryption on and migrates.
+    await onOther(() async {
+      await other.check();
+      await other.enable(pass);
+      await other.migrate();
+    });
+
+    // A few pull ticks with the notebook still open: the library locks,
+    // but the server answers fine — no "server unreachable" notice.
+    for (var i = 0; i < 3; i++) {
+      await b.run(() => b.canvas.flushPendingWork());
+    }
+    await b.run(() async {
+      expect(e2eOf(b).value.mode, E2eMode.locked);
+      expect(b.library.serverUnreachable.value, isFalse);
     });
     expect(await trashed(), 0);
   });
@@ -195,7 +227,8 @@ void main() {
     expect(await trashed(), 0);
   });
 
-  test('encryption turned off between the key file read and the listing: '
+  test(
+      'encryption turned off between the key file read and the listing: '
       'the empty listing trashes nothing', () async {
     await twoSyncedNotebooks();
     await onOther(() async {

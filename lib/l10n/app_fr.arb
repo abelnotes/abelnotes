@@ -771,6 +771,8 @@
   "nbUntitled": "Sans titre",
   "nbDefaultChapterTitle": "Chapitre 1",
   "nbOpeningNotebook": "Ouverture du carnet…",
+  "nbDownloadingNotebook": "Téléchargement du carnet…",
+  "nbNotOnDeviceYet": "Il n'est pas encore sur cet appareil.",
   "nbNoLocalCopyOffline": "Aucune copie locale de ce carnet, et vous n'êtes connecté à aucun serveur pour le télécharger.",
   "nbServerDown": "Le serveur ne répond pas : ce carnet ne peut pas être téléchargé pour l'instant. Réessayez quand il sera de retour.",
   "nbOpenFailed": "Impossible d'ouvrir : {error}",

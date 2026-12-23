@@ -2689,6 +2689,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get nbOpeningNotebook => 'Apertura taccuino…';
 
   @override
+  String get nbDownloadingNotebook => 'Scaricamento taccuino…';
+
+  @override
+  String get nbNotOnDeviceYet => 'Non è ancora su questo dispositivo.';
+
+  @override
   String get nbNoLocalCopyOffline =>
       'Nessuna copia locale di questo taccuino, e non sei connesso a un server per scaricarlo.';
 

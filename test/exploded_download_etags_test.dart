@@ -42,7 +42,10 @@ void main() {
       dirtyPages: {for (var n = 1; n <= 3; n++) 'page_00$n.json': page(n)},
     );
 
-    final r = await sync.downloadExplodedFull('nb');
+    final heard = <(int, int)>[];
+    final r = await sync.downloadExplodedFull('nb',
+        onProgress: (done, total) => heard.add((done, total)));
+    expect(heard.last, (3, 3));
     expect(r.pages.keys.toSet(), r.pageEtags.keys.toSet());
     expect(r.pageEtags, hasLength(3));
     for (final e in r.pageEtags.entries) {

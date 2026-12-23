@@ -190,6 +190,12 @@ class SyncSession {
   /// again.
   bool pullHadFailures = false;
 
+  /// Pages left for the next pull because this one took a batch (web).
+  bool pullDeferred = false;
+
+  /// Progress across the batches of one big pull: pages done, pages in all.
+  int batchDone = 0, batchTotal = 0;
+
   /// Per-page consecutive failure count. Reset to 0 whenever a download
   /// succeeds. Used by the cooldown logic in `pullFromDeltaDownload` to
   /// stop hammering the server with the same dead-end pages every 2 s.

@@ -49,6 +49,9 @@ class NoLocalCopyOfflineException implements Exception {
 /// 2. Le pagine modificate vengono marcate "dirty"
 /// 3. Upload solo delle pagine dirty (delta sync)
 /// 4. Conflict detection via ETag comparison
+/// Files received so far, of how many.
+typedef DownloadProgress = void Function(int done, int total);
+
 class SyncService {
   final RemoteStore? _remoteOrNull;
   final Set<String> _explodedDirsReady = {}; // notebook IDs with confirmed folders
@@ -68,9 +71,10 @@ class SyncService {
   /// [downloadExplodedFull], or the package of a notebook nobody edited since
   /// it was uploaded: that one has no delta folder yet.
   Future<ExplodedNotebook> downloadWhole(
-      String notebookId, String remotePath) async {
+      String notebookId, String remotePath,
+      {DownloadProgress? onProgress}) async {
     try {
-      return await downloadExplodedFull(notebookId);
+      return await downloadExplodedFull(notebookId, onProgress: onProgress);
     } on RemoteStoreException catch (e) {
       if (e.statusCode != 404 ||
           remotePath.isEmpty ||
@@ -1558,7 +1562,21 @@ class SyncService {
   }
 
   /// Downloads a full notebook from the exploded folder structure.
-  Future<ExplodedNotebook> downloadExplodedFull(String notebookId) async {
+  /// [onProgress] hears of pages and assets, once both are listed.
+  Future<ExplodedNotebook> downloadExplodedFull(String notebookId,
+      {DownloadProgress? onProgress}) async {
+    var done = 0, total = 0, lists = 0;
+    void listedMore(int files) {
+      total += files;
+      lists++;
+      if (lists == 2) onProgress?.call(done, total);
+    }
+
+    void oneDone() {
+      done++;
+      if (lists == 2) onProgress?.call(done, total);
+    }
+
     final dir = _deltaDir(notebookId);
 
     final meta = await downloadDeltaMeta(notebookId);
@@ -1568,7 +1586,8 @@ class SyncService {
 
     // Assets and symbols don't depend on the pages: fetched alongside them,
     // each round trip counts on Drive.
-    final assetsDone = _downloadExplodedAssets(notebookId, dir, assetGate);
+    final assetsDone = _downloadExplodedAssets(
+        notebookId, dir, assetGate, listedMore, oneDone);
     final symbolsDone = _downloadExplodedSymbols(dir);
 
     // Download all pages with per-page retry
@@ -1613,9 +1632,11 @@ class SyncService {
     final pageFutures = <Future<void>>[];
     for (final item in pageItems) {
       if (!item.isDirectory && item.name.endsWith('.json')) {
-        pageFutures.add(gate.run(() => downloadPage(item.name)));
+        pageFutures
+            .add(gate.run(() => downloadPage(item.name)).then((_) => oneDone()));
       }
     }
+    listedMore(pageFutures.length);
     // eagerError:false so all pages attempt even if some fail
     await Future.wait(pageFutures, eagerError: false);
 
@@ -1658,7 +1679,11 @@ class SyncService {
 
   /// Every asset of an exploded notebook; a failed one is logged, not fatal.
   Future<Map<String, Uint8List>> _downloadExplodedAssets(
-      String notebookId, String dir, RequestGate gate) async {
+      String notebookId,
+      String dir,
+      RequestGate gate,
+      void Function(int files) onListed,
+      void Function() onDone) async {
     // Download assets. eagerError:false so a single transient WebDAV
     // failure on a flaky network (e.g. Tailscale) doesn't abort the
     // whole batch and leave the rebuilt .abelnote missing assets the
@@ -1692,9 +1717,11 @@ class SyncService {
       final assetFutures = <Future<void>>[];
       for (final item in assetItems) {
         if (!item.isDirectory) {
-          assetFutures.add(gate.run(() => downloadAsset(item.name)));
+          assetFutures.add(
+              gate.run(() => downloadAsset(item.name)).then((_) => onDone()));
         }
       }
+      onListed(assetFutures.length);
       await Future.wait(assetFutures, eagerError: false);
       if (failedAssets.isNotEmpty) {
         debugPrint('[Sync] downloadExplodedFull($notebookId): '

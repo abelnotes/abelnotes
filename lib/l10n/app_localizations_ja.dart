@@ -2602,6 +2602,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nbOpeningNotebook => 'ノートブックを開いています…';
 
   @override
+  String get nbDownloadingNotebook => 'ノートブックをダウンロード中…';
+
+  @override
+  String get nbNotOnDeviceYet => 'この端末にはまだありません。';
+
+  @override
   String get nbNoLocalCopyOffline =>
       'このノートブックのローカルコピーはなく、ダウンロードするためのサーバーに接続されていません。';
 

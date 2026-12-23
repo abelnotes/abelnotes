@@ -1644,6 +1644,9 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     _bulkOperationInProgress = false;
     _eraser.discard();
     _sync.isPulling = false;
+    _sync.pullDeferred = false;
+    _sync.batchDone = 0;
+    _sync.batchTotal = 0;
     isPullingFromRemote.value = false;
     _sync.pendingMetaCommitTimer?.cancel();
     _sync.pendingMetaCommitTimer = null;
@@ -3901,7 +3904,13 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     if (_sync.idlePullCount >= SyncPull.deepIdleThreshold) unawaited(SyncThrift.refresh());
     final base = _pull.pullIntervalForIdle();
     final jitterMs = _pullJitterRng.nextInt(AppConfig.deltaPullJitter.inMilliseconds + 1);
-    final next = base + Duration(milliseconds: jitterMs);
+    // A deferred batch (web): the rest of the pages come on the next tick,
+    // so pull again soon instead of waiting the idle interval.
+    final next = _sync.pullDeferred
+        && (state?.pendingRemoteChanges == null)
+        && (state?.pendingConflicts.isEmpty ?? true)
+        ? const Duration(milliseconds: 300)
+        : base + Duration(milliseconds: jitterMs);
     _sync.pullTimer?.cancel();
     _sync.pullTimer = Timer(next, () {
       if (_disposed) return;

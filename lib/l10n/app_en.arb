@@ -771,6 +771,8 @@
   "nbUntitled": "Untitled",
   "nbDefaultChapterTitle": "Chapter 1",
   "nbOpeningNotebook": "Opening notebook…",
+  "nbDownloadingNotebook": "Downloading notebook…",
+  "nbNotOnDeviceYet": "It is not on this device yet.",
   "nbNoLocalCopyOffline": "No local copy of this notebook, and you are not connected to a server to download it.",
   "nbServerDown": "The server isn't answering, so this notebook can't be downloaded now. Try again when it is back.",
   "nbOpenFailed": "Could not open: {error}",

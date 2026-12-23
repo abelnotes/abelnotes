@@ -2161,6 +2161,8 @@
   "nbDefaultChapterTitle": "Capitolo 1",
   "@nbDefaultChapterTitle": {},
   "nbOpeningNotebook": "Apertura taccuino…",
+  "nbDownloadingNotebook": "Scaricamento taccuino…",
+  "nbNotOnDeviceYet": "Non è ancora su questo dispositivo.",
   "@nbOpeningNotebook": {},
   "nbNoLocalCopyOffline": "Nessuna copia locale di questo taccuino, e non sei connesso a un server per scaricarlo.",
   "nbServerDown": "Il server non risponde: questo taccuino non si può scaricare adesso. Riprova quando torna raggiungibile.",

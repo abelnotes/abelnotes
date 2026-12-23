@@ -2693,6 +2693,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nbOpeningNotebook => 'Notizbuch wird geöffnet…';
 
   @override
+  String get nbDownloadingNotebook => 'Notizbuch wird heruntergeladen…';
+
+  @override
+  String get nbNotOnDeviceYet => 'Es ist noch nicht auf diesem Gerät.';
+
+  @override
   String get nbNoLocalCopyOffline =>
       'Es gibt keine lokale Kopie dieses Notizbuchs, und du bist mit keinem Server verbunden, um es herunterzuladen.';
 

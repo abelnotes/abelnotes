@@ -771,6 +771,8 @@
   "nbUntitled": "Без названия",
   "nbDefaultChapterTitle": "Глава 1",
   "nbOpeningNotebook": "Открытие блокнота…",
+  "nbDownloadingNotebook": "Загрузка блокнота…",
+  "nbNotOnDeviceYet": "Его ещё нет на этом устройстве.",
   "nbNoLocalCopyOffline": "Локальная копия блокнота отсутствует, а сервер не подключён.",
   "nbServerDown": "Сервер не отвечает, поэтому блокнот сейчас нельзя скачать. Повторите попытку, когда он снова будет доступен.",
   "nbOpenFailed": "Не удалось открыть: {error}",

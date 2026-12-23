@@ -2601,6 +2601,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nbOpeningNotebook => '正在打开笔记本…';
 
   @override
+  String get nbDownloadingNotebook => '正在下载笔记本…';
+
+  @override
+  String get nbNotOnDeviceYet => '此设备上还没有它。';
+
+  @override
   String get nbNoLocalCopyOffline => '本机没有这个笔记本的副本，而你也没有连接服务器来下载它。';
 
   @override

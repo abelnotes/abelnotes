@@ -2760,6 +2760,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get nbOpeningNotebook => 'Открытие блокнота…';
 
   @override
+  String get nbDownloadingNotebook => 'Загрузка блокнота…';
+
+  @override
+  String get nbNotOnDeviceYet => 'Его ещё нет на этом устройстве.';
+
+  @override
   String get nbNoLocalCopyOffline =>
       'Локальная копия блокнота отсутствует, а сервер не подключён.';
 

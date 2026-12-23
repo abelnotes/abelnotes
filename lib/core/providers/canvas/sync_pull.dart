@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'package:abelnotes/config/app_config.dart';
+import 'package:abelnotes/core/e2e/e2e_controller.dart' show E2eMode;
 import 'package:abelnotes/core/providers/canvas/asset_cache.dart';
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
 import 'package:abelnotes/core/providers/canvas/pdf_sources.dart';
@@ -125,6 +126,11 @@ class SyncPull {
   static const int failedPullsShown = 5;
   static const Duration _failedPullMaxInterval = Duration(minutes: 5);
 
+  /// Pages one pull takes in the browser; the rest wait for the next pull.
+  /// Null means no batching (native builds pull everything at once).
+  @visibleForTesting
+  static int? batchSize = kIsWeb ? 12 : null;
+
   /// Checks if the remote metadata.json ETag has changed, then pulls
   /// only the pages that differ. Falls back to checking the .abelnote ZIP
   /// for devices that don't use delta sync. Merges into the live canvas.
@@ -138,10 +144,17 @@ class SyncPull {
       return;
     // Don't pull while user is resolving conflicts or reviewing pending
     // remote changes — avoids overwriting with a fresh pull.
-    if (_state!.pendingConflicts.isNotEmpty) return;
-    if (_state!.pendingRemoteChanges != null) return;
+    if (_state!.pendingConflicts.isNotEmpty) {
+      _endBatches();
+      return;
+    }
+    if (_state!.pendingRemoteChanges != null) {
+      _endBatches();
+      return;
+    }
     _sync.isPulling = true;
     _sync.pullHadFailures = false;
+    _sync.pullDeferred = false;
     // NOTE: isPullingFromRemote is NOT flipped here. The pill should only
     // appear when we're actually *downloading* new remote content — not
     // during every 4-second PROPFIND poll, which is silent and quick.
@@ -150,7 +163,12 @@ class SyncPull {
 
     try {
       final target = await _probeRemote();
-      if (target == null) return;
+      if (target == null) {
+        // The probe stopped (locked library, offline, nothing to fetch):
+        // a batch sequence left over from a previous tick is over.
+        if (_sync.pullDeferred) _endBatches();
+        return;
+      }
       await _pullUnderLock(target.sync, target.notebookId);
     } on _PullAborted {
       // The notifier is gone: nothing left to report or reset.
@@ -158,7 +176,23 @@ class SyncPull {
       print('[Canvas] Pull failed: $e');
     } finally {
       _sync.isPulling = false;
-      if (!_core.isDisposed) isPullingFromRemote.value = false;
+      // The pill stays lit between the batches of one big pull: only
+      // clear it once nothing is deferred anymore.
+      if (!_core.isDisposed && !_sync.pullDeferred) {
+        isPullingFromRemote.value = false;
+      }
+    }
+  }
+
+  /// Ends an interrupted batch sequence: clears the deferred flag and the
+  /// batch counters, and turns the pull pill off.
+  void _endBatches() {
+    _sync.pullDeferred = false;
+    _sync.batchDone = 0;
+    _sync.batchTotal = 0;
+    if (!_core.isDisposed) {
+      isPullingFromRemote.value = false;
+      pullProgress.value = (done: 0, total: 0);
     }
   }
 
@@ -179,6 +213,19 @@ class SyncPull {
       await _core.ref.read(e2eControllerProvider).recheck();
       _alive();
       if (_state == null) return null;
+      // A locked (or still checking) library cannot pull anything: the
+      // library shows its own unlock notice — the server is fine.
+      final mode = _core.ref.read(e2eControllerProvider).value.mode;
+      if (mode == E2eMode.locked || mode == E2eMode.checking) {
+        // An earlier tick may have flagged the server unreachable right
+        // before the lock landed: retract the flag.
+        if (_sync.pullUnreachable) {
+          _sync.pullUnreachable = false;
+          _reportReachable(true);
+          _recomputeSyncStatus();
+        }
+        return null;
+      }
     }
     final syncService = _core.ref.read(syncServiceProvider);
     // syncServiceProvider always returns a non-null instance now (see its
@@ -392,11 +439,13 @@ class SyncPull {
       ));
     } else if (serverInconsistent) {
       unawaited(CrashLogger.append(
-        '[Pull] SERVER inconsistency detected: metaEtag unchanged but '
-        'pages/ folder has $remotePageCount files vs '
-        'local document.pages=${s0.document.pages.length}. '
-        'Forcing slow path to hydrate orphan pages (broken commit from '
-        'another device).',
+        _sync.batchTotal > 0
+            ? '[Pull] next batch: ${_sync.batchTotal - _sync.batchDone} pages left'
+            : '[Pull] SERVER inconsistency detected: metaEtag unchanged but '
+                'pages/ folder has $remotePageCount files vs '
+                'local document.pages=${s0.document.pages.length}. '
+                'Forcing slow path to hydrate orphan pages (broken commit from '
+                'another device).',
       ));
     }
     unawaited(CrashLogger.append(
@@ -573,7 +622,10 @@ class SyncPull {
     final stateConsistent = sNow == null
         ? false
         : sNow.document.pages.every((e) => sNow.pages.containsKey(e.fileName));
-    if (stillOpen && !_sync.pullHadFailures && stateConsistent) {
+    if (stillOpen &&
+        !_sync.pullHadFailures &&
+        !_sync.pullDeferred &&
+        stateConsistent) {
       // Wait for the pulled-changes local save to land on disk BEFORE
       // persisting the meta ETag. Otherwise a crash/kill in the small
       // window between persist and save completion leaves the
@@ -606,6 +658,9 @@ class SyncPull {
       unawaited(CrashLogger.append(
         '[Pull] ETag advanced: $metaEtag',
       ));
+    } else if (_sync.pullDeferred) {
+      // A batch landed; the rest comes with the next pull (not a failure).
+      print('[Canvas] Pull batch done — more pages next tick');
     } else if (_sync.pullHadFailures) {
       _sync.consecutiveFailedPulls++;
       _recomputeSyncStatus();
@@ -691,8 +746,11 @@ class SyncPull {
       );
     } finally {
       if (!_core.isDisposed) {
-        isPullingFromRemote.value = false;
-        pullProgress.value = (done: 0, total: 0);
+        // Keep the pill lit while batches of the same pull are deferred.
+        if (!_sync.pullDeferred) {
+          isPullingFromRemote.value = false;
+          pullProgress.value = (done: 0, total: 0);
+        }
       }
     }
   }
@@ -1097,8 +1155,51 @@ class SyncPull {
         'will retry after cooldown expires',
       ));
     }
+    // ── Batching (web): a big pull takes only [SyncPull.batchSize] pages;
+    // the rest wait for the next pull tick instead of one giant merge.
+    final limit = SyncPull.batchSize;
+    var batched = false;
+    if (limit != null && pagesToPull.length > limit) {
+      batched = true;
+      final batch = <String>[];
+      final rest = <String>[];
+      for (final fn in pagesToPull) {
+        // New pages must arrive now — they are never deferred.
+        if (!s.pages.containsKey(fn)) {
+          batch.add(fn);
+        } else {
+          rest.add(fn);
+        }
+      }
+      // The page the user is on goes first among the known pages.
+      final idx = s.currentPageIndex;
+      if (idx >= 0 && idx < s.document.pages.length) {
+        final current = s.document.pages[idx].fileName;
+        if (rest.remove(current)) rest.insert(0, current);
+      }
+      batch.addAll(rest.take((limit - batch.length).clamp(0, rest.length)));
+      // Everything not in the batch waits for the next pull.
+      run.deferred.addAll(pagesToPull.where((fn) => !batch.contains(fn)));
+      pagesToPull
+        ..clear()
+        ..addAll(batch);
+      _sync.pullDeferred = true;
+    }
+    // A new big pull starts here: progress spans all of its batches.
+    if (batched && _sync.batchTotal == 0) {
+      _sync.batchTotal = pagesToPull.length + run.deferred.length;
+      _sync.batchDone = 0;
+    }
+
+    // The pill counts across the batches of one big pull, not per batch.
+    void showProgress(int done) {
+      pullProgress.value = _sync.batchTotal > 0
+          ? (done: _sync.batchDone + done, total: _sync.batchTotal)
+          : (done: done, total: pagesToPull.length);
+    }
+
     // Refresh totals after cooldown filter so the progress pill is honest.
-    pullProgress.value = (done: 0, total: pagesToPull.length);
+    showProgress(0);
 
     Future<void> pullOne(String pageFileName) async {
       const maxAttempts = 3;
@@ -1112,8 +1213,7 @@ class SyncPull {
           run.anyPageChanged = true;
           completed.add(pageFileName);
           completedCount++;
-          pullProgress.value =
-              (done: completedCount, total: pagesToPull.length);
+          showProgress(completedCount);
           // Success: reset failure tracking for this page.
           _sync.pageFailureCount.remove(pageFileName);
           _sync.pageFailureCooldownUntil.remove(pageFileName);
@@ -1199,6 +1299,14 @@ class SyncPull {
     final workers = List.generate(
         batchSize < queue.length ? batchSize : queue.length, (_) => worker());
     await Future.wait(workers);
+    // Progress across the batches of this big pull; reset when it is done.
+    if (_sync.batchTotal > 0) {
+      _sync.batchDone += completed.length;
+      if (run.deferred.isEmpty) {
+        _sync.batchDone = 0;
+        _sync.batchTotal = 0;
+      }
+    }
     // A corrupt server page this device never had cannot be healed by a
     // re-upload: healing marked the notebook dirty and rewrote its metadata
     // on every pull, forever. Left alone until another device rewrites it.
@@ -1275,7 +1383,8 @@ class SyncPull {
     // would make the post-heal pull skip them.
     if (failedPages.isNotEmpty ||
         cooledDown.isNotEmpty ||
-        corruptedPages.isNotEmpty) {
+        corruptedPages.isNotEmpty ||
+        run.deferred.isNotEmpty) {
       run.remotePageEtags = Map.of(run.remotePageEtags);
       for (final fn in failedPages) {
         // Keep the previous ETag we had (if any) so the "changed" comparison
@@ -1288,6 +1397,10 @@ class SyncPull {
         run.remotePageEtags.remove(fn);
       }
       for (final fn in corruptedPages) {
+        run.remotePageEtags.remove(fn);
+      }
+      // Deferred pages were not received either: the next pull retries them.
+      for (final fn in run.deferred) {
         run.remotePageEtags.remove(fn);
       }
     }
@@ -2113,6 +2226,9 @@ class _PullRun {
   /// The server's page listing; shrinks to what arrived.
   Map<String, String> remotePageEtags;
   final List<String> pagesToPull;
+
+  /// Pages this pull left for the next one because of batching (web).
+  final List<String> deferred = [];
   final Set<String> deletedRemotelyByEtag;
   final List<String> preKnownCorrupt;
   final Map<String, PageData> updatedPages;

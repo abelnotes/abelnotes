@@ -2698,6 +2698,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nbOpeningNotebook => 'Ouverture du carnet…';
 
   @override
+  String get nbDownloadingNotebook => 'Téléchargement du carnet…';
+
+  @override
+  String get nbNotOnDeviceYet => 'Il n\'est pas encore sur cet appareil.';
+
+  @override
   String get nbNoLocalCopyOffline =>
       'Aucune copie locale de ce carnet, et vous n\'êtes connecté à aucun serveur pour le télécharger.';
 

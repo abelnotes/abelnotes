@@ -2689,6 +2689,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nbOpeningNotebook => 'Abrindo o caderno…';
 
   @override
+  String get nbDownloadingNotebook => 'Baixando caderno…';
+
+  @override
+  String get nbNotOnDeviceYet => 'Ele ainda não está neste dispositivo.';
+
+  @override
   String get nbNoLocalCopyOffline =>
       'Não há cópia local deste caderno, e você não está conectado a um servidor para baixá-lo.';
 
