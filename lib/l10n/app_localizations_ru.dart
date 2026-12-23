@@ -396,6 +396,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get csLaserSub => 'Указывайте на объекты, не оставляя следов';
 
   @override
+  String get csDarkPage => 'Тёмная страница';
+
+  @override
+  String get csDarkPageSub => 'Показывать страницу тёмной; заметки не меняются';
+
+  @override
   String get csRecognizeHandwriting => 'Распознать рукописный текст';
 
   @override
@@ -1344,6 +1350,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Игнорирует касания пальцем при письме. Масштабирование и перемещение двумя пальцами остаются доступными.';
 
   @override
+  String get setStylusOnlyWaiting =>
+      'Включится, когда вы впервые используете стилус на этом устройстве. До этого можно писать пальцем.';
+
+  @override
   String get setPressureThickness => 'Давление → толщина';
 
   @override
@@ -1383,6 +1393,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get setTapUndoSub => 'Касание двумя пальцами — отмена, тремя — повтор';
+
+  @override
+  String get setLaserInDock => 'Лазерная указка на панели';
+
+  @override
+  String get setLaserInDockSub => 'Показывать лазер рядом с маркером';
 
   @override
   String get setPenButton => 'Боковая кнопка стилуса';
@@ -4756,6 +4772,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get qcStylusSwitched => 'Теперь палец двигает страницу';
+
+  @override
+  String get qcStylusOnlyHint => 'Палец двигает страницу, пишет только стилус';
 
   @override
   String get qcStylusKeepFinger => 'Рисовать пальцем';

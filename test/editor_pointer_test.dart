@@ -645,7 +645,9 @@ void main() {
     });
 
     testEditor('with stylus-only drawing a finger pans instead of drawing', (h) async {
-      h.container.read(appSettingsProvider.notifier).setStylusOnlyDrawing(true);
+      h.container.read(appSettingsProvider.notifier)
+        ..setStylusOnlyDrawing(true)
+        ..noteStylusSeen();
       await h.tester.pump();
       final c = h.canvasCenter;
       h.notifier.zoomBy(2);
@@ -827,7 +829,9 @@ void main() {
 
     testEditor('a touch cancel in the deferral window commits the finished stroke at once',
         (h) async {
-      h.container.read(appSettingsProvider.notifier).setStylusOnlyDrawing(true);
+      h.container.read(appSettingsProvider.notifier)
+        ..setStylusOnlyDrawing(true)
+        ..noteStylusSeen();
       await h.tester.pump();
       final c = h.canvasCenter;
       final pen = Ptr(h, PointerDeviceKind.stylus, 1);
@@ -857,7 +861,9 @@ void main() {
 
   group('long press', () {
     Future<void> useFingerPan(EditorHarness h) async {
-      h.container.read(appSettingsProvider.notifier).setStylusOnlyDrawing(true);
+      h.container.read(appSettingsProvider.notifier)
+        ..setStylusOnlyDrawing(true)
+        ..noteStylusSeen();
       await h.tester.pump();
     }
 

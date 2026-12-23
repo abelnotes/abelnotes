@@ -70,6 +70,8 @@ class EditorDock extends ConsumerWidget {
           )));
     final mouseDraws =
         ref.watch(appSettingsProvider.select((s) => s.mouseDraws));
+    final laserInDock =
+        ref.watch(appSettingsProvider.select((s) => s.laserInDock));
     if (s == null) return const SizedBox.shrink();
     final quickTool = quickPenToolFor(s.tool);
     ref.watch(appSettingsProvider.select((s) => s.toolPresets[quickTool.name]));
@@ -85,6 +87,7 @@ class EditorDock extends ConsumerWidget {
       }
     }
     // The device in hand and a drag in progress change how the dock looks.
+    dock.extraButtons = laserInDock ? 1 : 0;
     return ListenableBuilder(
       listenable: Listenable.merge([ptr.mouseSeen, dock.dragging]),
       builder: (_, __) {
@@ -104,6 +107,7 @@ class EditorDock extends ConsumerWidget {
           onActiveTap: (kind) => onActiveTap(kind, shown),
           position: position,
           dragging: dock.dragOffset != null,
+          showLaser: laserInDock,
           onDragStart: dock.onDragStart,
           onDragUpdate: dock.onDragUpdate,
           onDragEnd: dock.onDragEnd,

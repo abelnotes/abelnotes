@@ -1,0 +1,46 @@
+// In-app scenario runner: looks the ABEL_SCENARIO define up in the const
+// registry and runs it. Never throws; every path ends with a done line.
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:abelnotes/core/providers/canvas_provider.dart';
+
+import 'scn_log.dart';
+import 'scenarios/big_open.dart';
+import 'scenarios/dark_view.dart';
+import 'scenarios/reload.dart';
+import 'scenarios/smoke.dart';
+
+typedef Scenario = Future<void> Function(ProviderContainer container);
+
+/// Only referenced under `if (kScenario.isNotEmpty)` in main.dart, so with
+/// the define empty release builds tree-shake all of this away.
+const Map<String, Scenario> scenarios = {
+  'big_open': bigOpen,
+  'dark_view': darkView,
+  'smoke': smoke,
+  'reload': reload,
+};
+
+Future<void> runScenario(String name, ProviderContainer container) async {
+  // ABEL_SCN_RESIDENCY runs the scenario with page residency on; without
+  // the define nothing changes (the flag is the same static the app uses).
+  if (const bool.fromEnvironment('ABEL_SCN_RESIDENCY')) {
+    CanvasNotifier.pageResidency = true;
+  }
+  final sw = Stopwatch()..start();
+  scnReset();
+  final fn = scenarios[name];
+  if (fn == null) {
+    scnStep(name, 'lookup', ok: false, error: 'unknown scenario "$name"');
+  } else {
+    try {
+      await fn(container);
+    } catch (e, s) {
+      scnStep(name, 'runner',
+          ok: false, error: '$e', extra: {'stack': s.toString()});
+    }
+  }
+  try {
+    scnDone(name, ms: sw.elapsedMilliseconds);
+  } catch (_) {}
+}

@@ -372,6 +372,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get csLaserSub => '指示内容，不留痕迹';
 
   @override
+  String get csDarkPage => '深色页面';
+
+  @override
+  String get csDarkPageSub => '以深色显示页面；笔记内容不变';
+
+  @override
   String get csRecognizeHandwriting => '识别手写内容';
 
   @override
@@ -1276,6 +1282,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setStylusOnlySub => '书写时忽略手指触摸。双指捏合和平移仍然可用。';
 
   @override
+  String get setStylusOnlyWaiting => '首次在此设备上使用触控笔后生效。在此之前可用手指书写。';
+
+  @override
   String get setPressureThickness => '压感 → 粗细';
 
   @override
@@ -1310,6 +1319,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get setTapUndoSub => '双指轻点撤销，三指轻点重做';
+
+  @override
+  String get setLaserInDock => '工具栏中显示激光笔';
+
+  @override
+  String get setLaserInDockSub => '在荧光笔旁显示激光笔';
 
   @override
   String get setPenButton => '笔侧键';
@@ -4405,6 +4420,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get qcStylusSwitched => '现在手指用来移动页面';
+
+  @override
+  String get qcStylusOnlyHint => '手指用来移动页面，只有触控笔可以书写';
 
   @override
   String get qcStylusKeepFinger => '用手指书写';

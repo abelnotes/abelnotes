@@ -386,6 +386,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get csLaserSub => 'Point at things without leaving a mark';
 
   @override
+  String get csDarkPage => 'Dark page';
+
+  @override
+  String get csDarkPageSub => 'Show the page dark; your notes are not changed';
+
+  @override
   String get csRecognizeHandwriting => 'Recognize handwriting';
 
   @override
@@ -1304,6 +1310,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Ignores finger touch while writing. Pinch and pan still work with two fingers.';
 
   @override
+  String get setStylusOnlyWaiting =>
+      'Starts the first time you use a stylus on this device. Until then your finger writes.';
+
+  @override
   String get setPressureThickness => 'Pressure → thickness';
 
   @override
@@ -1342,6 +1352,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setTapUndoSub => 'Tap with two fingers to undo, three to redo';
+
+  @override
+  String get setLaserInDock => 'Laser pointer in toolbar';
+
+  @override
+  String get setLaserInDockSub => 'Show the laser next to the highlighter';
 
   @override
   String get setPenButton => 'Pen side button';
@@ -4588,6 +4604,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get qcStylusSwitched => 'Your finger now moves the page';
+
+  @override
+  String get qcStylusOnlyHint =>
+      'Your finger moves the page, only the stylus writes';
 
   @override
   String get qcStylusKeepFinger => 'Draw with finger';

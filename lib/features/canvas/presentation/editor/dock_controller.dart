@@ -45,6 +45,7 @@ class DockController {
   double bottomInset = stripInset;
   static const double sideInset = 16;
   static const double popupGap = 12;
+  static const double popupMargin = 8;
   /// Editor top bar height; a dock dropped on it docks inside it.
   static const double topBarHeight = 52;
   /// Narrower than this the top bar has no room for all the tools.
@@ -68,6 +69,9 @@ class DockController {
     if (dragging.value != d) dragging.value = d;
   }
   Size dragSize = Size.zero;
+  /// Extra buttons the dock renders (e.g. the optional laser); mirrors
+  /// what the dock passes to `metricsFor` so placement maths match.
+  int extraButtons = 0;
   /// The live editor area, cached by the layout for snap zones and clamping.
   Size area = Size.zero;
   final GlobalKey key = GlobalKey();
@@ -174,7 +178,7 @@ class DockController {
     final availMain = vert
         ? area.height - topInset - bottomInset
         : area.width - sideInset * 2;
-    final m = HwFloatingDock.metricsFor(availMain);
+    final m = HwFloatingDock.metricsFor(availMain, extraButtons: extraButtons);
     final main = min(m.extent, availMain);
     final cross = m.thickness;
     if (vert) {
@@ -323,8 +327,8 @@ class DockController {
 
   /// Place the tool popup adjacent to the docked toolbar: above for the
   /// bottom edge, below for the top, and to the inner side for left/right.
-  /// For the vertical edges we position by an estimated height so the
-  /// ~300px panel can never be clipped against the top/bottom of the band.
+  /// Bounded on every side: on a phone held sideways the panel is taller than
+  /// the window and scrolls inside.
   Widget _popupPositioned(
       DockPosition pos, double align, Size area, Widget child) {
     final axis = alignToAxis(align);
@@ -334,45 +338,44 @@ class DockController {
     final dockExtent = isVert
         ? area.height - topInset - bottomInset
         : area.width - sideInset * 2;
-    final thickness = HwFloatingDock.metricsFor(dockExtent).thickness;
+    final thickness =
+        HwFloatingDock.metricsFor(dockExtent, extraButtons: extraButtons)
+            .thickness;
     final offset = sideInset + thickness + popupGap;
     switch (pos) {
       case DockPosition.left:
       case DockPosition.right:
-        const popupHeightGuess = 380.0;
-        const bandTop = topInset;
-        final bandBottom = area.height - bottomInset;
-        final top = (bandTop +
-                (bandBottom - bandTop - popupHeightGuess) * align)
-            .clamp(bandTop, max(bandTop, bandBottom - popupHeightGuess))
-            .toDouble();
         return Positioned(
           left: pos == DockPosition.left ? offset : null,
           right: pos == DockPosition.right ? offset : null,
-          top: top,
-          child: child,
+          top: topInset,
+          bottom: bottomInset,
+          child: Align(alignment: Alignment(0, axis), child: child),
         );
       case DockPosition.top:
         return Positioned(
           left: sideInset,
           right: sideInset,
           top: topInset + thickness + popupGap,
-          child: Align(alignment: Alignment(axis, 0), child: child),
+          bottom: popupMargin,
+          child: Align(alignment: Alignment(axis, -1), child: child),
         );
       case DockPosition.bar:
         return Positioned(
           left: sideInset,
           right: sideInset,
           top: topBarHeight + popupGap,
-          child: Align(child: child),
+          bottom: popupMargin,
+          child: Align(alignment: Alignment.topCenter, child: child),
         );
       case DockPosition.bottom:
       case DockPosition.floating:
         return Positioned(
           left: sideInset,
           right: sideInset,
+          top: popupMargin,
           bottom: bottomInset + thickness + popupGap,
-          child: Align(alignment: Alignment(axis, 0), child: child),
+          child: Align(alignment: Alignment(axis, 1), child: child),
         );
     }
   }

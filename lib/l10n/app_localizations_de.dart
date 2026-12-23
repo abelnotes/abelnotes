@@ -388,6 +388,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get csLaserSub => 'Zeigen, ohne Spuren zu hinterlassen';
 
   @override
+  String get csDarkPage => 'Dunkle Seite';
+
+  @override
+  String get csDarkPageSub =>
+      'Seite dunkel anzeigen; deine Notizen bleiben unverändert';
+
+  @override
   String get csRecognizeHandwriting => 'Handschrift erkennen';
 
   @override
@@ -1309,6 +1316,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Ignoriert Fingerberührungen beim Schreiben. Zoomen und Verschieben mit zwei Fingern funktionieren weiterhin.';
 
   @override
+  String get setStylusOnlyWaiting =>
+      'Gilt, sobald du auf diesem Gerät zum ersten Mal einen Stift benutzt. Bis dahin schreibt der Finger.';
+
+  @override
   String get setPressureThickness => 'Druck → Stärke';
 
   @override
@@ -1348,6 +1359,12 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get setTapUndoSub =>
       'Mit zwei Fingern tippen macht rückgängig, mit drei wiederholt';
+
+  @override
+  String get setLaserInDock => 'Laserpointer in der Werkzeugleiste';
+
+  @override
+  String get setLaserInDockSub => 'Den Laser neben dem Textmarker zeigen';
 
   @override
   String get setPenButton => 'Seitentaste des Stifts';
@@ -4629,6 +4646,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get qcStylusSwitched => 'Der Finger verschiebt jetzt die Seite';
+
+  @override
+  String get qcStylusOnlyHint =>
+      'Der Finger verschiebt die Seite, nur der Stift schreibt';
 
   @override
   String get qcStylusKeepFinger => 'Mit Finger zeichnen';

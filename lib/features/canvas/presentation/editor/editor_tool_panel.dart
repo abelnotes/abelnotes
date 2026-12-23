@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:abelnotes/core/platform/touch_platform.dart';
+import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/preset_colors_provider.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/dock_controller.dart';
@@ -72,6 +74,10 @@ class _ToolPopupContent extends ConsumerWidget {
     final s = ref.watch(canvasProvider.select((s) =>
         s == null ? null : (tool: s.currentTool, settings: s.toolSettings)));
     final presetColors = ref.watch(presetColorsProvider);
+    // The phone's top bar has no finger switch: it is here, where someone whose
+    // finger does not write taps first.
+    final finger = ref.watch(appSettingsProvider
+        .select((s) => (applies: s.stylusOnlyApplies, pans: s.fingerPans)));
     if (s == null) return const SizedBox.shrink();
     final notifier = ref.read(canvasProvider.notifier);
     final settings = s.settings;
@@ -102,6 +108,11 @@ class _ToolPopupContent extends ConsumerWidget {
       onShapeGuessChanged: (v) {
         notifier.setToolSettings(settings.copyWith(shapeRecognition: v));
       },
+      fingerWrites: !finger.pans,
+      onFingerWritesChanged: finger.applies && isPhoneLayout(context)
+          ? (v) =>
+              ref.read(appSettingsProvider.notifier).setStylusOnlyDrawing(!v)
+          : null,
       onClose: onClose,
     );
   }

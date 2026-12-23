@@ -374,6 +374,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get csLaserSub => 'ページに書き込まずに指し示します';
 
   @override
+  String get csDarkPage => 'ダークページ';
+
+  @override
+  String get csDarkPageSub => 'ページを暗く表示します（ノートは変更されません）';
+
+  @override
   String get csRecognizeHandwriting => '手書きを認識する';
 
   @override
@@ -1274,6 +1280,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setStylusOnlySub => '指での描画を無効にします。2本指での拡大・縮小や移動は引き続き使えます。';
 
   @override
+  String get setStylusOnlyWaiting => 'この端末で初めてペンを使ったときから有効になります。それまでは指で書けます。';
+
+  @override
   String get setPressureThickness => '筆圧で線の太さを変える';
 
   @override
@@ -1309,6 +1318,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get setTapUndoSub => '2本指でタップして元に戻し、3本指でタップしてやり直します。';
+
+  @override
+  String get setLaserInDock => 'ツールバーにレーザーポインター';
+
+  @override
+  String get setLaserInDockSub => '蛍光ペンの隣にレーザーを表示';
 
   @override
   String get setPenButton => 'ペンのサイドボタン';
@@ -4450,6 +4465,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get qcStylusSwitched => '指でページを動かせます';
+
+  @override
+  String get qcStylusOnlyHint => '指はページの移動、書き込みはペンのみです';
 
   @override
   String get qcStylusKeepFinger => '指でも書く';

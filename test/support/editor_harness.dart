@@ -46,6 +46,7 @@ const harnessNotebookId = '0e2e0000-harness-notebook';
 void testEditor(String description, Future<void> Function(EditorHarness h) body,
     {Map<String, PageData>? pages,
     Size size = const Size(1280, 800),
+    Map<String, Object> prefs = const {},
     String? paperType,
     void Function(ProviderContainer container)? beforeShow,
     List<Override> overrides = const []}) {
@@ -53,6 +54,7 @@ void testEditor(String description, Future<void> Function(EditorHarness h) body,
     final h = await EditorHarness.open(tester,
         pages: pages,
         size: size,
+        prefs: prefs,
         paperType: paperType,
         beforeShow: beforeShow,
         overrides: overrides);

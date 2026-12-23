@@ -1,10 +1,11 @@
 // Fingers draw on a touch device until a real stylus shows up; then they
-// move the page. An explicit choice (top-bar switch or Settings) wins for
-// good, and installs that already stored one keep it.
+// move the page, unless the user chose finger drawing. "Stylus only" waits for
+// a stylus: without one nothing could write.
 
 import 'dart:convert';
 
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -60,7 +61,8 @@ void main() {
 
     final hand = await _load(null);
     hand.setStylusOnlyDrawing(true);
-    expect(hand.noteStylusSeen(), isFalse);
+    expect(hand.state.fingerPans, isFalse, reason: 'no stylus to write with');
+    expect(hand.noteStylusSeen(), isTrue);
     expect(hand.state.fingerPans, isTrue);
   });
 
@@ -69,7 +71,24 @@ void main() {
     expect(draws.noteStylusSeen(), isFalse);
     expect(draws.state.fingerPans, isFalse);
 
+    // 0.39.0 stored this from one tap on the top bar's hand.
     final pans = await _load({'stylus_only_drawing': true});
+    expect(pans.state.fingerPans, isFalse, reason: 'no stylus seen yet');
+    expect(pans.state.stylusOnlyChoice, isTrue, reason: 'kept, not erased');
+    pans.noteStylusSeen();
     expect(pans.state.fingerPans, isTrue);
+    expect((await _saved())['stylus_only_drawing'], isTrue);
+
+    final pen = await _load({'stylus_only_drawing': true, 'stylus_seen': true});
+    expect(pen.state.fingerPans, isTrue);
+  });
+
+  test('on a computer "stylus only" needs no stylus seen', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final n = await _load(null);
+    expect(n.state.fingerPans, isFalse);
+    n.setStylusOnlyDrawing(true);
+    expect(n.state.fingerPans, isTrue);
   });
 }

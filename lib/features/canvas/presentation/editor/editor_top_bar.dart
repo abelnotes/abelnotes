@@ -12,6 +12,18 @@ import 'package:abelnotes/ui/primitives/sync_badge.dart';
 import 'package:abelnotes/ui/screens/local_only_explainer.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 
+/// The finger switch (top bar, phone's More sheet). Without a stylus a finger
+/// that moves the page is the Hand tool, so the next pen tap writes again.
+void setFingerWrites(WidgetRef ref, bool writes,
+    {required bool onHand, required ValueChanged<CanvasTool> onPickTool}) {
+  if (ref.read(appSettingsProvider).stylusOnlyApplies) {
+    ref.read(appSettingsProvider.notifier).setStylusOnlyDrawing(!writes);
+  } else if (!writes) {
+    onPickTool(CanvasTool.pan);
+  }
+  if (writes && onHand) onPickTool(CanvasTool.pen);
+}
+
 class EditorTopBar extends ConsumerWidget {
   const EditorTopBar({
     super.key,
@@ -121,12 +133,8 @@ class EditorTopBar extends ConsumerWidget {
           touchDraws: touchDraws,
           center: center,
           onSetTouchDraws: isMobilePlatform
-              ? (writes) {
-                  ref
-                      .read(appSettingsProvider.notifier)
-                      .setStylusOnlyDrawing(!writes);
-                  if (writes && handArmed) onPickTool(CanvasTool.pen);
-                }
+              ? (writes) => setFingerWrites(ref, writes,
+                  onHand: handArmed, onPickTool: onPickTool)
               : null,
         );
       },

@@ -724,6 +724,18 @@ abstract class AppLocalizations {
   /// **'Indica senza lasciare segni'**
   String get csLaserSub;
 
+  /// No description provided for @csDarkPage.
+  ///
+  /// In it, this message translates to:
+  /// **'Pagina scura'**
+  String get csDarkPage;
+
+  /// No description provided for @csDarkPageSub.
+  ///
+  /// In it, this message translates to:
+  /// **'Mostra la pagina scura; le note non cambiano'**
+  String get csDarkPageSub;
+
   /// No description provided for @csRecognizeHandwriting.
   ///
   /// In it, this message translates to:
@@ -2182,6 +2194,12 @@ abstract class AppLocalizations {
   /// **'Ignora il tocco del dito durante la scrittura. Pinch e pan continuano a funzionare con due dita.'**
   String get setStylusOnlySub;
 
+  /// No description provided for @setStylusOnlyWaiting.
+  ///
+  /// In it, this message translates to:
+  /// **'Parte dalla prima volta che usi una penna su questo dispositivo. Fino ad allora scrivi col dito.'**
+  String get setStylusOnlyWaiting;
+
   /// No description provided for @setPressureThickness.
   ///
   /// In it, this message translates to:
@@ -2253,6 +2271,18 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Tocca con due dita per annullare, con tre per ripristinare'**
   String get setTapUndoSub;
+
+  /// No description provided for @setLaserInDock.
+  ///
+  /// In it, this message translates to:
+  /// **'Puntatore laser nella barra'**
+  String get setLaserInDock;
+
+  /// No description provided for @setLaserInDockSub.
+  ///
+  /// In it, this message translates to:
+  /// **'Mostra il laser accanto all\'evidenziatore'**
+  String get setLaserInDockSub;
 
   /// No description provided for @setPenButton.
   ///
@@ -7275,6 +7305,12 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Ora il dito sposta la pagina'**
   String get qcStylusSwitched;
+
+  /// No description provided for @qcStylusOnlyHint.
+  ///
+  /// In it, this message translates to:
+  /// **'Il dito sposta la pagina, scrive solo la penna'**
+  String get qcStylusOnlyHint;
 
   /// No description provided for @qcStylusKeepFinger.
   ///

@@ -344,6 +344,10 @@ class HwFloatingDock extends StatelessWidget {
   /// so it reads as "live".
   final bool dragging;
 
+  /// When true, a laser pointer button is shown right after the
+  /// highlighter. Controlled by the `laserInDock` setting.
+  final bool showLaser;
+
   const HwFloatingDock({
     super.key,
     required this.currentTool,
@@ -361,6 +365,7 @@ class HwFloatingDock extends StatelessWidget {
     this.onDragUpdate,
     this.onDragEnd,
     this.dragging = false,
+    this.showLaser = false,
   });
 
   /// Natural (unshrunk) geometry. Seven 40px buttons, three 34px quick-pen
@@ -382,13 +387,14 @@ class HwFloatingDock extends StatelessWidget {
   /// Geometry for a dock rendered into [avail] logical pixels along its
   /// main axis. Also used by the editor to place the tool popup next to
   /// the bar, which needs the bar's real thickness.
-  static DockMetrics metricsFor(double avail, {bool hasGrip = true}) {
+  static DockMetrics metricsFor(double avail,
+      {bool hasGrip = true, int extraButtons = 0}) {
     final gaps = hasGrip ? 2 : 1;
     // The 1px separator rules and the pill's 1px border keep their size;
     // only the rest scales.
     final fixed = _borderBase * 2 + gaps;
     final scalable = _padBase * 2 +
-        _btnBase * (_btnCount + (hasGrip ? 1 : 0)) +
+        _btnBase * (_btnCount + extraButtons + (hasGrip ? 1 : 0)) +
         _dotSlotBase * _dotCount +
         _rulePadBase * 2 * gaps;
     var scale = 1.0;
@@ -406,7 +412,8 @@ class HwFloatingDock extends StatelessWidget {
     final hasGrip = onDragUpdate != null;
     return LayoutBuilder(builder: (ctx, c) {
       final avail = isVert ? c.maxHeight : c.maxWidth;
-      final m = metricsFor(avail, hasGrip: hasGrip);
+      final m = metricsFor(avail,
+          hasGrip: hasGrip, extraButtons: showLaser ? 1 : 0);
       final indicatorAt = _indicatorOffset(m, hasGrip);
       final p = HwThemeScope.of(context);
       final flex = Flex(
@@ -420,6 +427,9 @@ class HwFloatingDock extends StatelessWidget {
           _toolBtn(context, CanvasTool.pen, 'pen', l10n.chromeToolPen, m),
           _toolBtn(context, CanvasTool.highlighter, 'highlighter',
               l10n.chromeToolHighlighter, m),
+          if (showLaser)
+            _toolBtn(context, CanvasTool.laser, 'laser',
+                l10n.chromeToolLaser, m),
           for (var i = 0; i < _dotCount && i < quickPens.length; i++)
             _quickPenBtn(context, i, m),
           _gap(isVert, context, m),
@@ -489,6 +499,7 @@ class HwFloatingDock extends StatelessWidget {
     final order = <List<CanvasTool>?>[
       [CanvasTool.pen],
       [CanvasTool.highlighter],
+      if (showLaser) [CanvasTool.laser],
       null, // quick pens
       [],
       [CanvasTool.eraserStroke, CanvasTool.eraserStandard],
@@ -816,6 +827,11 @@ class HwToolPopup extends StatelessWidget {
   final bool shapeGuess;
   final ValueChanged<bool>? onShapeGuessChanged;
 
+  /// "Finger writes" switch, shown for ink tools when [onFingerWritesChanged]
+  /// is set.
+  final bool fingerWrites;
+  final ValueChanged<bool>? onFingerWritesChanged;
+
   const HwToolPopup({
     super.key,
     required this.tool,
@@ -834,6 +850,8 @@ class HwToolPopup extends StatelessWidget {
     this.onEraserPerStrokeChanged,
     this.shapeGuess = false,
     this.onShapeGuessChanged,
+    this.fingerWrites = true,
+    this.onFingerWritesChanged,
   });
 
   bool get _showShapeGuess =>
@@ -899,14 +917,16 @@ class HwToolPopup extends StatelessWidget {
       child: HwGlass(
       strong: true,
       borderRadius: BorderRadius.circular(HwTheme.rXl - 2),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
             children: [
-              Flexible(
+              Expanded(
                 child: Text(_label(l10n),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -915,12 +935,21 @@ class HwToolPopup extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                         color: p.ink0)),
               ),
-              const Spacer(),
               HwButton.icon(
                   icon: const HwIcon('x', size: 14), onPressed: onClose),
             ],
           ),
+          ),
           const SizedBox(height: 8),
+          // The header stays; the rest scrolls where the window is short.
+          Flexible(
+            child: SingleChildScrollView(
+              // Inside the clip, so the chosen colour's ring stays whole.
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
           if (_showColor) ...[
             _section(l10n.chromeColorSection, p),
             const SizedBox(height: 6),
@@ -1012,32 +1041,13 @@ class HwToolPopup extends StatelessWidget {
             const SizedBox(height: 10),
           ],
           if (_showShapeGuess)
-            // Same row pattern as the stroke preview above it.
-            Container(
-              padding: const EdgeInsets.only(top: 6),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: p.paper2)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(l10n.chromeAutoShape,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: p.ink2)),
-                  ),
-                  SizedBox(
-                    height: 28,
-                    child: FittedBox(
-                      child: Switch(
-                        value: shapeGuess,
-                        onChanged: onShapeGuessChanged,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _switchRow(p, l10n.chromeAutoShape, shapeGuess, onShapeGuessChanged),
+          if (onFingerWritesChanged != null &&
+              HwFloatingDock._inkTools.contains(tool)) ...[
+            const SizedBox(height: 6),
+            _switchRow(
+                p, l10n.csFingerWrites, fingerWrites, onFingerWritesChanged),
+          ],
           if (_isEraser) ...[
             _section(l10n.chromeModeSection, p),
             const SizedBox(height: 6),
@@ -1132,6 +1142,10 @@ class HwToolPopup extends StatelessWidget {
               );
             }),
           ],
+                ],
+              ),
+            ),
+          ),
         ],
       ),
       ),
@@ -1213,6 +1227,34 @@ class HwToolPopup extends StatelessWidget {
       ),
     );
   }
+
+  /// Same row pattern as the stroke preview.
+  Widget _switchRow(
+          HwPalette p, String label, bool value, ValueChanged<bool>? onChanged) =>
+      Container(
+        padding: const EdgeInsets.only(top: 6),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: p.paper2)),
+        ),
+        child: MergeSemantics(
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: p.ink2)),
+              ),
+              SizedBox(
+                height: 28,
+                child: FittedBox(
+                  child: Switch(value: value, onChanged: onChanged),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 
   Widget _modeBtn(HwPalette p, String label, bool active, VoidCallback onTap) {
     return MouseRegion(

@@ -677,9 +677,11 @@ class _InputSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    // Fingers draw until a stylus shows up; flipping it is a choice for good.
+    // Flipping it is a choice for good; without a stylus it waits for one.
     final stylusOnly =
-        ref.watch(appSettingsProvider.select((s) => s.fingerPans));
+        ref.watch(appSettingsProvider.select((s) => s.stylusOnlyChoice));
+    final stylusOnlyApplies =
+        ref.watch(appSettingsProvider.select((s) => s.stylusOnlyApplies));
     final pressure =
         ref.watch(appSettingsProvider.select((s) => s.pressureWidth));
     final speed = ref.watch(appSettingsProvider.select((s) => s.speedWidth));
@@ -690,6 +692,8 @@ class _InputSection extends ConsumerWidget {
     final fillShapes =
         ref.watch(appSettingsProvider.select((s) => s.fillRecognizedShapes));
     final tapUndo = ref.watch(appSettingsProvider.select((s) => s.tapUndo));
+    final laserInDock =
+        ref.watch(appSettingsProvider.select((s) => s.laserInDock));
     final penLower =
         ref.watch(appSettingsProvider.select((s) => s.penLowerButton));
     final penUpper =
@@ -718,7 +722,9 @@ class _InputSection extends ConsumerWidget {
         _SectionHeader(l10n.setSectionInput),
         _Row(
             title: l10n.setStylusOnly,
-            sub: l10n.setStylusOnlySub,
+            sub: stylusOnlyApplies
+                ? l10n.setStylusOnlySub
+                : l10n.setStylusOnlyWaiting,
             control: HwSwitch(
                 value: stylusOnly,
                 onChanged: (v) => ref
@@ -773,6 +779,13 @@ class _InputSection extends ConsumerWidget {
                 value: tapUndo,
                 onChanged: (v) =>
                     ref.read(appSettingsProvider.notifier).setTapUndo(v))),
+        _Row(
+            title: l10n.setLaserInDock,
+            sub: l10n.setLaserInDockSub,
+            control: HwSwitch(
+                value: laserInDock,
+                onChanged: (v) =>
+                    ref.read(appSettingsProvider.notifier).setLaserInDock(v))),
         if (penHasButtons) ...[
           _Row(
               title: l10n.setPenButton,

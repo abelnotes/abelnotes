@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:abelnotes/core/platform/touch_platform.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/core/services/folder_merge.dart';
@@ -173,16 +174,26 @@ class AppSettings {
   final bool mouseDraws;
 
   /// The user's explicit finger mode (top-bar switch or Settings): true, a
-  /// finger moves the page and only the pen draws. Null: no choice yet, and
-  /// [stylusSeen] decides. See [fingerPans].
+  /// finger moves the page and only the pen draws. Null: no choice yet.
+  /// See [fingerPans].
   final bool? stylusOnlyDrawing;
 
   /// A real stylus has touched this device's editor once.
   final bool stylusSeen;
 
-  /// Whether a finger pans instead of drawing: the user's choice, else
-  /// fingers draw until a stylus shows up.
-  bool get fingerPans => stylusOnlyDrawing ?? stylusSeen;
+  /// "Stylus only" can apply: on a phone or tablet that never saw a stylus it
+  /// would leave nothing to write with.
+  bool get stylusOnlyApplies => !isTouchPlatform || stylusSeen;
+
+  /// What "stylus only" is set to, in force or waiting for the first stylus.
+  bool get stylusOnlyChoice => stylusOnlyDrawing ?? isTouchPlatform;
+
+  /// Whether a finger pans instead of drawing with a drawing tool armed.
+  bool get fingerPans => stylusOnlyApplies && stylusOnlyChoice;
+
+  /// Times the "your finger moves the page" hint was shown.
+  final int fingerPanHints;
+  static const maxFingerPanHints = 3;
 
   /// The one-time "lasso, then Recognize" hint was shown, or Recognize used.
   final bool recognizeHintSeen;
@@ -207,6 +218,13 @@ class AppSettings {
 
   /// Tapping the canvas with two fingers undoes, with three redoes.
   final bool tapUndo;
+
+  /// When true, a laser pointer button appears in the dock next to
+  /// the highlighter. Default false so it does not crowd the toolbar.
+  final bool laserInDock;
+
+  /// Shows the page inverted (view only): the notebook itself is untouched.
+  final bool darkPage;
 
   /// Editor sessions that added something to a notebook, and when the backup
   /// nudge was last dismissed (ms since epoch); they drive that nudge.
@@ -278,6 +296,7 @@ class AppSettings {
     this.mouseDraws = false,
     this.stylusOnlyDrawing,
     this.stylusSeen = false,
+    this.fingerPanHints = 0,
     this.recognizeHintSeen = false,
     this.pressureWidth = true,
     this.speedWidth = true,
@@ -285,6 +304,8 @@ class AppSettings {
     this.pencilDoubleTap = true,
     this.fillRecognizedShapes = true,
     this.tapUndo = true,
+    this.laserInDock = false,
+    this.darkPage = false,
     this.handHintSeen = false,
     this.contentSessions = 0,
     this.backupNudgeDismissedAt,
@@ -336,6 +357,7 @@ class AppSettings {
     bool? mouseDraws,
     bool? stylusOnlyDrawing,
     bool? stylusSeen,
+    int? fingerPanHints,
     bool? recognizeHintSeen,
     bool? pressureWidth,
     bool? speedWidth,
@@ -343,6 +365,8 @@ class AppSettings {
     bool? pencilDoubleTap,
     bool? fillRecognizedShapes,
     bool? tapUndo,
+    bool? laserInDock,
+    bool? darkPage,
     bool? handHintSeen,
     int? contentSessions,
     int? backupNudgeDismissedAt,
@@ -381,6 +405,7 @@ class AppSettings {
         mouseDraws: mouseDraws ?? this.mouseDraws,
         stylusOnlyDrawing: stylusOnlyDrawing ?? this.stylusOnlyDrawing,
         stylusSeen: stylusSeen ?? this.stylusSeen,
+        fingerPanHints: fingerPanHints ?? this.fingerPanHints,
         recognizeHintSeen: recognizeHintSeen ?? this.recognizeHintSeen,
         pressureWidth: pressureWidth ?? this.pressureWidth,
         speedWidth: speedWidth ?? this.speedWidth,
@@ -388,6 +413,8 @@ class AppSettings {
         pencilDoubleTap: pencilDoubleTap ?? this.pencilDoubleTap,
         fillRecognizedShapes: fillRecognizedShapes ?? this.fillRecognizedShapes,
         tapUndo: tapUndo ?? this.tapUndo,
+        laserInDock: laserInDock ?? this.laserInDock,
+        darkPage: darkPage ?? this.darkPage,
         handHintSeen: handHintSeen ?? this.handHintSeen,
         contentSessions: contentSessions ?? this.contentSessions,
         backupNudgeDismissedAt:
@@ -509,6 +536,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         mouseDraws: map['mouse_draws'] as bool? ?? false,
         stylusOnlyDrawing: map['stylus_only_drawing'] as bool?,
         stylusSeen: map['stylus_seen'] as bool? ?? false,
+        fingerPanHints: map['finger_pan_hints'] as int? ?? 0,
         recognizeHintSeen: map['recognize_hint_seen'] as bool? ?? false,
         pressureWidth: map['pressure_width'] as bool? ?? true,
         speedWidth: map['speed_width'] as bool? ?? true,
@@ -516,6 +544,8 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         pencilDoubleTap: map['pencil_double_tap'] as bool? ?? true,
         fillRecognizedShapes: map['fill_shapes'] as bool? ?? true,
         tapUndo: map['tap_undo'] as bool? ?? true,
+        laserInDock: map['laser_in_dock'] as bool? ?? false,
+        darkPage: map['dark_page'] as bool? ?? false,
         handHintSeen: map['hand_hint_seen'] as bool? ?? false,
         contentSessions: (map['content_sessions'] as num?)?.toInt() ?? 0,
         backupNudgeDismissedAt:
@@ -569,6 +599,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         if (state.stylusOnlyDrawing != null)
           'stylus_only_drawing': state.stylusOnlyDrawing,
         if (state.stylusSeen) 'stylus_seen': true,
+        if (state.fingerPanHints > 0) 'finger_pan_hints': state.fingerPanHints,
         if (state.recognizeHintSeen) 'recognize_hint_seen': true,
         'pressure_width': state.pressureWidth,
         'speed_width': state.speedWidth,
@@ -576,6 +607,8 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         'pencil_double_tap': state.pencilDoubleTap,
         'fill_shapes': state.fillRecognizedShapes,
         'tap_undo': state.tapUndo,
+        'laser_in_dock': state.laserInDock,
+        'dark_page': state.darkPage,
         if (state.handHintSeen) 'hand_hint_seen': true,
         if (state.contentSessions > 0) 'content_sessions': state.contentSessions,
         if (state.backupNudgeDismissedAt != null)
@@ -667,18 +700,25 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
 
   /// An explicit choice: auto switching never touches it again.
   void setStylusOnlyDrawing(bool v) {
-    state = state.copyWith(stylusOnlyDrawing: v);
+    // Whoever sets it knows it: no more hints.
+    state = state.copyWith(
+        stylusOnlyDrawing: v, fingerPanHints: AppSettings.maxFingerPanHints);
     _persist();
   }
 
   /// A stylus event in the editor. True when this flipped fingers from
-  /// drawing to panning (first stylus, no explicit choice).
+  /// drawing to panning (first stylus, finger drawing not chosen).
   bool noteStylusSeen() {
     if (state.stylusSeen) return false;
-    final switched = state.stylusOnlyDrawing == null;
+    final before = state.fingerPans;
     state = state.copyWith(stylusSeen: true);
     _persist();
-    return switched;
+    return !before && state.fingerPans;
+  }
+
+  void countFingerPanHint() {
+    state = state.copyWith(fingerPanHints: state.fingerPanHints + 1);
+    _persist();
   }
 
   void setRecognizeHintSeen() {
@@ -761,6 +801,16 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
 
   void setTapUndo(bool v) {
     state = state.copyWith(tapUndo: v);
+    _persist();
+  }
+
+  void setLaserInDock(bool v) {
+    state = state.copyWith(laserInDock: v);
+    _persist();
+  }
+
+  void setDarkPage(bool v) {
+    state = state.copyWith(darkPage: v);
     _persist();
   }
 

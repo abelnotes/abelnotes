@@ -387,6 +387,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get csLaserSub => 'Aponta sem deixar marcas';
 
   @override
+  String get csDarkPage => 'Página escura';
+
+  @override
+  String get csDarkPageSub => 'Mostra a página escura; as tuas notas não mudam';
+
+  @override
   String get csRecognizeHandwriting => 'Reconhecer a escrita à mão';
 
   @override
@@ -1305,6 +1311,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Ignora o toque do dedo durante a escrita. Pinçar e arrastar continuam funcionando com dois dedos.';
 
   @override
+  String get setStylusOnlyWaiting =>
+      'Começa na primeira vez que você usar uma caneta neste dispositivo. Até lá, o dedo escreve.';
+
+  @override
   String get setPressureThickness => 'Pressão → espessura';
 
   @override
@@ -1344,6 +1354,12 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get setTapUndoSub =>
       'Toque com dois dedos para desfazer, com três para refazer';
+
+  @override
+  String get setLaserInDock => 'Ponteiro laser na barra';
+
+  @override
+  String get setLaserInDockSub => 'Mostrar o laser ao lado do marcador';
 
   @override
   String get setPenButton => 'Botão lateral da caneta';
@@ -4612,6 +4628,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get qcStylusSwitched => 'Agora o dedo move a página';
+
+  @override
+  String get qcStylusOnlyHint => 'O dedo move a página, só a caneta escreve';
 
   @override
   String get qcStylusKeepFinger => 'Desenhar com o dedo';

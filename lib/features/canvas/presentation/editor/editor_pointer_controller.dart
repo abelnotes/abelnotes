@@ -44,7 +44,7 @@ class EditorPointerController {
     required this.commitLassoTransform,
     required this.tryOpenLinkAt,
     required this.maybeHintMouseDraw,
-    required this.hintHandDrag,
+    required this.hintFingerPan,
     this.onStylusSwitch,
   });
 
@@ -67,8 +67,9 @@ class EditorPointerController {
   final bool Function(CanvasState state, Offset pagePos) tryOpenLinkAt;
   final void Function(List<Offset> marquee) maybeHintMouseDraw;
 
-  /// A finger dragged the page in the Hand tool (once per drag).
-  final VoidCallback hintHandDrag;
+  /// A finger dragged the page, in the Hand tool or with "stylus only" on
+  /// (once per drag).
+  final VoidCallback hintFingerPan;
 
   /// The first stylus flipped fingers from drawing to moving the page.
   final VoidCallback? onStylusSwitch;
@@ -852,6 +853,22 @@ class EditorPointerController {
     }
   }
 
+  /// A finger dragged far enough to mean it: [hintFingerPan], once per drag.
+  void _hintFingerPan(PointerEvent event) {
+    final from = _handDownPos;
+    if (from == null ||
+        event.kind != PointerDeviceKind.touch ||
+        !isTouchPlatform ||
+        (event.position - from).distance <= 24) {
+      return;
+    }
+    _handDownPos = null;
+    hintFingerPan();
+  }
+
+  /// A pen touched or hovered over this editor since it opened.
+  bool get penUsedHere => _lastPenActivity != DateTime(0);
+
   bool _shouldTouchPan(PointerDeviceKind kind, CanvasTool tool) {
     return effectiveStylusOnly() && kind == PointerDeviceKind.touch && _isDrawLikeTool(tool);
   }
@@ -953,7 +970,7 @@ class EditorPointerController {
   /// The stylus has written on the Hand tool: the finger hint is moot.
   bool stylusUsedOnHand = false;
 
-  static bool _isWritingTool(CanvasTool t) =>
+  static bool isWritingTool(CanvasTool t) =>
       t == CanvasTool.pen ||
       t == CanvasTool.ballpoint ||
       t == CanvasTool.brush ||
@@ -964,7 +981,7 @@ class EditorPointerController {
   void notePickedTool(CanvasTool tool) {
     _handArmedPen = null;
     _handPenTool = null;
-    if (_isWritingTool(tool)) _lastWritingTool = tool;
+    if (isWritingTool(tool)) _lastWritingTool = tool;
   }
 
   /// On Hand the pen has a tool of its own while a finger pans.
@@ -1280,6 +1297,7 @@ class EditorPointerController {
         ref.read(canvasProvider.notifier).cancelStroke();
       }
       _isTouchPanning = false;
+      _handDownPos = null; // a pinch, not a finger trying to write
       cancelLongPressTimer();
       return;
     }
@@ -1412,6 +1430,7 @@ class EditorPointerController {
           ref.read(canvasProvider.notifier).deselectElement();
           _isTouchPanning = true;
           _lastFocalPoint = event.position;
+          _handDownPos = event.position;
           // Don't show context menu if stylus is actively drawing (palm rest)
           if (!activeStroke.isActive) {
             _startLongPressTimer(event.position, event.localPosition, state, canvasSize);
@@ -1429,6 +1448,7 @@ class EditorPointerController {
         }
         _isTouchPanning = true;
         _lastFocalPoint = event.position;
+        _handDownPos = event.position;
         // Don't show context menu if stylus is actively drawing (palm rest)
         if (!activeStroke.isActive) {
           _startLongPressTimer(event.position, event.localPosition, state, canvasSize);
@@ -1781,6 +1801,7 @@ class EditorPointerController {
     if (_isTouchPanning) {
       if (_reanchorPanAfterPinch(event.position)) return;
       if (_cancelLongPressOnMove(event.position)) return;
+      _hintFingerPan(event);
       _panTo(event.position, canvasSize);
       return;
     }
@@ -1797,13 +1818,7 @@ class EditorPointerController {
     if (tool == CanvasTool.pan) {
       if (_reanchorPanAfterPinch(event.position)) return;
       if (_cancelLongPressOnMove(event.position)) return;
-      if (_handDownPos != null &&
-          event.kind == PointerDeviceKind.touch &&
-          isTouchPlatform &&
-          (event.position - _handDownPos!).distance > 24) {
-        _handDownPos = null;
-        hintHandDrag();
-      }
+      _hintFingerPan(event);
       _panTo(event.position, canvasSize);
       return;
     }

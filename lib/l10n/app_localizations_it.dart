@@ -388,6 +388,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get csLaserSub => 'Indica senza lasciare segni';
 
   @override
+  String get csDarkPage => 'Pagina scura';
+
+  @override
+  String get csDarkPageSub => 'Mostra la pagina scura; le note non cambiano';
+
+  @override
   String get csRecognizeHandwriting => 'Riconosci calligrafia';
 
   @override
@@ -1307,6 +1313,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'Ignora il tocco del dito durante la scrittura. Pinch e pan continuano a funzionare con due dita.';
 
   @override
+  String get setStylusOnlyWaiting =>
+      'Parte dalla prima volta che usi una penna su questo dispositivo. Fino ad allora scrivi col dito.';
+
+  @override
   String get setPressureThickness => 'Pressione → spessore';
 
   @override
@@ -1347,6 +1357,12 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get setTapUndoSub =>
       'Tocca con due dita per annullare, con tre per ripristinare';
+
+  @override
+  String get setLaserInDock => 'Puntatore laser nella barra';
+
+  @override
+  String get setLaserInDockSub => 'Mostra il laser accanto all\'evidenziatore';
 
   @override
   String get setPenButton => 'Tasto laterale della penna';
@@ -4618,6 +4634,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get qcStylusSwitched => 'Ora il dito sposta la pagina';
+
+  @override
+  String get qcStylusOnlyHint =>
+      'Il dito sposta la pagina, scrive solo la penna';
 
   @override
   String get qcStylusKeepFinger => 'Scrivi col dito';

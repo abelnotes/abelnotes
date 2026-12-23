@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
+import 'package:abelnotes/features/canvas/presentation/editor/editor_top_bar.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/primitives/hw_glass.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
@@ -66,12 +67,8 @@ class PhoneQuickActions extends ConsumerWidget {
             icon: 'pen',
             label: l10n.csFingerWrites,
             selected: fingerWrites,
-            onTap: () {
-              ref
-                  .read(appSettingsProvider.notifier)
-                  .setStylusOnlyDrawing(fingerWrites);
-              if (!fingerWrites && onHand) onPickTool(CanvasTool.pen);
-            },
+            onTap: () => setFingerWrites(ref, !fingerWrites,
+                onHand: onHand, onPickTool: onPickTool),
           ),
         ],
       ),

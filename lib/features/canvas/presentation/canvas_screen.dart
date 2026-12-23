@@ -92,6 +92,7 @@ import 'package:abelnotes/features/canvas/presentation/editor/pdf_selection_laye
 import 'package:abelnotes/features/canvas/presentation/editor/sync_banners.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/canvas_paint_layer.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/canvas_pointer_surface.dart';
+import 'package:abelnotes/features/canvas/presentation/editor/dark_page.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/editor_banners.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/editor_dock.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/editor_page_strip.dart';
@@ -263,7 +264,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     commitLassoTransform: _commitLassoTransform,
     tryOpenLinkAt: _tryOpenLinkAt,
     maybeHintMouseDraw: _maybeHintMouseDraw,
-    hintHandDrag: _hintHandDrag,
+    hintFingerPan: _hintFingerPan,
     onStylusSwitch: _onStylusSwitch,
   );
 
@@ -411,6 +412,39 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
       ));
   }
 
+  bool _stylusOnlyHintShown = false;
+
+  /// A finger dragged the page: say how to write with it.
+  void _hintFingerPan() {
+    final tool = ref.read(canvasProvider)?.currentTool;
+    if (tool == CanvasTool.pan) {
+      _hintHandDrag();
+    } else if (tool != null && EditorPointerController.isWritingTool(tool)) {
+      _hintStylusOnlyDrag();
+    }
+  }
+
+  /// A finger just tapped a tool in the dock: its next drag means to use it.
+  bool _fingerPickedTool = false;
+
+  /// A pen is armed but "stylus only" makes the finger pan. Never while a
+  /// stylus is in use. Always right after a finger picked the pen; else the
+  /// drag may be plain scrolling: once per notebook opened, a few times at most.
+  void _hintStylusOnlyDrag() {
+    if (_ptr.penUsedHere || !mounted) return;
+    if (!_fingerPickedTool) {
+      if (_stylusOnlyHintShown ||
+          ref.read(appSettingsProvider).fingerPanHints >=
+              AppSettings.maxFingerPanHints) {
+        return;
+      }
+      ref.read(appSettingsProvider.notifier).countFingerPanHint();
+    }
+    _fingerPickedTool = false;
+    _stylusOnlyHintShown = true;
+    _showFingerMovesPage(AppLocalizations.of(context).qcStylusOnlyHint);
+  }
+
   /// First finger drag in the Hand tool: say once how to write with a finger.
   void _hintHandDrag() {
     final settings = ref.read(appSettingsProvider);
@@ -436,12 +470,16 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   /// with a way back to finger drawing (an explicit choice from then on).
   void _onStylusSwitch() {
     if (!mounted) return;
+    _showFingerMovesPage(AppLocalizations.of(context).qcStylusSwitched);
+  }
+
+  void _showFingerMovesPage(String text) {
     final l10n = AppLocalizations.of(context);
     final messenger = _hintMessenger = ScaffoldMessenger.of(context);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(l10n.qcStylusSwitched),
+        content: Text(text),
         persist: false,
         actionOverflowThreshold: 1, // the action stays on the text's line
         duration: const Duration(seconds: 8),
@@ -679,7 +717,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
 
   /// Tool the editor arms when a notebook opens: the one the user last
   /// picked, else the pen. Palms are handled by [AppSettings.fingerPans]:
-  /// fingers draw on a tablet without a stylus, and pan once one shows up.
+  /// fingers draw on a device without a stylus, and pan once one shows up.
   CanvasTool _startupTool() {
     final saved = ref.read(appSettingsProvider).lastTool;
     if (saved != null) {
@@ -2236,6 +2274,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
 
   void _onDockToolChanged(CanvasTool tool, PointerDeviceKind kind) {
     _noteDockTapDevice(kind);
+    _fingerPickedTool = kind == PointerDeviceKind.touch;
     _pickTool(tool);
     // Switching tool never auto-opens the popup: the user explicitly asks for
     // it by tapping the active tool again.
@@ -2249,6 +2288,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     // Dock still shows the real pen while the mouse only selects (not yet seen
     // over the canvas): a mouse tap on it means "draw with the mouse", not
     // "open the popup".
+    _fingerPickedTool = kind == PointerDeviceKind.touch;
     final penShown = shown == live.currentTool &&
         EditorPointerController.mouseSelectTools.contains(live.currentTool);
     _noteDockTapDevice(kind);
@@ -2267,6 +2307,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   }
 
   Widget _buildCanvas(CanvasState canvasState, PageData currentPage) {
+    final darkPage = ref.watch(appSettingsProvider.select((s) => s.darkPage));
     return LayoutBuilder(
       builder: (context, constraints) {
         final canvasSize = Size(constraints.maxWidth, constraints.maxHeight);
@@ -2291,14 +2332,17 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
                     ensurePdfTextSel: _ensurePdfTextSel,
                     canvasSize: canvasSize,
                     fallback: canvasState,
-                    child: CanvasPaintLayer(
-                      ptr: _ptr,
-                      zoomSnapshot: _zoomSnapshot,
-                      pdfSharpener: () => _pdfSharpener,
-                      pdfTileVersion: _pdfTileVersion,
-                      canvasSize: canvasSize,
-                      fallback: canvasState,
-                      fallbackPage: currentPage,
+                    child: DarkPage(
+                      on: darkPage,
+                      child: CanvasPaintLayer(
+                        ptr: _ptr,
+                        zoomSnapshot: _zoomSnapshot,
+                        pdfSharpener: () => _pdfSharpener,
+                        pdfTileVersion: _pdfTileVersion,
+                        canvasSize: canvasSize,
+                        fallback: canvasState,
+                        fallbackPage: currentPage,
+                      ),
                     ),
                   ),
                 ),
@@ -3457,6 +3501,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
     final s = ref.read(canvasProvider);
     if (s == null) return;
     if (s.currentTool != tool) _pickTool(tool);
+    _fingerPickedTool = true;
     ref.read(canvasProvider.notifier).applyPenPreset(
         ref.read(appSettingsProvider).quickPensFor(tool)[slot]);
     _closePopup();
@@ -3759,6 +3804,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   void _showMoreSheet(CanvasState state) {
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(canvasProvider.notifier);
+    final darkPage = ref.read(appSettingsProvider).darkPage;
     // A phone's sheet keeps to one line per entry.
     final phone = isPhoneLayout(context);
     final quiet = HwThemeScope.of(context).ink2;
@@ -3791,6 +3837,13 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
               l10n.csPresentationModeSub, _enterPresentationMode),
         tile(const HwIcon('laser', size: 22), l10n.chromeToolLaser,
             l10n.csLaserSub, () => _pickTool(CanvasTool.laser)),
+        tile(
+            Icon(darkPage
+                ? Icons.light_mode_outlined
+                : Icons.dark_mode_outlined),
+            l10n.csDarkPage,
+            l10n.csDarkPageSub,
+            () => ref.read(appSettingsProvider.notifier).setDarkPage(!darkPage)),
         if (!state.isScratch)
           ref.read(referenceNotebookProvider) == null
               ? tile(const Icon(Icons.vertical_split_outlined),

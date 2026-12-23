@@ -387,6 +387,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get csLaserSub => 'Señala sin dejar marca';
 
   @override
+  String get csDarkPage => 'Página oscura';
+
+  @override
+  String get csDarkPageSub => 'Muestra la página oscura; tus notas no cambian';
+
+  @override
   String get csRecognizeHandwriting => 'Reconocer escritura';
 
   @override
@@ -1307,6 +1313,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Ignora el toque del dedo mientras escribes. Pellizcar y desplazar siguen funcionando con dos dedos.';
 
   @override
+  String get setStylusOnlyWaiting =>
+      'Se activa la primera vez que uses un stylus en este dispositivo. Hasta entonces escribes con el dedo.';
+
+  @override
   String get setPressureThickness => 'Presión → grosor';
 
   @override
@@ -1347,6 +1357,12 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get setTapUndoSub =>
       'Toca con dos dedos para deshacer, con tres para rehacer';
+
+  @override
+  String get setLaserInDock => 'Puntero láser en la barra';
+
+  @override
+  String get setLaserInDockSub => 'Mostrar el láser junto al resaltador';
 
   @override
   String get setPenButton => 'Botón lateral del lápiz';
@@ -4615,6 +4631,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get qcStylusSwitched => 'Ahora el dedo mueve la página';
+
+  @override
+  String get qcStylusOnlyHint =>
+      'El dedo mueve la página, solo escribe el stylus';
 
   @override
   String get qcStylusKeepFinger => 'Dibujar con el dedo';

@@ -388,6 +388,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get csLaserSub => 'Pointer sans laisser de trace';
 
   @override
+  String get csDarkPage => 'Page sombre';
+
+  @override
+  String get csDarkPageSub =>
+      'Affiche la page en sombre ; tes notes ne changent pas';
+
+  @override
   String get csRecognizeHandwriting => 'Reconnaître l\'écriture';
 
   @override
@@ -1308,6 +1315,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ignore le toucher du doigt pendant l\'écriture. Le zoom et le déplacement à deux doigts continuent de fonctionner.';
 
   @override
+  String get setStylusOnlyWaiting =>
+      'S\'applique dès la première utilisation d\'un stylet sur cet appareil. D\'ici là, le doigt écrit.';
+
+  @override
   String get setPressureThickness => 'Pression → épaisseur';
 
   @override
@@ -1347,6 +1358,12 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get setTapUndoSub =>
       'Touchez avec deux doigts pour annuler, trois pour rétablir';
+
+  @override
+  String get setLaserInDock => 'Pointeur laser dans la barre';
+
+  @override
+  String get setLaserInDockSub => 'Afficher le laser à côté du surligneur';
 
   @override
   String get setPenButton => 'Bouton latéral du stylet';
@@ -4631,6 +4648,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get qcStylusSwitched => 'Le doigt déplace maintenant la page';
+
+  @override
+  String get qcStylusOnlyHint =>
+      'Le doigt déplace la page, seul le stylet écrit';
 
   @override
   String get qcStylusKeepFinger => 'Dessiner au doigt';
