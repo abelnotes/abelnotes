@@ -1,6 +1,6 @@
 pkgbase = abelnotes-bin
 	pkgdesc = Handwritten notes for STEM with LaTeX and sync (prebuilt binary)
-	pkgver = 0.40.1
+	pkgver = 0.40.2
 	pkgrel = 1
 	url = https://github.com/abelnotes/abelnotes
 	arch = x86_64
@@ -15,9 +15,9 @@ pkgbase = abelnotes-bin
 	conflicts = abelnotes
 	options = !strip
 	options = !debug
-	source = abelnotes-bin-0.40.1.deb::https://github.com/abelnotes/abelnotes/releases/download/v0.40.1/abelnotes_0.40.1-101%2B20261223T172002Z.ga65883f_amd64.deb
-	source = LICENSE-0.40.1::https://github.com/abelnotes/abelnotes/raw/v0.40.1/LICENSE
-	sha256sums = 634bedd991c26ca8f9a1f31c28b208ffc9a3989135e1c392ee22c95440b0c4fc
+	source = abelnotes-bin-0.40.2.deb::https://github.com/abelnotes/abelnotes/releases/download/v0.40.2/abelnotes_0.40.2-112%2B20261229T171652Z.g47580e0_amd64.deb
+	source = LICENSE-0.40.2::https://github.com/abelnotes/abelnotes/raw/v0.40.2/LICENSE
+	sha256sums = fa4119e5403ebbd84978ba8134a0731e7af07c2df03a7fd98eb8cd82baffe08e
 	sha256sums = 0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0
 
 pkgname = abelnotes-bin
