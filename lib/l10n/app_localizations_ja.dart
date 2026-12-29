@@ -4846,20 +4846,17 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get whatsNewPages =>
-      'ノートブックのページ番号をタップすると、すべてのページを表示できます。広い画面ではページの横に固定できます。';
-
-  @override
-  String whatsNewDarkPage(String name) {
-    return 'ノートブックのメニューの「$name」：暗いページに明るい色で書けます。ノートの内容は変わりません。';
+  String whatsNewLatex(String name) {
+    return '「$name」で、保存する前に文書を確認できるようになりました。直したい所をタップしてください。';
   }
 
   @override
-  String get whatsNewBigNotebooks => '大きなノートブックのメモリ使用量が大幅に減りました。';
+  String get whatsNewSmooth => '書く・消す動作が、特に大きなスケッチでなめらかになりました。';
 
   @override
-  String get whatsNewEncryptedDevice =>
-      'エンドツーエンド暗号化がオンのとき、ノートはこのデバイス上でも暗号化されるようになりました。';
+  String whatsNewWindows(String name) {
+    return 'ノートブックのメニューの「$name」：2 冊を並べて、または 2 つの画面で開けます。';
+  }
 
   @override
   String get whatsNewSettings => '新機能';

@@ -4792,18 +4792,17 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get whatsNewPages => '在笔记本中点按页码即可查看所有页面。在宽屏上可以将它们固定在页面旁。';
-
-  @override
-  String whatsNewDarkPage(String name) {
-    return '笔记本菜单中的“$name”：在深色页面上用浅色书写，笔记内容不会改变。';
+  String whatsNewLatex(String name) {
+    return '“$name”现在会在保存前显示文档：点按任意位置即可修改。';
   }
 
   @override
-  String get whatsNewBigNotebooks => '大型笔记本占用的内存大幅减少。';
+  String get whatsNewSmooth => '书写和擦除更流畅，在大型草图中尤为明显。';
 
   @override
-  String get whatsNewEncryptedDevice => '开启端到端加密后，笔记现在在此设备上也会加密。';
+  String whatsNewWindows(String name) {
+    return '笔记本菜单中的“$name”：并排或在两个屏幕上打开两个笔记本。';
+  }
 
   @override
   String get whatsNewSettings => '新功能';

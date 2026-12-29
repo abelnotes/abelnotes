@@ -5038,21 +5038,18 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get whatsNewPages =>
-      'Tocca il numero di pagina in un taccuino per vedere tutte le pagine. Su uno schermo largo puoi fissarle accanto alla pagina.';
-
-  @override
-  String whatsNewDarkPage(String name) {
-    return '«$name» nel menu del taccuino: scrivi chiaro su scuro. Le note non cambiano.';
+  String whatsNewLatex(String name) {
+    return '«$name» ora mostra il documento prima di salvarlo: tocca un punto per correggerlo.';
   }
 
   @override
-  String get whatsNewBigNotebooks =>
-      'I taccuini grandi usano molta meno memoria.';
+  String get whatsNewSmooth =>
+      'Scrivere e cancellare è più fluido, soprattutto negli schizzi grandi.';
 
   @override
-  String get whatsNewEncryptedDevice =>
-      'Con la crittografia end-to-end attiva, ora gli appunti sono cifrati anche su questo dispositivo.';
+  String whatsNewWindows(String name) {
+    return '«$name» nel menu del taccuino: due taccuini affiancati, o su due schermi.';
+  }
 
   @override
   String get whatsNewSettings => 'Novità';

@@ -5177,21 +5177,18 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get whatsNewPages =>
-      'Нажмите номер страницы в блокноте, чтобы увидеть все его страницы. На широком экране их можно закрепить рядом со страницей.';
-
-  @override
-  String whatsNewDarkPage(String name) {
-    return '«$name» в меню блокнота: пишите светлым по тёмному. Сами заметки не меняются.';
+  String whatsNewLatex(String name) {
+    return '«$name» теперь показывает документ до сохранения: нажмите на любое место, чтобы исправить его.';
   }
 
   @override
-  String get whatsNewBigNotebooks =>
-      'Большие блокноты занимают гораздо меньше памяти.';
+  String get whatsNewSmooth =>
+      'Письмо и стирание стали плавнее, особенно на больших эскизах.';
 
   @override
-  String get whatsNewEncryptedDevice =>
-      'При включённом сквозном шифровании заметки теперь зашифрованы и на этом устройстве.';
+  String whatsNewWindows(String name) {
+    return '«$name» в меню блокнота: два блокнота рядом или на двух экранах.';
+  }
 
   @override
   String get whatsNewSettings => 'Что нового';

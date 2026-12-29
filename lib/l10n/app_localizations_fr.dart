@@ -5054,21 +5054,18 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get whatsNewPages =>
-      'Touchez le numéro de page dans un carnet pour voir toutes ses pages. Sur un écran large, vous pouvez les épingler à côté de la page.';
-
-  @override
-  String whatsNewDarkPage(String name) {
-    return '« $name » dans le menu du carnet : écrivez en clair sur fond sombre. Vos notes ne changent pas.';
+  String whatsNewLatex(String name) {
+    return '« $name » montre maintenant le document avant de l\'enregistrer : touchez un passage pour le corriger.';
   }
 
   @override
-  String get whatsNewBigNotebooks =>
-      'Les gros carnets utilisent beaucoup moins de mémoire.';
+  String get whatsNewSmooth =>
+      'Écrire et gommer est plus fluide, surtout dans les grands croquis.';
 
   @override
-  String get whatsNewEncryptedDevice =>
-      'Avec le chiffrement de bout en bout activé, vos notes sont désormais chiffrées aussi sur cet appareil.';
+  String whatsNewWindows(String name) {
+    return '« $name » dans le menu du carnet : deux carnets côte à côte, ou sur deux écrans.';
+  }
 
   @override
   String get whatsNewSettings => 'Nouveautés';

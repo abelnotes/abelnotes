@@ -7978,29 +7978,23 @@ abstract class AppLocalizations {
   /// **'Novità di AbelNotes {version}'**
   String whatsNewTitle(String version);
 
-  /// No description provided for @whatsNewPages.
+  /// No description provided for @whatsNewLatex.
   ///
   /// In it, this message translates to:
-  /// **'Tocca il numero di pagina in un taccuino per vedere tutte le pagine. Su uno schermo largo puoi fissarle accanto alla pagina.'**
-  String get whatsNewPages;
+  /// **'«{name}» ora mostra il documento prima di salvarlo: tocca un punto per correggerlo.'**
+  String whatsNewLatex(String name);
 
-  /// No description provided for @whatsNewDarkPage.
+  /// No description provided for @whatsNewSmooth.
   ///
   /// In it, this message translates to:
-  /// **'«{name}» nel menu del taccuino: scrivi chiaro su scuro. Le note non cambiano.'**
-  String whatsNewDarkPage(String name);
+  /// **'Scrivere e cancellare è più fluido, soprattutto negli schizzi grandi.'**
+  String get whatsNewSmooth;
 
-  /// No description provided for @whatsNewBigNotebooks.
+  /// No description provided for @whatsNewWindows.
   ///
   /// In it, this message translates to:
-  /// **'I taccuini grandi usano molta meno memoria.'**
-  String get whatsNewBigNotebooks;
-
-  /// No description provided for @whatsNewEncryptedDevice.
-  ///
-  /// In it, this message translates to:
-  /// **'Con la crittografia end-to-end attiva, ora gli appunti sono cifrati anche su questo dispositivo.'**
-  String get whatsNewEncryptedDevice;
+  /// **'«{name}» nel menu del taccuino: due taccuini affiancati, o su due schermi.'**
+  String whatsNewWindows(String name);
 
   /// No description provided for @whatsNewSettings.
   ///

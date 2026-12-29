@@ -1,0 +1,11 @@
+LaTeX export shows the document before you save it: tap anything to correct it.
+Writing and erasing are smoother, above all on large sketches.
+
+Fixed:
+• ink erased offline could come back after a sync
+• a page kept on two devices could overwrite the other copy
+• empty thumbnails in the pages panel
+• missing pages in a notebook open in two windows
+• notebooks without chapters always reopened on page 1
+• .abelnote files could not be picked on Android
+• the highlighter hid the text while drawing

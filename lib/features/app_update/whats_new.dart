@@ -4,20 +4,21 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:abelnotes/core/platform/io.dart';
 import 'package:abelnotes/features/app_update/update_card.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 
 /// The last version with something to tell and what it brought. A release
 /// with fixes only leaves both alone. See README.md here.
 abstract final class WhatsNew {
-  static const version = '0.40.1';
+  static const version = '0.40.2';
 
   static List<String> points(AppLocalizations l10n) => [
-        l10n.whatsNewPages,
-        l10n.whatsNewDarkPage(l10n.csDarkPage),
-        l10n.whatsNewBigNotebooks,
-        // The copy in the browser is not encrypted.
-        if (!kIsWeb) l10n.whatsNewEncryptedDevice,
+        l10n.whatsNewLatex(l10n.csExportAsLatex),
+        l10n.whatsNewSmooth,
+        // Android had its own windows before this version.
+        if (!kIsWeb && Platform.isLinux)
+          l10n.whatsNewWindows(l10n.winOpenNewWindow),
       ];
 
   static UpdateCard card(BuildContext context, VoidCallback close,

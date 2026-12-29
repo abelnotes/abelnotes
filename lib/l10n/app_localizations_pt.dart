@@ -5031,21 +5031,18 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get whatsNewPages =>
-      'Toque no número da página em um caderno para ver todas as páginas. Em uma tela larga, você pode fixá-las ao lado da página.';
-
-  @override
-  String whatsNewDarkPage(String name) {
-    return '“$name” no menu do caderno: escreva em claro sobre escuro. Suas notas não mudam.';
+  String whatsNewLatex(String name) {
+    return '“$name” agora mostra o documento antes de salvar: toque em qualquer parte para corrigir.';
   }
 
   @override
-  String get whatsNewBigNotebooks =>
-      'Cadernos grandes usam muito menos memória.';
+  String get whatsNewSmooth =>
+      'Escrever e apagar está mais fluido, principalmente em esboços grandes.';
 
   @override
-  String get whatsNewEncryptedDevice =>
-      'Com a criptografia de ponta a ponta ativada, suas notas agora também são criptografadas neste dispositivo.';
+  String whatsNewWindows(String name) {
+    return '“$name” no menu do caderno: dois cadernos lado a lado, ou em duas telas.';
+  }
 
   @override
   String get whatsNewSettings => 'Novidades';

@@ -5051,21 +5051,18 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get whatsNewPages =>
-      'Tippe in einem Notizbuch auf die Seitenzahl, um alle Seiten zu sehen. Auf einem breiten Bildschirm kannst du sie neben der Seite anheften.';
-
-  @override
-  String whatsNewDarkPage(String name) {
-    return '„$name“ im Menü des Notizbuchs: hell auf dunkel schreiben. Deine Notizen ändern sich nicht.';
+  String whatsNewLatex(String name) {
+    return '„$name“ zeigt jetzt das Dokument vor dem Speichern: Tippe auf eine Stelle, um sie zu korrigieren.';
   }
 
   @override
-  String get whatsNewBigNotebooks =>
-      'Große Notizbücher brauchen viel weniger Speicher.';
+  String get whatsNewSmooth =>
+      'Schreiben und Radieren laufen flüssiger, vor allem in großen Skizzen.';
 
   @override
-  String get whatsNewEncryptedDevice =>
-      'Mit Ende-zu-Ende-Verschlüsselung sind deine Notizen jetzt auch auf diesem Gerät verschlüsselt.';
+  String whatsNewWindows(String name) {
+    return '„$name“ im Menü des Notizbuchs: zwei Notizbücher nebeneinander oder auf zwei Bildschirmen.';
+  }
 
   @override
   String get whatsNewSettings => 'Neuigkeiten';

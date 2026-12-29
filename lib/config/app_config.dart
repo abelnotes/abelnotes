@@ -12,8 +12,8 @@ class AppConfig {
   // Patch every commit that only fixes bugs; minor for visible feature work.
   // The build number after "+" is the absolute counter — never resets when
   // the semver bumps.
-  static const String appVersion = '0.40.1';
-  static const int appBuildNumber = 101;
+  static const String appVersion = '0.40.2';
+  static const int appBuildNumber = 112;
   static String get fullVersion => '$appVersion+$appBuildNumber';
 
   /// Short git commit the binary was built from, injected at build time via

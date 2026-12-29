@@ -5006,20 +5006,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get whatsNewPages =>
-      'Tap the page number in a notebook to see all its pages. On a wide screen you can pin them beside the page.';
-
-  @override
-  String whatsNewDarkPage(String name) {
-    return '“$name” in the notebook menu: write light on dark. Your notes do not change.';
+  String whatsNewLatex(String name) {
+    return '“$name” now shows the document before you save it: tap anything to correct it.';
   }
 
   @override
-  String get whatsNewBigNotebooks => 'Big notebooks use much less memory.';
+  String get whatsNewSmooth =>
+      'Writing and erasing are smoother, above all on big sketches.';
 
   @override
-  String get whatsNewEncryptedDevice =>
-      'With end-to-end encryption on, your notes are now encrypted on this device too.';
+  String whatsNewWindows(String name) {
+    return '“$name” in the notebook menu: two notebooks side by side, or on two screens.';
+  }
 
   @override
   String get whatsNewSettings => 'What\'s new';

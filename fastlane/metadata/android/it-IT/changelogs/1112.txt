@@ -1,0 +1,11 @@
+L'export LaTeX mostra il documento prima di salvarlo: tocca un punto per correggerlo.
+Scrivere e cancellare è più fluido.
+
+Corretto:
+• l'inchiostro cancellato offline poteva tornare dopo una sync
+• una pagina tenuta su due dispositivi poteva coprire l'altra copia
+• miniature vuote nel pannello delle pagine
+• pagine mancanti in un taccuino in due finestre
+• i taccuini senza capitoli riaprivano sempre a pagina 1
+• file .abelnote non selezionabili su Android
+• l'evidenziatore copriva il testo
