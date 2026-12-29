@@ -5193,13 +5193,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get whatsNewShow => 'Показать';
 
   @override
-  String get rvIntro => 'Нажмите на фрагмент, чтобы сравнить его с рукописным.';
+  String get rvIntro => 'Нажмите на любой фрагмент, чтобы исправить его.';
 
   @override
-  String get rvEdit => 'Изменить';
-
-  @override
-  String get rvEditText => 'Изменить текст';
+  String get rvLeftOut => 'Убрано из документа';
 
   @override
   String get rvAsPicture => 'Оставить картинкой';

@@ -8005,20 +8005,14 @@ abstract class AppLocalizations {
   /// No description provided for @rvIntro.
   ///
   /// In it, this message translates to:
-  /// **'Tocca un pezzo per confrontarlo con il tuo inchiostro.'**
+  /// **'Tocca qualsiasi punto per correggerlo.'**
   String get rvIntro;
 
-  /// No description provided for @rvEdit.
+  /// No description provided for @rvLeftOut.
   ///
   /// In it, this message translates to:
-  /// **'Modifica'**
-  String get rvEdit;
-
-  /// No description provided for @rvEditText.
-  ///
-  /// In it, this message translates to:
-  /// **'Modifica testo'**
-  String get rvEditText;
+  /// **'Tolto dal documento'**
+  String get rvLeftOut;
 
   /// No description provided for @rvAsPicture.
   ///

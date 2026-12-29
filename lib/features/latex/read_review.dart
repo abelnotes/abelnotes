@@ -1,19 +1,22 @@
-// The whole document as it was read, before it is saved. Unsure readings are
-// marked; a piece that is tapped shows the ink it came from, and can be put
-// right or kept as a picture.
+// The whole document as it will come out, before it is saved. Unsure readings
+// are underlined; tapping anything opens it for writing under its line, beside
+// the ink it came from, and the document follows as it is typed.
 
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 
-import 'package:abelnotes/features/canvas/presentation/math_editor_dialog.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 
 import 'math_text.dart';
+import 'circuit_drawing.dart';
+import 'page_layout.dart';
 import 'page_reader.dart';
+import 'placed.dart';
 
 /// One page as it was read, and as the user leaves it.
 class ReadPage {
@@ -69,8 +72,11 @@ class _ReadReviewState extends State<ReadReview> {
   /// Save was pressed before the last page was read.
   var _saveNext = false;
 
-  /// The piece shown with its ink.
+  /// The piece being put right.
   PageBlock? _open;
+
+  /// Taps on words inside a paragraph, by the ink they were read from.
+  final _taps = <Set<String>, TapGestureRecognizer>{};
 
   /// More ink pictures than this are drawn again when scrolled back to.
   static const _keptPictures = 60;
@@ -84,6 +90,9 @@ class _ReadReviewState extends State<ReadReview> {
   @override
   void dispose() {
     _left = true;
+    for (final t in _taps.values) {
+      t.dispose();
+    }
     super.dispose();
   }
 
@@ -144,18 +153,49 @@ class _ReadReviewState extends State<ReadReview> {
     });
   }
 
-  Future<void> _edit(ReadPage page, PageBlock b) async {
+  /// [text] typed over what [b] was read as; null for what cannot be typed.
+  void _write(ReadPage page, PageBlock b, String text) {
+    final PageBlock to;
     switch (b) {
       case FormulaBlock():
-        final latex = await showMathEditorDialog(context, initial: b.latex);
-        if (latex != null && mounted) _swap(page, b, FormulaBlock(b.box, latex, ids: b.ids));
+        final latex = bareMath(text);
+        if (latex.isEmpty) return;
+        to = FormulaBlock(b.box, latex, ids: b.ids);
       case TextBlock():
-        final text = await showDialog<String>(context: context, builder: (_) => _TextEditor(b.text));
-        if (text != null && text.trim().isNotEmpty && mounted) _swap(page, b, TextBlock(b.box, text.trim(), ids: b.ids));
+        if (text.trim().isEmpty) return;
+        to = TextBlock(b.box, text.trim(), ids: b.ids);
       case CircuitBlock() || PictureBlock():
-        break;
+        return;
     }
+    // Also in the list of unsure ones: it stays open while it is typed in.
+    _open = b;
+    _swap(page, b, to);
   }
+
+  /// Leaves [b] out of the document, until it is asked back.
+  void _remove(ReadPage page, PageBlock b) {
+    final at = page.blocks.indexOf(b);
+    if (at < 0) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      page.blocks.removeAt(at);
+      if (_open == b) _open = null;
+      _edited = true;
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(l10n.rvLeftOut),
+        action: SnackBarAction(
+          label: l10n.csShortcutUndo,
+          onPressed: () {
+            if (mounted) setState(() => page.blocks.insert(at.clamp(0, page.blocks.length), b));
+          },
+        ),
+      ));
+  }
+
+  void _toggle(PageBlock b) => setState(() => _open = _open == b ? null : b);
 
   Future<void> _askToLeave() async {
     final l10n = AppLocalizations.of(context);
@@ -179,13 +219,13 @@ class _ReadReviewState extends State<ReadReview> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context), hw = HwThemeScope.of(context);
     final unsure = [for (final p in _pages) ...p.blocks.where(_isUnsure)].length;
-    final only = _onlyUnsure && unsure > 0;
     final unsureRows = [
-      if (only)
+      if (_onlyUnsure)
         for (final p in _pages)
           for (final b in p.blocks)
-            if (_isUnsure(b)) (p, b)
+            if (_isUnsure(b) || b == _open) (p, b)
     ];
+    final only = unsureRows.isNotEmpty;
     return PopScope(
       canPop: !_edited && !_saving,
       onPopInvokedWithResult: (did, _) {
@@ -220,13 +260,16 @@ class _ReadReviewState extends State<ReadReview> {
                   : _saving
                       ? null
                       : 1,
-              chip: unsure == 0
+              chip: unsure == 0 && !only
                   ? null
                   : FilterChip(
                       label: Text(l10n.rvToCheck(unsure)),
                       selected: only,
                       visualDensity: VisualDensity.compact,
-                      onSelected: (v) => setState(() => _onlyUnsure = v),
+                      onSelected: (v) => setState(() {
+                        _onlyUnsure = v;
+                        _open = null;
+                      }),
                     ),
             ),
           ),
@@ -258,29 +301,81 @@ class _ReadReviewState extends State<ReadReview> {
 
   /// One page as it will come out.
   Widget _sheet(ReadPage page, bool wide, HwPalette hw) {
-    Iterable<Widget> line(List<PageBlock> row) sync* {
-      Widget piece(PageBlock b) => _Piece(
-            key: ObjectKey(b),
-            block: b,
-            asPicture: _asPicture(b),
-            // Typed on the page: nothing was read.
-            onTap: b.ids.isEmpty ? null : () => setState(() => _open = _open == b ? null : b),
-            open: _open == b,
-            unsure: _isUnsure(b),
-            ink: _asPicture(b) || b is CircuitBlock ? _inkOf(page, b) : null,
-          );
-      yield Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: row.length > 1
-            ? Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                for (final b in row) piece(b),
-              ])
-            : Align(
-                alignment: row.single is TextBlock || _wasText(row.single) ? Alignment.centerLeft : Alignment.center,
-                child: piece(row.single),
+    Widget piece(PageBlock b) => _Piece(
+          key: ObjectKey(b),
+          block: b,
+          asPicture: _asPicture(b),
+          // Typed on the page: nothing was read.
+          onTap: b.ids.isEmpty ? null : () => _toggle(b),
+          open: _open == b,
+          unsure: _isUnsure(b),
+          ink: _asPicture(b) || (b is CircuitBlock && b.drawing == null) ? _inkOf(page, b) : null,
+        );
+
+    Widget line(List<PageBlock> row, Frame f) => Placed(
+          at: indentOf(row.first, f),
+          child: Text.rich(
+            TextSpan(children: [
+              for (final (i, b) in row.indexed) ...[
+                if (i > 0) const TextSpan(text: ' '),
+                if (b is TextBlock)
+                  TextSpan(
+                    text: b.text,
+                    recognizer: b.ids.isEmpty
+                        ? null
+                        : ((_taps[b.ids] ??= TapGestureRecognizer())..onTap = () => _toggle(b)),
+                    mouseCursor: b.ids.isEmpty ? null : SystemMouseCursors.click,
+                    style: TextStyle(
+                      backgroundColor: _open == b ? hw.accentSoft : null,
+                      decoration: _isUnsure(b) ? TextDecoration.underline : null,
+                      decorationColor: HwTheme.syncPending,
+                      decorationThickness: 2,
+                    ),
+                  )
+                else
+                  WidgetSpan(alignment: PlaceholderAlignment.middle, child: piece(b)),
+              ],
+            ]),
+            style: TextStyle(color: hw.ink0, fontSize: 16, height: 1.6),
+          ),
+        );
+
+    // [open]: the piece being put right is shown under its own line.
+    Iterable<Widget> bands(List<PageBlock> blocks, Frame f, {bool open = true}) sync* {
+      Iterable<Widget> parts(List<PageBlock> blocks) sync* {
+        for (final part in flow(blocks)) {
+          final rows = part.alone == null ? part.lines : [[part.alone!]];
+          yield SizedBox(height: part.alone == null ? 6 : 5);
+          for (final row in rows) {
+            yield part.alone == null ? line(row, f) : Placed(at: indentOf(row.single, f), child: piece(row.single));
+            if (open && _open != null && row.contains(_open)) yield _row(page, _open!, wide);
+          }
+          yield SizedBox(height: part.alone == null ? 6 : 5);
+        }
+      }
+
+      for (final band in pageBands(blocks, page.width)) {
+        // A phone has no room for two things side by side.
+        if (band.right.isEmpty || !wide) {
+          yield* parts([...band.left, ...band.right]);
+          continue;
+        }
+        final (left, right, part) = split(band, f);
+        Widget stack(List<PageBlock> v, Frame f, double part) => Expanded(
+              flex: (part * 100).round(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [...bands(v, f, open: false)],
               ),
-      );
-      if (_open != null && row.contains(_open)) yield _row(page, _open!, wide);
+            );
+        yield Row(
+          crossAxisAlignment: startTogether(band) ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          children: [stack(band.left, left, part), const SizedBox(width: 12), stack(band.right, right, 1 - part)],
+        );
+        if (open && _open != null && (band.left.contains(_open) || band.right.contains(_open))) {
+          yield _row(page, _open!, wide);
+        }
+      }
     }
 
     return Container(
@@ -290,32 +385,35 @@ class _ReadReviewState extends State<ReadReview> {
         borderRadius: BorderRadius.circular(HwTheme.rSm),
         border: Border.all(color: hw.paper3),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final part in flow(page.blocks))
-          if (part.alone case final b?) ...line([b]) else for (final row in part.lines) ...line(row),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [...bands(page.blocks, pageFrame(page.blocks, page.width))],
+      ),
     );
   }
-
-  /// Writing kept as a picture stays at the margin.
-  bool _wasText(PageBlock b) => _before[b] is TextBlock;
 
   bool _asPicture(PageBlock b) => b is PictureBlock || (b is CircuitBlock && widget.circuitsAsPictures);
 
   Widget _row(ReadPage page, PageBlock b, bool wide) => _BlockRow(
-        key: ObjectKey((page, b)),
+        // The same ink stays the same field while its reading changes.
+        key: ObjectKey(b.ids),
         block: b,
+        focus: _open == b && !_onlyUnsure,
         wide: wide,
         ink: b.ids.isEmpty ? null : _inkOf(page, b),
         asPicture: _asPicture(b),
-        onEdit: b is FormulaBlock || (b is TextBlock && !b.typed) ? () => _edit(page, b) : null,
+        onWrite: b is FormulaBlock || (b is TextBlock && !b.typed) ? (text) => _write(page, b, text) : null,
+        onRemove: () => _remove(page, b),
         onRight: _isUnsure(b)
-            ? () => _swap(
-                page,
-                b,
-                b is FormulaBlock
-                    ? FormulaBlock(b.box, b.latex, ids: b.ids)
-                    : TextBlock(b.box, (b as TextBlock).text, ids: b.ids))
+            ? () {
+                _swap(
+                    page,
+                    b,
+                    b is FormulaBlock
+                        ? FormulaBlock(b.box, b.latex, ids: b.ids)
+                        : TextBlock(b.box, (b as TextBlock).text, ids: b.ids));
+                setState(() => _open = null);
+              }
             : null,
         onPicture: b.ids.isEmpty || _asPicture(b)
             ? null
@@ -389,14 +487,14 @@ class _Piece extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         decoration: BoxDecoration(
           color: open ? hw.accentSoft : null,
-          borderRadius: BorderRadius.circular(HwTheme.rXs),
-          border: unsure ? Border.all(color: HwTheme.syncPending, width: 1.5) : null,
+          border: unsure ? const Border(bottom: BorderSide(color: HwTheme.syncPending, width: 1.5)) : null,
         ),
         child: ink != null
             ? _Ink(ink!, tall: true, hug: true)
             : switch (block) {
                 TextBlock(:final text) => Text(text, style: TextStyle(color: hw.ink0, fontSize: 15, height: 1.45)),
                 FormulaBlock(:final latex) => _Formula(latex),
+                CircuitBlock(:final drawing?) => CircuitView(drawing, color: hw.ink0),
                 CircuitBlock() || PictureBlock() => const SizedBox.shrink(),
               },
       ),
@@ -423,44 +521,111 @@ class _Formula extends StatelessWidget {
   }
 }
 
-/// The ink on one side, what it was read as on the other.
-class _BlockRow extends StatelessWidget {
+/// The ink on one side, a field with what it was read as on the other.
+class _BlockRow extends StatefulWidget {
   const _BlockRow({
     super.key,
     required this.block,
     required this.wide,
     required this.asPicture,
+    required this.focus,
+    required this.onRemove,
     this.ink,
-    this.onEdit,
+    this.onWrite,
     this.onRight,
     this.onPicture,
     this.onBack,
   });
 
   final PageBlock block;
-  final bool wide, asPicture;
+  final bool wide, asPicture, focus;
 
   /// Null for what was typed: there is no ink to compare with.
   final Future<Uint8List?>? ink;
-  final VoidCallback? onEdit, onRight, onPicture, onBack;
+  final ValueChanged<String>? onWrite;
+  final VoidCallback onRemove;
+  final VoidCallback? onRight, onPicture, onBack;
+
+  @override
+  State<_BlockRow> createState() => _BlockRowState();
+}
+
+class _BlockRowState extends State<_BlockRow> {
+  late final _text = TextEditingController(text: _said(widget.block));
+
+  static String _said(PageBlock b) => switch (b) {
+        TextBlock(:final text) => text,
+        FormulaBlock(:final latex) => latex,
+        _ => '',
+      };
+
+  @override
+  void didUpdateWidget(_BlockRow old) {
+    super.didUpdateWidget(old);
+    // Back from a picture: the field was away meanwhile.
+    if (old.onWrite == null && widget.onWrite != null) _text.text = _said(widget.block);
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context), hw = HwThemeScope.of(context);
-    final unsure = onRight != null;
-    final picture = ink == null ? null : _Ink(ink!, tall: asPicture);
-    final said = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(child: InkWell(onTap: onEdit, borderRadius: BorderRadius.circular(HwTheme.rSm), child: _said(context))),
-      if (onRight != null)
-        IconButton(
-            tooltip: l10n.donMarkReviewed, color: hw.accent, icon: const Icon(Icons.check_rounded), onPressed: onRight),
-      if (onEdit != null)
-        IconButton(tooltip: l10n.rvEdit, color: hw.ink2, icon: const Icon(Icons.edit_outlined), onPressed: onEdit),
-      if (onPicture != null)
-        IconButton(
-            tooltip: l10n.rvAsPicture, color: hw.ink2, icon: const Icon(Icons.image_outlined), onPressed: onPicture),
-      if (onBack != null)
-        IconButton(tooltip: l10n.rvAsRead, color: hw.ink2, icon: const Icon(Icons.undo_rounded), onPressed: onBack),
+    final block = widget.block, unsure = widget.onRight != null, wide = widget.wide;
+    // A picture is already the ink, right above.
+    final picture = widget.ink == null || (widget.asPicture && widget.focus) ? null : _Ink(widget.ink!, tall: widget.asPicture);
+    Widget button(String tip, IconData icon, VoidCallback? onPressed, {Color? color}) => onPressed == null
+        ? const SizedBox.shrink()
+        : IconButton(tooltip: tip, color: color ?? hw.ink2, icon: Icon(icon), onPressed: onPressed);
+    final said = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (widget.onWrite != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: TextField(
+            controller: _text,
+            autofocus: widget.focus,
+            minLines: 1,
+            maxLines: 6,
+            autocorrect: block is TextBlock,
+            enableSuggestions: block is TextBlock,
+            style: block is FormulaBlock
+                ? TextStyle(fontFamily: HwTheme.fontMono, fontSize: 14, color: hw.ink0)
+                : TextStyle(fontSize: 16, color: hw.ink0),
+            decoration: InputDecoration(
+              isDense: true,
+              border: const OutlineInputBorder(),
+              labelText: block is FormulaBlock ? 'LaTeX' : null,
+              errorText: block is FormulaBlock && Math.tex(mathLines(block.latex)).parseError != null
+                  ? l10n.mathEditInvalid
+                  : null,
+            ),
+            onChanged: widget.onWrite,
+          ),
+        )
+      else
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: Row(children: [
+            Icon(widget.asPicture ? Icons.image_outlined : Icons.electrical_services_rounded, size: 18, color: hw.ink2),
+            const SizedBox(width: 8),
+            Flexible(
+                child: Text(widget.asPicture ? l10n.rvStaysPicture : l10n.rvCircuitCode,
+                    style: TextStyle(color: hw.ink2))),
+          ]),
+        ),
+      // In the list of unsure ones there is no document above to see it in.
+      if (block case FormulaBlock(:final latex) when !widget.focus && !widget.asPicture)
+        Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 0), child: _Formula(latex)),
+      Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        button(l10n.donMarkReviewed, Icons.check_rounded, widget.onRight, color: hw.accent),
+        button(l10n.rvAsRead, Icons.undo_rounded, widget.onBack),
+        button(l10n.rvAsPicture, Icons.image_outlined, widget.onPicture),
+        button(l10n.csDelete, Icons.delete_outline_rounded, widget.onRemove),
+      ]),
     ]);
     return Container(
       margin: const EdgeInsets.only(top: 4, bottom: 8),
@@ -470,35 +635,17 @@ class _BlockRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(HwTheme.rMd),
         border: Border.all(color: unsure ? HwTheme.syncPending : hw.paper3, width: unsure ? 1.5 : 1),
       ),
-      child: picture == null
-          ? said
-          : wide
-              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(flex: 5, child: picture),
-                  Expanded(flex: 6, child: said),
-                ])
-              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [picture, said]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (picture == null)
+          said
+        else if (wide)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 5, child: picture),
+            Expanded(flex: 6, child: said),
+          ])
+        else ...[picture, said],
+      ]),
     );
-  }
-
-  Widget _said(BuildContext context) {
-    final l10n = AppLocalizations.of(context), hw = HwThemeScope.of(context);
-    const pad = EdgeInsets.all(12);
-    Widget note(IconData icon, String text) => Padding(
-          padding: pad,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 18, color: hw.ink2),
-            const SizedBox(width: 8),
-            Flexible(child: Text(text, style: TextStyle(color: hw.ink2))),
-          ]),
-        );
-    if (asPicture) return note(Icons.image_outlined, l10n.rvStaysPicture);
-    return switch (block) {
-      TextBlock(:final text) => Padding(padding: pad, child: Text(text, style: TextStyle(color: hw.ink0, height: 1.4))),
-      FormulaBlock(:final latex) => Padding(padding: pad, child: _Formula(latex)),
-      CircuitBlock() => note(Icons.electrical_services_rounded, l10n.rvCircuitCode),
-      PictureBlock() => note(Icons.image_outlined, l10n.rvStaysPicture),
-    };
   }
 }
 
@@ -529,44 +676,4 @@ class _Ink extends StatelessWidget {
                 ),
         ),
       );
-}
-
-class _TextEditor extends StatefulWidget {
-  const _TextEditor(this.initial);
-  final String initial;
-
-  @override
-  State<_TextEditor> createState() => _TextEditorState();
-}
-
-class _TextEditorState extends State<_TextEditor> {
-  late final _text = TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(l10n.rvEditText),
-      content: SizedBox(
-        width: 480,
-        child: TextField(
-          controller: _text,
-          autofocus: true,
-          minLines: 2,
-          maxLines: 10,
-          decoration: const InputDecoration(border: OutlineInputBorder()),
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.csCancel)),
-        FilledButton(onPressed: () => Navigator.pop(context, _text.text), child: Text(l10n.csSave)),
-      ],
-    );
-  }
 }

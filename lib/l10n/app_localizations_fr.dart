@@ -5070,13 +5070,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get whatsNewShow => 'Afficher';
 
   @override
-  String get rvIntro => 'Touchez un élément pour le comparer à votre encre.';
+  String get rvIntro => 'Touchez un élément pour le corriger.';
 
   @override
-  String get rvEdit => 'Modifier';
-
-  @override
-  String get rvEditText => 'Modifier le texte';
+  String get rvLeftOut => 'Retiré du document';
 
   @override
   String get rvAsPicture => 'Garder en image';

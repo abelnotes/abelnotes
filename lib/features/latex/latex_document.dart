@@ -1,5 +1,6 @@
 // Page blocks as one LaTeX document.
 
+import 'page_layout.dart';
 import 'page_reader.dart';
 
 const _special = {
@@ -55,8 +56,19 @@ String latexDocument(List<LatexPage> pages, {String title = ''}) {
 \\usepackage{adjustbox}
 \\usepackage[american,cuteinductors]{circuitikz}
 \\setlength{\\parindent}{0pt}
-\\setlength{\\parskip}{6pt}
-${title.trim().isEmpty ? '' : '\\title{${escapeLatex(title.trim())}}\n\\date{}\n'}
+\\setlength{\\parskip}{8pt}
+% \\placeat{x}{piece}: a piece that far from the left, as on the page; one too
+% wide for the line is moved back or made smaller.
+\\newsavebox{\\piece}
+\\newlength{\\pieceat}
+\\newcommand{\\placeat}[2]{%
+  \\sbox{\\piece}{\\adjustbox{max width=\\linewidth}{#2}}%
+  \\setlength{\\pieceat}{#1\\linewidth}%
+  \\ifdim\\dimexpr\\pieceat+\\wd\\piece\\relax>\\linewidth
+    \\setlength{\\pieceat}{\\dimexpr\\linewidth-\\wd\\piece\\relax}%
+  \\fi
+  \\par\\noindent\\hspace*{\\pieceat}\\usebox{\\piece}\\par}
+${title.trim().isEmpty ? '' : '\\title{${escapeLatex(title.trim())}}\n\\author{}\n\\date{}\n'}
 \\begin{document}
 ${title.trim().isEmpty ? '' : '\\maketitle\n\n'}${body.join('\n\n')}
 
@@ -64,31 +76,63 @@ ${title.trim().isEmpty ? '' : '\\maketitle\n\n'}${body.join('\n\n')}
 ''';
 }
 
-Iterable<String> _page(LatexPage page) sync* {
-  for (final part in flow(page.blocks)) {
+Iterable<String> _page(LatexPage page) => _bands(page, page.blocks, pageFrame(page.blocks, page.width));
+
+Iterable<String> _bands(LatexPage page, List<PageBlock> blocks, Frame f) sync* {
+  for (final band in pageBands(blocks, page.width)) {
+    if (band.right.isEmpty) {
+      yield* _parts(page, band.left, f);
+      continue;
+    }
+    final (left, right, part) = split(band, f);
+    final from = startTogether(band) ? 't' : 'c';
+    String box(List<PageBlock> v, Frame f, double width) =>
+        '\\begin{minipage}[$from]{${_n(width)}\\linewidth}\\setlength{\\parskip}{8pt}\n${from == 't' ? '\\vspace{0pt}\n' : ''}'
+        '${_bands(page, v, f).join('\n\n')}\n\\end{minipage}';
+    yield '\\noindent\n${box(band.left, left, part)}%\n\\hfill\n${box(band.right, right, 0.98 - part)}';
+  }
+}
+
+String _n(double v) => v.toStringAsFixed(2);
+
+Iterable<String> _parts(LatexPage page, List<PageBlock> blocks, Frame f) sync* {
+  String placed(PageBlock b, String what) => '\\placeat{${_n(indentOf(b, f))}}{$what}';
+  for (final part in flow(blocks)) {
     switch (part.alone) {
       case null:
-        yield [
+        // Each written line is a line, as far in as it was.
+        final lines = [
           for (final row in part.lines)
-            [
-              for (final b in row)
-                if (b is TextBlock)
-                  escapeLatex(b.text).replaceAll(RegExp(r'\n\s*\n'), '\n\n').replaceAll(RegExp(r'(?<!\n)\n(?!\n)'), '\\\\\n')
-                else if (b is FormulaBlock)
-                  '\$${b.latex}\$'
-            ].join(' ')
-        ].join('\n');
+            for (final l in _line(row).split('\n'))
+              if (l.trim().isEmpty) '' else '${_indent(row.first, f)}$l'
+        ];
+        final text = StringBuffer(lines.first);
+        for (var i = 1; i < lines.length; i++) {
+          text.write(lines[i].isEmpty || lines[i - 1].isEmpty ? '\n' : '\\\\\n');
+          text.write(lines[i].startsWith(RegExp(r'[\[*]')) ? '{}${lines[i]}' : lines[i]);
+        }
+        yield '$text';
       case TextBlock(:final text):
         yield escapeLatex(text);
-      case FormulaBlock(:final latex, :final unsure):
-        yield '${unsure ? '% Check this formula\n' : ''}\\[\n$latex\n\\]';
-      case CircuitBlock(:final tikz):
-        yield '\\begin{center}\n\\begin{adjustbox}{max width=\\linewidth}\n$tikz\n\\end{adjustbox}\n\\end{center}';
+      case final FormulaBlock b:
+        // A numbered formula cannot stand in a line, and a comment must end.
+        final math = b.latex.contains(r'\tag')
+            ? '\\[\n${b.latex}\n\\]'
+            : placed(b, '\$\\displaystyle ${b.latex}${b.latex.contains('%') ? '\n' : ''}\$');
+        yield '${b.unsure ? '% Check this formula\n' : ''}$math';
+      case final CircuitBlock b:
+        yield placed(b, '%\n${b.tikz}');
       case final PictureBlock b:
         final file = page.pictures[b];
         if (file == null) continue;
-        final w = (b.box.width / page.width).clamp(0.05, 1.0).toStringAsFixed(2);
-        yield '\\begin{center}\n\\includegraphics[width=$w\\linewidth]{$file}\n\\end{center}';
+        yield placed(b, '\\includegraphics[width=${_n((b.box.width / f.width).clamp(0.05, 1.0))}\\linewidth]{$file}');
     }
   }
 }
+
+String _line(List<PageBlock> row) => [
+      for (final b in row)
+        if (b is TextBlock) escapeLatex(b.text) else if (b is FormulaBlock) '\$${b.latex}\$'
+    ].join(' ');
+
+String _indent(PageBlock b, Frame f) => switch (indentOf(b, f)) { 0 => '', final x => '\\hspace*{${_n(x)}\\linewidth}' };

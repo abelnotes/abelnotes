@@ -4,8 +4,11 @@
 // beside the web build), as {"strokes":[[x,y,x,y,...]],"lassos":[[l,t,r,b],...]}.
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
@@ -15,6 +18,7 @@ import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/canvas_paint_layer.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/page_view_transform.dart';
+import 'package:abelnotes/features/latex/circuit_drawing.dart';
 import 'package:abelnotes/features/latex/read_review.dart';
 import 'package:abelnotes/features/reference/reference_pane.dart';
 import 'package:abelnotes/features/sync/sync_notices.dart';
@@ -76,6 +80,30 @@ Future<bool> _tap(String step, bool Function(Widget w) test,
   scnStep(_scn, step, ok: b != null, extra: {if (shot != null) 'shot': shot});
   if (shot != null) await Future<void>.delayed(const Duration(milliseconds: 1800));
   return b != null;
+}
+
+/// Taps [words] where they stand inside a paragraph.
+Future<void> _tapWords(String step, String words, {String? shot}) async {
+  RenderParagraph? at;
+  TextBox? box;
+  void visit(Element e) {
+    if (at != null) return;
+    if (e.renderObject case final RenderParagraph p when p.attached) {
+      final i = p.text.toPlainText().indexOf(words);
+      if (words.isNotEmpty && i >= 0) {
+        at = p;
+        box = p.getBoxesForSelection(TextSelection(baseOffset: i, extentOffset: i + words.length)).first;
+        return;
+      }
+    }
+    e.debugVisitOnstageChildren(visit);
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(visit);
+  if (box != null) await _drag([at!.localToGlobal(box!.toRect().center)]);
+  await Future<void>.delayed(const Duration(milliseconds: 900));
+  scnStep(_scn, step, ok: box != null, extra: {if (shot != null) 'shot': shot});
+  if (shot != null) await Future<void>.delayed(const Duration(milliseconds: 1800));
 }
 
 bool Function(Widget) _text(String s) => (w) => w is Text && w.data == s;
@@ -213,11 +241,19 @@ Future<void> readPageScenario(ProviderContainer container) async {
       await _drag([for (var k = 0; k <= 12; k++) mid + Offset(0, -150 + 25.0 * k)]);
       await Future<void>.delayed(const Duration(milliseconds: 800));
     }
-    await _tap('piece', _text(said ?? ''), shot: 'read_piece');
+    await _tapWords('piece', said ?? '', shot: 'read_piece');
     await _tap('as_picture', _tip(l10n.rvAsPicture), shot: 'read_as_picture');
     await _tap('back', _tip(l10n.rvAsRead));
-    await _tap('edit', _tip(l10n.rvEdit), shot: 'read_edit');
-    await _tap('edit_cancel', _text(l10n.csCancel), last: true);
+    await _type('Per op-amp ci serve DP!');
+    await _shot('edit');
+    await _tap('circuit', (w) => w is CircuitView, shot: 'read_circuit');
+    await _tap('formula', (w) => w is Math && w.mathStyle == MathStyle.display, shot: 'read_formula');
+    await _type(r'\frac{a}{');
+    await _shot('formula_wrong');
+    await _type(r'\frac{a}{b}');
+    await _tap('left_out', _tip(l10n.csDelete), shot: 'read_left_out');
+    await _tap('undo', _text(l10n.csShortcutUndo));
+    await _tapWords('piece_open', 'Per op-amp ci serve DP!');
     final settings = container.read(appSettingsProvider.notifier);
     final theme = container.read(appSettingsProvider).themeMode;
     settings.setThemeMode(ThemeMode.dark);
@@ -234,6 +270,22 @@ Future<void> readPageScenario(ProviderContainer container) async {
     await _shot('leaving', ok: _box(_text(l10n.csDiscard)) != null);
     await _tap('discard', _text(l10n.csDiscard));
     await _shot('after', ok: _box((w) => w is ReadReview) == null && content().length == strokes);
+
+    // Saved for real, with a drawing in the zip (elsewhere a system dialog asks where).
+    if (kIsWeb) {
+      await _tap('menu_again', _tip(l10n.chromeMore));
+      await _tap('export_again', _text(l10n.chromeExport));
+      await _tap('latex_again', _text(l10n.csExportAsLatex));
+      if (_box((w) => w is ReadReview) == null) await _tap('scope_again', _text(l10n.csExport), last: true, waitMs: 400);
+      for (var i = 0; i < 1200 && _box(busy) != null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      await Future<void>.delayed(const Duration(seconds: 1));
+      await _tapWords('piece_again', said ?? '');
+      await _tap('to_drawing', _tip(l10n.rvAsPicture), shot: 'read_to_drawing');
+      await _tap('save', _text(l10n.csSave), waitMs: 4000);
+      await _shot('saved', ok: _box((w) => w is ReadReview) == null);
+    }
 
     // The same from the library's own field, then in the open notebook.
     if (_box(_tip(l10n.findInNotebook)) != null) {

@@ -2,8 +2,7 @@
 //
 // The weights ship as an asset and are copied to disk once, because the
 // isolate loads by path: one parse per session instead of one per request,
-// so a request carries only the extracted features (a couple of kilobytes).
-// Feature extraction stays on the calling isolate: microseconds of work.
+// so a request carries only the strokes.
 // The web has no isolates or files, so there the model runs inline.
 
 import 'dart:async';
@@ -19,6 +18,7 @@ import 'package:abelnotes/core/platform/io.dart';
 import 'package:abelnotes/features/modules/bundled_model.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
+import 'formula_reading.dart';
 import 'ink_features.dart';
 import 'ink_to_latex.dart';
 import 'latex_delimiters.dart';
@@ -141,24 +141,22 @@ class InkRecognizer {
     if (_disposed) return const RecognitionResult.failure('recognizer disposed');
     if (strokes.isEmpty) return const RecognitionResult.failure('nothing selected');
 
-    final features = extractFeatures(strokes);
-    if (features.isEmpty) {
-      return const RecognitionResult.failure('selection has no ink');
-    }
+    final ink = [for (final s in strokes) if (s.points.isNotEmpty) s];
+    if (ink.isEmpty) return const RecognitionResult.failure('selection has no ink');
 
     final inline = _inline;
     if (inline != null) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       final watch = Stopwatch()..start();
       try {
-        final (latex, confidence) = _decode(inline, features.values, features.pointCount);
+        final (latex, confidence) = _decode(inline, ink);
         return RecognitionResult.success(latex, watch.elapsedMilliseconds, confidence);
       } catch (e) {
         return RecognitionResult.failure('$e');
       }
     }
     final id = _nextId++;
-    _toIsolate!.send(_Request(id, features.values, features.pointCount));
+    _toIsolate!.send(_Request(id, ink));
     final reply = await _responses!.firstWhere(
       (m) => m is _Response && m.id == id,
       orElse: () => _Response(id, null, 0, 'isolate closed', 0),
@@ -174,11 +172,20 @@ class InkRecognizer {
     _isolate?.kill(priority: Isolate.beforeNextEvent);
   }
 
-  static (String, double) _decode(InkToLatexModel model, Float32List features, int pointCount) {
-    final encoded = model.encode(InkFeatures(features, pointCount));
-    final probs = <double>[];
-    final tokens = model.decode(encoded, probs: probs);
-    return (stretchDelimiters(repairLatex(model.detokenize(tokens))), probs.fold(1.0, math.min));
+  static (String, double) _decode(InkToLatexModel model, List<StrokeData> ink) {
+    final best = readFormula(ink, (part) {
+      final features = extractFeatures(part);
+      if (features.isEmpty) return null;
+      final probs = <double>[];
+      final latex = model.detokenize(model.decode(model.encode(features), probs: probs));
+      return (
+        latex: latex,
+        least: probs.fold(1.0, math.min),
+        sum: probs.fold(0.0, (sum, p) => sum + math.log(p)),
+        tokens: probs.length,
+      );
+    });
+    return best == null ? ('', 0.0) : (stretchDelimiters(repairLatex(best.latex)), best.least);
   }
 
   // ── isolate side ──
@@ -203,7 +210,7 @@ class InkRecognizer {
       if (message is! _Request) return;
       final watch = Stopwatch()..start();
       try {
-        final (latex, confidence) = _decode(model, message.features, message.pointCount);
+        final (latex, confidence) = _decode(model, message.ink);
         ready.send(_Response(message.id, latex, watch.elapsedMilliseconds, null, confidence));
       } catch (e) {
         ready.send(_Response(message.id, null, watch.elapsedMilliseconds, '$e', 0));
@@ -224,10 +231,9 @@ class _Failed {
 }
 
 class _Request {
-  _Request(this.id, this.features, this.pointCount);
+  _Request(this.id, this.ink);
   final int id;
-  final Float32List features;
-  final int pointCount;
+  final List<StrokeData> ink;
 }
 
 class _Response {

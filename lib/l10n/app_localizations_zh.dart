@@ -4806,13 +4806,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get whatsNewShow => '查看';
 
   @override
-  String get rvIntro => '点按任意部分可与您的笔迹对照。';
+  String get rvIntro => '点按任意部分即可修改。';
 
   @override
-  String get rvEdit => '编辑';
-
-  @override
-  String get rvEditText => '编辑文字';
+  String get rvLeftOut => '已移除';
 
   @override
   String get rvAsPicture => '保留为图片';

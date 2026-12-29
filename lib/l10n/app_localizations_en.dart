@@ -5021,13 +5021,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewShow => 'Show';
 
   @override
-  String get rvIntro => 'Tap a piece to compare it with your ink.';
+  String get rvIntro => 'Tap anything to correct it.';
 
   @override
-  String get rvEdit => 'Edit';
-
-  @override
-  String get rvEditText => 'Edit text';
+  String get rvLeftOut => 'Left out';
 
   @override
   String get rvAsPicture => 'Keep as picture';

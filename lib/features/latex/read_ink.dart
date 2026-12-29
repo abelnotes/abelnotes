@@ -43,7 +43,7 @@ Future<List<ReadInk>> readInk(
         text: v.first is TextBlock ? [for (final b in v) (b as TextBlock).text].join('\n') : null,
         latex: v.first is FormulaBlock ? (v.first as FormulaBlock).latex : null,
       ));
-  for (final part in flow(blocks)) {
+  for (final part in flow(readingOrder(blocks, written: {for (final (i, s) in ink.indexed) s.$1: i}))) {
     if (part.alone case final b?) {
       add([b]);
       continue;

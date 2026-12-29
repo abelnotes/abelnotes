@@ -5047,13 +5047,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get whatsNewShow => 'Mostrar';
 
   @override
-  String get rvIntro => 'Toque em uma parte para comparar com a sua tinta.';
+  String get rvIntro => 'Toque em qualquer parte para corrigir.';
 
   @override
-  String get rvEdit => 'Editar';
-
-  @override
-  String get rvEditText => 'Editar texto';
+  String get rvLeftOut => 'Retirado do documento';
 
   @override
   String get rvAsPicture => 'Manter como imagem';

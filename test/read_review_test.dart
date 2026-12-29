@@ -7,6 +7,7 @@ import 'package:abelnotes/features/latex/page_reader.dart';
 import 'package:abelnotes/features/latex/read_review.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _box = Rect.fromLTWH(0, 0, 100, 20);
@@ -16,6 +17,9 @@ List<PageBlock> _blocks() => [
       const FormulaBlock(_box, 'x+1', unsure: true, ids: {'b'}),
       const CircuitBlock(_box, r'\draw;', {'c'}),
     ];
+
+/// Words inside a paragraph.
+FinderBase<TextRangeContext> _words(String s) => find.textRange.ofSubstring(s);
 
 void main() {
   late List<ReadPage> saved;
@@ -79,7 +83,7 @@ void main() {
   testWidgets('the document grows while it is read; one save writes all of it', (t) async {
     await open(t);
     expect(find.text('Reading page 2 of 2…'), findsOneWidget);
-    expect(find.text('read words'), findsOneWidget);
+    expect(find.textContaining('read words', findRichText: true), findsOneWidget);
     // Pressed early, it waits for the last page.
     await t.tap(find.text('Save'));
     await t.pump();
@@ -96,50 +100,96 @@ void main() {
     await finish(t);
     await t.tap(find.text('1 to check'));
     await t.pumpAndSettle();
-    expect(find.text('read words'), findsNothing);
+    expect(find.textContaining('read words', findRichText: true), findsNothing);
     await t.tap(find.byTooltip('Looks right'));
     await t.pumpAndSettle();
     expect(find.text('1 to check'), findsNothing);
-    expect(find.text('read words'), findsOneWidget);
+    expect(find.textContaining('read words', findRichText: true), findsOneWidget);
   });
 
-  testWidgets('a piece shows its ink when tapped, typed text has none', (t) async {
+  testWidgets('tapping words opens them for writing beside their ink, typed text has none', (t) async {
     await open(t);
     await finish(t);
-    expect(find.byTooltip('Edit'), findsNothing);
-    await t.tap(find.text('typed words'));
+    expect(find.byType(TextField), findsNothing);
+    await t.tapOnText(_words('typed words'));
     await t.pumpAndSettle();
-    expect(find.byTooltip('Edit'), findsNothing);
-    await t.tap(find.text('read words'));
+    expect(find.byType(TextField), findsNothing);
+    await t.tapOnText(_words('read words'));
     await t.pumpAndSettle();
-    expect(find.byTooltip('Edit'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'read words'), findsOneWidget);
+    expect(t.testTextInput.isVisible, isTrue);
     expect(inked.whereType<TextBlock>().single.text, 'read words');
-    await t.tap(find.text('read words').first);
+    await t.tapOnText(_words('read words').first);
     await t.pumpAndSettle();
-    expect(find.byTooltip('Edit'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
   });
 
-  testWidgets('a wrong reading is put right, or kept as a picture and back', (t) async {
+  testWidgets('the document follows as it is typed; a picture and back keeps the correction', (t) async {
     await open(t);
     await finish(t);
-    await t.tap(find.text('read words'));
+    await t.tapOnText(_words('read words'));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Edit'));
+    await t.enterText(find.byType(TextField), 'better');
+    await t.pump();
+    await t.enterText(find.byType(TextField), 'better words'); // still the same field
     await t.pumpAndSettle();
-    await t.enterText(find.byType(TextField), 'better words');
-    await t.tap(find.widgetWithText(FilledButton, 'Save').last);
+    // In the document and in the field.
+    expect(find.textContaining('better words', findRichText: true), findsNWidgets(2));
+    // An empty field is a pause in the typing, not a reading.
+    await t.enterText(find.byType(TextField), '');
     await t.pumpAndSettle();
-    expect(find.text('better words'), findsNWidgets(2)); // in the document and beside its ink
+    expect(find.textContaining('better words', findRichText: true), findsOneWidget);
     await t.tap(find.byTooltip('Keep as picture'));
     await t.pumpAndSettle();
     expect(find.text('Stays a picture'), findsOneWidget);
     await t.tap(find.byTooltip('Back to what was read'));
     await t.pumpAndSettle();
-    expect(find.text('Stays a picture'), findsNothing);
+    expect(find.widgetWithText(TextField, 'better words'), findsOneWidget);
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
     expect((saved.first.blocks[1] as TextBlock).text, 'better words');
     expect(saved.first.blocks[1].ids, {'a'});
+  });
+
+  testWidgets('a formula says when it cannot be typeset', (t) async {
+    await open(t);
+    await finish(t);
+    await t.tap(find.byType(Math).first);
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), r'\frac{a}{');
+    await t.pumpAndSettle();
+    expect(find.text('Invalid formula'), findsOneWidget);
+    await t.enterText(find.byType(TextField), r'$$\frac{a}{b}$$');
+    await t.pumpAndSettle();
+    expect(find.text('Invalid formula'), findsNothing);
+    expect(find.text('1 to check'), findsNothing); // written by hand: sure
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect((saved.first.blocks[2] as FormulaBlock).latex, r'\frac{a}{b}');
+  });
+
+  testWidgets('a piece can be left out and asked back', (t) async {
+    await open(t);
+    await finish(t);
+    await t.tapOnText(_words('read words'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Delete'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('read words', findRichText: true), findsNothing);
+    await t.tap(find.text('Undo'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('read words', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('the last unsure one stays in the list while it is typed in', (t) async {
+    await open(t);
+    await finish(t);
+    await t.tap(find.text('1 to check'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'x+2');
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'x+2'), findsOneWidget);
+    expect(find.textContaining('read words', findRichText: true), findsNothing);
   });
 
   testWidgets('leaving asks only when something was corrected', (t) async {
@@ -154,7 +204,7 @@ void main() {
     expect(find.text('Unsaved changes'), findsOneWidget);
     await t.tap(find.text('Cancel'));
     await t.pumpAndSettle();
-    expect(find.text('read words'), findsOneWidget);
+    expect(find.textContaining('read words', findRichText: true), findsOneWidget);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     await t.tap(find.text('Discard'));
@@ -178,14 +228,14 @@ void main() {
     saves = false;
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
-    expect(find.text('read words'), findsOneWidget);
+    expect(find.textContaining('read words', findRichText: true), findsOneWidget);
     expect(canSave(t), isTrue);
   });
 
   testWidgets('Markdown shows circuits as pictures; a phone fits', (t) async {
     await open(t, pictures: true, size: const Size(360, 740));
     await finish(t);
-    await t.tap(find.text('read words'));
+    await t.tapOnText(_words('read words'));
     await t.pumpAndSettle();
     expect(inked.whereType<CircuitBlock>(), isNotEmpty);
     expect(find.byTooltip('Keep as picture'), findsOneWidget);

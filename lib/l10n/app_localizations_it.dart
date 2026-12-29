@@ -5054,14 +5054,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get whatsNewShow => 'Mostra';
 
   @override
-  String get rvIntro =>
-      'Tocca un pezzo per confrontarlo con il tuo inchiostro.';
+  String get rvIntro => 'Tocca qualsiasi punto per correggerlo.';
 
   @override
-  String get rvEdit => 'Modifica';
-
-  @override
-  String get rvEditText => 'Modifica testo';
+  String get rvLeftOut => 'Tolto dal documento';
 
   @override
   String get rvAsPicture => 'Tieni come immagine';

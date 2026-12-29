@@ -30,6 +30,7 @@ import 'package:abelnotes/core/render/render_engine.dart';
 import 'package:abelnotes/core/render/math_rasterizer.dart';
 import 'package:abelnotes/core/pdf/pdf_export.dart';
 import 'package:abelnotes/core/config/japanese_font.dart';
+import 'package:abelnotes/core/render/page_vector.dart';
 import 'package:abelnotes/core/render/pdf_vector_canvas.dart';
 import 'package:abelnotes/features/latex/app_readers.dart';
 import 'package:abelnotes/features/latex/latex_document.dart';
@@ -262,10 +263,10 @@ class ExportFlow {
   }
 
   /// Records a page as PDF drawing ops, mapped by [sx]/[sy] to the PDF
-  /// page size. Throws [VectorUnsupported] for anything it can't draw.
+  /// page size, with [origin] at its top left. Throws [VectorUnsupported] for anything it can't draw.
   Future<List<PdfVecOp>> _renderPageToVector(
       PageData page, Map<String, ui.Image> imageCache,
-      {double sx = 1, double sy = 1}) {
+      {double sx = 1, double sy = 1, Offset origin = Offset.zero}) {
     final assetBytes =
         ref.read(canvasProvider)?.assetBytes ?? const <String, Uint8List>{};
     return _withExportCaches(page, imageCache, VectorCanvas.rasterScale,
@@ -275,17 +276,8 @@ class ExportFlow {
         final b = assetBytes[path];
         if (b != null) known[img] = b;
       });
-      final canvas = VectorCanvas(knownBytes: known, sx: sx, sy: sy);
-      CanvasRenderEngine(
-        pageData: page,
-        zoom: 3.0, // curve interpolation density: smooth when zoomed in
-        panOffset: Offset.zero,
-        imageCache: images,
-        mathCache: maths,
-        mathPixelRatio: VectorCanvas.rasterScale,
-        pathFactory: VectorPath.new,
-      ).paintPage(canvas, Size(page.width, page.height), 1.0, Offset.zero);
-      return canvas.finish();
+      return recordPageVector(page,
+          images: images, maths: maths, knownBytes: known, sx: sx, sy: sy, origin: origin);
     });
   }
 
@@ -684,7 +676,8 @@ class ExportFlow {
         mimeType: 'application/x-tex',
         nameInZip: (_) => 'main.tex',
         pictured: (b) => b is PictureBlock,
-        pictureName: (_, page, n) => 'images/page$page-$n.png',
+        pictureName: (_, page, n) => 'images/page$page-$n',
+        vectorPictures: true,
         write: (pages, title) => latexDocument([
           for (final p in pages)
             (
@@ -705,7 +698,7 @@ class ExportFlow {
         nameInZip: (base) => '$base.md',
         pictured: (b) => b is PictureBlock || b is CircuitBlock,
         // Named after the note: a vault finds pictures by name, in any folder.
-        pictureName: (base, page, n) => 'images/$base $page-$n.png',
+        pictureName: (base, page, n) => 'images/$base $page-$n',
         write: (pages, _) => markdownDocument([for (final p in pages) (blocks: p.blocks, pictures: p.pictures)]),
       );
 
@@ -716,7 +709,8 @@ class ExportFlow {
     required String mimeType,
     required String Function(String base) nameInZip,
     required bool Function(PageBlock block) pictured,
-    required String Function(String base, int page, int n) pictureName,
+    required String Function(String base, int page, int n) pictureName, // no extension
+    bool vectorPictures = false,
     required String Function(
             List<({List<PageBlock> blocks, Map<PageBlock, String> pictures, double width})> pages, String title)
         write,
@@ -736,7 +730,7 @@ class ExportFlow {
     final notifier = ref.read(canvasProvider.notifier);
     // The last page a picture was asked for: the next is mostly of it too.
     ({String fileName, PageData page})? last;
-    Future<Uint8List?> picture(ReadPage p, PageBlock b, double scale) async {
+    Future<T?> onPage<T>(ReadPage p, Future<T?> Function(PageData page, Map<String, ui.Image> images) draw) async {
       if (last?.fileName != p.fileName) {
         await notifier.forEachPage([p.fileName], (fn, page) async => last = (fileName: fn, page: page));
       }
@@ -745,13 +739,16 @@ class ExportFlow {
       // Pages read from disk have their pictures there too.
       final res = await notifier.imagesForPage(page);
       try {
-        return await _renderElements(page, b.box, b.ids, _mergedCache(res.images), scale: scale);
+        return await draw(page, _mergedCache(res.images));
       } finally {
         for (final img in res.temporary) {
           img.dispose();
         }
       }
     }
+
+    Future<Uint8List?> picture(ReadPage p, PageBlock b, double scale) =>
+        onPage(p, (page, images) => _renderElements(page, b.box, b.ids, images, scale: scale));
 
     Future<bool> read(void Function(ReadPage) add, bool Function() stopped) async {
       try {
@@ -777,10 +774,13 @@ class ExportFlow {
         for (final p in pages) {
           final named = <PageBlock, String>{};
           for (final b in p.blocks.where(pictured)) {
-            final png = await picture(p, b, 3);
-            if (png == null) continue;
-            final name = pictureName(base, out.length + 1, named.length + 1);
-            pictures[name] = png;
+            final pdf = vectorPictures
+                ? await onPage(p, (page, images) => _elementsPdf(page, b.box, b.ids, images))
+                : null;
+            final bytes = pdf ?? await picture(p, b, 3);
+            if (bytes == null) continue;
+            final name = '${pictureName(base, out.length + 1, named.length + 1)}.${pdf == null ? 'png' : 'pdf'}';
+            pictures[name] = bytes;
             named[b] = name;
           }
           out.add((blocks: p.blocks, pictures: named, width: p.width));
@@ -789,7 +789,7 @@ class ExportFlow {
         final text = Uint8List.fromList(utf8.encode(write(out, state.metadata.title)));
         if (pictures.isEmpty) return await _saveOrShare('$base.$extension', text, mimeType);
         final zip = Archive()..addFile(ArchiveFile(nameInZip(base), text.length, text));
-        pictures.forEach((name, png) => zip.addFile(ArchiveFile(name, png.length, png)));
+        pictures.forEach((name, bytes) => zip.addFile(ArchiveFile(name, bytes.length, bytes)));
         return await _saveOrShare('$base.zip', await packedArchive(zip), 'application/zip');
       } catch (e, st) {
         _readFailed(extension, e, st);
@@ -821,16 +821,35 @@ class ExportFlow {
         .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).csExportError('$e'))));
   }
 
-  /// Only the elements [ids], on blank paper, cropped to [box].
-  Future<Uint8List?> _renderElements(
-      PageData page, Rect box, Set<String> ids, Map<String, ui.Image> imageCache, {double scale = 3}) {
+  /// [page] with only the elements [ids], on blank paper.
+  PageData _onlyElements(PageData page, Set<String> ids) {
     final bg = page.layers.background;
-    final only = page.copyWith(
+    return page.copyWith(
       layers: page.layers.copyWith(
         background: bg.pdfAsset != null ? bg : const BackgroundLayer(type: 'blank'),
         content: [for (final e in page.layers.content) if (ids.contains(e.id)) e],
       ),
     );
+  }
+
+  /// The elements [ids] as a one-page PDF of the size of [box], ink as paths.
+  /// Null when something in it can only be drawn as pixels.
+  Future<Uint8List?> _elementsPdf(
+      PageData page, Rect box, Set<String> ids, Map<String, ui.Image> imageCache) async {
+    if (box.isEmpty) return null;
+    try {
+      final ops = await _renderPageToVector(_onlyElements(page, ids), imageCache, origin: box.topLeft);
+      return await buildPdfDocument([PdfExportPage(width: box.width, height: box.height, vector: ops)]);
+    } on VectorUnsupported catch (e) {
+      debugPrint('LaTeX export: raster drawing on page ${page.pageId}: $e');
+      return null;
+    }
+  }
+
+  /// Only the elements [ids], on blank paper, cropped to [box].
+  Future<Uint8List?> _renderElements(
+      PageData page, Rect box, Set<String> ids, Map<String, ui.Image> imageCache, {double scale = 3}) {
+    final only = _onlyElements(page, ids);
     final w = (box.width * scale).ceil(), h = (box.height * scale).ceil();
     if (w <= 0 || h <= 0) return Future.value();
     return _withExportCaches(only, imageCache, scale, (images, maths) async {

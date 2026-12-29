@@ -28,7 +28,8 @@ Iterable<String> _page(MarkdownPage page) sync* {
               for (final b in row)
                 if (b is TextBlock) _text(b) else if (b is FormulaBlock) '\$${mathLines(b.latex).replaceAll('\n', ' ')}\$'
             ].join(' ')
-        ].join('\n');
+          // Two spaces: the line ends here, as it was written.
+        ].join('  \n');
       case final TextBlock b:
         yield _text(b);
       case FormulaBlock(:final latex, :final unsure):

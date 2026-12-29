@@ -4,10 +4,12 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect;
 
+import 'package:abelnotes/core/render/render_engine.dart' show shapeOutline;
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/circuit_graph.dart' show Pt;
 import 'package:abelnotes/features/canvas/data/circuit_recognizer/circuit_recognizer_service.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
+import 'circuit_drawing.dart';
 import 'circuitikz.dart';
 import 'page_groups.dart';
 import 'text_lines.dart';
@@ -56,8 +58,11 @@ class FormulaBlock extends PageBlock {
 }
 
 class CircuitBlock extends PageBlock {
-  const CircuitBlock(Rect box, this.tikz, [Set<String> ids = const {}]) : super(box, ids);
+  const CircuitBlock(Rect box, this.tikz, [Set<String> ids = const {}, this.drawing]) : super(box, ids);
   final String tikz;
+
+  /// How [tikz] will look.
+  final CircuitDrawing? drawing;
 }
 
 /// Part of the page shown as it looks: these elements, cropped to [box].
@@ -156,6 +161,17 @@ Future<List<PageBlock>> readPage(PageData page, PageReaders readers) async {
         pictures.add((id, Rect.fromLTWH(data.x, data.y, data.width, data.height)));
       case ShapeElement(:final id, :final data):
         if (data.isHighlighter) break;
+        // A held stroke became a clean shape, but it is still a fraction bar, a
+        // wire or a source ring: read with the ink around it.
+        final outline = data.fillColor == null ? shapeOutline(data) : null;
+        if (outline != null) {
+          final stroke = StrokeData(
+              points: [for (final p in outline) StrokePoint(x: p.dx, y: p.dy)],
+              color: data.strokeColor,
+              baseWidth: data.strokeWidth);
+          ink.add((id: id, data: stroke, box: inkBox(stroke.points)));
+          break;
+        }
         pictures.add((id, Rect.fromPoints(Offset(data.x1, data.y1), Offset(data.x2, data.y2))));
       case UnknownElement():
         break;
@@ -184,10 +200,11 @@ Future<List<PageBlock>> readPage(PageData page, PageReaders readers) async {
           for (final o in all)
             for (final i in o.ids) ink[i]
         ];
-    final tikz = await _readCircuit(page, readers, strokes);
-    debugReadPage?.call('circuit ${g.ids.length}+${strokes.length - g.ids.length} ${tikz != null}');
-    if (tikz == null) continue;
-    blocks.add(CircuitBlock(_union(strokes.map((s) => s.box)), tikz, {for (final s in strokes) s.id}));
+    final read = await _readCircuit(page, readers, strokes);
+    debugReadPage?.call('circuit ${g.ids.length}+${strokes.length - g.ids.length} ${read != null}');
+    if (read == null) continue;
+    blocks.add(CircuitBlock(
+        _union(strokes.map((s) => s.box)), read.tikz, {for (final s in strokes) s.id}, read.drawing));
     taken.addAll(all);
   }
   for (final g in groups) {
@@ -212,37 +229,80 @@ Future<List<PageBlock>> readPage(PageData page, PageReaders readers) async {
     blocks.add(
         PictureBlock(box.intersect(Rect.fromLTWH(0, 0, page.width, page.height)), {for (final i in g) pictures[i].$1}));
   }
-  return readingOrder([
+  return readingOrder(_withArrows([
     for (final b in blocks)
       if (b.box.width >= 0 && b.box.height >= 0) b
-  ]);
+  ]), written: {for (final (i, e) in page.layers.content.indexed) e.id: i});
+}
+
+const _arrows = {r'\Rightarrow', r'\rightarrow', r'\Leftrightarrow', r'\Longrightarrow', r'\longrightarrow'};
+
+/// [blocks] with an arrow on its own ("it follows that") put at the start of
+/// the formula it points to.
+List<PageBlock> _withArrows(List<PageBlock> blocks) {
+  final out = [...blocks];
+  for (final a in blocks.whereType<FormulaBlock>()) {
+    if (a.ids.isEmpty || !_arrows.contains(a.latex)) continue;
+    final at = a.box.center.dy;
+    double gap(PageBlock b) => b.box.left - a.box.right;
+    final near = [
+      for (final b in out)
+        if (b != a && b.box.top <= at && b.box.bottom >= at && gap(b) >= 0) b
+    ]..sort((p, q) => gap(p).compareTo(gap(q)));
+    final to = near.firstOrNull;
+    if (to is! FormulaBlock || to.ids.isEmpty || gap(to) > 2 * to.box.height) continue;
+    out[out.indexOf(to)] = FormulaBlock(a.box.expandToInclude(to.box), '${a.latex} ${to.latex}',
+        unsure: a.unsure || to.unsure, ids: {...a.ids, ...to.ids});
+    out.remove(a);
+  }
+  return out;
 }
 
 /// [ink] read as text or formula where [probs] (by [BlockKind]) make either
-/// likely, the more likely first; null when neither reads it.
+/// likely, the more likely first; null when neither reads it. Where the net
+/// wavers and the first reader does too, the other one has its say.
 Future<PageBlock?> readGroup(List<PageInk> ink, List<double> probs,
     {required LineReader text, required FormulaReader formula}) async {
   final strokes = [for (final s in ink) s.data], box = _union(ink.map((s) => s.box)), ids = {for (final s in ink) s.id};
   final top = probs.reduce(math.max);
-  final order = [BlockKind.text, BlockKind.formula]..sort((a, b) => probs[b.index].compareTo(probs[a.index]));
-  for (final kind in order) {
-    final p = probs[kind.index];
-    if (p < top && p < 0.2) continue;
-    if (kind == BlockKind.text) {
-      final t = await readText(strokes, text);
-      if (t != null) return TextBlock(box, t.text, unsure: t.sure < minTextConfidence, ids: ids);
-    } else {
-      final f = await formula(strokes);
-      if (f != null && f.confidence >= minFormulaGuess && f.latex.trim().isNotEmpty) {
-        return FormulaBlock(box, f.latex.trim(), unsure: f.confidence < minFormulaConfidence, ids: ids);
-      }
-    }
+  final pText = probs[BlockKind.text.index], pFormula = probs[BlockKind.formula.index];
+  bool likely(double p) => p == top || p >= 0.2;
+
+  Future<(TextBlock, double)?> asText() async {
+    final t = await readText(strokes, text);
+    return t == null ? null : (TextBlock(box, t.text, unsure: t.sure < minTextConfidence, ids: ids), t.sure);
   }
-  return null;
+
+  Future<(FormulaBlock, double)?> asFormula() async {
+    final f = await formula(strokes);
+    if (f == null || f.confidence < minFormulaGuess || f.latex.trim().isEmpty) return null;
+    return (
+      FormulaBlock(box, f.latex.trim(), unsure: f.confidence < minFormulaConfidence, ids: ids),
+      f.confidence
+    );
+  }
+
+  if (pText >= pFormula) {
+    final t = likely(pText) ? await asText() : null;
+    if (t != null && (!t.$1.unsure || pFormula < _wavering)) return t.$1;
+    final f = likely(pFormula) || (t != null && pFormula >= _wavering) ? await asFormula() : null;
+    return f?.$1 ?? t?.$1;
+  }
+  final f = likely(pFormula) ? await asFormula() : null;
+  if (f != null && (f.$2 >= _poorFormula || pText < _wavering)) return f.$1;
+  final t = likely(pText) || (f != null && pText >= _wavering) ? await asText() : null;
+  if (f != null && (t == null || t.$2 < _sureText)) return f.$1;
+  return t?.$1;
 }
 
+/// Above this the less likely kind may still be the right one.
+const _wavering = 0.1;
+
+/// A formula below the first gives way to text above the second.
+const _poorFormula = 0.3, _sureText = 0.9;
+
 /// The same path, and the same result, as circling the drawing with the lasso.
-Future<String?> _readCircuit(PageData page, PageReaders readers, List<PageInk> ink) async {
+Future<({String tikz, CircuitDrawing drawing})?> _readCircuit(PageData page, PageReaders readers, List<PageInk> ink) async {
   final r = await readers.circuit([for (final s in ink) s.data], page.width);
   if (r == null || !r.replaced || r.components < _minParts) return null;
   final labels = <CircuitLabel>[];
@@ -263,96 +323,116 @@ Future<String?> _readCircuit(PageData page, PageReaders readers, List<PageInk> i
       ]);
     }
   }
-  return circuitikz(r, labels: labels, extra: extra);
+  return (
+    tikz: circuitikz(r, labels: labels, extra: extra),
+    drawing: CircuitDrawing(r, labels: labels, extra: extra),
+  );
 }
 
-/// Column by column, each top to bottom; in one, blocks sharing most of their
-/// height are one row, left to right.
-List<PageBlock> readingOrder(List<PageBlock> blocks) => [
-      for (final c in columns(blocks))
-        for (final row in rows(c)) ...row
-    ];
+/// [blocks] as a person reads them: rows top to bottom, each left to right, and
+/// where two stacks stand side by side the left one first.
+///
+/// Whether stacks are columns or rows that merely do not line up cannot be told
+/// from their places alone, but whoever wrote them went down one and then down
+/// the other: [written] is when each element was drawn, and of the ways to cut
+/// the page the one closest to it wins. Without it (typed text) only stacks
+/// whose rows clearly do not line up are columns.
+List<PageBlock> readingOrder(List<PageBlock> blocks, {Map<String, int> written = const {}}) {
+  final when = <PageBlock, int>{};
+  for (final b in blocks) {
+    final at = [for (final id in b.ids) if (written[id] case final t?) t]..sort();
+    if (at.isNotEmpty) when[b] = at[at.length ~/ 2];
+  }
+  return _ordered(blocks, when);
+}
 
-/// [blocks] in the parts they are read in: where two stacks of blocks stand
-/// side by side with nothing across, the left one comes first. Stacks whose
-/// rows line up (`a = 1   b = 2`) are read across, as one part.
-List<List<PageBlock>> columns(List<PageBlock> blocks) {
-  if (blocks.length < 3) return [if (blocks.isNotEmpty) blocks];
-  final all = [...blocks]..sort((a, b) => a.box.center.dy.compareTo(b.box.center.dy));
+/// Of the pairs a cut puts the other way round, how many more than not must
+/// follow the writing: a few notes added later prove nothing.
+const _minGain = 0.15;
+
+List<PageBlock> _ordered(List<PageBlock> blocks, Map<PageBlock, int> when) {
+  final rs = rows(blocks), all = [for (final r in rs) ...r];
+  if (all.length < 3) return all;
   final heights = [for (final b in all) b.box.height]..sort();
   final gutter = 0.5 * heights[heights.length ~/ 2];
+  final rowOf = {for (final (i, r) in rs.indexed) for (final b in r) b: i};
   ({int from, int to, double x})? best;
-  var most = 0;
+  var most = (0.0, 0);
   for (final x in {for (final b in all) b.box.right + gutter / 2}) {
-    bool across(PageBlock b) => b.box.left < x + gutter / 2 && b.box.right > x - gutter / 2;
-    for (var from = 0; from < all.length; from++) {
-      if (across(all[from])) continue;
-      var to = from;
-      while (to < all.length && !across(all[to])) {
-        to++;
+    bool crossed(List<PageBlock> r) => r.any((b) => b.box.left < x + gutter / 2 && b.box.right > x - gutter / 2);
+    for (var start = 0; start < rs.length; start++) {
+      if (crossed(rs[start])) continue;
+      var end = start + 1;
+      while (end < rs.length && !crossed(rs[end])) {
+        end++;
       }
-      final next = to;
-      // Rows that line up at either end are read across, before and after.
-      final run = rows(all.sublist(from, to));
-      while (run.isNotEmpty && run.first.length > 1) {
-        from += run.removeAt(0).length;
-      }
-      while (run.isNotEmpty && run.last.length > 1) {
-        to -= run.removeLast().length;
-      }
-      final left = [
-        for (final b in all.sublist(from, math.max(from, to)))
-          if (b.box.right <= x) b
-      ];
-      final right = [
-        for (final b in all.sublist(from, math.max(from, to)))
-          if (b.box.right > x) b
-      ];
-      final few = math.min(left.length, right.length);
-      final paired = run.where((r) => r.any((b) => b.box.right <= x) && r.any((b) => b.box.right > x)).length;
-      if (few >= 2 && paired * 2 < few && few - paired > most) {
-        final a = _union(left.map((b) => b.box)), b = _union(right.map((b) => b.box));
-        final share = math.min(a.bottom, b.bottom) - math.max(a.top, b.top);
-        if (share > 0.5 * math.min(a.height, b.height)) {
-          most = few - paired;
-          best = (from: from, to: to, x: x);
+      for (var from = start; from < end; from++) {
+        // Rows that line up at either end are read across, before and after.
+        if (rs[from].length > 1) continue;
+        final left = <PageBlock>[], right = <PageBlock>[];
+        var paired = 0;
+        for (var to = from + 1; to <= end; to++) {
+          final row = rs[to - 1];
+          for (final b in row) {
+            (b.box.right <= x ? left : right).add(b);
+          }
+          if (row.length > 1) {
+            if (row.first.box.right <= x && row.last.box.right > x) paired++;
+            continue;
+          }
+          final few = math.min(left.length, right.length);
+          if (few == 0 || paired * 2 >= few) continue;
+          final a = _union(left.map((b) => b.box)), b = _union(right.map((b) => b.box));
+          final share = math.min(a.bottom, b.bottom) - math.max(a.top, b.top);
+          if (share <= 0.5 * math.min(a.height, b.height)) continue;
+          var gain = 0, known = false;
+          for (final l in left) {
+            for (final r in right) {
+              final tl = when[l], tr = when[r];
+              if (tl == null || tr == null) continue;
+              known = true;
+              if (rowOf[r]! < rowOf[l]!) gain += (tr - tl).sign;
+            }
+          }
+          if (known ? gain < _minGain * left.length * right.length : few < 2 || from > start || to < end) continue;
+          final score = (known ? gain.toDouble() : 0.0, few - paired);
+          if (best == null || score.$1 > most.$1 || (score.$1 == most.$1 && score.$2 > most.$2)) {
+            (most, best) = (score, (from: from, to: to, x: x));
+          }
         }
       }
-      from = next;
+      start = end;
     }
   }
-  if (best == null) return [all];
+  if (best == null) return all;
   final (:from, :to, :x) = best;
-  final run = all.sublist(from, to);
+  List<PageBlock> part(int a, int b, [bool Function(PageBlock)? where]) => _ordered([
+        for (final r in rs.sublist(a, b))
+          for (final q in r)
+            if (where == null || where(q)) q
+      ], when);
   return [
-    ...columns(all.sublist(0, from)),
-    ...columns([
-      for (final b in run)
-        if (b.box.right <= x) b
-    ]),
-    ...columns([
-      for (final b in run)
-        if (b.box.right > x) b
-    ]),
-    ...columns(all.sublist(to)),
+    ...part(0, from),
+    ...part(from, to, (b) => b.box.right <= x),
+    ...part(from, to, (b) => b.box.right > x),
+    ...part(to, rs.length),
   ];
 }
 
+/// Whether [b] stands beside [row] on one line.
+bool sameRow(List<PageBlock> row, PageBlock b) => row.every((o) {
+      final share = math.min(o.box.bottom, b.box.bottom) - math.max(o.box.top, b.box.top);
+      return share > 0.5 * math.max(o.box.height, b.box.height) &&
+          (o.box.right <= b.box.left || b.box.right <= o.box.left);
+    });
+
+/// Top to bottom; blocks sharing most of their height are one row, left to right.
 List<List<PageBlock>> rows(List<PageBlock> blocks) {
   final sorted = [...blocks]..sort((a, b) => a.box.center.dy.compareTo(b.box.center.dy));
   final out = <List<PageBlock>>[];
   for (final b in sorted) {
-    final last = out.isEmpty ? null : out.last;
-    if (last != null &&
-        last.every((o) {
-          final share = math.min(o.box.bottom, b.box.bottom) - math.max(o.box.top, b.box.top);
-          return share > 0.5 * math.max(o.box.height, b.box.height) &&
-              (o.box.right <= b.box.left || b.box.right <= o.box.left);
-        })) {
-      last.add(b);
-    } else {
-      out.add([b]);
-    }
+    final last = out.lastOrNull;
+    last != null && sameRow(last, b) ? last.add(b) : out.add([b]);
   }
   for (final r in out) {
     r.sort((a, b) => a.box.left.compareTo(b.box.left));
@@ -363,8 +443,9 @@ List<List<PageBlock>> rows(List<PageBlock> blocks) {
 /// A paragraph of rows with text in them, or one block on its own.
 typedef PagePart = ({List<List<PageBlock>> lines, PageBlock? alone});
 
-/// [blocks] as a document flows: text rows joined into paragraphs, a formula
-/// beside text kept in its row, everything else by itself.
+/// [blocks], in [readingOrder], as a document flows: rows of text that follow
+/// each other are a paragraph, a formula beside text is kept in its row,
+/// everything else is by itself.
 List<PagePart> flow(List<PageBlock> blocks) {
   final out = <PagePart>[];
   var lines = <List<PageBlock>>[];
@@ -373,17 +454,28 @@ List<PagePart> flow(List<PageBlock> blocks) {
     lines = [];
   }
 
-  for (final part in columns(blocks)) {
-    flush();
-    for (final row in rows(part)) {
-      if (row.every((b) => b is TextBlock || b is FormulaBlock) && row.any((b) => b is TextBlock)) {
-        // A gap wider than a line starts a new paragraph.
-        if (lines.isNotEmpty && row.first.box.top - lines.last.first.box.bottom > 0.9 * row.first.box.height) flush();
-        lines.add(row);
-      } else {
-        flush();
-        out.addAll([for (final b in row) (lines: const [], alone: b)]);
+  // Neighbours in the order that share a row.
+  final inRows = <List<PageBlock>>[];
+  for (final b in blocks) {
+    final last = inRows.lastOrNull;
+    last != null && sameRow(last, b) && last.last.box.right <= b.box.left ? last.add(b) : inRows.add([b]);
+  }
+  for (final row in inRows) {
+    if (row.every((b) => b is TextBlock || b is FormulaBlock) && row.any((b) => b is TextBlock)) {
+      if (lines.isNotEmpty) {
+        // A gap wider than a line starts a new paragraph, and so does a column.
+        final above = _union(lines.last.map((b) => b.box)), here = _union(row.map((b) => b.box));
+        if (row.first.box.top - lines.last.first.box.bottom > 0.9 * row.first.box.height ||
+            here.center.dy < above.center.dy ||
+            here.left >= above.right ||
+            above.left >= here.right) {
+          flush();
+        }
       }
+      lines.add(row);
+    } else {
+      flush();
+      out.addAll([for (final b in row) (lines: const [], alone: b)]);
     }
   }
   flush();

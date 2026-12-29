@@ -4862,13 +4862,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get whatsNewShow => '表示';
 
   @override
-  String get rvIntro => '部分をタップすると手書きと見比べられます。';
+  String get rvIntro => '部分をタップすると修正できます。';
 
   @override
-  String get rvEdit => '編集';
-
-  @override
-  String get rvEditText => 'テキストを編集';
+  String get rvLeftOut => '文書から除きました';
 
   @override
   String get rvAsPicture => '画像のままにする';

@@ -55,6 +55,18 @@ void main() {
     }
   });
 
+  test('a straightened line is read with the ink around it, a filled shape is a picture', () async {
+    ContentElement shape(String id, String type, {int? fill}) => ContentElement.shape(
+        id: id, zIndex: 0, data: ShapeData(shapeType: type, x1: 105, y1: 115, x2: 135, y2: 115.5, fillColor: fill));
+    final sizes = <int>[];
+    final ink = [_line(110, 100, 118, 112), _line(112, 118, 120, 130)];
+    final read = await readPage(_page([...ink, shape('bar', 'line')]), _readers(_formula, sizes: sizes));
+    expect((read.single as FormulaBlock).ids, contains('bar'));
+    expect(sizes, [3]);
+    final filled = await readPage(_page([...ink, shape('box', 'rectangle', fill: 0xFFFF0000)]), _readers(_formula));
+    expect(filled.whereType<PictureBlock>().single.ids, {'box'});
+  });
+
   test('a page over an imported sheet stays whole', () async {
     final blocks = await readPage(
         _page([
@@ -79,8 +91,9 @@ void main() {
       )
     ], title: 'A_b');
     expect(tex, contains(r'50\% of R\_1 \& C $x^2$'));
-    expect(tex, contains('% Check this formula\n\\[\n\\int f\n\\]'));
-    expect(tex, contains(r'\title{A\_b}'));
+    expect(tex, contains('% Check this formula\n\\placeat{0.00}{\$\\displaystyle \\int f\$}'));
+    // Without an author LaTeX warns.
+    expect(tex, contains('\\title{A\\_b}\n\\author{}\n\\date{}'));
     expect(tex, contains(r'\end{document}'));
     expect(escapeLatex('kΦ ≥ 2'), r'k\ensuremath{\Phi} \ensuremath{\ge} 2');
   });
@@ -99,5 +112,46 @@ void main() {
     // A document flows the same way.
     expect([for (final p in flow(page)) for (final row in p.lines) for (final b in row) (b as TextBlock).text],
         ['title', 'a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'across', 'x=1', 'y=2', 'x=3', 'y=4']);
+  });
+
+  test('a sentence under the first of two columns is not torn from its next line', () {
+    PageBlock b(String id, double x, double y, double w, double h) =>
+        TextBlock(Rect.fromLTWH(x, y, w, h), id, ids: {id});
+    final page = [
+      b('hyp', 71, 265, 116, 32), b('f1', 257, 113, 172, 51), b('f2', 290, 164, 160, 81), //
+      b('f3', 264, 322, 188, 38), b('f4', 267, 383, 146, 41), b('used', 36, 447, 191, 29), //
+      b('to show', 51, 478, 206, 27), b('zero', 266, 477, 48, 26),
+    ];
+    const wrote = ['f1', 'f2', 'hyp', 'f3', 'f4', 'used', 'to show', 'zero'];
+    final read = readingOrder(page, written: {for (final (i, w) in wrote.indexed) w: i});
+    expect([for (final b in read) (b as TextBlock).text].skip(5), ['used', 'to show', 'zero']);
+    // One paragraph, the bracket at the end of its line.
+    expect(flow(read).last.lines.map((l) => l.length), [1, 2]);
+  });
+
+  test('where the net wavers the surer reader decides', () async {
+    final ink = [(id: 'a', data: (_line(0, 0, 10, 10) as StrokeElement).data, box: const Rect.fromLTWH(0, 0, 10, 10))];
+    Future<PageBlock?> read(List<double> probs, {required double text, required double formula}) => readGroup(ink, probs,
+        text: (_) async => (text: 'words', sure: text), formula: (_) async => (latex: 'x', confidence: formula));
+    expect(await read([0.5, 0.3, 0.1, 0.1, 0], text: 0.6, formula: 0.4), isA<FormulaBlock>());
+    expect(await read([0.5, 0.3, 0.1, 0.1, 0], text: 0.95, formula: 0.9), isA<TextBlock>());
+    expect(await read([0.95, 0.02, 0.01, 0.01, 0.01], text: 0.6, formula: 0.9), isA<TextBlock>());
+    expect(await read([0.16, 0.77, 0.03, 0.02, 0.02], text: 0.95, formula: 0.16), isA<TextBlock>());
+    expect(await read([0.16, 0.77, 0.03, 0.02, 0.02], text: 0.95, formula: 0.6), isA<FormulaBlock>());
+  });
+
+  test('an arrow on its own starts the formula it points to', () async {
+    final page = _page([_line(0, 0, 10, 10), _line(40, 0, 140, 40)]);
+    final ids = [for (final e in page.layers.content) e.id];
+    final read = await readPage(
+        page,
+        PageReaders(
+          group: (s) async => [for (var i = 0; i < 2; i++) (ids: [i], kind: BlockKind.formula, probs: const [0.02, 0.94, 0.02, 0.01, 0.01])],
+          circuit: (_, __) async => null,
+          formula: (s) async => (latex: s.single.points.last.x < 20 ? r'\Rightarrow' : 'x=1', confidence: 0.9),
+          text: (_) async => null,
+        ));
+    expect((read.single as FormulaBlock).latex, r'\Rightarrow x=1');
+    expect(read.single.ids, ids.toSet());
   });
 }

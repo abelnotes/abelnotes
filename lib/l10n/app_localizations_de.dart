@@ -5067,14 +5067,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get whatsNewShow => 'Anzeigen';
 
   @override
-  String get rvIntro =>
-      'Tippe auf eine Stelle, um sie mit deiner Tinte zu vergleichen.';
+  String get rvIntro => 'Tippe auf eine Stelle, um sie zu korrigieren.';
 
   @override
-  String get rvEdit => 'Bearbeiten';
-
-  @override
-  String get rvEditText => 'Text bearbeiten';
+  String get rvLeftOut => 'Weggelassen';
 
   @override
   String get rvAsPicture => 'Als Bild behalten';
