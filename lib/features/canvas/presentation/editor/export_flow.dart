@@ -2,6 +2,7 @@
 // context, ref and a few callbacks explicitly.
 
 import 'dart:async';
+import 'package:abelnotes/core/platform/zip_entry.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/core/e2e/e2e_controller.dart';
 import 'package:abelnotes/core/providers/remote_store_provider.dart';
@@ -789,7 +790,7 @@ class ExportFlow {
         if (pictures.isEmpty) return await _saveOrShare('$base.$extension', text, mimeType);
         final zip = Archive()..addFile(ArchiveFile(nameInZip(base), text.length, text));
         pictures.forEach((name, png) => zip.addFile(ArchiveFile(name, png.length, png)));
-        return await _saveOrShare('$base.zip', Uint8List.fromList(ZipEncoder().encode(zip)!), 'application/zip');
+        return await _saveOrShare('$base.zip', await packedArchive(zip), 'application/zip');
       } catch (e, st) {
         _readFailed(extension, e, st);
         return false;

@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
+import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/features/search/notebook_find.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import '../scn_log.dart';
 import '../scn_rss.dart';
@@ -151,28 +153,66 @@ Future<void> bigOpen(ProviderContainer container,
   final findSw = Stopwatch()..start();
   try {
     final s = container.read(canvasProvider)!;
-    final pagesMap = {...s.pages, ...await canvas.findStubs()};
+    late Map<String, PageData> pagesMap;
+    final stall = await scnLongestStall(() async =>
+        pagesMap = {...s.pages, ...await canvas.findStubs()});
     final matches = findInNotebook(s.document, pagesMap, kScnFindWord);
     final hit = matches.any((m) => m.pageIndex == textPage);
     scnStep(scn, 'find',
         ok: hit,
         error: hit ? null : 'no match on page $textPage (${matches.length} matches elsewhere)',
-        extra: {'ms': findSw.elapsedMilliseconds, 'matches': matches.length});
+        extra: {'ms': findSw.elapsedMilliseconds, 'stall_ms': stall, 'matches': matches.length});
   } catch (e) {
     scnStep(scn, 'find', ok: false, error: '$e');
   }
 
-  // 7. close: then delete the scenario notebook (local only).
-  final closeSw = Stopwatch()..start();
-  try {
-    await canvas.closeNotebook();
-    await library.deleteNotebook(entry);
-    scnStep(scn, 'close',
-        extra: {'ms': closeSw.elapsedMilliseconds, 'rss_mb': scnRssMb()});
-  } catch (e) {
-    scnStep(scn, 'close', ok: false, error: '$e');
+  // 7. close, delete, bring back from the trash, delete for good.
+  final sw = Stopwatch()..start();
+  Future<void> timed(String step, Future<void> Function() body) async {
+    sw.reset();
     try {
-      await library.deleteNotebook(entry);
-    } catch (_) {}
+      final stall = await scnLongestStall(body);
+      scnStep(scn, step, extra: {
+        'ms': sw.elapsedMilliseconds,
+        'stall_ms': stall,
+        'rss_mb': scnRssMb(),
+      });
+    } catch (e) {
+      scnStep(scn, step, ok: false, error: '$e');
+    }
   }
+
+  final fs = container.read(fileServiceProvider);
+  final big = entry;
+  final id = big.metadata.id;
+  String? trashId;
+  await timed('close', canvas.closeNotebook);
+  await timed('delete',
+      () async => trashId = (await library.deleteNotebook(big)).trashId);
+  await timed('restore', () async {
+    if (await fs.restoreFromTrash(trashId!) == null) throw StateError('no trash');
+  });
+  await timed('open_restored', () => scnOpenOnCanvas(container, big));
+  await timed('all_back', () async {
+    final sync = container.read(syncServiceProvider)!;
+    await fs.ensureLooseStore(id); // still one file without page residency
+    final dir = fs.notebookStoreDir(id);
+    final names = (await sync.loadLooseStoreIndex(dir))!
+        .document.pages.map((e) => e.fileName).toList();
+    var back = 0;
+    for (var i = 0; i < names.length; i += 24) {
+      final got = await sync.loadStorePages(dir, names.sublist(i, min(i + 24, names.length)));
+      for (final p in got.pages.values) {
+        back += p.layers.content.whereType<StrokeElement>().length;
+      }
+    }
+    if (names.length != pages || back < (pages - 1) * strokes) {
+      throw StateError('${names.length} pages, $back strokes back');
+    }
+    await canvas.closeNotebook();
+  });
+  await timed('remove', () async {
+    final t = await fs.moveNotebookToTrash(id);
+    if (t != null) await fs.purgeTrashEntry(t);
+  });
 }

@@ -215,12 +215,7 @@ Rect? getElementBounds(ContentElement element) {
   return element.map(
     unknown: (_) => null,
     stroke: (e) {
-      if (e.data.points.isEmpty) return null;
-      final xs = e.data.points.map((p) => p.x);
-      final ys = e.data.points.map((p) => p.y);
-      final halfW = e.data.baseWidth / 2.0;
-      return Rect.fromLTRB(xs.reduce(min) - halfW, ys.reduce(min) - halfW,
-          xs.reduce(max) + halfW, ys.reduce(max) + halfW);
+      return strokeBox(e.data)?.inflate(e.data.baseWidth / 2.0);
     },
     text: (e) => Rect.fromLTWH(e.data.x, e.data.y, e.data.width, e.data.height),
     image: (e) {
@@ -411,23 +406,29 @@ ContentElement translateElement(ContentElement element, Offset offset) {
   );
 }
 
+final Expando<Rect> _strokeBoxes = Expando<Rect>();
+
+/// The box around a stroke's samples, worked out once; null without samples.
+Rect? strokeBox(StrokeData stroke) {
+  final known = _strokeBoxes[stroke];
+  if (known != null) return known;
+  final points = stroke.points;
+  if (points.isEmpty) return null;
+  var x0 = points.first.x, x1 = x0, y0 = points.first.y, y1 = y0;
+  for (final p in points) {
+    if (p.x < x0) x0 = p.x;
+    if (p.x > x1) x1 = p.x;
+    if (p.y < y0) y0 = p.y;
+    if (p.y > y1) y1 = p.y;
+  }
+  return _strokeBoxes[stroke] = Rect.fromLTRB(x0, y0, x1, y1);
+}
+
 Rect elementBounds(ContentElement element) {
+  if (element is StrokeElement) return strokeBox(element.data) ?? Rect.zero;
   return element.map(
     unknown: (_) => Rect.zero,
-    stroke: (e) {
-      if (e.data.points.isEmpty) return Rect.zero;
-      double mnX = e.data.points.first.x,
-          mxX = mnX,
-          mnY = e.data.points.first.y,
-          mxY = mnY;
-      for (final p in e.data.points) {
-        if (p.x < mnX) mnX = p.x;
-        if (p.x > mxX) mxX = p.x;
-        if (p.y < mnY) mnY = p.y;
-        if (p.y > mxY) mxY = p.y;
-      }
-      return Rect.fromLTRB(mnX, mnY, mxX, mxY);
-    },
+    stroke: (e) => strokeBox(e.data) ?? Rect.zero,
     text: (e) => Rect.fromLTWH(e.data.x, e.data.y, e.data.width, e.data.height),
     image: (e) =>
         Rect.fromLTWH(e.data.x, e.data.y, e.data.width, e.data.height),

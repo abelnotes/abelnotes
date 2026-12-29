@@ -24,6 +24,7 @@ import 'package:abelnotes/core/services/remote_store.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'support/fake_remote_store.dart';
+import 'support/page_text.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -139,7 +140,7 @@ void main() {
     final f = File(
         p.join(fs.notebookStoreDir(_id), AppConfig.pagesDir, 'p1.json'));
     try {
-      return f.readAsStringSync();
+      return pageFileText(f);
     } on FileSystemException {
       return ''; // not written yet, or mid-rename
     }

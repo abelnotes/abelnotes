@@ -71,17 +71,21 @@ extension _RenderEngineBackground on CanvasRenderEngine {
   /// (page space), so `spacing` and stroke widths scale with zoom just like
   /// the A4 textures.
   void _paintInfiniteBackground(Canvas canvas, Size size) {
-    final bg = pageData.layers.background;
     if (zoom <= 0) return;
     // Transform in infinite mode is: screen = panOffset + P * zoom
     // (baseScale 1, no centering). Invert the four screen corners to get
     // the visible page-space rectangle.
-    final visible = Rect.fromLTRB(
+    _paintInfinitePaper(canvas, Rect.fromLTRB(
       -panOffset.dx / zoom,
       -panOffset.dy / zoom,
       (size.width - panOffset.dx) / zoom,
       (size.height - panOffset.dy) / zoom,
-    );
+    ));
+  }
+
+  /// The endless paper within [visible], in page units.
+  void _paintInfinitePaper(Canvas canvas, Rect visible) {
+    final bg = pageData.layers.background;
 
     // Paper fill — inflate slightly so a sub-pixel seam never shows.
     canvas.drawRect(visible.inflate(2), Paint()..color = Color(bg.color));

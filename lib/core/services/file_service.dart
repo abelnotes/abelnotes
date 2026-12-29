@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:abelnotes/core/platform/app_dirs.dart';
 import 'package:abelnotes/core/platform/store_snapshot.dart';
+import 'package:abelnotes/core/platform/zip_entry.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'package:abelnotes/config/app_config.dart';
@@ -802,17 +803,31 @@ class FileService {
     // Stored size plus headers; deflated pages only make it smaller.
     final out = OutputStream(size: total + entries.length * 200 + 4096);
     final encoder = ZipEncoder()..startEncode(out);
-    for (final (name, path, compress, named) in entries) {
+    Future<ArchiveFile?> pack((String, String, bool, (NamedFolder, String)?) e) async {
+      final (name, path, compress, named) = e;
       var f = File(path);
       if (!await f.exists() && named != null) f = named.$1.file(named.$2);
-      if (!await f.exists()) continue; // gone since listing (save swap)
+      if (!await f.exists()) return null; // gone since listing (save swap)
       final Uint8List bytes;
       try {
         bytes = await f.openBytes();
       } on FileSystemException {
-        continue; // removed between the check and the read
+        return null; // removed between the check and the read
       }
-      encoder.addFile(ArchiveFile(name, bytes.length, bytes)..compress = compress);
+      return packedEntry(name, bytes, compress: compress);
+    }
+
+    // Pages a few at a time, assets (which can be large) one by one.
+    for (var i = 0; i < entries.length;) {
+      var end = i + 1;
+      while (end < entries.length && end - i < 6 &&
+          entries[i].$3 && entries[end].$3) {
+        end++;
+      }
+      for (final f in await Future.wait(entries.sublist(i, end).map(pack))) {
+        if (f != null) encoder.addFile(f);
+      }
+      i = end;
     }
     encoder.endEncode();
     return out.getBytes() as Uint8List; // a view of the buffer, no copy
@@ -870,7 +885,7 @@ class FileService {
         if (!await parent.exists()) await parent.create(recursive: true);
         // Flushed: after a power cut the swap below must not expose a store
         // of empty files in place of the old one.
-        await out.sealBytes(f.content as List<int>, flush: true);
+        await out.sealBytes(await unpackedEntry(f), flush: true);
       }
       await _swapInStoreUnlocked(dir, tmpDir, oldDir);
     } catch (e) {

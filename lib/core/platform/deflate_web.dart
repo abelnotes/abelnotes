@@ -21,3 +21,11 @@ Future<Uint8List> inflate(Uint8List data) async {
     throw FormatException('bad zlib stream: $e');
   }
 }
+
+/// [data] as one gzip member.
+Future<Uint8List> gzipped(Uint8List data) =>
+    _through(data, web.CompressionStream('gzip'));
+
+/// Throws unless [data] is one whole gzip member with the right checksum.
+Future<Uint8List> gunzipped(Uint8List data) =>
+    _through(data, web.DecompressionStream('gzip'));

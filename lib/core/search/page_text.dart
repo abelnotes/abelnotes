@@ -107,6 +107,8 @@ Map<String, dynamic> _pageJson(List<int> bytes) {
     if (bytes[4] != 1) throw const FormatException('page format not readable');
     var pos = 5, len = 0, scale = 1;
     while (true) {
+      // Checked here: a web release build reads past the end without an error.
+      if (pos >= bytes.length || pos > 12) throw const FormatException('truncated');
       final x = bytes[pos++];
       len += (x % 0x80) * scale;
       if (x < 0x80) break;

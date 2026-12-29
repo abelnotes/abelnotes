@@ -31,6 +31,7 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'support/fake_remote_store.dart';
 import 'support/sync_devices.dart';
+import 'support/page_text.dart';
 
 /// 1x1 transparent PNG, the smallest decodable image asset.
 final Uint8List tinyPng = base64Decode(
@@ -207,7 +208,7 @@ void main() {
 
   /// The page [fn] as stored on [d].
   String localPage(SyncDevice d, String id, String fn) =>
-      File(storePagePath(d, id, fn)).readAsStringSync();
+      pageFileText(File(storePagePath(d, id, fn)));
 
   /// The ETags the device persisted for the notebook, via the baselines file.
   Future<Map<String, String>> persistedEtags(SyncDevice d, String id) async {
@@ -520,7 +521,7 @@ void main() {
           a,
           () {
             final f = File(storePagePath(a, id, fNew));
-            return f.existsSync() && f.readAsStringSync().contains('new-page');
+            return f.existsSync() && pageFileText(f).contains('new-page');
           },
           'the new page reached the store');
       await until(

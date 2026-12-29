@@ -69,7 +69,8 @@ void main() {
     final done = objs.where((o) => o['done'] == true).toList();
     expect(done.length, 1, reason: 'exactly one done line');
     expect(objs.last['done'], true, reason: 'the done line comes last');
-    expect(done.single['fail'], 0);
+    expect(done.single['fail'], 0,
+        reason: '${objs.where((o) => o['ok'] == false).toList()}');
     expect(done.single['pass'], isA<int>());
     expect(done.single['pass'] as int, greaterThan(0));
     expect(done.single['ms'], isA<int>());

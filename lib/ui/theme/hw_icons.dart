@@ -551,8 +551,12 @@ class _HwIconPainter extends CustomPainter {
       old.strokeWidth != strokeWidth;
 }
 
+/// The icon outlines are a fixed set; toolbars repaint while the page pans.
+final _paths = <String, Path>{};
+Path _parsePath(String d) => _paths[d] ??= _readPath(d);
+
 /// Minimal SVG path parser supporting M, L, H, V, A, Q, T, C, Z (uppercase + lowercase).
-Path _parsePath(String d) {
+Path _readPath(String d) {
   final path = Path();
   final tokens = RegExp(r'([a-zA-Z])|(-?\d*\.?\d+)').allMatches(d);
   final list = tokens.map((m) => m.group(0)!).toList();

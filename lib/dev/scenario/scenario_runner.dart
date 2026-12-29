@@ -9,13 +9,18 @@ import 'scenarios/big_open.dart';
 import 'scenarios/dark_deep.dart';
 import 'scenarios/dark_perf.dart';
 import 'scenarios/lasso_tool.dart';
+import 'scenarios/lib_perf.dart';
+import 'scenarios/pdf_perf.dart';
 import 'scenarios/page_chip.dart';
+import 'scenarios/page_codec.dart';
+import 'scenarios/pen_perf.dart';
 import 'scenarios/phone_library.dart';
 import 'scenarios/phone_settings.dart';
 import 'scenarios/phone_tour.dart';
 import 'scenarios/photo_ink.dart';
 import 'scenarios/big_image.dart';
 import 'scenarios/sel_drag.dart';
+import 'scenarios/still_perf.dart';
 import 'scenarios/touch_dup.dart';
 import 'scenarios/conflict_view.dart';
 import 'scenarios/ui_check.dart';
@@ -34,7 +39,12 @@ const Map<String, Scenario> scenarios = {
   'dark_deep': darkDeep,
   'dark_perf': darkPerf,
   'lasso_tool': lassoTool,
+  'lib_perf': libPerf,
+  'pdf_perf': pdfPerf,
   'page_chip': pageChip,
+  'page_codec': pageCodec,
+  'pen_perf': penPerf,
+  'still_perf': stillPerf,
   'phone_library': phoneLibrary,
   'phone_settings': phoneSettings,
   'phone_tour': phoneTour,

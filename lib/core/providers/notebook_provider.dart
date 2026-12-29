@@ -373,7 +373,7 @@ class NotebookListNotifier
 
     // Always save locally first
     if (syncService != null) {
-      final package = syncService.createNotebookPackage(
+      final package = await syncService.createNotebookPackage(
         metadata: metadata,
         document: document,
         pages: {'page_001.json': pageData},

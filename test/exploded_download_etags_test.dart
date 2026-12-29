@@ -59,7 +59,7 @@ void main() {
     final store = FakeRemoteStore();
     final sync = SyncService(store);
     final now = DateTime(2026);
-    final bytes = SyncService.buildPackageBytes(
+    final bytes = await SyncService.buildPackageBytes(
       metadata: NotebookMetadata(
           id: 'nb', title: 't', createdAt: now, modifiedAt: now),
       document: const DocumentStructure(notebookId: 'nb', pages: [

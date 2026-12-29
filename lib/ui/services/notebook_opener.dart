@@ -299,7 +299,9 @@ Future<void> _openNotebookAndNavigate(
     var windowedTried = false;
     if (syncService != null &&
         CanvasNotifier.pageResidency &&
-        await fileService.hasLooseStore(entry.metadata.id)) {
+        // An imported or restored notebook is unpacked first, so it too opens
+        // with only the pages in view.
+        await fileService.ensureLooseStore(entry.metadata.id)) {
       windowedTried = true;
       final id = entry.metadata.id;
       final prefs = await SharedPreferences.getInstance();

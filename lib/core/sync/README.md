@@ -34,7 +34,7 @@ text layer (25 KB median in the corpus) rides along with every save.
 Conclusion: worth doing. On any page with real content a save costs 30 to 100
 times the strokes it carries, and a dense page costs ~0.7 GB an hour of
 writing, up and again down per device. Turning on the binary page codec alone
-(`AppConfig.writeBinaryPages`, read by releases since 0.37.11) would cut that
+(`ABEL_BINARY_PAGES` at build time, read by releases since 0.37.11) cuts that
 by 3.4x; stroke deltas cut it to the size of the edit.
 
 ### With stroke chunks on (measured 2026-11-19, same tool and pace)
@@ -164,9 +164,12 @@ otherwise it writes the whole page as today:
 2. The caller passed the page's sync baseline (`lastSyncedPages`), and
    that object is the one this `SyncService` itself last downloaded or
    uploaded for the page, at the version the caller passes as base, or a
-   seeded baseline (below). A baseline rebuilt after a restart (the emptied
-   page of an unpushed notebook) never qualifies: deletes made offline
-   would be lost from a diff against it.
+   seeded baseline (below). After a restart the baseline of an unpushed page
+   is the server's version kept beside the store (`bases/`, written after the
+   page, dropped when the page goes up): it qualifies as a seeded one, and a
+   three-way merge against it keeps offline erases. When it is missing the
+   baseline is the emptied page, which never qualifies: deletes made offline
+   would be lost from a diff against it, and a merge keeps both sides.
 3. The diff baseline to page is expressible: applying it to the baseline
    gives back exactly the page's elements and fields. List order is not
    kept (painting sorts by zIndex), so a merge that interleaved the two

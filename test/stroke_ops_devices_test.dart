@@ -350,7 +350,7 @@ void main() {
   });
 
   test('reopened after an offline erase that never went up: the first save '
-      'writes the page, the erase stands', () async {
+      'is a chunk against the kept base, the erase stands', () async {
     final e = await createOnA();
     final id = e.metadata.id;
     await a.run(() async {
@@ -374,8 +374,8 @@ void main() {
       await a.canvas.save();
       await a.waitFor(() => !a.state!.isDirty);
     });
+    expect(writes(id), (pages: 0, chunks: 1));
     expect(idsOf(await serverPage(id)), ['a0', 'a2']);
-    expect(idsOf(await snapshotOnly(id)), ['a0', 'a2']);
   });
 
   test('killed after the chunk upload whose metadata commit failed: '

@@ -22,6 +22,7 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'support/fake_remote_store.dart';
 import 'support/sync_devices.dart';
+import 'support/page_text.dart';
 
 /// 1x1 transparent PNG, the smallest decodable image asset.
 final Uint8List tinyPng = base64Decode(
@@ -414,7 +415,7 @@ void main() {
           reason: 'page 7 came from the store, not from memory');
       final bytes = remotePage(id, f7);
       expect(bytes, isNotNull, reason: 'page 7 stayed on the server');
-      expect(utf8.decode(bytes!), contains('c7-2'),
+      expect(pageText(bytes!), contains('c7-2'),
           reason: 'the whole write carries the strokes');
       expect(remotePages(id), hasLength(10), reason: 'no page was lost');
       expect(a.state!.pages.containsKey(f7), isFalse,
@@ -453,7 +454,7 @@ void main() {
           'its push finished');
       expect(a.canvas.debugCompactQueue(), contains(f7),
           reason: 'the load failure left the page queued');
-      expect(utf8.decode(remotePage(id, f7)!), isNot(contains('c7-2')),
+      expect(pageText(remotePage(id, f7)!), isNot(contains('c7-2')),
           reason: 'page 7 was not written whole');
       // Loader fixed: the next save carries the queued page.
       CanvasNotifier.debugPageLoader = (id2, fns) async {
@@ -468,7 +469,7 @@ void main() {
           'its push finished');
       expect(a.canvas.debugCompactQueue(), isEmpty,
           reason: 'the queued page reached the server');
-      expect(utf8.decode(remotePage(id, f7)!), contains('c7-2'),
+      expect(pageText(remotePage(id, f7)!), contains('c7-2'),
           reason: 'the queued page reached the server');
       expect(a.state!.pages.containsKey(f7), isFalse,
           reason: 'the compaction never made the page resident');

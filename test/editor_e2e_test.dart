@@ -18,6 +18,7 @@ import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'support/editor_harness.dart';
+import 'support/page_text.dart';
 
 /// Ctrl+[key] through the real keyboard path.
 Future<void> ctrl(EditorHarness h, LogicalKeyboardKey key) async {
@@ -285,7 +286,7 @@ void main() {
     final id = h.content.single.id;
     final f = File(p.join(h.files.notebookStoreDir(harnessNotebookId), AppConfig.pagesDir, 'p1.json'));
     // Autosave runs on fake timers; its file IO needs real time in between.
-    String onDisk() => f.existsSync() ? f.readAsStringSync() : '';
+    String onDisk() => f.existsSync() ? pageFileText(f) : '';
     for (var i = 0; i < 40 && !onDisk().contains(id); i++) {
       await h.tester.pump(const Duration(milliseconds: 250));
       await h.settle(const Duration(milliseconds: 200));

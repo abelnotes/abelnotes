@@ -18,6 +18,7 @@ import 'package:abelnotes/features/import/data/import_models.dart';
 import 'package:abelnotes/features/import/data/import_service.dart';
 import 'package:abelnotes/features/import/data/onenote_importer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
+import 'package:abelnotes/core/notebook/page_codec.dart';
 
 class _FakePathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
@@ -109,7 +110,7 @@ void main() {
       () async {
     final a =
         await ImportService.assembleDraft(draft(), resolvedTitle: 'Vault');
-    final bytes = SyncService.buildPackageBytes(
+    final bytes = await SyncService.buildPackageBytes(
       metadata: a!.metadata,
       document: a.document,
       pages: a.pages,
@@ -124,7 +125,7 @@ void main() {
     for (final f in zip.files) {
       if (!f.name.startsWith('pages/')) continue;
       final pd =
-          PageData.fromJson(jsonDecode(utf8.decode(f.content as List<int>)));
+          decodePageBytes(f.content as List<int>);
       expect(pd.width, 595.0);
       parsedPages++;
     }
@@ -194,8 +195,9 @@ void main() {
       expect(doc.pages.map((e) => (e.width, e.height)),
           [(200.0, 300.0), (792.0, 612.0)]);
       for (final e in doc.pages) {
-        final page = PageData.fromJson(
-            stored(id, p.join(AppConfig.pagesDir, e.fileName)));
+        final page = decodePageBytes(File(p.join(
+                fs.notebookStoreDir(id), AppConfig.pagesDir, e.fileName))
+            .readAsBytesSync());
         expect((page.width, page.height), (e.width, e.height));
         expect(page.layers.background.type, 'blank');
       }

@@ -216,7 +216,7 @@ void main() {
       store = fs.notebookStoreDir(id);
       await fs.saveNotebookFile(
           id,
-          SyncService.buildPackageBytes(
+          await SyncService.buildPackageBytes(
               metadata: meta, document: doc, pages: {'page_001.json': page}));
       await SyncBaselines.write(store, id, 's', metaEtag: 'm');
     });
@@ -229,7 +229,7 @@ void main() {
 
       await fs.saveNotebookFile(
           id,
-          SyncService.buildPackageBytes(
+          await SyncService.buildPackageBytes(
               metadata: meta, document: doc, pages: {'page_001.json': page}));
       expect((await SyncBaselines.read(store, id, 's')).metaEtag, 'm');
     });

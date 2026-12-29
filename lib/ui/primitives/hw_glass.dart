@@ -84,8 +84,9 @@ class HwGlass extends StatelessWidget {
               ),
       );
     }
-    if (!shadow || p.eink) return body;
-    return DecoratedBox(
+    // Its own layer: a panel over the page is not painted again with the ink.
+    if (!shadow || p.eink) return RepaintBoundary(child: body);
+    return RepaintBoundary(child: DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
         // Outer-only so the shadow never muddies the translucent fill.
@@ -103,7 +104,7 @@ class HwGlass extends StatelessWidget {
         ],
       ),
       child: body,
-    );
+    ));
   }
 }
 

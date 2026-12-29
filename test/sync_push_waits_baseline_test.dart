@@ -109,7 +109,7 @@ void main() {
     await fs.init();
     await fs.saveNotebookFile(
         _id,
-        SyncService.buildPackageBytes(
+        await SyncService.buildPackageBytes(
             metadata: meta, document: doc, pages: {'p1.json': base}));
 
     // Session 1: open, let the first pull record the baseline, close.

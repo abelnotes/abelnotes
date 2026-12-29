@@ -7,6 +7,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:abelnotes/core/platform/zip_entry.dart';
+
 /// A store that can serve many small files in one request. Callers with a lot
 /// to move keep this many calls in flight, so that there is something to join.
 abstract interface class BatchingStore {
@@ -181,14 +183,21 @@ class WebDavBatch {
     final r = await send(
         http.Request('GET', url)..headers.addAll(authHeaders), _maxBatchBytes);
     if (r.statusCode != 200) throw http.ClientException('zip ${r.statusCode}');
-    // Checks each file's CRC: a damaged or cut download is refused here.
-    final zip = ZipDecoder().decodeBytes(r.bodyBytes, verify: true);
-    // Not `f.size`: 0 here, the server writes sizes after each file.
-    return {
-      for (final f in zip.files)
-        if (f.content case final List<int> data when data.isNotEmpty)
-          '$dir${f.name}': Uint8List.fromList(data),
-    };
+    final out = <String, Uint8List>{};
+    final busy = Stopwatch()..start();
+    for (final f in ZipDecoder().decodeBytes(r.bodyBytes).files) {
+      final data = await unpackedEntry(f);
+      // A damaged or cut download is refused here.
+      if (getCrc32(data) != f.crc32) throw const FormatException('zip CRC');
+      // Not `f.size`: 0 here, the server writes sizes after each file.
+      // A copy: the data can be a view of the whole answer.
+      if (data.isNotEmpty) out['$dir${f.name}'] = Uint8List.fromList(data);
+      if (busy.elapsedMilliseconds > 6) {
+        await Future<void>.delayed(Duration.zero); // let a frame through
+        busy.reset();
+      }
+    }
+    return out;
   }
 
   void _done(bool ok) {

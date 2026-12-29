@@ -78,10 +78,11 @@ Future<void> darkDeep(ProviderContainer container) async {
     canvas.setTool(CanvasTool.eraserStandard);
     await _act('eraser_press', {
       'act': 'drag',
-      'p': [[0.40, 0.35], [0.50, 0.45], [0.55, 0.40]],
+      'p': [[0.06, 0.50], [0.18, 0.62], [0.30, 0.80]],
       'hold': 600,
       'shot': 'dd_eraser'
     });
+    await _act('erased', {'act': 'shot', 'shot': 'dd_erased'}, waitMs: 1500);
 
     canvas.setTool(CanvasTool.lasso);
     await _act('lasso_draw', {
@@ -92,7 +93,7 @@ Future<void> darkDeep(ProviderContainer container) async {
     });
     await _act('lasso_selected', {'act': 'shot', 'shot': 'dd_lasso_selected'});
     await _act('lasso_clear', {'act': 'key', 'k': 'Escape'});
-    await _act('pages_grid', {'act': 'click', 'p': [0.92, 0.95]});
+    await _act('pages_grid', {'act': 'click', 'p': [0.065, 0.925]});
     await _act('pages_grid_shot', {'act': 'shot', 'shot': 'dd_pages_grid'});
     await _act('pages_grid_close', {'act': 'key', 'k': 'Escape'});
 
@@ -113,8 +114,8 @@ Future<void> darkDeep(ProviderContainer container) async {
     canvas.setTool(CanvasTool.pan);
     await _act('zoom', {
       'act': 'wheel',
-      'p': [0.5, 0.5],
-      'dy': -400,
+      'p': [0.18, 0.65],
+      'dy': -200,
       'ctrl': true,
       'shot': 'dd_zoom_moving'
     }, waitMs: 1500);

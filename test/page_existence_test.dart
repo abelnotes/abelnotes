@@ -6,7 +6,6 @@
 @Timeout(Duration(minutes: 2))
 library;
 
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -22,6 +21,7 @@ import 'package:abelnotes/core/sync/stroke_ops.dart';
 
 import 'support/fake_remote_store.dart';
 import 'support/sync_devices.dart';
+import 'support/page_text.dart';
 
 /// The fileName of the document page at [index] on [d] (page 4 → index 3).
 String pageFile(SyncDevice d, int index) =>
@@ -137,7 +137,7 @@ void main() {
         reason: 'the save must not drop page 4');
     final bytes = remotePage(id, page4);
     expect(bytes, isNotNull);
-    expect(utf8.decode(bytes!), contains('base-$page4'));
+    expect(pageText(bytes!), contains('base-$page4'));
     // The local store still holds page 4 too.
     expect(localPage(b, id, page4).existsSync(), isTrue);
   });

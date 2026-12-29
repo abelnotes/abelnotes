@@ -7,7 +7,7 @@ extension SyncServiceUpload on SyncService {
   /// pagina è presente qui, i suoi byte verranno riusati senza rifare
   /// `jsonEncode`, che per pagine con molti stroke è l'overhead dominante.
   /// Le pagine non presenti nella cache vengono codificate normalmente.
-  Uint8List createNotebookPackage({
+  Future<Uint8List> createNotebookPackage({
     required NotebookMetadata metadata,
     required DocumentStructure document,
     required Map<String, PageData> pages,
@@ -65,7 +65,7 @@ extension SyncServiceUpload on SyncService {
       ));
     }
 
-    return Uint8List.fromList(ZipEncoder().encode(archive)!);
+    return packedArchive(archive);
   }
 
   Future<String?> uploadNotebook({
@@ -76,7 +76,7 @@ extension SyncServiceUpload on SyncService {
     Map<String, Uint8List>? assets,
     List<Map<String, dynamic>>? symbolLibraries,
   }) async {
-    final package = createNotebookPackage(
+    final package = await createNotebookPackage(
       metadata: metadata,
       document: document,
       pages: pages,

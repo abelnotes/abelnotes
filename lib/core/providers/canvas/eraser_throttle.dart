@@ -10,10 +10,6 @@ import 'package:abelnotes/core/render/render_engine.dart'
     show shapeBodyContains;
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
-/// Per-StrokeData bounding-box cache used by the eraser hit-test (weak-keyed:
-/// lives as long as the stroke), so a dense page is not walked point by point.
-final Expando<Rect> _strokeBboxCache = Expando<Rect>();
-
 /// Eraser hit-testing, throttled: erasures pile up in a pending page that
 /// reaches `state` at most every 16 ms, or at once on pointer-up. Without it
 /// every pointer event (60-120 Hz) rebuilt the 215-page map and the Picture cache.
@@ -190,7 +186,7 @@ class EraserThrottle {
   static bool _reaches(Rect area, ContentElement element) {
     final Rect? bounds;
     if (element is StrokeElement) {
-      bounds = _strokeBounds(element.data);
+      bounds = strokeBox(element.data);
     } else if (element is ShapeElement) {
       final sh = element.data;
       // A rotated outline leaves its x1..x2/y1..y2 box.
@@ -205,22 +201,6 @@ class EraserThrottle {
         bounds.right >= area.left &&
         bounds.top <= area.bottom &&
         bounds.bottom >= area.top;
-  }
-
-  /// Null for a stroke without points.
-  static Rect? _strokeBounds(StrokeData stroke) {
-    final cached = _strokeBboxCache[stroke];
-    if (cached != null) return cached;
-    if (stroke.points.isEmpty) return null;
-    double minX = double.infinity, minY = double.infinity;
-    double maxX = -double.infinity, maxY = -double.infinity;
-    for (final p in stroke.points) {
-      if (p.x < minX) minX = p.x;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y < minY) minY = p.y;
-      if (p.y > maxY) maxY = p.y;
-    }
-    return _strokeBboxCache[stroke] = Rect.fromLTRB(minX, minY, maxX, maxY);
   }
 
   /// What is left of [content] with the eraser at [position]; null when it
@@ -310,7 +290,7 @@ class EraserThrottle {
         // near the eraser cursor, so walking all 80 points just to
         // discover that is wasted work. Cache the stroke's bbox via
         // Expando the first time we see it.
-        final bbox = _strokeBounds(stroke.data);
+        final bbox = strokeBox(stroke.data);
         if (bbox == null) {
           newContent.add(element);
           continue;

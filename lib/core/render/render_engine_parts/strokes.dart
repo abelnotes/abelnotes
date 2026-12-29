@@ -4,10 +4,8 @@ extension _RenderEngineStrokes on CanvasRenderEngine {
   /// Fill a variable-width ribbon along the given interpolated points.
   /// Extracted from the fountain-pen code so the calligraphy branch can
   /// share the same crisp-edge polygon fill.
-  void _paintVariableWidthRibbon(
-      Canvas canvas, List<_InterpolatedPoint> interp, Color fillColor) {
+  _Ribbon _ribbonOf(List<_InterpolatedPoint> interp, int zoomBucket) {
     final count = interp.length;
-    if (count < 2) return;
     final nxArr = List<double>.filled(count, 0.0);
     final nyArr = List<double>.filled(count, 0.0);
     for (int i = 0; i < count; i++) {
@@ -43,14 +41,33 @@ extension _RenderEngineStrokes on CanvasRenderEngine {
       path.lineTo(interp[i].x - nxArr[i] * hw, interp[i].y - nyArr[i] * hw);
     }
     path.close();
+    return (
+      zoomBucket: zoomBucket,
+      path: path,
+      a: Offset(interp.first.x, interp.first.y),
+      ra: hw0,
+      b: Offset(interp.last.x, interp.last.y),
+      rb: (interp.last.w * 0.5).clamp(0.2, 999.0),
+    );
+  }
+
+  void _drawRibbon(Canvas canvas, _Ribbon r, Color fillColor) {
     final paint = Paint()
       ..color = fillColor
       ..style = PaintingStyle.fill
       ..isAntiAlias = true;
-    canvas.drawPath(path, paint);
-    canvas.drawCircle(Offset(interp.first.x, interp.first.y), hw0, paint);
-    final lastHw = (interp.last.w * 0.5).clamp(0.2, 999.0);
-    canvas.drawCircle(Offset(interp.last.x, interp.last.y), lastHw, paint);
+    canvas
+      ..drawPath(r.path, paint)
+      ..drawCircle(r.a, r.ra, paint)
+      ..drawCircle(r.b, r.rb, paint);
+  }
+
+  void _drawRuns(Canvas canvas, List<_PathRun> runs, Paint paint, Rect? cull) {
+    for (final run in runs) {
+      if (cull != null && !run.reaches(cull)) continue;
+      paint.strokeWidth = run.width;
+      canvas.drawPath(run.path, paint);
+    }
   }
 
   /// One draw call per stroke: the points go to the canvas in a single
@@ -83,7 +100,10 @@ extension _RenderEngineStrokes on CanvasRenderEngine {
     );
   }
 
-  void _paintStroke(Canvas canvas, StrokeData stroke) {
+  /// [live]: the stroke is being drawn, and comes back longer next frame.
+  /// [cull]: ink that does not reach it may be left out.
+  void _paintStroke(Canvas canvas, StrokeData stroke,
+      {bool live = false, Rect? cull}) {
     if (stroke.points.isEmpty) return;
     // Single-point stroke = Apple Pencil quick tap. Render as a filled
     // circle proportional to baseWidth so dots actually appear (the old
@@ -131,9 +151,13 @@ extension _RenderEngineStrokes on CanvasRenderEngine {
         ..strokeWidth = stroke.baseWidth
         ..blendMode = BlendMode.darken
         ..isAntiAlias = true;
-      final path = _newPath()..moveTo(stroke.points[0].x, stroke.points[0].y);
-      for (int i = 1; i < stroke.points.length; i++) {
-        path.lineTo(stroke.points[i].x, stroke.points[i].y);
+      var path = pathFactory == null ? CanvasRenderEngine._highlighterPathCache[stroke] : null;
+      if (path == null) {
+        path = _newPath()..moveTo(stroke.points[0].x, stroke.points[0].y);
+        for (int i = 1; i < stroke.points.length; i++) {
+          path.lineTo(stroke.points[i].x, stroke.points[i].y);
+        }
+        if (pathFactory == null) CanvasRenderEngine._highlighterPathCache[stroke] = path;
       }
       canvas.drawPath(path, paint);
       return;
@@ -149,23 +173,17 @@ extension _RenderEngineStrokes on CanvasRenderEngine {
         ..isAntiAlias = true;
       final zoomBucketKey = (zoom / 0.5).round();
       final cached = pathFactory == null ? CanvasRenderEngine._strokePathCache[stroke] : null;
-      if (cached != null && cached.zoomBucket == zoomBucketKey) {
-        for (final run in cached.runs) {
-          paint.strokeWidth = run.width;
-          canvas.drawPath(run.path, paint);
-        }
+      if (cached != null && (_anyDetail || cached.zoomBucket == zoomBucketKey)) {
+        _drawRuns(canvas, cached.runs, paint, cull);
         return;
       }
-      final interpolated = _catmullRomInterpolate(stroke.points, zoom);
-      final runs = _bucketSegmentsToPaths(
-          interpolated,
-          (p0, p1) => stroke.baseWidth *
-              ballpointWidthFactor((p0.pressure + p1.pressure) / 2));
+      final runs = _strokeRuns(
+          stroke,
+          [for (final p in stroke.points) p.pressure],
+          [(p) => stroke.baseWidth * ballpointWidthFactor(p)],
+          live: live).single;
       if (pathFactory == null) CanvasRenderEngine._strokePathCache[stroke] = _StrokeCacheEntry(zoomBucketKey, runs);
-      for (final run in runs) {
-        paint.strokeWidth = run.width;
-        canvas.drawPath(run.path, paint);
-      }
+      _drawRuns(canvas, runs, paint, cull);
       return;
     }
 
@@ -173,7 +191,7 @@ extension _RenderEngineStrokes on CanvasRenderEngine {
     if (stroke.toolType == 'brush') {
       final zoomBucketKey = (zoom / 0.5).round();
       final cached = pathFactory == null ? CanvasRenderEngine._brushPathCache[stroke] : null;
-      if (cached != null && cached.zoomBucket == zoomBucketKey) {
+      if (cached != null && (_anyDetail || cached.zoomBucket == zoomBucketKey)) {
         for (final layer in cached.layers) {
           final paint = Paint()
             ..color = color.withValues(alpha: layer.alpha)
@@ -181,23 +199,23 @@ extension _RenderEngineStrokes on CanvasRenderEngine {
             ..strokeCap = StrokeCap.round
             ..strokeJoin = StrokeJoin.round
             ..isAntiAlias = true;
-          for (final run in layer.runs) {
-            paint.strokeWidth = run.width;
-            canvas.drawPath(run.path, paint);
-          }
+          _drawRuns(canvas, layer.runs, paint, cull);
         }
         return;
       }
-      final interpolated = _catmullRomInterpolate(stroke.points, zoom);
+      double widthMul(int layer) => 1.0 + layer * 0.6;
+      final layerRuns = _strokeRuns(
+          stroke,
+          [for (final p in stroke.points) p.pressure],
+          [
+            for (var layer = 0; layer < 3; layer++)
+              (p) => stroke.baseWidth * widthMul(layer) * (0.2 + p * 0.8),
+          ],
+          live: live);
       final layers = <_BrushLayer>[];
       for (int layer = 0; layer < 3; layer++) {
         final alpha = (stroke.opacity * (0.3 - layer * 0.08)).clamp(0.05, 1.0);
-        final widthMul = 1.0 + layer * 0.6;
-        final runs = _bucketSegmentsToPaths(
-            interpolated,
-            (p0, p1) => stroke.baseWidth *
-                widthMul *
-                (0.2 + ((p0.pressure + p1.pressure) / 2) * 0.8));
+        final runs = layerRuns[layer];
         layers.add(_BrushLayer(alpha, runs));
         final paint = Paint()
           ..color = color.withValues(alpha: alpha)
@@ -205,10 +223,7 @@ extension _RenderEngineStrokes on CanvasRenderEngine {
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
           ..isAntiAlias = true;
-        for (final run in runs) {
-          paint.strokeWidth = run.width;
-          canvas.drawPath(run.path, paint);
-        }
+        _drawRuns(canvas, runs, paint, cull);
       }
       if (pathFactory == null) CanvasRenderEngine._brushPathCache[stroke] = _BrushCacheEntry(zoomBucketKey, layers);
       return;
@@ -220,6 +235,13 @@ extension _RenderEngineStrokes on CanvasRenderEngine {
     // Renders as a filled polygon between the two offset edges (same
     // technique as fountain pen below) so edges stay crisp at any zoom.
     if (stroke.toolType == 'calligraphy') {
+      final ink = color.withValues(alpha: stroke.opacity);
+      final zoomBucketKey = (zoom / 0.5).round();
+      final cached = pathFactory == null ? CanvasRenderEngine._ribbonCache[stroke] : null;
+      if (cached != null && (_anyDetail || cached.zoomBucket == zoomBucketKey)) {
+        _drawRibbon(canvas, cached, ink);
+        return;
+      }
       final n = stroke.points.length;
       // Nib angle: 45° (NE-SW), traditional italic calligraphy direction.
       // Strokes moving perpendicular to this axis get the full nib width;
@@ -267,7 +289,9 @@ extension _RenderEngineStrokes on CanvasRenderEngine {
 
       final interp = _catmullRomAdaptiveWithWidth(stroke.points, calligWidths, zoom);
       if (interp.length < 2) return;
-      _paintVariableWidthRibbon(canvas, interp, color.withValues(alpha: stroke.opacity));
+      final ribbon = _ribbonOf(interp, zoomBucketKey);
+      if (pathFactory == null) CanvasRenderEngine._ribbonCache[stroke] = ribbon;
+      _drawRibbon(canvas, ribbon, ink);
       return;
     }
 
@@ -281,17 +305,14 @@ extension _RenderEngineStrokes on CanvasRenderEngine {
     // the cache's whole purpose on every cache-miss frame.
     final zoomBucketKey = (zoom / 0.5).round();
     final cachedRuns = pathFactory == null ? CanvasRenderEngine._strokePathCache[stroke] : null;
-    if (cachedRuns != null && cachedRuns.zoomBucket == zoomBucketKey) {
+    if (cachedRuns != null && (_anyDetail || cachedRuns.zoomBucket == zoomBucketKey)) {
       final paint = Paint()
         ..color = color.withValues(alpha: stroke.opacity)
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
         ..isAntiAlias = true;
-      for (final run in cachedRuns.runs) {
-        paint.strokeWidth = run.width;
-        canvas.drawPath(run.path, paint);
-      }
+      _drawRuns(canvas, cachedRuns.runs, paint, cull);
       return;
     }
 
@@ -367,9 +388,6 @@ extension _RenderEngineStrokes on CanvasRenderEngine {
       }
     }
 
-    final interpolated = _catmullRomAdaptiveWithWidth(stroke.points, rawWidths, zoom);
-    if (interpolated.length < 2) return;
-
     // ── Render as bucketed Path runs ──
     //
     // The previous implementation issued ONE `canvas.drawLine` per
@@ -401,150 +419,106 @@ extension _RenderEngineStrokes on CanvasRenderEngine {
       ..strokeJoin = StrokeJoin.round
       ..isAntiAlias = true;
 
-    final count = interpolated.length;
-    if (count < 2) return;
-    // 0.25 px (was 0.5): on a default 2-3 px pen the 0.5 px buckets were
-    // only 3-4 discrete widths across a whole letter — the user saw the
-    // steps ("più spessa e meno spessa, non smoothato"). Halving the
-    // quantum doubles the bucket count (typ. 6-8 drawPath per stroke,
-    // still ~250× fewer commands than per-segment drawLine) and brings
-    // the steps under the round-cap blend threshold.
-    const widthQuantum = 0.25;
-    final runs = <_PathRun>[];
-    Path? currentPath;
-    double currentBucket = double.nan;
-    for (int i = 0; i < count - 1; i++) {
-      final p0 = interpolated[i];
-      final p1 = interpolated[i + 1];
-      final w = ((p0.w + p1.w) * 0.5).clamp(0.4, 999.0);
-      final bucket = (w / widthQuantum).round() * widthQuantum;
-      if (bucket != currentBucket) {
-        if (currentPath != null) {
-          runs.add(_PathRun(currentPath, currentBucket));
-        }
-        currentPath = _newPath()..moveTo(p0.x, p0.y);
-        currentBucket = bucket;
-      }
-      currentPath!.lineTo(p1.x, p1.y);
-    }
-    if (currentPath != null) {
-      runs.add(_PathRun(currentPath, currentBucket));
-    }
+    final runs = _strokeRuns(stroke, rawWidths, [(w) => w], live: live).single;
     if (pathFactory == null) CanvasRenderEngine._strokePathCache[stroke] = _StrokeCacheEntry(zoomBucketKey, runs);
-    for (final run in runs) {
-      paint.strokeWidth = run.width;
-      canvas.drawPath(run.path, paint);
-    }
+    _drawRuns(canvas, runs, paint, cull);
   }
 
-  /// Build a list of (Path, width) bucketed runs from a sequence of
-  /// `StrokePoint`s + a width function. Returns runs the caller can
-  /// either draw directly or stash in [CanvasRenderEngine._strokePathCache] for reuse.
-  List<_PathRun> _bucketSegmentsToPaths(
-    List<StrokePoint> pts,
-    double Function(StrokePoint p0, StrokePoint p1) widthFn,
-  ) {
-    final n = pts.length;
-    final runs = <_PathRun>[];
-    if (n < 2) return runs;
-    const widthQuantum = 0.25; // see pen branch — 0.5 showed visible steps
-    Path? currentPath;
-    double currentBucket = double.nan;
-    for (int i = 0; i < n - 1; i++) {
-      final p0 = pts[i];
-      final p1 = pts[i + 1];
-      final w = widthFn(p0, p1).clamp(0.4, 999.0);
-      final bucket = (w / widthQuantum).round() * widthQuantum;
-      if (bucket != currentBucket) {
-        if (currentPath != null) {
-          runs.add(_PathRun(currentPath, currentBucket));
-        }
-        currentPath = _newPath()..moveTo(p0.x, p0.y);
-        currentBucket = bucket;
-      }
-      currentPath!.lineTo(p1.x, p1.y);
-    }
-    if (currentPath != null) {
-      runs.add(_PathRun(currentPath, currentBucket));
-    }
-    return runs;
-  }
+  /// The curve through [stroke] as runs of one width, one list for each of
+  /// [widthOf]; these get [values] (one per sample) as interpolated.
+  List<List<_PathRun>> _strokeRuns(StrokeData stroke, List<double> values,
+      List<double Function(double)> widthOf, {required bool live}) {
+    final points = stroke.points;
+    final n = points.length;
+    List<_RunBuilder> builders() => [for (final w in widthOf) _RunBuilder(_newPath, w)];
 
-  List<StrokePoint> _catmullRomInterpolate(List<StrokePoint> points, double zoom) {
-    if (points.length < 4) return points;
-    final result = <StrokePoint>[];
-
-    for (int i = 0; i < points.length - 1; i++) {
-      final p0 = i > 0 ? points[i - 1] : points[i];
-      final p1 = points[i];
-      final p2 = points[i + 1];
-      final p3 = i + 2 < points.length ? points[i + 2] : points[i + 1];
-
-      final dx = p2.x - p1.x;
-      final dy = p2.y - p1.y;
-      final dist = sqrt(dx * dx + dy * dy);
-      // Proportional to screen-space distance: ~1 segment per 3 screen pixels
-      final segments = max(2, min(24, (dist * zoom / 3.0).ceil()));
-
-      for (int j = 0; j < segments; j++) {
-        final t = j / segments;
-        final t2 = t * t;
-        final t3 = t2 * t;
-
-        final x = 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
-        final y = 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
-        final pressure = p1.pressure + (p2.pressure - p1.pressure) * t;
-
-        result.add(StrokePoint(x: x, y: y, pressure: pressure));
+    void take(List<_RunBuilder> into, int from, int to) {
+      for (var i = from; i < to; i++) {
+        _curve(points, values, zoom, i, into);
       }
     }
-    result.add(points.last);
-    return result;
+
+    final List<_RunBuilder> last;
+    var kept = const <_RunBuilder>[];
+    var from = 0;
+    if (live && pathFactory == null && n > 2 * _LiveRuns.tail) {
+      var l = CanvasRenderEngine._liveRuns;
+      if (l == null || !l.fits(stroke, values, zoom)) {
+        l = CanvasRenderEngine._liveRuns = _LiveRuns(stroke.toolType,
+            stroke.baseWidth, zoom, CanvasRenderEngine._speedWidth, builders());
+      }
+      from = n - _LiveRuns.tail;
+      if (l.taken.length < from) {
+        take(l.builders, l.taken.length, from);
+        l.values.addAll(values.getRange(l.taken.length, from));
+        l.taken.addAll(points.getRange(l.taken.length, from));
+      }
+      from = l.taken.length;
+      kept = l.builders;
+      last = [for (final b in kept) _RunBuilder.after(b)];
+    } else {
+      last = builders();
+    }
+    take(last, from, n - 1);
+    for (final b in last) {
+      b.add(points.last.x, points.last.y, points.last.pressure, values.last);
+    }
+    return [
+      for (var i = 0; i < last.length; i++)
+        [if (kept.isNotEmpty) ...kept[i].done, ...last[i].finish()],
+    ];
   }
 
   /// Adaptive Catmull-Rom interpolation that carries pre-computed stroke width.
   /// Segments proportional to screen-space distance for smooth rendering at any zoom.
   List<_InterpolatedPoint> _catmullRomAdaptiveWithWidth(
       List<StrokePoint> points, List<double> widths, double zoom) {
-    if (points.length < 4) {
-      return List.generate(points.length, (i) =>
-          _InterpolatedPoint(points[i].x, points[i].y, points[i].pressure, widths[i]));
-    }
-    final result = <_InterpolatedPoint>[];
-
+    final curve = _CurvePoints();
+    final into = [curve];
     for (int i = 0; i < points.length - 1; i++) {
-      final p0 = i > 0 ? points[i - 1] : points[i];
-      final p1 = points[i];
-      final p2 = points[i + 1];
-      final p3 = i + 2 < points.length ? points[i + 2] : points[i + 1];
-      final w1 = widths[i];
-      final w2 = widths[i + 1];
+      _curve(points, widths, zoom, i, into);
+    }
+    final p = points.last;
+    curve.add(p.x, p.y, p.pressure, widths.last);
+    return curve.points;
+  }
 
-      final dx = p2.x - p1.x;
-      final dy = p2.y - p1.y;
-      final dist = sqrt(dx * dx + dy * dy);
-      // Proportional to screen-space distance: ~1 segment per 3 screen pixels
-      final segments = max(2, min(24, (dist * zoom / 3.0).ceil()));
-
-      for (int j = 0; j < segments; j++) {
-        final t = j / segments;
-        final t2 = t * t;
-        final t3 = t2 * t;
-
-        final x = 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t +
-            (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
-            (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
-        final y = 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t +
-            (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
-            (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
-        final pressure = p1.pressure + (p2.pressure - p1.pressure) * t;
-        final w = w1 + (w2 - w1) * t;
-
-        result.add(_InterpolatedPoint(x, y, pressure, w));
+  /// The points of the curve from sample [i] up to the next one, that one
+  /// left out. Fewer than four samples stay straight lines.
+  void _curve(List<StrokePoint> points, List<double> widths, double zoom, int i,
+      List<_CurveSink> into) {
+    final p1 = points[i];
+    if (points.length < 4) {
+      for (final sink in into) {
+        sink.add(p1.x, p1.y, p1.pressure, widths[i]);
+      }
+      return;
+    }
+    final p0 = i > 0 ? points[i - 1] : p1;
+    final p2 = points[i + 1];
+    final p3 = i + 2 < points.length ? points[i + 2] : p2;
+    final w1 = widths[i];
+    final w2 = widths[i + 1];
+    final dx = p2.x - p1.x;
+    final dy = p2.y - p1.y;
+    final dist = sqrt(dx * dx + dy * dy);
+    // Proportional to screen-space distance: ~1 segment per 3 screen pixels
+    final segments = max(2, min(24, (dist * zoom / 3.0).ceil()));
+    for (int j = 0; j < segments; j++) {
+      final t = j / segments;
+      final t2 = t * t;
+      final t3 = t2 * t;
+      final x = 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t +
+          (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+          (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+      final y = 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t +
+          (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
+          (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+      final pressure = p1.pressure + (p2.pressure - p1.pressure) * t;
+      final w = w1 + (w2 - w1) * t;
+      for (var k = 0; k < into.length; k++) {
+        into[k].add(x, y, pressure, w);
       }
     }
-    result.add(_InterpolatedPoint(
-        points.last.x, points.last.y, points.last.pressure, widths.last));
-    return result;
   }
 }

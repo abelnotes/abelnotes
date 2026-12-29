@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
@@ -68,6 +69,15 @@ class SelectionActions {
 
     // Build the lasso polygon for point-in-polygon testing
     final lassoPolygon = s.lassoPath;
+    var x0 = double.infinity, y0 = x0, x1 = -x0, y1 = -x0;
+    for (final p in lassoPolygon) {
+      x0 = min(x0, p.dx);
+      y0 = min(y0, p.dy);
+      x1 = max(x1, p.dx);
+      y1 = max(y1, p.dy);
+    }
+    // Most of a page is outside the loop's box: no need to walk the loop.
+    bool near(double x, double y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
 
     final selectedIds = <String>[];
     Rect? selectionBounds;
@@ -89,8 +99,12 @@ class SelectionActions {
       // center/corners are mostly empty space, so the old center+corner
       // heuristic selected elements the lasso was nowhere near.
       if (element is StrokeElement) {
+        if (elementBounds.right < x0 || elementBounds.left > x1 ||
+            elementBounds.bottom < y0 || elementBounds.top > y1) {
+          continue;
+        }
         for (final p in element.data.points) {
-          if (pointInPolygon(Offset(p.x, p.y), lassoPolygon)) {
+          if (near(p.x, p.y) && pointInPolygon(Offset(p.x, p.y), lassoPolygon)) {
             isSelected = true;
             break;
           }

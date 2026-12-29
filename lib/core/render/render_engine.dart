@@ -1,8 +1,9 @@
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:abelnotes/core/render/element_geometry.dart' show getElementBounds, strokeBox;
 import 'package:abelnotes/core/render/pdf_tiles.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
@@ -297,6 +298,9 @@ class CanvasRenderEngine extends CustomPainter {
   // paint() (the screen) vs paintPage() (export, OCR).
   bool _onScreen = false;
 
+  /// Small enough that strokes made ready for any zoom will do.
+  bool _anyDetail = false;
+
   /// One device pixel in page units, for the current paint.
   double _devicePixel = 0;
 
@@ -483,33 +487,6 @@ class CanvasRenderEngine extends CustomPainter {
             (ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ??
                 1));
 
-    // Infinite/scratch: fill the WHOLE visible viewport with the paper +
-    // texture every frame (uncached, pan-dependent) so there is no page
-    // edge to pan into — it reads as a truly boundless whiteboard. Drawn
-    // before the cached content picture (which, in infinite mode, carries
-    // no background of its own).
-    if (infiniteCanvas) {
-      _paintInfiniteBackground(canvas, size);
-    }
-
-    // ── Static-content Picture cache ──
-    //
-    // Layers 0-3 (shadow, background, border, content) are *static* per
-    // page — they never depend on activeStroke / lassoPath / preview /
-    // selection drag, so the same drawing commands run identically on
-    // every frame the user is at rest. With 200 strokes × ~80 points ×
-    // adaptive Catmull-Rom interpolation (up to 24 segments), that's
-    // ~400k drawLine calls per paint. Even a single repaint per second
-    // saturates a CPU core.
-    //
-    // Cache the layered draw commands into a `ui.Picture` keyed on
-    // (pageData identity, zoom-bucket, imageCache identity-set,
-    // lassoSelection identity) and replay it. PictureRecorder builds
-    // an opaque GPU command stream that drawPicture re-issues in
-    // microseconds. Cache miss only happens when the page or zoom
-    // changes meaningfully (zoom bucketed to 0.1 because the
-    // adaptive-interpolation segment count is zoom-dependent —
-    // recording at 1× and replaying at 4× would look polygonal).
     final lassoSel = lassoSelection;
     // selectedIdsSet is only consumed by the cache-rebuild / live-
     // transform paths (_paintStaticLayers needs it for selection
@@ -556,83 +533,52 @@ class CanvasRenderEngine extends CustomPainter {
       }
       if (liveTarget is TextElement && liveEl.scaleW != 1.0) liveTarget = null;
     }
-    final dragKey = !previewStrokes
-        ? (hasTransform && !hasLiveEl && lassoSel != null
-            ? lassoSel
-            : (liveTarget != null ? 'el:${liveTarget.id}' : null))
-        : null;
-    if (dragKey != null) {
-      // The still page and the moving part are recorded once; each frame
-      // blits the first and replays the second, moved.
-      final moving = dragKey is String ? {liveTarget!.id} : selectedIdsSet();
-      final parts = _LassoDragPictures.get(pageData, zoom, dragKey, () {
-        ui.Picture rec(_Part part) {
-          final r = ui.PictureRecorder();
-          _paintStaticLayers(Canvas(r), moving, Offset.zero, 0, 1,
-              selCenter, false, part: part);
-          return r.endRecording();
-        }
-
-        // The still part as a bitmap at screen density (capped): a frame then
-        // blits it instead of stroking every path of the page again.
-        final rest = rec(_Part.rest);
-        final region = Rect.fromLTWH(-4, -4, pageData.width + 14, pageData.height + 14);
-        ui.Image? image;
-        if (!infiniteCanvas) {
-          try {
-            final want = zoom * baseScale * devicePixelRatio;
-            final px = min(want, _kDragBitmapMaxPx / max(region.width, region.height));
-            final w = (region.width * px).ceil(), h = (region.height * px).ceil();
-            final r = ui.PictureRecorder();
-            Canvas(r)
-              ..scale(w / region.width, h / region.height)
-              ..translate(-region.left, -region.top)
-              ..drawPicture(rest);
-            final pic = r.endRecording();
-            image = pic.toImageSync(w, h);
-            pic.dispose();
-          } catch (_) {
-            image = null;
-          }
-        }
-        return (rest: rest, selection: rec(_Part.selection), restImage: image, region: region);
+    // The page without what moves goes through the same bitmaps as a page at
+    // rest: only where the moving ink was is drawn again. That ink is recorded
+    // once and replayed, moved.
+    final live = hasTransform || hasLiveEl;
+    if (live && !previewStrokes && !(hasTransform && hasLiveEl)) {
+      final sel = hasTransform ? lassoSel?.selectedIds ?? const <String>[] : [liveEl!.elementId];
+      final parts = _MovingParts.of(pageData, zoom, sel, (ids) {
+        final rec = ui.PictureRecorder();
+        _paintContent(Canvas(rec), ids, Offset.zero, 0, 1, selCenter, false,
+            null, _Part.selection);
+        return rec.endRecording();
       });
-      final restImage = parts.restImage;
-      if (restImage != null) {
-        canvas.drawImageRect(
-            restImage,
-            Rect.fromLTWH(0, 0, restImage.width.toDouble(), restImage.height.toDouble()),
-            parts.region,
-            Paint()..filterQuality = FilterQuality.low);
+      _without(parts.rest)._paintStill(canvas, size, baseScale, centerOffsetX, centerOffsetY);
+      if (hasLiveEl && liveTarget == null) {
+        // Text being resized: laid out again every frame.
+        _paintContent(canvas, parts.ids, Offset.zero, 0, 1, selCenter, false,
+            liveEl, _Part.selection);
       } else {
-        canvas.drawPicture(parts.rest);
-      }
-      canvas.save();
-      if (dragKey is String) {
-        final el = liveTarget!, tr = liveEl!;
-        canvas.translate(tr.dragOffset.dx, tr.dragOffset.dy);
-        if (tr.rotationDelta != 0.0) {
-          final c = _elementCenter(el);
-          canvas.translate(c.dx, c.dy);
-          canvas.rotate(tr.rotationDelta);
-          canvas.translate(-c.dx, -c.dy);
+        canvas.save();
+        if (hasLiveEl) {
+          final el = liveTarget!, tr = liveEl;
+          canvas.translate(tr.dragOffset.dx, tr.dragOffset.dy);
+          if (tr.rotationDelta != 0.0) {
+            final c = _elementCenter(el);
+            canvas.translate(c.dx, c.dy);
+            canvas.rotate(tr.rotationDelta);
+            canvas.translate(-c.dx, -c.dy);
+          }
+          if ((tr.scaleW != 1.0 || tr.scaleH != 1.0) && el is! TextElement) {
+            final tl = _elementTopLeft(el);
+            canvas.translate(tl.dx, tl.dy);
+            canvas.scale(tr.scaleW, tr.scaleH);
+            canvas.translate(-tl.dx, -tl.dy);
+          }
+        } else {
+          canvas.translate(selDragOffset.dx + selCenter.dx, selDragOffset.dy + selCenter.dy);
+          if (selScale != 1.0) canvas.scale(selScale);
+          if (selRotation != 0.0) canvas.rotate(selRotation);
+          canvas.translate(-selCenter.dx, -selCenter.dy);
         }
-        if ((tr.scaleW != 1.0 || tr.scaleH != 1.0) && el is! TextElement) {
-          final tl = _elementTopLeft(el);
-          canvas.translate(tl.dx, tl.dy);
-          canvas.scale(tr.scaleW, tr.scaleH);
-          canvas.translate(-tl.dx, -tl.dy);
-        }
-      } else {
-        canvas.translate(selDragOffset.dx + selCenter.dx, selDragOffset.dy + selCenter.dy);
-        if (selScale != 1.0) canvas.scale(selScale);
-        if (selRotation != 0.0) canvas.rotate(selRotation);
-        canvas.translate(-selCenter.dx, -selCenter.dy);
+        canvas.drawPicture(parts.moving);
+        canvas.restore();
       }
-      canvas.drawPicture(parts.selection);
-      canvas.restore();
-    } else if (hasTransform || hasLiveEl) {
-      _LassoDragPictures.clear();
+    } else if (live) {
+      _MovingParts.clear();
+      if (infiniteCanvas) _paintInfiniteBackground(canvas, size);
       _paintStaticLayers(
         canvas,
         selectedIdsSet(),
@@ -644,78 +590,8 @@ class CanvasRenderEngine extends CustomPainter {
         liveEl: liveEl,
       );
     } else {
-      // The drag is over: its bitmap goes.
-      _LassoDragPictures.clear();
-      // Idle / non-drag path: cache or rebuild the FULL static layers
-      // (strokes + images + shapes + text in zIndex order) into the
-      // Picture. Previously we split images out and painted them via
-      // _paintImagesOnly AFTER the cached picture — that always put
-      // images on top of strokes, ignoring zIndex (so a stroke drawn
-      // ON a PDF page rendered UNDER it). Including images in the
-      // cache restores correct layering. To avoid baking placeholders
-      // when assets are still decoding, we DON'T cache while any
-      // referenced image lacks bytes — once decoded, the next frame
-      // builds the cache and subsequent frames replay it.
-      final allImagesReady = _allImageAssetsDecoded();
-      final imageSig = allImagesReady
-          ? 0x1fffffff &
-              (_pageImageSignature() + 0x9E3779B1 * (pdfTileVersion?.call() ?? 0))
-          : 0;
-      final cached = allImagesReady && !previewStrokes
-          ? _staticPictureCache.lookup(
-              pageData: pageData,
-              zoom: zoom,
-              lassoSelection: lassoSel,
-              imageSig: imageSig,
-            )
-          : null;
-      final snap = zoomSnapshot;
-      final zoomingNow = snap != null &&
-          !infiniteCanvas &&
-          allImagesReady &&
-          // Elsewhere a light page stays vector, so sharp, while it zooms.
-          (kIsWeb || _pageWeight(pageData) >= _kLiveMinWeight) &&
-          snap.track(zoom, pageData);
-      if (zoomingNow && _paintZoomSnapshot(canvas, snap, cached, lassoSel, imageSig, selectedIdsSet, selDragOffset, selRotation, selScale, selCenter, baseScale)) {
-        // snapshot drawn
-      } else if (snap != null &&
-          !infiniteCanvas &&
-          allImagesReady &&
-          _paintLiveBitmap(canvas, size, snap, cached, lassoSel, imageSig, selectedIdsSet, baseScale, centerOffsetX,
-              centerOffsetY, (activeStrokeGetter?.call() ?? activeStroke)?.isNotEmpty == true)) {
-        // bitmap of the finished page instead of re-stroking every path
-      } else if (cached != null) {
-        canvas.drawPicture(cached);
-      } else {
-        final recorder = ui.PictureRecorder();
-        final pictureCanvas = Canvas(recorder);
-        _paintStaticLayers(
-          pictureCanvas,
-          selectedIdsSet(),
-          selDragOffset,
-          selRotation,
-          selScale,
-          selCenter,
-          hasTransform,
-        );
-        final pic = recorder.endRecording();
-        canvas.drawPicture(pic);
-        if (allImagesReady && !previewStrokes) {
-          _staticPictureCache.store(
-            pageData: pageData,
-            zoom: zoom,
-            lassoSelection: lassoSel,
-            imageSig: imageSig,
-            picture: pic,
-            infinite: infiniteCanvas,
-          );
-        } else {
-          // Discard immediately — re-record next frame so freshly
-          // decoded images appear without waiting for an unrelated
-          // pageData identity change.
-          pic.dispose();
-        }
-      }
+      _MovingParts.clear();
+      _paintStill(canvas, size, baseScale, centerOffsetX, centerOffsetY);
     }
 
     // 4. Active stroke being drawn — fetch live from the getter when
@@ -733,9 +609,10 @@ class CanvasRenderEngine extends CustomPainter {
       _paintStroke(canvas, StrokeData(
         points: liveActive,
         toolType: activeToolType ?? 'pen',
+        isHighlighter: activeToolType == 'highlighter',
         color: activeColor ?? 0xFF000000,
         baseWidth: activeWidth ?? AppConfig.defaultStrokeWidth,
-      ));
+      ), live: true);
     }
 
     // 5. Shape preview
@@ -775,17 +652,127 @@ class CanvasRenderEngine extends CustomPainter {
     canvas.restore();
   }
 
+  /// The page at rest: from its bitmaps, else from its recording.
+  void _paintStill(Canvas canvas, Size size, double baseScale, double cx, double cy) {
+    // ── Static-content Picture cache ──
+    //
+    // Layers 0-3 (shadow, background, border, content) are *static* per
+    // page — they never depend on activeStroke / lassoPath / preview /
+    // selection drag, so the same drawing commands run identically on
+    // every frame the user is at rest. With 200 strokes × ~80 points ×
+    // adaptive Catmull-Rom interpolation (up to 24 segments), that's
+    // ~400k drawLine calls per paint. Even a single repaint per second
+    // saturates a CPU core.
+    //
+    // Cache the layered draw commands into a `ui.Picture` keyed on
+    // (pageData identity, zoom-bucket, imageCache identity-set)
+    // and replay it. PictureRecorder builds
+    // an opaque GPU command stream that drawPicture re-issues in
+    // microseconds. Cache miss only happens when the page or zoom
+    // changes meaningfully (zoom bucketed to 0.1 because the
+    // adaptive-interpolation segment count is zoom-dependent —
+    // recording at 1× and replaying at 4× would look polygonal).
+    // Images are in the picture too, at their zIndex: on top of it they hid the
+    // ink written on a PDF page. Not cached while one is still decoding, or
+    // its placeholder would stay.
+    final allImagesReady = _allImageAssetsDecoded();
+    final imageSig = allImagesReady
+        ? 0x1fffffff &
+            ((_imageSigOfPage ?? _pageImageSignature()) + 0x9E3779B1 * (pdfTileVersion?.call() ?? 0))
+        : 0;
+    final cached = allImagesReady && !previewStrokes
+        ? _staticPictureCache.lookup(
+            pageData: pageData, zoom: zoom, imageSig: imageSig)
+        : null;
+    final snap = zoomSnapshot;
+    final zoomingNow = snap != null &&
+        allImagesReady &&
+        // Elsewhere a light page stays vector, so sharp, while it zooms.
+        (kIsWeb || _pageWeight(pageData) >= _kLiveMinWeight) &&
+        snap.track(zoom, pageData);
+    if (zoomingNow && _paintZoomSnapshot(canvas, size, snap, cached, imageSig, baseScale, cx, cy)) {
+      return;
+    }
+    if (snap != null &&
+        allImagesReady &&
+        _paintLiveBitmap(canvas, size, snap, cached, imageSig, baseScale, cx, cy,
+            (activeStrokeGetter?.call() ?? activeStroke)?.isNotEmpty == true)) {
+      return;
+    }
+    // Endless paper has no edge to record: drawn for what is on screen.
+    if (infiniteCanvas) _paintInfiniteBackground(canvas, size);
+    if (cached != null) {
+      canvas.drawPicture(cached);
+      return;
+    }
+    final recorder = ui.PictureRecorder();
+    _paintStaticLayers(Canvas(recorder), const {}, Offset.zero, 0, 1, Offset.zero, false);
+    final pic = recorder.endRecording();
+    canvas.drawPicture(pic);
+    if (allImagesReady && !previewStrokes) {
+      _staticPictureCache.store(
+          pageData: pageData, zoom: zoom, imageSig: imageSig, picture: pic, infinite: infiniteCanvas);
+    } else {
+      // Recorded again next frame, so freshly decoded images appear.
+      pic.dispose();
+    }
+  }
+
+  /// This painter for [rest], the page without what is being moved. Images
+  /// count as on the whole page: lifting one must not drop every bitmap.
+  CanvasRenderEngine _without(PageData rest) => CanvasRenderEngine(
+        pageData: rest,
+        activeStroke: activeStroke,
+        activeStrokeGetter: activeStrokeGetter,
+        zoom: zoom,
+        panOffset: panOffset,
+        infiniteCanvas: infiniteCanvas,
+        zoomSnapshot: zoomSnapshot,
+        devicePixelRatio: devicePixelRatio,
+        imageCache: imageCache,
+        liveImageCacheGetter: liveImageCacheGetter,
+        corruptAssetIds: corruptAssetIds,
+        mathCache: mathCache,
+        liveMathCacheGetter: liveMathCacheGetter,
+        onMathCacheMiss: onMathCacheMiss,
+        mathPixelRatio: mathPixelRatio,
+        failedMathKeys: failedMathKeys,
+        pdfTilesFor: pdfTilesFor,
+        pdfTileVersion: pdfTileVersion,
+        pathFactory: pathFactory,
+      )
+        .._bgPatternScale = _bgPatternScale
+        .._devicePixel = _devicePixel
+        .._onScreen = _onScreen
+        .._imageSigOfPage = _pageImageSignature();
+
+  int? _imageSigOfPage;
+
   static const double _kSnapshotMaxPx = 2048;
-  static const double _kDragBitmapMaxPx = 4096;
-  /// More dirty tiles than this and the eraser rebuilds them all instead.
-  static const int _kMaxRepaintTiles = 24;
+  /// Stale spots a tile keeps apart; more are joined, each costs a clip a frame.
+  static const int _kMaxStaleSpots = 3;
+
+  /// A stale tile the eraser left this long ago is merged while it still
+  /// moves elsewhere, one tile a frame: what it leaves behind costs nothing.
+  static const int _kStaleSettleMs = 120;
+
+  /// A tile with more patches is remade with them in it.
+  static int get _kMaxPatches => tilesInPieces ? 64 : 32;
+
+  /// On the web more patches than this are fused where they lie close; not
+  /// later, as each of them is uploaded again for it.
+  static const int _kFusePatches = 12;
 
   static const int _kTile = 512;
   static const int _kTileStride = 4096;
   // About two screens of tiles; off-screen ones go first.
   static const int _kMaxTiles = 48;
-  static const int _kTilesPerFrame = 1;
   static const int _kLiveOverlayMax = 8;
+
+  /// Tiles that something shows meanwhile are made a quarter at a time: on the
+  /// web a whole one takes longer than a frame.
+  @visibleForTesting
+  static bool tilesInPieces = kIsWeb;
   // Ink points on a page before replaying it costs more than building the bitmap.
   static const int _kLiveMinWeight = 1500;
 
@@ -833,6 +820,19 @@ class CanvasRenderEngine extends CustomPainter {
     }
 
     canvas.restore();
+  }
+
+  /// The page as [paint] shows it at rest, [scale] pixels per unit, without
+  /// the ink that does not reach [area] (page units); the caller clips.
+  /// [sheet]: with its shadow and border.
+  void paintArea(Canvas canvas, Rect area, double scale, {bool sheet = true}) {
+    _bgPatternScale = scale;
+    _devicePixel = 1 / scale;
+    _onScreen = false;
+    _anyDetail = true;
+    sheet ? _paintSheet(canvas) : _paintBackground(canvas, pageData.layers.background);
+    _paintContent(canvas, const {}, Offset.zero, 0, 1, Offset.zero, false, null,
+        _Part.all, cull: area);
   }
 
   /// Opaque grey at 60 % of the colour's luma: light greys vanish on e-ink.
@@ -904,7 +904,7 @@ class CanvasRenderEngine extends CustomPainter {
     _widthStyleCounter++;
     _strokePathCache = Expando();
     _staticPictureCache.clearAll();
-    _LassoDragPictures.clear();
+    _MovingParts.clear();
   }
 
   /// Web fallback fonts arrive after the first paint: drop pages recorded with
@@ -912,7 +912,7 @@ class CanvasRenderEngine extends CustomPainter {
   static void fontsChanged() {
     _widthStyleCounter++;
     _staticPictureCache.clearAll();
-    _LassoDragPictures.clear();
+    _MovingParts.clear();
   }
 
   static set japaneseTypography(bool value) {
@@ -931,7 +931,7 @@ class CanvasRenderEngine extends CustomPainter {
   /// picture buffers) alive across notebook switches.
   static void disposeStaticCache() {
     _staticPictureCache.clearAll();
-    _LassoDragPictures.clear();
+    _MovingParts.clear();
     _cachedSortedContent = null;
     _cachedSourceContent = null;
   }
@@ -949,6 +949,17 @@ class CanvasRenderEngine extends CustomPainter {
       return _cachedSortedContent!;
     }
     _cachedSourceContent = content;
+    // Nearly always in order already, and asked for at every eraser frame.
+    var inOrder = true;
+    for (var i = 1, last = content.isEmpty ? 0 : _zIndexOf(content[0]); i < content.length; i++) {
+      final z = _zIndexOf(content[i]);
+      if (z < last) {
+        inOrder = false;
+        break;
+      }
+      last = z;
+    }
+    if (inOrder) return _cachedSortedContent = content;
     // Use is-checks (zero-alloc) instead of `.map(stroke:..., text:...,
     // image:..., shape:...)` — that allocated 8 closures per A/B
     // comparison × O(n log n) compares. For 200 elements that's
@@ -1023,6 +1034,13 @@ class CanvasRenderEngine extends CustomPainter {
   /// width multiplier and alpha — needs a separate cache shape.
   static final Expando<_BrushCacheEntry> _brushPathCache = Expando();
 
+  /// The filled outline of a calligraphy stroke, with the round ends.
+  static final Expando<_Ribbon> _ribbonCache = Expando();
+  static final Expando<Path> _highlighterPathCache = Expando();
+
+  /// The stroke under the pen: see [_LiveRuns].
+  static _LiveRuns? _liveRuns;
+
   /// Cached "does this page have any image element?" answer. Page
   /// mutations produce new PageData refs so the cache lifetime is
   /// naturally bounded; missing entries lazy-fill on first read.
@@ -1032,7 +1050,132 @@ class CanvasRenderEngine extends CustomPainter {
 class _PathRun {
   final Path path;
   final double width;
-  const _PathRun(this.path, this.width);
+
+  /// Box of the line, without its width.
+  final Rect box;
+  const _PathRun(this.path, this.width, this.box);
+
+  bool reaches(Rect area) {
+    final w = width; // round caps and joins stay within half of it
+    return box.left - w < area.right && box.right + w > area.left &&
+        box.top - w < area.bottom && box.bottom + w > area.top;
+  }
+}
+
+/// Takes the points of a stroke's curve one by one.
+abstract class _CurveSink {
+  void add(double x, double y, double pressure, double w);
+}
+
+class _CurvePoints extends _CurveSink {
+  final List<_InterpolatedPoint> points = [];
+
+  @override
+  void add(double x, double y, double pressure, double w) =>
+      points.add(_InterpolatedPoint(x, y, pressure, w));
+}
+
+/// Builds [_PathRun]s: consecutive segments whose width falls in the same
+/// 0.25 px step share one path (at 0.5 px the steps showed).
+class _RunBuilder extends _CurveSink {
+  _RunBuilder(this.newPath, this.widthOf);
+
+  /// Goes on where [from] stands, and leaves it as it is.
+  _RunBuilder.after(_RunBuilder from)
+      : newPath = from.newPath,
+        widthOf = from.widthOf,
+        _open = from._open == null ? null : Path.from(from._open!),
+        _x0 = from._x0,
+        _x1 = from._x1,
+        _y0 = from._y0,
+        _y1 = from._y1,
+        _bucket = from._bucket,
+        _started = from._started,
+        _x = from._x,
+        _y = from._y,
+        _w = from._w;
+
+  final Path Function() newPath;
+
+  /// Width of a segment from the mean of the values at its two ends.
+  final double Function(double mean) widthOf;
+
+  static const _quantum = 0.25;
+  final List<_PathRun> done = [];
+  Path? _open;
+  double _bucket = double.nan;
+  bool _started = false;
+  double _x = 0, _y = 0, _w = 0;
+  double _x0 = 0, _x1 = 0, _y0 = 0, _y1 = 0;
+
+  void _close() {
+    if (_open != null) {
+      done.add(_PathRun(_open!, _bucket, Rect.fromLTRB(_x0, _y0, _x1, _y1)));
+    }
+    _open = null;
+  }
+
+  @override
+  void add(double x, double y, double pressure, double w) {
+    if (_started) {
+      final width = widthOf((_w + w) / 2).clamp(0.4, 999.0);
+      final bucket = (width / _quantum).round() * _quantum;
+      if (bucket != _bucket) {
+        _close();
+        _open = newPath()..moveTo(_x, _y);
+        _x0 = _x1 = _x;
+        _y0 = _y1 = _y;
+        _bucket = bucket;
+      }
+      _open!.lineTo(x, y);
+      if (x < _x0) _x0 = x;
+      if (x > _x1) _x1 = x;
+      if (y < _y0) _y0 = y;
+      if (y > _y1) _y1 = y;
+    }
+    _started = true;
+    _x = x;
+    _y = y;
+    _w = w;
+  }
+
+  List<_PathRun> finish() {
+    _close();
+    return done;
+  }
+}
+
+/// Runs of the stroke being drawn that new samples can no longer change, so
+/// that a frame builds the last few samples and not the whole stroke again.
+class _LiveRuns {
+  _LiveRuns(this.tool, this.baseWidth, this.zoom, this.speedWidth, this.builders);
+
+  final String tool;
+  final double baseWidth, zoom;
+  final bool speedWidth;
+  final List<_RunBuilder> builders;
+
+  /// A sample reaches at most this far back: 6 samples by the smoothing of
+  /// whole-pixel input, 3 by that of the widths, 2 by the curve.
+  static const tail = 24;
+
+  /// The samples [builders] have taken in, to know this stroke again.
+  final List<StrokePoint> taken = [];
+  final List<double> values = [];
+
+  bool fits(StrokeData s, List<double> v, double zoom) {
+    if (tool != s.toolType ||
+        baseWidth != s.baseWidth ||
+        this.zoom != zoom ||
+        speedWidth != CanvasRenderEngine._speedWidth ||
+        s.points.length < taken.length + 2) {
+      return false;
+    }
+    for (var i = 0; i < taken.length; i++) {
+      if (!identical(taken[i], s.points[i]) || values[i] != v[i]) return false;
+    }
+    return true;
+  }
 }
 
 class _StrokeCacheEntry {
@@ -1040,6 +1183,8 @@ class _StrokeCacheEntry {
   final List<_PathRun> runs;
   const _StrokeCacheEntry(this.zoomBucket, this.runs);
 }
+
+typedef _Ribbon = ({int zoomBucket, Path path, Offset a, double ra, Offset b, double rb});
 
 class _BrushLayer {
   final double alpha;
@@ -1067,8 +1212,6 @@ class _InterpolatedPoint {
 /// Cache miss conditions (any one of these triggers a rebuild):
 ///   - Different `pageData` reference (page edited or different page)
 ///   - Different `imageCache` key/value identity set
-///   - Different lasso-selection (which IDs are highlighted shifts the
-///     drawing because selected ids may be transformed)
 ///   - Zoom moved beyond the quantisation bucket — needed because
 ///     adaptive Catmull-Rom interpolates more densely at higher zoom,
 ///     and replaying a low-zoom picture at high zoom looks polygonal.
@@ -1091,16 +1234,13 @@ class _StaticPictureCache {
   ui.Picture? lookup({
     required PageData pageData,
     required double zoom,
-    required LassoSelection? lassoSelection,
     required int imageSig,
   }) {
     final zoomBucket = (zoom / _zoomQuantum).round();
-    final lassoKey = _lassoKey(lassoSelection);
     for (var i = _entries.length - 1; i >= 0; i--) {
       final e = _entries[i];
       if (identical(e.pageData, pageData) &&
           e.zoomBucket == zoomBucket &&
-          e.lassoKey == lassoKey &&
           e.imageSig == imageSig) {
         // Move to MRU end
         _entries.removeAt(i);
@@ -1114,17 +1254,14 @@ class _StaticPictureCache {
   void store({
     required PageData pageData,
     required double zoom,
-    required LassoSelection? lassoSelection,
     required int imageSig,
     required ui.Picture picture,
     bool infinite = false,
   }) {
     final zoomBucket = (zoom / _zoomQuantum).round();
-    final lassoKey = _lassoKey(lassoSelection);
     _entries.add(_StaticPictureEntry(
       pageData: pageData,
       zoomBucket: zoomBucket,
-      lassoKey: lassoKey,
       imageSig: imageSig,
       infinite: infinite,
       picture: picture,
@@ -1136,31 +1273,15 @@ class _StaticPictureCache {
     }
   }
 
-  /// Any recording of [pageData] as a plain page (no selection, not the
-  /// infinite canvas), whatever zoom it was made at.
+  /// Any recording of [pageData] as a plain page (not the infinite canvas), whatever zoom it was made at.
   ui.Picture? plainPage(PageData pageData) {
     for (var i = _entries.length - 1; i >= 0; i--) {
       final e = _entries[i];
-      if (identical(e.pageData, pageData) && e.lassoKey.isEmpty && !e.infinite) {
+      if (identical(e.pageData, pageData) && !e.infinite) {
         return e.picture;
       }
     }
     return null;
-  }
-
-  /// Memoised cache-key per LassoSelection identity. Without this the
-  /// O(N) toList+sort+join ran on every paint, even on cache HITS where
-  /// the selection hadn't actually changed.
-  static final Expando<String> _lassoKeyExpando = Expando();
-
-  static String _lassoKey(LassoSelection? sel) {
-    if (sel == null) return '';
-    final cached = _lassoKeyExpando[sel];
-    if (cached != null) return cached;
-    final ids = sel.selectedIds.toList()..sort();
-    final key = ids.join(',');
-    _lassoKeyExpando[sel] = key;
-    return key;
   }
 
   /// Drop every entry and dispose the underlying ui.Pictures. Called on
@@ -1178,7 +1299,6 @@ class _StaticPictureCache {
 class _StaticPictureEntry {
   final PageData pageData;
   final int zoomBucket;
-  final String lassoKey;
   final int imageSig;
   final bool infinite;
   final ui.Picture picture;
@@ -1186,7 +1306,6 @@ class _StaticPictureEntry {
   _StaticPictureEntry({
     required this.pageData,
     required this.zoomBucket,
-    required this.lassoKey,
     required this.imageSig,
     required this.infinite,
     required this.picture,
@@ -1194,39 +1313,46 @@ class _StaticPictureEntry {
 }
 
 
-/// Which elements [_paintStaticLayers] draws: all, all but the lasso
-/// selection (with the sheet), or the selection alone (no sheet).
-enum _Part { all, rest, selection }
+/// Which elements [_paintContent] draws: all, or the moving ones alone.
+enum _Part { all, selection }
 
-/// One lasso drag's two recordings, kept while the page, zoom and selection
-/// stay the same (a drag commits a new selection, which ends them).
-class _LassoDragPictures {
+/// What a drag moves, recorded, and the page without it: kept while the page
+/// and the moving elements stay the same.
+class _MovingParts {
   static PageData? _page;
+  static List<String> _sel = const [];
+  static Set<String> _ids = const {};
+  static PageData? _rest;
+  static ui.Picture? _moving;
   static double _zoom = 0;
-  static Object? _sel;
-  static ({ui.Picture rest, ui.Picture selection, ui.Image? restImage, Rect region})? _parts;
 
-  static ({ui.Picture rest, ui.Picture selection, ui.Image? restImage, Rect region}) get(PageData page, double zoom,
-      Object sel, ({ui.Picture rest, ui.Picture selection, ui.Image? restImage, Rect region}) Function() make) {
-    final p = _parts;
-    if (p != null && identical(page, _page) && (identical(sel, _sel) || (sel is String && sel == _sel)) &&
-        (zoom - _zoom).abs() < 0.05) {
-      return p;
+  static ({PageData rest, Set<String> ids, ui.Picture moving}) of(PageData page,
+      double zoom, List<String> sel, ui.Picture Function(Set<String> ids) record) {
+    if (!identical(page, _page) || !(identical(sel, _sel) || listEquals(sel, _sel))) {
+      clear();
+      _page = page;
+      _ids = sel.toSet();
+      _rest = page.copyWith(
+          layers: page.layers.copyWith(content: [
+        for (final e in page.layers.content)
+          if (!_ids.contains(e.id)) e,
+      ]));
     }
-    clear();
-    _page = page;
-    _zoom = zoom;
     _sel = sel;
-    return _parts = make();
+    if (_moving == null || (zoom - _zoom).abs() >= 0.05) {
+      _moving?.dispose();
+      _moving = record(_ids);
+      _zoom = zoom;
+    }
+    return (rest: _rest!, ids: _ids, moving: _moving!);
   }
 
   static void clear() {
-    if (_parts == null) return;
-    _parts?.rest.dispose();
-    _parts?.selection.dispose();
-    _parts?.restImage?.dispose();
-    _parts = null;
-    _page = null;
-    _sel = null;
+    if (_page == null) return;
+    _moving?.dispose();
+    _moving = null;
+    _page = _rest = null;
+    _sel = const [];
+    _ids = const {};
   }
 }

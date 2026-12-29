@@ -32,7 +32,12 @@ class Thumbnails {
         // Raw asset bytes too: images the canvas has not decoded yet would
         // otherwise render as blank rectangles.
         await thumbs.renderAndCache(notebookId, page,
-            imageCache: s.imageCache, assetBytes: s.assetBytes);
+            imageCache: s.imageCache,
+            assetBytes: s.assetBytes,
+            pause: () async {
+              await Future<void>.delayed(Duration.zero);
+              await _waitForQuietPointer();
+            });
       } catch (e) {
         debugPrint('[Canvas] Thumbnail cache failed: $e');
       }

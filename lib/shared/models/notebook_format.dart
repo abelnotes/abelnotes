@@ -197,7 +197,8 @@ class ContentListConverter
       return ContentElement.unknown(
           id: 'unknown#$index', zIndex: 0, raw: {_nonMapKey: e});
     }
-    final map = Map<String, dynamic>.from(e);
+    // Copied only where it is kept: a dense page has thousands of entries.
+    final map = e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e);
     if (_knownElementTypes.contains(map['type'])) {
       return ContentElement.fromJson(map);
     }
@@ -206,7 +207,7 @@ class ContentListConverter
     return ContentElement.unknown(
       id: id is String ? id : 'unknown#$index',
       zIndex: z is num ? z.toInt() : 0,
-      raw: map,
+      raw: Map.of(map),
     );
   }
 

@@ -121,7 +121,7 @@ void main() {
     if (!await fs.hasLocalCopy(_id)) {
       await fs.saveNotebookFile(
           _id,
-          SyncService.buildPackageBytes(
+          await SyncService.buildPackageBytes(
               metadata: meta, document: doc, pages: pages));
     }
     final c = ProviderContainer(overrides: [

@@ -63,7 +63,7 @@ extension NotebookListDelete on NotebookListNotifier {
       final r = await sync.downloadWhileReachable(id);
       await fileService.saveNotebookFile(
           id,
-          SyncService.buildPackageBytes(
+          await SyncService.buildPackageBytes(
             metadata: r.metadata,
             document: r.document,
             pages: r.pages,

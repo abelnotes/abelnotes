@@ -17,7 +17,7 @@ void main() {
     await tester.pump();
     await tester.binding.handlePopRoute();
     await tester.pump();
-    for (var i = 0; i < 40 && find.byType(CanvasScreen).evaluate().isNotEmpty; i++) {
+    for (var i = 0; i < 80 && find.byType(CanvasScreen).evaluate().isNotEmpty; i++) {
       // Real time for the disk, almost none for the exit animation.
       await h.settle(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 1));

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:abelnotes/core/platform/zip_entry.dart';
 import 'package:abelnotes/core/services/zip_guard.dart';
 import 'package:abelnotes/core/platform/io.dart';
 import 'package:archive/archive.dart';
@@ -928,7 +929,7 @@ class SyncService {
   /// downloaded notebook to local storage (otherwise re-opening would
   /// re-download the whole exploded tree — the "open from server, close,
   /// reopen, re-downloads everything" bug).
-  static Uint8List buildPackageBytes({
+  static Future<Uint8List> buildPackageBytes({
     required NotebookMetadata metadata,
     required DocumentStructure document,
     required Map<String, PageData> pages,
@@ -965,7 +966,7 @@ class SyncService {
       archive.addFile(ArchiveFile('symbols.json', symBytes.length, symBytes));
     }
 
-    return Uint8List.fromList(ZipEncoder().encode(archive)!);
+    return packedArchive(archive);
   }
 
   /// Single-pass extraction of pages + assets + symbol libraries.
@@ -1002,11 +1003,12 @@ class SyncService {
 
   /// Decodes only [fileNames] from the loose store at [dir]. A file that is
   /// missing is left out of `pages`; one that cannot be decoded is listed in
-  /// `unreadable` (the caller decides). A locked vault throws.
+  /// `unreadable` (the caller decides). A locked vault throws. [ink]: see
+  /// [decodePageBytes].
   Future<({Map<String, PageData> pages, Set<String> unreadable})> loadStorePages(
-      String dir, List<String> fileNames) {
-    if (kIsWeb) return _loadStorePagesInline(dir, fileNames);
-    return compute(_loadStorePagesImpl, (dir, fileNames));
+      String dir, List<String> fileNames, {bool ink = true}) {
+    if (kIsWeb) return _loadStorePagesInline(dir, fileNames, ink);
+    return compute(_loadStorePagesImpl, (dir, fileNames, ink));
   }
 
   /// Scarica un notebook completo con tutte le pagine.
@@ -1353,12 +1355,12 @@ LooseStoreIndex? _loadLooseStoreIndexImpl(String dir) {
 
 /// Isolate entry point for [SyncService.loadStorePages] (native side).
 ({Map<String, PageData> pages, Set<String> unreadable}) _loadStorePagesImpl(
-    (String, List<String>) args) {
-  final (dir, fileNames) = args;
+    (String, List<String>, bool) args) {
+  final (dir, fileNames, ink) = args;
   final pages = <String, PageData>{};
   final unreadable = <String>{};
   for (final name in fileNames) {
-    final r = _decodeStorePage(dir, name);
+    final r = _decodeStorePage(dir, name, ink);
     if (r.page != null) pages[name] = r.page!;
     if (r.unreadable) unreadable.add(name);
   }
@@ -1368,12 +1370,12 @@ LooseStoreIndex? _loadLooseStoreIndexImpl(String dir) {
 /// Same as [_loadStorePagesImpl] but on the one web thread: yields now and
 /// then so the screen keeps drawing, like [_decodePageFilesParallel].
 Future<({Map<String, PageData> pages, Set<String> unreadable})>
-    _loadStorePagesInline(String dir, List<String> fileNames) async {
+    _loadStorePagesInline(String dir, List<String> fileNames, bool ink) async {
   final pages = <String, PageData>{};
   final unreadable = <String>{};
   final sw = Stopwatch()..start();
   for (final name in fileNames) {
-    final r = await _decodeStorePageAsync(dir, name);
+    final r = await _decodeStorePageAsync(dir, name, ink);
     if (r.page != null) pages[name] = r.page!;
     if (r.unreadable) unreadable.add(name);
     if (sw.elapsedMilliseconds > 12) {
@@ -1387,14 +1389,15 @@ Future<({Map<String, PageData> pages, Set<String> unreadable})>
 /// One page of the loose store at [dir], keyed by its file name: missing
 /// file → `page: null`; name escaping the pages dir or undecodable bytes →
 /// `unreadable: true`; a locked vault throws.
-({PageData? page, bool unreadable}) _decodeStorePage(String dir, String name) {
+({PageData? page, bool unreadable}) _decodeStorePage(
+    String dir, String name, bool ink) {
   if (name.contains('/') || name.contains('..')) {
     return (page: null, unreadable: true);
   }
   final f = File(p.join(dir, AppConfig.pagesDir, name));
   if (!f.existsSync()) return (page: null, unreadable: false);
   try {
-    return (page: decodePageBytes(f.openBytesSync()), unreadable: false);
+    return (page: decodePageBytes(f.openBytesSync(), ink: ink), unreadable: false);
   } on LocalVaultLockedException {
     rethrow;
   } catch (_) {
@@ -1405,14 +1408,14 @@ Future<({Map<String, PageData> pages, Set<String> unreadable})>
 /// [_decodeStorePage] with an async read (web: pages may live only in
 /// IndexedDB).
 Future<({PageData? page, bool unreadable})> _decodeStorePageAsync(
-    String dir, String name) async {
+    String dir, String name, bool ink) async {
   if (name.contains('/') || name.contains('..')) {
     return (page: null, unreadable: true);
   }
   final f = File(p.join(dir, AppConfig.pagesDir, name));
   if (!f.existsSync()) return (page: null, unreadable: false);
   try {
-    return (page: decodePageBytes(await f.openBytes()), unreadable: false);
+    return (page: decodePageBytes(await f.openBytes(), ink: ink), unreadable: false);
   } on LocalVaultLockedException {
     rethrow;
   } catch (_) {
@@ -1528,7 +1531,7 @@ NotebookContents _extractContentsImpl(Uint8List data) {
 /// Accepts plain JSON-compatible types so the data can cross the isolate
 /// boundary via SendPort. All Freezed models are pre-serialised by the
 /// calling side and reconstructed here before building the archive.
-Uint8List _buildPackageBytesInIsolate(Map<String, Object?> params) {
+Future<Uint8List> _buildPackageBytesInIsolate(Map<String, Object?> params) {
   final metadataJson = params['metadata'] as Map<String, dynamic>;
   final documentJson = params['document'] as Map<String, dynamic>;
   final pagesRaw    = params['pages']    as Map<String, dynamic>;

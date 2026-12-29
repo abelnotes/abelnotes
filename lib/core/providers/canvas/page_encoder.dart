@@ -15,9 +15,9 @@ class PageEncoder {
 
   void clear() => _cache.clear();
 
-  /// Bytes of a page that is not the open one's current state: not kept.
+  /// Bytes of a page that is not the open one's current state: not kept. No
+  /// wait for the pen: most of its elements were just encoded with the page.
   Future<Uint8List> encodeOnce(PageData page) async {
-    await _waitForQuietPointer();
     await overElements(page, compactElementBytes,
         () => Future<void>.delayed(Duration.zero));
     return encodePageBytes(page);

@@ -7,7 +7,6 @@
 @Timeout(Duration(minutes: 5))
 library;
 
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -27,6 +26,7 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
 
 import 'support/fake_remote_store.dart';
 import 'support/sync_devices.dart';
+import 'support/page_text.dart';
 
 /// The fileName of the document page at [index] on [d] (page 40 -> index 39).
 String pageFile(SyncDevice d, int index) =>
@@ -384,7 +384,7 @@ void main() {
       final fn = pageFile(b, i);
       final bytes = remotePage(id, fn);
       expect(bytes, isNotNull, reason: 'page $i on the server');
-      expect(utf8.decode(bytes!), contains('base-'),
+      expect(pageText(bytes!), contains('base-'),
           reason: 'page $i keeps its original content');
       expect(localPage(b, id, fn).existsSync(), isTrue,
           reason: 'page $i still in the local store');
@@ -450,7 +450,7 @@ void main() {
     });
     final bytes = remotePage(id, f30);
     expect(bytes, isNotNull);
-    expect(utf8.decode(bytes!), contains('edit-30'),
+    expect(pageText(bytes!), contains('edit-30'),
         reason: 'the offline edit reached the server');
   });
 
@@ -621,9 +621,9 @@ void main() {
     });
     final bytes = remotePage(id, pageFile(b, 45));
     expect(bytes, isNotNull);
-    expect(utf8.decode(bytes!), contains('on-disk-layer'),
+    expect(pageText(bytes!), contains('on-disk-layer'),
         reason: 'the text layer reached the server copy');
-    expect(localPage(b, id, pageFile(b, 45)).readAsStringSync(),
+    expect(pageFileText(localPage(b, id, pageFile(b, 45))),
         contains('on-disk-layer'),
         reason: 'the text layer reached the local store copy');
   });

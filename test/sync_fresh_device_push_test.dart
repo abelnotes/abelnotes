@@ -105,7 +105,7 @@ void main() {
     await fs.init();
     await fs.saveNotebookFile(
         _id,
-        SyncService.buildPackageBytes(
+        await SyncService.buildPackageBytes(
             metadata: meta, document: doc, pages: {'p1.json': local}));
 
     store.gate = Completer<void>();

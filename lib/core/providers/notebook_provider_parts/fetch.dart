@@ -203,7 +203,7 @@ extension NotebookListFetch on NotebookListNotifier {
 
   Future<void> _storeFetched(FileService fileService, String id,
       String remotePath, ExplodedNotebook r) async {
-    final bytes = SyncService.buildPackageBytes(
+    final bytes = await SyncService.buildPackageBytes(
       metadata: r.metadata,
       document: r.document,
       pages: r.pages,

@@ -20,6 +20,7 @@ import 'package:abelnotes/core/sync/stroke_ops.dart';
 
 import 'fake_remote_store.dart';
 import 'sync_devices.dart';
+import 'page_text.dart';
 
 /// 1x1 transparent PNG, the smallest decodable image asset.
 final Uint8List tinyPng = base64Decode(
@@ -189,7 +190,7 @@ void residencyRaces(int part, {int parts = 3}) {
 
   /// The page [fn] as stored on [d].
   String localPage(SyncDevice d, String id, String fn) =>
-      File(storePagePath(d, id, fn)).readAsStringSync();
+      pageFileText(File(storePagePath(d, id, fn)));
 
   /// A 20-page notebook on device a, every page drawn once, synced. Returns
   /// the id and the page fileNames (state is gone after the close).
@@ -376,8 +377,7 @@ void residencyRaces(int part, {int parts = 3}) {
         await a.settle();
         await Future.delayed(const Duration(seconds: 3));
       }
-      final sv = utf8.decode(server.files['${deltaDir(c.id)}pages/$f7']!,
-          allowMalformed: true);
+      final sv = pageText(server.files['${deltaDir(c.id)}pages/$f7']!);
       expect(idsOf(a.state!.pages[f7]), contains('mine'));
       expect(localPage(a, c.id, f7), contains('mine'));
       expect(

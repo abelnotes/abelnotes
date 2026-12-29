@@ -3,21 +3,36 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'package:abelnotes/shared/models/notebook_format.dart';
+
+
+/// [area] of a tile bitmap as it looks now, found at [from] in [image].
+typedef TilePatch = ({ui.Rect area, ui.Offset from, ui.Image image});
+
 /// Raster stand-in for the static page layers while the zoom is changing.
 ///
 /// A vector picture is stroked again on every frame of a zoom gesture (a page
 /// traced from a photo: 30 ms on a PC without a GPU, 4 ms as a bitmap).
-/// One cached bitmap is drawn with the live transform instead. Once the zoom
-/// stops for [settle] the owner is notified and the crisp vector picture takes
-/// over again.
+/// While it moves, the tiles already on screen are drawn with the live
+/// transform, and the page around them comes from [cells], built a few a frame.
+/// Once the zoom stops for [settle] crisp tiles replace them, a few a frame.
 class ZoomSnapshot extends ChangeNotifier {
   static const settle = Duration(milliseconds: 140);
 
-  ui.Image? _image;
-  Object? _page;
-  String? _lassoKey;
-  int? _imageSig;
-  ui.Rect _region = ui.Rect.zero;
+  /// The page in [grid] x [grid] bitmaps at a capped density, of the page state
+  /// [cellPage]; only those the zoom has shown exist.
+  static const int grid = 4;
+  final Map<int, ui.Image> cells = {};
+  Object? cellPage;
+  Object? _cellContent;
+  double cellPx = 1;
+
+  /// The tiles on screen when the zoom began, [backK] device px per page unit.
+  final Map<int, ui.Image> back = {};
+  Object? _backPage;
+  Object? _backContent;
+  double backK = 1;
+  ui.Rect? backRegion;
 
   Object? _lastPage;
   double? _lastZoom;
@@ -29,11 +44,69 @@ class ZoomSnapshot extends ChangeNotifier {
   // panning keeps them; see CanvasRenderEngine._paintLiveBitmap.
   final Map<int, ui.Image> liveTiles = {};
   Object? livePage;
-  Object? liveKey;
+  /// What the tiles show besides the page (selection, images), and their scale.
+  (Object, double)? liveKey;
 
-  /// Tiles whose strokes changed (erased): painted as vectors until the
-  /// page rests, then rebuilt.
-  final Set<int> staleTiles = {};
+  /// What the tiles are cut from, in page units.
+  ui.Rect? liveRegion;
+
+  /// Every tile of the last view was there.
+  bool liveWhole = false;
+
+  /// Spots of the bitmap whose strokes changed (erased), in its device
+  /// pixels, by the tile they lie in: painted as vectors until merged into it.
+  final Map<int, List<ui.Rect>> staleSpots = {};
+
+  /// All that [staleSpots] lack, when that is only strokes on top.
+  List<StrokeElement>? staleAdded;
+
+  /// The page content whose strokes all have their reach worked out.
+  Object? reachOf;
+
+  /// What changed on a tile since it was made, newest last, drawn over it.
+  /// Remaking the tile would cost by its size: on the web the pixels of every
+  /// new bitmap go through the CPU.
+  final Map<int, List<TilePatch>> patches = {};
+  final Map<int, List<TilePatch>> backPatches = {};
+
+  /// Pixels of the bitmaps made for [patches] since there were none.
+  int patchPixels = 0;
+
+  /// When each stale tile last changed, on [clock].
+  final Map<int, int> staleSince = {};
+  final Stopwatch clock = Stopwatch()..start();
+
+  /// The empty sheet, replayed under every stale spot.
+  ui.Picture? _sheet;
+  Object? _sheetKey;
+
+  ui.Picture sheet(Object key, ui.Picture Function() record) {
+    if (_sheet == null || _sheetKey != key) {
+      _sheet?.dispose();
+      _sheet = record();
+      _sheetKey = key;
+    }
+    return _sheet!;
+  }
+
+  /// Tiles on the way, by quarters (null = off the page), of [_piecesPage].
+  final Map<int, List<ui.Image?>> _pieces = {};
+  Object? _piecesPage;
+
+  List<ui.Image?> piecesOf(Object page, int id) {
+    if (!identical(page, _piecesPage)) dropPieces();
+    _piecesPage = page;
+    return _pieces[id] ??= [];
+  }
+
+  /// [id] null = all of them.
+  void dropPieces([int? id]) {
+    for (final i in id == null ? _pieces.keys.toList() : [id]) {
+      for (final img in _pieces.remove(i) ?? const <ui.Image?>[]) {
+        img?.dispose();
+      }
+    }
+  }
 
   bool bakeDue = false;
   Timer? _bakeTimer;
@@ -80,13 +153,19 @@ class ZoomSnapshot extends ChangeNotifier {
 
   void clearLive() {
     cancelBake();
-    for (final t in liveTiles.values) {
-      t.dispose();
-    }
-    liveTiles.clear();
-    staleTiles.clear();
+    dropPieces();
+    _drop(liveTiles);
+    _dropPatches(patches);
+    patchPixels = 0;
+    liveWhole = false;
+    staleSpots.clear();
+    staleAdded = null;
+    staleSince.clear();
+    _sheet?.dispose();
+    _sheet = null;
     livePage = null;
     liveKey = null;
+    liveRegion = null;
   }
 
   /// Snapshot creation threw once (no toImageSync on this backend): stay on vector.
@@ -115,27 +194,58 @@ class ZoomSnapshot extends ChangeNotifier {
     return _zooming;
   }
 
-  /// Snapshot if it was taken from this exact page state, else null.
-  ui.Image? lookup(Object page, String lassoKey, int imageSig) {
-    if (_image != null &&
-        identical(_page, page) &&
-        _lassoKey == lassoKey &&
-        _imageSig == imageSig) {
-      return _image;
+  /// Forgets what does not show exactly [page] with [content].
+  void keepOnly(Object page, Object content) {
+    if (!identical(cellPage, page) || _cellContent != content) {
+      _drop(cells);
+      cellPage = null;
     }
-    return null;
+    if (!identical(_backPage, page) || _backContent != content) clearBack();
   }
 
-  ui.Rect get region => _region;
+  /// The live tiles become what the moving view is made of.
+  void liveToBack() {
+    clearBack();
+    back.addAll(liveTiles);
+    backPatches.addAll(patches);
+    patches.clear();
+    _backPage = livePage;
+    _backContent = liveKey?.$1;
+    backK = liveKey?.$2 ?? 1;
+    backRegion = liveRegion;
+    liveTiles.clear();
+    clearLive();
+  }
 
-  void store(ui.Image image, Object page, String lassoKey, int imageSig,
-      ui.Rect region) {
-    _image?.dispose();
-    _image = image;
-    _page = page;
-    _lassoKey = lassoKey;
-    _imageSig = imageSig;
-    _region = region;
+  void clearBack() {
+    _drop(back);
+    _dropPatches(backPatches);
+    _backPage = null;
+  }
+
+  void storeCell(int id, ui.Image image, Object page, Object content) {
+    cellPage = page;
+    _cellContent = content;
+    cells[id] = image;
+  }
+
+  static void _dropPatches(Map<int, List<TilePatch>> all) {
+    for (final id in all.keys.toList()) {
+      dropPatchesOf(all, id);
+    }
+  }
+
+  static void dropPatchesOf(Map<int, List<TilePatch>> all, int id) {
+    for (final p in all.remove(id) ?? const <TilePatch>[]) {
+      p.image.dispose();
+    }
+  }
+
+  static void _drop(Map<int, ui.Image> images) {
+    for (final i in images.values) {
+      i.dispose();
+    }
+    images.clear();
   }
 
   /// Back from the background: a phone's GPU may have lost the bitmaps.
@@ -146,9 +256,9 @@ class ZoomSnapshot extends ChangeNotifier {
 
   void clear() {
     clearLive();
-    _image?.dispose();
-    _image = null;
-    _page = null;
+    clearBack();
+    _drop(cells);
+    cellPage = null;
   }
 
   @override

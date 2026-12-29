@@ -1874,7 +1874,7 @@ class _AdvancedSection extends ConsumerWidget {
       }
 
       final result = await syncService.downloadWhileReachable(notebookId);
-      final bytes = SyncService.buildPackageBytes(
+      final bytes = await SyncService.buildPackageBytes(
         metadata: result.metadata,
         document: result.document,
         pages: result.pages,

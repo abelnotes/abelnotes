@@ -277,7 +277,7 @@ void main() {
       expect(SyncService.isPrecompressedAsset('weird.'), isFalse);
     });
 
-    test('PNG asset round-trips byte-identical through STORE packaging', () {
+    test('PNG asset round-trips byte-identical through STORE packaging', () async {
       // Incompressible pseudo-random payload standing in for a PNG —
       // the entry is STOREd (compress=false), so extraction must return
       // the exact original bytes.
@@ -298,7 +298,7 @@ void main() {
         password: 'p',
       ));
 
-      final package = sync.createNotebookPackage(
+      final package = await sync.createNotebookPackage(
         metadata: meta,
         document: doc,
         pages: const {},

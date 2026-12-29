@@ -4,6 +4,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,7 +14,10 @@ import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/providers/canvas/store_open.dart';
+import 'package:abelnotes/features/canvas/presentation/editor/canvas_paint_layer.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
+
+import '../scn_log.dart';
 
 /// Loads and opens a notebook on the canvas the way the library card does
 /// (loose store first, legacy file as fallback), minus the UI parts.
@@ -22,7 +28,7 @@ Future<void> scnOpenOnCanvas(ProviderContainer c, NotebookEntry entry) async {
   final id = entry.metadata.id;
   // Page residency: the card opens only the pages around the start.
   if (CanvasNotifier.pageResidency &&
-      await fs.hasLooseStore(id) &&
+      await fs.ensureLooseStore(id) &&
       await openStoreWindowed(canvas, sync, fs, id,
           remotePath: entry.remotePath,
           timing: (phase, ms) => print('[SCNT] $phase $ms'))) {
@@ -186,4 +192,155 @@ Future<NotebookEntry> scnSeedBig(ProviderContainer c,
   }
   await library.refresh();
   return entry;
+}
+
+/// Runs [body] and reports the cost of the frames it caused.
+Future<void> scnMeasure(String scn, String step, Future<void> Function() body) async {
+  await Future.delayed(const Duration(milliseconds: 1100));
+  final timings = <FrameTiming>[];
+  void on(List<FrameTiming> t) => timings.addAll(t);
+  SchedulerBinding.instance.addTimingsCallback(on);
+  scnStep(scn, '${step}_go');
+  final sw = Stopwatch()..start();
+  // Work outside frames (saves, thumbnails) holds the thread too.
+  final gap = Stopwatch()..start();
+  final gaps = <int>[];
+  final beat = Timer.periodic(const Duration(milliseconds: 1), (_) {
+    gaps.add(gap.elapsedMilliseconds);
+    gap.reset();
+  });
+  await body();
+  final ms = sw.elapsedMilliseconds;
+  await Future.delayed(const Duration(milliseconds: 1200));
+  beat.cancel();
+  gaps.sort((x, y) => y.compareTo(x));
+  SchedulerBinding.instance.removeTimingsCallback(on);
+  final b = [for (final t in timings) t.buildDuration.inMicroseconds];
+  final r = [for (final t in timings) t.rasterDuration.inMicroseconds];
+  // On the web both run on the one thread.
+  final sum = [for (var i = 0; i < b.length; i++) b[i] + r[i]];
+  // The end of a long stroke is where a growing cost shows.
+  final tail = b.sublist(b.length * 3 ~/ 4);
+  scnStep(scn, step, ok: b.isNotEmpty, extra: {
+    'frames': b.length,
+    'ms': ms,
+    'ui_p50': percentile(b, 50),
+    'ui_p95': percentile(b, 95),
+    'ui_max': percentile(b, 100),
+    'ui_tail_p50': percentile(tail, 50),
+    'raster_p50': percentile(r, 50),
+    'raster_p95': percentile(r, 95),
+    'sum_p50': percentile(sum, 50),
+    'sum_p95': percentile(sum, 95),
+    'sum_max': percentile(sum, 100),
+    'stalls': gaps.take(4).join(' '),
+    // Where the slow ones are: "frame:ui+raster" in ms, slowest first.
+    'worst': [
+      for (final i in ([for (var i = 0; i < b.length; i++) i]
+            ..sort((x, y) => sum[y].compareTo(sum[x])))
+          .take(6))
+        '$i:${(b[i] / 1000).toStringAsFixed(1)}+${(r[i] / 1000).toStringAsFixed(1)}'
+    ].join(' '),
+  });
+}
+
+/// Longest time the UI thread did not answer while [body] ran, in ms.
+Future<int> scnLongestStall(Future<void> Function() body) async {
+  final gap = Stopwatch()..start();
+  var worst = 0;
+  final t = Timer.periodic(const Duration(milliseconds: 5), (_) {
+    worst = max(worst, gap.elapsedMilliseconds);
+    gap.reset();
+  });
+  await body();
+  await Future<void>.delayed(const Duration(milliseconds: 20));
+  t.cancel();
+  return max(0, worst - 5);
+}
+
+int _pointer = 900;
+
+RenderBox? scnCanvasBox() {
+  RenderBox? box;
+  void visit(Element e) {
+    if (box != null) return;
+    if (e.widget is CanvasPaintLayer && e.renderObject is RenderBox) {
+      box = e.renderObject as RenderBox;
+      return;
+    }
+    e.visitChildren(visit);
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(visit);
+  return box;
+}
+
+/// What paints the page itself: marking the layer around it would repaint the
+/// toolbar and not the page.
+RenderCustomPaint scnPagePainter(RenderObject from) {
+  RenderCustomPaint? found;
+  void visit(RenderObject o) {
+    if (found != null) return;
+    if (o is RenderCustomPaint) {
+      found = o;
+      return;
+    }
+    o.visitChildren(visit);
+  }
+
+  visit(from);
+  return found!;
+}
+
+/// Plays [pts] (global logical pixels) as one stylus contact, [perFrame]
+/// samples a frame, as a 240 Hz pen on a 60 Hz screen.
+Future<void> scnStylus(List<Offset> pts,
+    {int perFrame = 4, Future<void> Function()? beforeLift}) async {
+  final id = _pointer++;
+  final t0 = DateTime.now().millisecondsSinceEpoch;
+  Duration at(int i) => Duration(milliseconds: t0 + i * 4);
+  PointerEvent ev(PointerEvent Function(double pressure, Duration t) make, int i) =>
+      make(.45 + .25 * sin(i * .11), at(i));
+  final b = GestureBinding.instance;
+  b.handlePointerEvent(ev(
+      (p, t) => PointerDownEvent(
+          pointer: id, device: 77, kind: PointerDeviceKind.stylus,
+          position: pts.first, pressure: p, pressureMax: 1, timeStamp: t),
+      0));
+  for (var i = 1; i < pts.length; i++) {
+    b.handlePointerEvent(ev(
+        (p, t) => PointerMoveEvent(
+            pointer: id, device: 77, kind: PointerDeviceKind.stylus,
+            position: pts[i], delta: pts[i] - pts[i - 1],
+            pressure: p, pressureMax: 1, timeStamp: t),
+        i));
+    if (i % perFrame == 0) await scnOneFrame();
+  }
+  await beforeLift?.call();
+  b.handlePointerEvent(PointerUpEvent(
+      pointer: id, device: 77, kind: PointerDeviceKind.stylus,
+      position: pts.last, timeStamp: at(pts.length)));
+  await scnOneFrame();
+}
+
+/// Words along ruled rows: short wiggly strokes sampled like a real pen.
+List<List<StrokePoint>> scnNotes(Random rnd, double w, double h, int rows) {
+  final out = <List<StrokePoint>>[];
+  for (var r = 0; r < rows; r++) {
+    final y0 = h * .08 + r * h * .85 / rows;
+    var x = w * .08;
+    while (x < w * .9) {
+      final len = 8 + rnd.nextDouble() * 16;
+      out.add([
+        for (var k = 0; k < 36; k++)
+          StrokePoint(
+              x: x + len * k / 35,
+              y: y0 + sin(k * .45 + r) * 5,
+              pressure: .45 + .25 * sin(k * .2),
+              timestamp: k * 8)
+      ]);
+      x += len + 4;
+    }
+  }
+  return out;
 }

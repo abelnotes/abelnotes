@@ -29,7 +29,7 @@ extension NotebookListCreate on NotebookListNotifier {
             .copyWith(pageId: d.pageIds[e.value.pageId] ?? e.value.pageId),
     };
 
-    final package = syncService.createNotebookPackage(
+    final package = await syncService.createNotebookPackage(
       metadata: d.metadata,
       document: d.document,
       pages: pages,

@@ -263,7 +263,7 @@ class DiskPages {
   /// loader behind [debugPageLoader]. Unreadable pages are simply not loaded
   /// and logged once.
   Future<Map<String, PageData>> loadFromStore(
-      String notebookId, List<String> fileNames) async {
+      String notebookId, List<String> fileNames, {bool ink = true}) async {
     final loader = debugPageLoader;
     if (loader != null) return loader(notebookId, fileNames);
     final sync = _core.ref.read(syncServiceProvider);
@@ -271,7 +271,7 @@ class DiskPages {
     final fileService = _core.ref.read(fileServiceProvider);
     try {
       final result = await sync.loadStorePages(
-          fileService.notebookStoreDir(notebookId), fileNames);
+          fileService.notebookStoreDir(notebookId), fileNames, ink: ink);
       for (final fn in result.unreadable) {
         if (_unreadableLogged.add(fn)) {
           unawaited(CrashLogger.append(
@@ -328,9 +328,10 @@ class DiskPages {
   /// Whole-notebook readers (export) stream through this so at most one
   /// batch of [PageData] is alive at a time. Bails out (stops visiting) when
   /// the notebook id or the open generation changes mid-way: false then.
+  /// [ink] false: pages come without their strokes, see [decodePageBytes].
   Future<bool> forEachPage(Iterable<String> fileNames,
       Future<void> Function(String fileName, PageData page) visit,
-      {int batch = 8}) async {
+      {int batch = 8, bool ink = true}) async {
     final start = _core.state;
     if (_core.isDisposed || start == null) return false;
     final id = start.metadata.id;
@@ -346,11 +347,11 @@ class DiskPages {
       }
       pending.add(fn);
       if (pending.length >= batch) {
-        if (!await _forEachBatch(pending, visit, id, gen)) return false;
+        if (!await _forEachBatch(pending, visit, id, gen, ink)) return false;
         pending = <String>[];
       }
     }
-    return pending.isEmpty || await _forEachBatch(pending, visit, id, gen);
+    return pending.isEmpty || await _forEachBatch(pending, visit, id, gen, ink);
   }
 
   /// One [forEachPage] batch: loads [names] from the store and visits the
@@ -361,8 +362,9 @@ class DiskPages {
       List<String> names,
       Future<void> Function(String fileName, PageData page) visit,
       String id,
-      int gen) async {
-    final loaded = await loadFromStore(id, names);
+      int gen,
+      bool ink) async {
+    final loaded = await loadFromStore(id, names, ink: ink);
     if (_core.isDisposed || _core.state == null) return false;
     if (_core.state!.metadata.id != id || _core.openGeneration != gen) return false;
     for (final fn in names) {
@@ -391,7 +393,7 @@ class DiskPages {
         // A page merged into memory mid-load keeps its real copy.
         if (!onDisk.contains(fn)) return;
         _cacheFindStub(fn, page);
-      });
+      }, batch: 24, ink: false);
     }
     // Unmodifiable snapshot: the same instance while nothing changed (the
     // callers' identity guards save work), a new one after any change.
@@ -432,7 +434,7 @@ class DiskPages {
         // A page merged into memory mid-load keeps its real copy.
         if (!onDisk.contains(fn)) return;
         _diskAssetRefs[fn] = assetRefsOf(page);
-      });
+      }, batch: 24, ink: false);
     }
     if (_core.isDisposed || _core.state == null) return false;
     if (_core.state!.metadata.id != id || _core.openGeneration != gen) return false;

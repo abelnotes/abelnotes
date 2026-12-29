@@ -1,5 +1,6 @@
 // Page codec: compact JSON and the binary ABPG page format.
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:abelnotes/config/app_config.dart';
@@ -100,12 +101,76 @@ String _compactTreeJson(Object? raw) {
   return jsonEncode(rounded);
 }
 
+/// [e]'s compact JSON with no points. Strokes of one pen differ only in id,
+/// order and time: the rest is encoded once per pen and kept as a template.
+String _strokeShell(StrokeElement e) {
+  final time = e.data.timestamp;
+  final pen = e.copyWith(
+      id: _anyId,
+      zIndex: _anyZ,
+      data: e.data.copyWith(points: const [], timestamp: time == null ? null : _anyTime));
+  if (_penShells.length > 64) _penShells.clear();
+  // Equality covers every field, those added later too.
+  final t = _penShells[pen] ??= _PenShell.of(pen);
+  return t.fill(e.id, e.zIndex, time) ??
+      _compactTreeJson(e.copyWith.data(points: const []).toJson());
+}
+
+final _penShells = <StrokeElement, _PenShell>{};
+const _anyId = 'any-stroke-id';
+const _anyZ = 987654321;
+final _anyTime = DateTime.utc(1987, 6, 5, 4, 3, 2, 1);
+
+class _PenShell {
+  _PenShell._(this._between, this._order);
+
+  factory _PenShell.of(StrokeElement pen) {
+    final json = _compactTreeJson(pen.toJson());
+    final marks = [
+      jsonEncode(_anyId),
+      '$_anyZ',
+      if (pen.data.timestamp != null) jsonEncode(_anyTime.toIso8601String()),
+    ];
+    final at = [for (var i = 0; i < marks.length; i++) (json.indexOf(marks[i]), i)];
+    // A value not there exactly once: encoded the long way.
+    if (at.any((a) => a.$1 < 0 || a.$1 != json.lastIndexOf(marks[a.$2]))) {
+      return _PenShell._(const [], const []);
+    }
+    at.sort((a, b) => a.$1.compareTo(b.$1));
+    final between = <String>[];
+    var from = 0;
+    for (final (pos, i) in at) {
+      between.add(json.substring(from, pos));
+      from = pos + marks[i].length;
+    }
+    return _PenShell._(between..add(json.substring(from)), [for (final a in at) a.$2]);
+  }
+
+  final List<String> _between;
+  final List<int> _order;
+
+  String? fill(String id, int zIndex, DateTime? time) {
+    if (_between.isEmpty) return null;
+    final out = StringBuffer(_between[0]);
+    for (var k = 0; k < _order.length; k++) {
+      out
+        ..write(switch (_order[k]) {
+          0 => jsonEncode(id),
+          1 => zIndex,
+          _ => jsonEncode(time!.toIso8601String()),
+        })
+        ..write(_between[k + 1]);
+    }
+    return out.toString();
+  }
+}
+
 String _compactElementJson(ContentElement e) {
   if (e is! StrokeElement) {
     return _compactTreeJson(const ContentListConverter().toJson([e]).single);
   }
   final points = e.data.points;
-  final shell = _compactTreeJson(e.copyWith.data(points: const []).toJson());
+  final shell = _strokeShell(e);
   const hole = '"points":[]';
   final at = shell.indexOf(hole);
   if (at < 0) return _compactTreeJson(e.toJson());
@@ -139,7 +204,7 @@ String _compactElementJson(ContentElement e) {
 PageData decodePageData(Map<String, dynamic> json) {
   final layers = json['layers'];
   final content = layers is Map ? layers['content'] : null;
-  final points = <int, List<StrokePoint>>{};
+  final points = <int, _ReadPoints>{};
   if (content is List) {
     for (var i = 0; i < content.length; i++) {
       final e = content[i];
@@ -147,7 +212,7 @@ PageData decodePageData(Map<String, dynamic> json) {
       final data = e['data'];
       final pts = data is Map ? data['points'] : null;
       if (pts is List && pts.isNotEmpty) {
-        points[i] = _decodeStrokePoints(pts);
+        points[i] = (_decodeStrokePoints(pts), null);
         data['points'] = const <dynamic>[];
       }
     }
@@ -156,13 +221,21 @@ PageData decodePageData(Map<String, dynamic> json) {
 }
 
 /// [page] with the strokes at the given content indices given these points.
-PageData _withPoints(PageData page, Map<int, List<StrokePoint>> points) {
+/// A stroke's points, with the block they came from in a binary page.
+typedef _ReadPoints = (List<StrokePoint>, Uint8List?);
+
+PageData _withPoints(
+    PageData page, Map<int, _ReadPoints> points) {
   if (points.isEmpty) return page;
   // ContentListConverter keeps one element per entry, so indices line up.
   final elements = List<ContentElement>.of(page.layers.content);
-  points.forEach((i, pts) {
+  points.forEach((i, read) {
     final e = elements[i];
-    if (e is StrokeElement) elements[i] = e.copyWith.data(points: pts);
+    if (e is! StrokeElement) return;
+    final full = e.copyWith(data: e.data.copyWith(points: read.$1));
+    // What was read is what a save writes.
+    if (read.$2 case final block?) _pointBlocks[full] = block;
+    elements[i] = full;
   });
   return page.copyWith(layers: page.layers.copyWith(content: elements));
 }
@@ -203,14 +276,28 @@ bool isBinaryPage(List<int> bytes) =>
 
 /// Reads a stored page in either form. A damaged page throws
 /// [FormatException], a binary page of a later format
-/// [PageFormatTooNewException].
-PageData decodePageBytes(List<int> bytes) {
+/// [PageFormatTooNewException]. Without [ink] the strokes are left out, which
+/// is most of the work: for reading only what else a page holds, never for a
+/// page that is shown or saved.
+PageData decodePageBytes(List<int> bytes, {bool ink = true}) {
   if (isBinaryPage(bytes)) {
     return _decodeBinaryPage(
-        bytes is Uint8List ? bytes : Uint8List.fromList(bytes));
+        bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+        ink: ink);
   }
-  return decodePageData(
-      jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>);
+  final json = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+  if (!ink) _dropStrokes(json);
+  return decodePageData(json);
+}
+
+void _dropStrokes(Map<String, dynamic> json) {
+  final layers = json['layers'];
+  final content = layers is Map ? layers['content'] : null;
+  if (content is! List) return;
+  layers['content'] = [
+    for (final e in content)
+      if (e is! Map || e['type'] != 'stroke') e,
+  ];
 }
 
 /// [decodePageBytes] off the UI thread when the page is big enough for it to
@@ -222,7 +309,7 @@ Future<PageData> decodePageBytesInBackground(Uint8List bytes) =>
 final _decoding = RequestGate(3);
 
 /// [page] in the binary form; null for a stroke point that is not a finite
-/// number, which only the JSON path handles.
+/// number or is out of range, which only the JSON path handles.
 Uint8List? binaryPageBytes(PageData page) {
   final blocks = <Uint8List>[];
   for (final e in page.layers.content) {
@@ -251,8 +338,12 @@ final _skeletonJson = Expando<Uint8List>('binaryElementSkeleton');
 
 Uint8List _skeletonElementJson(ContentElement e) => e is StrokeElement
     ? (_skeletonJson[e] ??=
-        utf8.encode(_compactTreeJson(e.copyWith.data(points: const []).toJson())))
+        utf8.encode(_strokeShell(e)))
     : _elementBytes(e);
+
+/// Zigzag of the difference of two such values stays within the 2^53 that the
+/// reader accepts and a web int holds.
+const _maxHeld = 1125899906842624; // 2^50
 
 Uint8List? _encodePointBlock(List<StrokePoint> pts) {
   final n = pts.length;
@@ -271,6 +362,13 @@ Uint8List? _encodePointBlock(List<StrokePoint> pts) {
     ps[i] = (p.pressure * 1000).round();
     ts[i] = (p.tilt * 1000).round();
     ms[i] = p.timestamp;
+    if (xs[i].abs() > _maxHeld ||
+        ys[i].abs() > _maxHeld ||
+        ps[i].abs() > _maxHeld ||
+        ts[i].abs() > _maxHeld ||
+        ms[i].abs() > _maxHeld) {
+      return null;
+    }
     if (ps[i] != 500) flags |= 1;
     if (ts[i] != 0) flags |= 2;
     if (ms[i] != 0) flags |= 4;
@@ -294,7 +392,7 @@ Uint8List? _encodePointBlock(List<StrokePoint> pts) {
   return w.take();
 }
 
-PageData _decodeBinaryPage(Uint8List b) {
+PageData _decodeBinaryPage(Uint8List b, {required bool ink}) {
   final version = b[4];
   if (version > _binVersion) throw PageFormatTooNewException(version);
   if (version != _binVersion) {
@@ -307,11 +405,17 @@ PageData _decodeBinaryPage(Uint8List b) {
     if (end > b.length) throw const FormatException('binary page: truncated');
     final json = jsonDecode(utf8.decode(Uint8List.sublistView(b, r.pos, end)))
         as Map<String, dynamic>;
-    r.pos = end;
-    final count = r.varint();
+    if (!ink) {
+      _dropStrokes(json);
+      return PageData.fromJson(json);
+    }
+    // Copied: the blocks below stay with their strokes, and [b] may be one
+    // file of a whole downloaded batch.
+    final r2 = _ByteReader(Uint8List.fromList(Uint8List.sublistView(b, end)), 0);
+    final count = r2.varint();
     final layers = json['layers'];
     final content = layers is Map ? layers['content'] : null;
-    final points = <int, List<StrokePoint>>{};
+    final points = <int, _ReadPoints>{};
     if (content is List) {
       for (var i = 0; i < content.length; i++) {
         final e = content[i];
@@ -319,10 +423,12 @@ PageData _decodeBinaryPage(Uint8List b) {
         if (points.length == count) {
           throw const FormatException('binary page: missing points');
         }
-        points[i] = _readPointBlock(r);
+        final from = r2.pos;
+        final pts = _readPointBlock(r2);
+        points[i] = (pts, Uint8List.sublistView(r2.b, from, min(r2.pos, r2.b.length)));
       }
     }
-    if (points.length != count || r.pos != b.length) {
+    if (points.length != count || r2.pos != r2.b.length) {
       throw const FormatException('binary page: strokes do not match');
     }
     return _withPoints(PageData.fromJson(json), points);
@@ -332,6 +438,10 @@ PageData _decodeBinaryPage(Uint8List b) {
   }
 }
 
+// Columns of the stroke being read. Doubles hold every value: a varint past
+// 2^53 is refused.
+Float64List _xs = Float64List(0), _ys = _xs, _ps = _xs, _ts = _xs, _ms = _xs;
+
 List<StrokePoint> _readPointBlock(_ByteReader r) {
   final n = r.varint();
   final flags = r.byte();
@@ -339,28 +449,30 @@ List<StrokePoint> _readPointBlock(_ByteReader r) {
   if (n * 2 > r.b.length - r.pos) {
     throw const FormatException('binary page: bad point count');
   }
-  List<int> run() {
-    final v = List<int>.filled(n, 0);
-    var acc = 0;
-    for (var i = 0; i < n; i++) {
-      acc += r.zigzag();
-      v[i] = acc;
-    }
-    return v;
+  if (_xs.length < n) {
+    final room = n * 2;
+    _xs = Float64List(room);
+    _ys = Float64List(room);
+    _ps = Float64List(room);
+    _ts = Float64List(room);
+    _ms = Float64List(room);
   }
-
-  final xs = run(), ys = run();
-  final ps = flags & 1 != 0 ? run() : null;
-  final ts = flags & 2 != 0 ? run() : null;
-  final ms = flags & 4 != 0 ? run() : null;
+  final xs = _xs, ys = _ys, ps = _ps, ts = _ts, ms = _ms;
+  r
+    ..run(xs, n)
+    ..run(ys, n);
+  final hasP = flags & 1 != 0, hasT = flags & 2 != 0, hasM = flags & 4 != 0;
+  if (hasP) r.run(ps, n);
+  if (hasT) r.run(ts, n);
+  if (hasM) r.run(ms, n);
   return List<StrokePoint>.generate(
     n,
     (i) => StrokePoint(
       x: xs[i] / 1000,
       y: ys[i] / 1000,
-      pressure: ps == null ? 0.5 : ps[i] / 1000,
-      tilt: ts == null ? 0.0 : ts[i] / 1000,
-      timestamp: ms == null ? 0 : ms[i],
+      pressure: hasP ? ps[i] / 1000 : 0.5,
+      tilt: hasT ? ts[i] / 1000 : 0.0,
+      timestamp: hasM ? ms[i].toInt() : 0,
     ),
     growable: false,
   );
@@ -424,6 +536,32 @@ class _ByteReader {
         throw const FormatException('binary page: varint too long');
       }
     }
+  }
+
+  /// [n] running sums of zigzag differences. Most take one or two bytes:
+  /// shifts are safe there on the web too.
+  void run(Float64List out, int n) {
+    final b = this.b;
+    var at = pos;
+    var acc = 0;
+    for (var i = 0; i < n; i++) {
+      final x = b[at++];
+      if (x < 0x80) {
+        acc += (x & 1) == 0 ? x >> 1 : -(x >> 1) - 1;
+      } else {
+        final y = b[at++];
+        if (y < 0x80) {
+          final z = (x & 0x7F) | (y << 7);
+          acc += (z & 1) == 0 ? z >> 1 : -(z >> 1) - 1;
+        } else {
+          pos = at - 2;
+          acc += zigzag();
+          at = pos;
+        }
+      }
+      out[i] = acc.toDouble();
+    }
+    pos = at;
   }
 
   int zigzag() {
@@ -507,3 +645,4 @@ List<num> _pointMapToArray(Map p) {
   if (ts == 0) return <num>[x, y, pr, t];
   return <num>[x, y, pr, t, ts];
 }
+

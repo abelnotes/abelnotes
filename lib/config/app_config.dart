@@ -147,10 +147,11 @@ class AppConfig {
   static const String thumbnailsDir = 'thumbnails';
   static const int formatVersion = 1;
 
-  /// Write pages in the binary form (see encodePageBytes). Off until every
-  /// supported release reads it: an older app would take a binary page for
-  /// a corrupt one.
-  static const bool writeBinaryPages = false;
+  /// Write pages in the binary form (see encodePageBytes). Off by default
+  /// until every supported release reads it: an older app would take a binary
+  /// page for a corrupt one.
+  static const bool writeBinaryPages =
+      bool.fromEnvironment('ABEL_BINARY_PAGES');
 
   // ── Database ──
   static const String dbName = 'abelnotes.db';
