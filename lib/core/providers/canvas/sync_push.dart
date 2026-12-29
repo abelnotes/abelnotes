@@ -630,7 +630,18 @@ class SyncPush {
         // then read them as deleted here.
         pageBaseVersions: {
           for (final fn in dirtyPages.keys)
-            if (_sync.lastPageEtags[fn] != null) fn: _sync.lastPageEtags[fn]!,
+            // Damaged on the server: written over just that copy.
+            if (_sync.lastPageEtags[fn] ?? _sync.knownCorruptEtags[fn]
+                case final version?)
+              fn: version,
+        },
+        // No version known (new, or kept after a deletion elsewhere): another
+        // device may have put it there first, so merge instead of replacing.
+        createOnlyPages: {
+          for (final fn in dirtyPages.keys)
+            if (_sync.lastPageEtags[fn] == null &&
+                _sync.knownCorruptEtags[fn] == null)
+              fn,
         },
         documentBaseVersion: _sync.remoteDocVersion,
         pageBaselines: StrokeOps.writing
@@ -640,7 +651,10 @@ class SyncPush {
                     fn: _sync.lastSyncedPages[fn]!,
               }
             : null,
-        compactPages: StrokeOps.writing ? compactPages : const {},
+        // A damaged page goes up whole: a chunk would leave the damage there.
+        compactPages: StrokeOps.writing
+            ? {...compactPages, ..._sync.knownCorruptEtags.keys}
+            : const {},
         // No version known at all: a server copy may exist, never overwrite it.
         createOnly: _sync.lastPageEtags.isEmpty &&
             _sync.remoteMetaEtag == null &&
@@ -758,6 +772,8 @@ class SyncPush {
         await files.addDirtyPages(id, newer);
         await _records.saveUnpushedBase(id);
         await files.markNotebookDirty(id);
+        // Their base is now what went up, and its file was just dropped.
+        unawaited(_save.persistLocal());
       } catch (e) {
         debugPrint('[Canvas] Could not reset dirty marks: $e');
       }

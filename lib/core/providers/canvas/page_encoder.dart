@@ -15,6 +15,14 @@ class PageEncoder {
 
   void clear() => _cache.clear();
 
+  /// Bytes of a page that is not the open one's current state: not kept.
+  Future<Uint8List> encodeOnce(PageData page) async {
+    await _waitForQuietPointer();
+    await overElements(page, compactElementBytes,
+        () => Future<void>.delayed(Duration.zero));
+    return encodePageBytes(page);
+  }
+
   /// Encodes every page in [pages] to JSON bytes, reusing cached encodings for
   /// pages whose [PageData] instance hasn't changed since the last save.
   ///
@@ -46,6 +54,12 @@ class PageEncoder {
       // page). Hold it while the pen is down so the encode chunk never
       // steals pointer samples from a stroke in progress.
       await _waitForQuietPointer();
+      final waited = Stopwatch()..start();
+      await overElements(entry.value, compactElementBytes, () async {
+        await Future<void>.delayed(Duration.zero);
+        // One cap for the page: each wait alone may take seconds.
+        if (waited.elapsedMilliseconds < 3000) await _waitForQuietPointer();
+      });
       final bytes = encodePageBytes(entry.value);
       _cache[entry.key] = _CachedPage(entry.value, bytes);
       result[entry.key] = bytes;

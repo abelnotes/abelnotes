@@ -140,6 +140,9 @@ class AppConfig {
   /// Per-device pull baselines in a store folder; never leaves this disk.
   static const String syncBaselineFile = '.sync_baseline.json';
   static const String pagesDir = 'pages';
+
+  /// Pages as the server last had them, while this device owes edits to them.
+  static const String pageBasesDir = 'bases';
   static const String assetsDir = 'assets';
   static const String thumbnailsDir = 'thumbnails';
   static const int formatVersion = 1;

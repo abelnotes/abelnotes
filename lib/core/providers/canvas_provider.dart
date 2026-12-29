@@ -129,6 +129,7 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     _encoder,
     writeBlocked: _writeBlocked,
     remoteMetaEtag: () => _sync.remoteMetaEtag,
+    syncedPages: () => _sync.serverBaselines,
     residencyTick: () => _disk.scheduleTick(),
   );
   late final DiskPages _disk = DiskPages(this, _sync, _save, _assets, _encoder);

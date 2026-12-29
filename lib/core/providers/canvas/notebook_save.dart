@@ -23,9 +23,11 @@ class NotebookSave {
     this._encoder, {
     required bool Function() writeBlocked,
     required String? Function() remoteMetaEtag,
+    required Map<String, PageData> Function() syncedPages,
     required void Function() residencyTick,
   })  : _writeBlocked = writeBlocked,
         _remoteMetaEtag = remoteMetaEtag,
+        _syncedPages = syncedPages,
         _residencyTick = residencyTick;
 
   final CanvasCore _core;
@@ -35,6 +37,11 @@ class NotebookSave {
   /// True for a preview or a snapshot being shown: nothing is written.
   final bool Function() _writeBlocked;
   final String? Function() _remoteMetaEtag;
+  final Map<String, PageData> Function() _syncedPages;
+
+  /// Merge bases on disk, by identity: rewritten when a sync moves them.
+  final Map<String, PageData> _storedBases = {};
+  bool _basesKnown = false;
 
   /// Called after [storedPages] advances, so page residency re-evaluates the
   /// dirty pins: a page written to disk may now be identical on both
@@ -84,6 +91,8 @@ class NotebookSave {
     storedPages = pages;
     storedAssets = assets;
     dirtyAssetKeys.clear();
+    _storedBases.clear();
+    _basesKnown = false;
     storedDoc = doc;
     storedMeta = meta;
     storedSymbols = symbols;
@@ -97,6 +106,8 @@ class NotebookSave {
     storedPages = {};
     storedAssets = {};
     dirtyAssetKeys.clear();
+    _storedBases.clear();
+    _basesKnown = false;
     storedDoc = null;
     storedMeta = null;
     storedSymbols = null;
@@ -167,8 +178,9 @@ class NotebookSave {
   /// Schedules a local write when pulled changes landed under edits made
   /// after the merge.
   void persistLocalIfBehind() {
+    if (_core.isDisposed) return;
     final st = _core.state;
-    if (st == null || _core.isDisposed) return;
+    if (st == null) return;
     // A stored page in neither state.pages nor the document counts as gone;
     // a page that left memory (page residency) counts too.
     final docFns = st.document.pages.map((e) => e.fileName).toSet();
@@ -179,10 +191,45 @@ class NotebookSave {
     if (behind) unawaited(persistLocal());
   }
 
+  /// Unpushed pages have their real baseline back, [bases] as read from disk.
+  /// Before that the baseline is the local page: kept as base, ink never sent
+  /// would read as deleted elsewhere.
+  void basesRestored([Map<String, PageData> bases = const {}]) {
+    _storedBases.addAll(bases);
+    _basesKnown = true;
+  }
+
+  /// Keeps the server's version of each edited page: after a restart it tells
+  /// ink erased here from ink another device added. Always after the page
+  /// itself: a base newer than the page on disk would read as deletions.
+  Future<void> _persistBases(String id, Map<String, PageData> bases) async {
+    try {
+      final bytes = <String, Uint8List>{
+        for (final e in bases.entries) e.key: await _encoder.encodeOnce(e.value),
+      };
+      if (bytes.isEmpty) return;
+      await _core.ref.read(fileServiceProvider).savePageBases(id, bytes);
+      if (_core.state?.metadata.id == id) _storedBases.addAll(bases);
+    } catch (e) {
+      // The notes are on disk; without a base the merge keeps both sides.
+      unawaited(CrashLogger.append(
+          '[Save] $id: keeping merge bases FAILED: ${e.runtimeType}'));
+    }
+  }
+
   Future<bool> _persistLocked() async {
+    if (_core.isDisposed) return false; // while it waited its turn
     final s = _core.state;
     if (s == null || discardRequested) return false;
     final id = s.metadata.id;
+    final synced = _syncedPages();
+    final bases = <String, PageData>{
+      if (_basesKnown)
+        for (final e in s.pages.entries)
+          if (synced[e.key] case final base?
+              when !identical(base, e.value) && !identical(base, _storedBases[e.key]))
+            e.key: base,
+    };
     final fileService = _core.ref.read(fileServiceProvider);
     try {
       final hasStore = await fileService.hasLooseStore(id);
@@ -235,6 +282,7 @@ class NotebookSave {
               deleted.isNotEmpty ||
               assets.isNotEmpty);
       if (changed.isEmpty && assets.isEmpty && deleted.isEmpty && !writeDoc) {
+        await _persistBases(id, bases);
         _onLocalWriteOk(id);
         return true;
       }
@@ -283,6 +331,7 @@ class NotebookSave {
             : null,
         removeSymbols: writeSymbols && !hasSymbols,
       );
+      await _persistBases(id, bases);
       if (_core.state?.metadata.id == id) {
         if (!hasStore) {
           storedPages = {};

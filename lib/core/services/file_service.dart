@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:abelnotes/core/notebook/page_codec.dart'
+    show decodePageBytesInBackground;
 import 'package:abelnotes/core/services/zip_guard.dart';
 import 'package:abelnotes/core/pdf/pdf_sources.dart' show kPdfSourcesDir;
 import 'package:abelnotes/core/platform/io.dart';
@@ -17,6 +19,7 @@ import 'package:abelnotes/core/search/search_index.dart' show SearchIndex;
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/vault/named_folder.dart';
 import 'package:abelnotes/core/vault/vault_cells.dart';
+import 'package:abelnotes/shared/models/notebook_format.dart' show PageData;
 import 'package:abelnotes/shared/utils/stamp.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
 
@@ -687,6 +690,51 @@ class FileService {
         _saveLocks.remove(notebookId);
       }
     }
+  }
+
+  /// Keeps [bases], pages as the server last had them, beside the store.
+  Future<void> savePageBases(String notebookId, Map<String, Uint8List> bases) =>
+      _locked(notebookId, () async {
+        final dir = notebookStoreDir(notebookId);
+        if (!await Directory(dir).exists()) return;
+        for (final e in bases.entries) {
+          await _writeStoreFileAtomic(
+              p.join(dir, AppConfig.pageBasesDir, e.key), e.value);
+        }
+      });
+
+  /// The kept base of each of [names]; one missing or unreadable is left out.
+  Future<Map<String, PageData>> pageBasesOf(
+      String notebookId, Iterable<String> names) async {
+    final dir = p.join(notebookStoreDir(notebookId), AppConfig.pageBasesDir);
+    final out = <String, PageData>{};
+    for (final fn in names) {
+      final f = File(p.join(dir, fn));
+      try {
+        if (!await f.exists()) continue;
+        out[fn] = await decodePageBytesInBackground(await f.openBytes());
+      } catch (e) {
+        unawaited(CrashLogger.append(
+            '[Store] $notebookId: base of $fn unreadable: ${e.runtimeType}'));
+      }
+    }
+    return out;
+  }
+
+  /// [names] null = all of them.
+  Future<void> _dropPageBases(String notebookId, [Iterable<String>? names]) async {
+    final dir = Directory(
+        p.join(notebookStoreDir(notebookId), AppConfig.pageBasesDir));
+    try {
+      if (!await dir.exists()) return;
+      if (names == null) {
+        await dir.delete(recursive: true);
+      } else {
+        for (final fn in names) {
+          await _deleteStoreFile(p.join(dir.path, fn));
+        }
+      }
+    } catch (_) {/* an old base only merges more carefully */}
   }
 
   /// Assemble the `.abelnote` ZIP from the loose store on demand. Returns null if
@@ -1397,6 +1445,8 @@ class FileService {
         whereArgs: [notebookId, k, sealDirtyKey(k)],
       );
     }
+    await _dropPageBases(notebookId,
+        keys.where((k) => k.endsWith('.json') && !k.contains(':')));
   }
 
   Future<void> clearDirtyPages(String notebookId) async {
@@ -1405,6 +1455,7 @@ class FileService {
       where: 'notebook_id = ?',
       whereArgs: [notebookId],
     );
+    await _dropPageBases(notebookId);
   }
 
   /// Deletes a notebook from the DB and local file.

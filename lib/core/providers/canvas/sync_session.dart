@@ -65,6 +65,17 @@ class SyncSession {
   /// different object than `_lastSyncedPages[fileName]`, it was edited.
   Map<String, PageData> lastSyncedPages = {};
 
+  /// Baselines that are this device's page, not the server's (a dismissed
+  /// conflict): never kept on disk as merge base.
+  final Map<String, PageData> localBaselines = {};
+
+  Map<String, PageData> get serverBaselines => localBaselines.isEmpty
+      ? lastSyncedPages
+      : {
+          for (final e in lastSyncedPages.entries)
+            if (!identical(e.value, localBaselines[e.key])) e.key: e.value,
+        };
+
   /// Digests of pages from failed uploads that may still have landed (lost
   /// reply). Kept in prefs so a reopen still knows them.
   final Map<String, List<String>> attemptedPages = {};

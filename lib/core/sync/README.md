@@ -146,7 +146,9 @@ chunks keeps the bare etag. So:
   half-commit detection) runs unchanged on them.
 - `downloadDeltaPage` downloads the snapshot (kept in memory by etag) and
   the chunks of the version it is asked for (immutable, kept by name), and
-  applies them. A second device pulling a page after one save downloads one
+  applies them. The chunks are asked for together: one at a time, a page with
+  40 of them took 2.9 s to open 60 ms from the server, now 0.85 s
+  (measured 2026-12-24). A second device pulling a page after one save downloads one
   small chunk, not the page.
 - `getPageVersions` (the push precheck) reports the same versions, so a
   chunk from another device makes the push pull first, as a page write does
@@ -173,7 +175,8 @@ otherwise it writes the whole page as today:
 4. The page has fewer than 64 live chunks, and on a page over 32 KB its
    chunks stay smaller than the snapshot; else this save compacts.
 
-After the chunk upload the snapshot must still exist: a page deleted on
+After the uploads, in one round trip with the check that document.json is
+unchanged, the snapshot of each chunk must still exist: a page deleted on
 another device meanwhile drops the chunk and raises
 `RemotePagesChangedException`, so the pull shows the deletion conflict as
 it does today. document.json and metadata.json then go up as today:

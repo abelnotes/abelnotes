@@ -12,20 +12,28 @@ extension CanvasOpenOps on CanvasNotifier {
     } catch (_) {
       return;
     }
-    if (keys.isEmpty) return;
+    if (keys.isEmpty) {
+      _save.basesRestored();
+      return;
+    }
     await _records.restoreUnpushedBase(notebookId);
     final pageKeys = keys.where((k) => !k.startsWith('asset:')).toSet();
-    // Baseline for those pages: the page emptied. The server's real
-    // baseline is unknown, and an empty one makes a page that another
-    // device also edited merge as a union instead of being overwritten.
+    // Baseline for those pages: the server's version kept on disk. Without
+    // one, the page emptied: a page that another device also edited then
+    // merges as a union instead of being overwritten.
+    final bases = await _ref
+        .read(fileServiceProvider)
+        .pageBasesOf(notebookId, pageKeys.where(pages.containsKey));
+    if (_core.state?.metadata.id != notebookId) return; // closed meanwhile
     _sync.lastSyncedPages = {
       for (final e in pages.entries)
         e.key: pageKeys.contains(e.key)
-            ? e.value.copyWith(
+            ? bases[e.key] ?? e.value.copyWith(
                 layers: RenderingLayers(
                     background: e.value.layers.background, content: const []))
             : e.value,
     };
+    _save.basesRestored(bases);
     for (final k in keys) {
       if (k.startsWith('asset:')) _sync.dirtyAssetKeys.add(k.substring(6));
     }
@@ -346,6 +354,7 @@ extension CanvasOpenOps on CanvasNotifier {
     // and `pages` itself is treated as immutable: every edit replaces it
     // with a fresh map. So Map.of(...) was a defensive copy with no benefit.
     _sync.lastSyncedPages = repaired.pages;
+    _sync.localBaselines.clear();
     // The repair may have renamed pages: then the disk copy is behind.
     _save.openedWith(
       pages: Map.of(repaired.pages),

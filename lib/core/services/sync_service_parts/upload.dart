@@ -252,9 +252,10 @@ extension SyncServiceUpload on SyncService {
   }
 
   /// Uploads [chunk] for [fileName] over [baseVersion]; returns the page's
-  /// new version. Throws [_PageMovedOnServer] when the page is gone.
+  /// new version. [onWritten] gets the check to run once every upload is in.
   Future<String> _putChunk(String notebookId, String dir, String fileName,
-      PageData page, OpChunk chunk, String baseVersion, int timeoutSeconds) async {
+      PageData page, OpChunk chunk, String baseVersion, int timeoutSeconds,
+      {required void Function(Future<bool> Function() stillThere) onWritten}) async {
     final base = splitPageVersion(baseVersion);
     if (chunk.isEmpty && chunk.modifiedAt == strokeOps.baseOf(notebookId, fileName)?.page.modifiedAt) {
       strokeOps.recordBase(notebookId, fileName, baseVersion, page, wrote: true);
@@ -262,21 +263,26 @@ extension SyncServiceUpload on SyncService {
     }
     final id = await strokeOps.write(dir, fileName, chunk,
         timeoutSeconds: timeoutSeconds);
-    // Deleted on another device meanwhile: the pull must show that.
-    var gone = false;
-    try {
-      gone = await _remote.getVersion('${dir}pages/$fileName') == null &&
-          _remote.nullVersionMeansAbsent;
-    } on RemoteStoreException catch (e) {
-      if (e.statusCode != 404) rethrow;
-      gone = true;
-    }
-    if (gone) {
-      await strokeOps.deleteChunks(notebookId, dir, fileName, [id]);
-      throw const _PageMovedOnServer();
-    }
     final version = pageVersion(base.snapshot, [...base.chunks, id]);
+    final before = strokeOps.baseOf(notebookId, fileName);
     strokeOps.recordBase(notebookId, fileName, version, page, wrote: true);
+    onWritten(() async {
+      // Deleted on another device meanwhile: the pull must show that.
+      var gone = false;
+      try {
+        gone = await _remote.getVersion('${dir}pages/$fileName') == null &&
+            _remote.nullVersionMeansAbsent;
+      } on RemoteStoreException catch (e) {
+        if (e.statusCode != 404) rethrow;
+        gone = true;
+      }
+      if (!gone) return true;
+      if (before != null) {
+        strokeOps.recordBase(notebookId, fileName, before.version, before.page);
+      }
+      await strokeOps.deleteChunks(notebookId, dir, fileName, [id]);
+      return false;
+    });
     return version;
   }
 

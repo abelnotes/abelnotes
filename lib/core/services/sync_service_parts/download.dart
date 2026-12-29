@@ -293,7 +293,7 @@ extension SyncServiceDownload on SyncService {
           final v = versions?[fileName];
           final page = v != null
               ? await strokeOps.download(notebookId, dir, fileName, v)
-              : decodePageBytes(
+              : await decodePageBytesInBackground(
                   await _remote.downloadFile('${dir}pages/$fileName'));
           if (onPage != null) {
             await onPage(fileName, page);

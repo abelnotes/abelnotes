@@ -148,6 +148,27 @@ void main() {
     expect((p.layers.content.single as StrokeElement).data.points.first.x, 80);
   });
 
+  test('the chunks of a page are asked for together, and one that fails fails '
+      'the page', () async {
+    final slow = store = _SlowStore();
+    a = SyncService(slow);
+    var p0 = page([line('a', 0)]);
+    await pushPage(a, p0);
+    for (var i = 1; i <= 12; i++) {
+      final next = page([...p0.layers.content, line('s$i', i.toDouble())]);
+      await chunk(a, p0, next);
+      p0 = next;
+    }
+    final v = (await SyncService(slow).getRemotePageEtags(nb))[fn]!;
+    expect(ids(await SyncService(slow).downloadDeltaPage(nb, fn, version: v)),
+        ids(p0));
+    expect(slow.most, 12);
+
+    slow.failOn = StrokeOps.folder;
+    await expectLater(SyncService(slow).downloadDeltaPage(nb, fn, version: v),
+        throwsA(isA<RemoteStoreException>().having((e) => e.statusCode, 'status', 503)));
+  });
+
   test('a chunk deleted by a compaction under a reader: the reader takes the '
       'new snapshot', () async {
     final p0 = page([line('a', 1)]);
@@ -391,7 +412,50 @@ void main() {
           throwsA(isA<RemotePagesChangedException>()));
       expect(store.files.keys.where((k) => k.contains(StrokeOps.folder)), isEmpty);
     });
+
+    test('the server fails after the chunk landed: the error keeps its type, '
+        'nothing is committed, the next save goes through', () async {
+      final slow = store = _SlowStore();
+      final s = SyncService(slow);
+      final p0 = page([line('a', 1)]);
+      final v0 = await pushPage(s, p0);
+      final metaBefore = store.files['${dir}metadata.json'];
+      final p1 = page([...p0.layers.content, line('b', 2)]);
+      slow.failVersions = true;
+      await expectLater(save(s, p1, v0), throwsA(isA<RemoteStoreException>()));
+      expect(store.files['${dir}metadata.json'], same(metaBefore));
+
+      slow.failVersions = false;
+      final (v1, there) = await pull(s); // as the precheck does
+      expect(ids(there), ['a', 'b']);
+      await save(s, page([...p1.layers.content, line('c', 3)]), v1);
+      expect(ids((await pull(SyncService(store))).$2), ['a', 'b', 'c']);
+    });
   });
+}
+
+/// Every download takes a moment; counts how many run at once.
+class _SlowStore extends FakeRemoteStore {
+  int _now = 0, most = 0;
+  String? failOn;
+  bool failVersions = false;
+
+  @override
+  Future<Uint8List> downloadFile(String remotePath,
+      {int? timeoutSeconds, bool criticalVerify = false}) async {
+    if (++_now > most) most = _now;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    _now--;
+    if (failOn != null && remotePath.contains(failOn!)) {
+      throw RemoteStoreException('GET 503', 503);
+    }
+    return super.downloadFile(remotePath);
+  }
+
+  @override
+  Future<String?> getVersion(String remotePath) => failVersions
+      ? throw RemoteStoreException('PROPFIND 503', 503)
+      : super.getVersion(remotePath);
 }
 
 class _FailingOpsStore extends FakeRemoteStore {

@@ -227,7 +227,7 @@ Uint8List encodeChunk(OpChunk c) {
               height: 0,
               layers: RenderingLayers(content: elements));
           return binaryPageBytes(mini) ??
-              Uint8List.fromList(utf8.encode(compactPageJson(mini)));
+              compactPageBytes(mini);
         })();
   final out = BytesBuilder(copy: false)
     ..add(_magic)
@@ -501,8 +501,8 @@ Set<ChunkId> foldedOpsOf(Uint8List pageBytes) {
 final _elementPrints = Expando<int>('elementPrint');
 const _mod48 = 281474976710656; // 2^48, exact on the web
 
-int _print48(String s) {
-  final d = sha256.convert(utf8.encode(s)).bytes;
+int _print48(List<int> s) {
+  final d = sha256.convert(s).bytes;
   var v = 0;
   for (var i = 0; i < 6; i++) {
     v = v * 256 + d[i];
@@ -510,14 +510,18 @@ int _print48(String s) {
   return v;
 }
 
+/// One element's part of [pageFingerprint], kept with the element.
+int elementPrint(ContentElement e) =>
+    _elementPrints[e] ??= _print48(compactElementBytes(e));
+
 /// What a page holds, as its compact JSON says it, independent of element
 /// order; cached per element, so a page after one more stroke costs a stroke.
 String pageFingerprint(PageData page) {
   var sum = 0;
   for (final e in page.layers.content) {
-    sum = (sum + (_elementPrints[e] ??= _print48(compactElementJson(e)))) % _mod48;
+    sum = (sum + elementPrint(e)) % _mod48;
   }
-  final head = _print48(
-      '${compactPageJson(_headerOf(page))}|${page.modifiedAt?.toIso8601String()}');
+  final head = _print48(utf8.encode(
+      '${compactPageJson(_headerOf(page))}|${page.modifiedAt?.toIso8601String()}'));
   return '${page.layers.content.length}.${sum.toRadixString(36)}.${head.toRadixString(36)}';
 }

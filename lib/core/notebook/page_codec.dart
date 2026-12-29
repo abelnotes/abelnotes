@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:abelnotes/config/app_config.dart';
+import 'package:abelnotes/core/platform/background.dart';
+import 'package:abelnotes/core/services/request_gate.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Compact JSON encode for a PageData.
@@ -27,36 +29,70 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
 ///
 /// Elements are immutable, so each one's encoding is kept by identity: saving
 /// a dense page after one more stroke encodes that stroke, not the page.
-String compactPageJson(PageData page) =>
-    _spliceContent(page, (e) => _elementJson[e] ??= _compactElementJson(e)) ??
-    _compactTreeJson(page.toJson());
+String compactPageJson(PageData page) => utf8.decode(compactPageBytes(page));
+
+/// UTF-8 of [compactPageJson]. Kept per element as bytes, so that a save of
+/// a dense page after one more stroke copies memory instead of building and
+/// encoding a string of megabytes.
+Uint8List compactPageBytes(PageData page) =>
+    _spliceContent(page, _elementBytes) ??
+    utf8.encode(_compactTreeJson(page.toJson()));
 
 /// [page]'s compact JSON with each content element written by [element];
 /// null if the page JSON has no place for them (cannot happen in practice).
-String? _spliceContent(
-    PageData page, String Function(ContentElement) element) {
+Uint8List? _spliceContent(
+    PageData page, Uint8List Function(ContentElement) element) {
   final content = page.layers.content;
   final skeleton = _compactTreeJson(
       page.copyWith(layers: page.layers.copyWith(content: const [])).toJson());
-  if (content.isEmpty) return skeleton;
+  if (content.isEmpty) return utf8.encode(skeleton);
   // Cannot occur inside a JSON string: the quote after `content` would be escaped.
   const hole = '"content":[]';
   final at = skeleton.indexOf(hole);
   if (at < 0) return null;
-  final out = StringBuffer(skeleton.substring(0, at + hole.length - 1));
-  for (var i = 0; i < content.length; i++) {
-    if (i > 0) out.write(',');
-    out.write(element(content[i]));
+  final head = utf8.encode(skeleton.substring(0, at + hole.length - 1));
+  final tail = utf8.encode(skeleton.substring(at + hole.length - 1));
+  final parts = [for (final e in content) element(e)];
+  var size = head.length + tail.length + parts.length - 1;
+  for (final p in parts) {
+    size += p.length;
   }
-  out.write(skeleton.substring(at + hole.length - 1));
-  return out.toString();
+  final out = Uint8List(size)..setRange(0, head.length, head);
+  var n = head.length;
+  for (var i = 0; i < parts.length; i++) {
+    if (i > 0) out[n++] = 0x2C; // ,
+    out.setRange(n, n + parts[i].length, parts[i]);
+    n += parts[i].length;
+  }
+  out.setRange(n, n + tail.length, tail);
+  return out;
 }
 
-final _elementJson = Expando<String>('compactElementJson');
+final _elementJson = Expando<Uint8List>('compactElementJson');
 
-/// One element's part of [compactPageJson], cached like it.
-String compactElementJson(ContentElement e) =>
-    _elementJson[e] ??= _compactElementJson(e);
+Uint8List _elementBytes(ContentElement e) =>
+    _elementJson[e] ??= utf8.encode(_compactElementJson(e));
+
+/// One element's part of [compactPageBytes], cached like it.
+Uint8List compactElementBytes(ContentElement e) => _elementBytes(e);
+
+/// One element's part of [compactPageJson].
+String compactElementJson(ContentElement e) => utf8.decode(_elementBytes(e));
+
+/// Runs [work] over the elements of [page] a few milliseconds at a time,
+/// with [pause] in between: on a page just loaded nothing is cached yet, and
+/// doing it all at once froze the pen for as long as the page was dense.
+Future<void> overElements(PageData page, void Function(ContentElement) work,
+    Future<void> Function() pause) async {
+  final slice = Stopwatch()..start();
+  for (final e in page.layers.content) {
+    if (slice.elapsedMilliseconds >= 4) {
+      await pause();
+      slice.reset();
+    }
+    work(e);
+  }
+}
 
 String _compactTreeJson(Object? raw) {
   final rounded = _roundFloatsInPlace(raw);
@@ -156,7 +192,7 @@ class PageFormatTooNewException implements Exception {
 /// The bytes a page is stored as, on disk and on the server.
 Uint8List encodePageBytes(PageData page) =>
     (AppConfig.writeBinaryPages ? binaryPageBytes(page) : null) ??
-    Uint8List.fromList(utf8.encode(compactPageJson(page)));
+    compactPageBytes(page);
 
 bool isBinaryPage(List<int> bytes) =>
     bytes.length > 4 &&
@@ -177,6 +213,14 @@ PageData decodePageBytes(List<int> bytes) {
       jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>);
 }
 
+/// [decodePageBytes] off the UI thread when the page is big enough for it to
+/// be felt there. In the browser there is one thread: same as the plain call.
+Future<PageData> decodePageBytesInBackground(Uint8List bytes) =>
+    _decoding.run(() => inBackground(() => decodePageBytes(bytes), bytes.length));
+
+/// A phone must not hold dozens of dense pages being decoded at once.
+final _decoding = RequestGate(3);
+
 /// [page] in the binary form; null for a stroke point that is not a finite
 /// number, which only the JSON path handles.
 Uint8List? binaryPageBytes(PageData page) {
@@ -189,7 +233,7 @@ Uint8List? binaryPageBytes(PageData page) {
   }
   final skeleton = _spliceContent(page, _skeletonElementJson);
   if (skeleton == null) return null;
-  final json = utf8.encode(skeleton);
+  final json = skeleton;
   final w = _ByteWriter()
     ..bytes(_binMagic)
     ..byte(_binVersion)
@@ -203,12 +247,12 @@ Uint8List? binaryPageBytes(PageData page) {
 }
 
 final _pointBlocks = Expando<Uint8List>('binaryPointBlock');
-final _skeletonJson = Expando<String>('binaryElementSkeleton');
+final _skeletonJson = Expando<Uint8List>('binaryElementSkeleton');
 
-String _skeletonElementJson(ContentElement e) => e is StrokeElement
+Uint8List _skeletonElementJson(ContentElement e) => e is StrokeElement
     ? (_skeletonJson[e] ??=
-        _compactTreeJson(e.copyWith.data(points: const []).toJson()))
-    : (_elementJson[e] ??= _compactElementJson(e));
+        utf8.encode(_compactTreeJson(e.copyWith.data(points: const []).toJson())))
+    : _elementBytes(e);
 
 Uint8List? _encodePointBlock(List<StrokePoint> pts) {
   final n = pts.length;

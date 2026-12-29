@@ -126,19 +126,13 @@ class StrokeOpsRemote {
     final path = '${dir}pages/$fileName';
     var snap = await _snapshot(key, path, want.snapshot);
     for (var attempt = 0;; attempt++) {
-      final chunks = <OpChunk>[];
-      var missing = false;
-      for (final id in want.chunks) {
-        if (snap.folded.contains(id)) continue;
-        final chunk = await _chunk(notebookId, dir, fileName, id);
-        if (chunk == null) {
-          missing = true;
-          break;
-        }
-        chunks.add(chunk);
-      }
-      if (!missing) {
-        final page = applyChunks(snap.page, chunks);
+      // Together: one at a time, a page with many chunks opened in seconds.
+      final chunks = await Future.wait([
+        for (final id in want.chunks)
+          if (!snap.folded.contains(id)) _chunk(notebookId, dir, fileName, id),
+      ]);
+      if (!chunks.contains(null)) {
+        final page = applyChunks(snap.page, chunks.nonNulls);
         recordBase(notebookId, fileName, version, page);
         return page;
       }
@@ -157,7 +151,7 @@ class StrokeOpsRemote {
       return cached;
     }
     final bytes = await _remote.downloadFile(path);
-    final page = decodePageBytes(bytes);
+    final page = await decodePageBytesInBackground(bytes);
     final entry = (
       version: version ?? '',
       page: page,

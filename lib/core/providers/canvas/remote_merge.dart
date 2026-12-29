@@ -595,7 +595,10 @@ class RemoteMerge {
     final newBaseline = Map<String, PageData>.from(_sync.lastSyncedPages);
     for (final conflict in s.pendingConflicts) {
       final live = s.pages[conflict.fileName];
-      if (live != null) newBaseline[conflict.fileName] = live;
+      if (live != null) {
+        newBaseline[conflict.fileName] = live;
+        _sync.localBaselines[conflict.fileName] = live;
+      }
     }
     _sync.lastSyncedPages = newBaseline;
     _core.state = s.copyWith(clearPendingConflicts: true);

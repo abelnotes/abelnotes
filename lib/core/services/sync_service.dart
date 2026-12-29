@@ -322,6 +322,7 @@ class SyncService {
     Map<String, PageData>? pageBaselines,
     Set<String> compactPages = const {},
     bool createOnly = false,
+    Set<String> createOnlyPages = const {},
   }) async {
     try {
       return await _syncDeltaInner(
@@ -339,6 +340,7 @@ class SyncService {
         pageBaselines: pageBaselines,
         compactPages: compactPages,
         createOnly: createOnly,
+        createOnlyPages: createOnlyPages,
       );
     } catch (e) {
       // A 409/404 mid-upload usually means the delta folder vanished under
@@ -377,6 +379,7 @@ class SyncService {
     Map<String, PageData>? pageBaselines,
     Set<String> compactPages = const {},
     bool createOnly = false,
+    Set<String> createOnlyPages = const {},
   }) async {
     await _ensureDeltaDir(notebookId);
     final dir = _deltaDir(notebookId);
@@ -446,6 +449,7 @@ class SyncService {
     final pageUploads = <String, Future<String?>>{};
     final dataUploads = <Future<String?>>[];
     final movedPages = <String>[];
+    final chunkChecks = <String, Future<bool> Function()>{};
 
     for (final e in dirtyPages.entries) {
       final chunk = chunksOpen && !compactPages.contains(e.key)
@@ -456,7 +460,8 @@ class SyncService {
         final fn = e.key;
         pageUploads[fn] = gate
             .run<String?>(() => _putChunk(notebookId, dir, fn, e.value, chunk,
-                pageBaseVersions![fn]!, dt))
+                pageBaseVersions![fn]!, dt,
+                onWritten: (check) => chunkChecks[fn] = check))
             .catchError((Object err, StackTrace st) {
           if (err is! _PageMovedOnServer) Error.throwWithStackTrace(err, st);
           movedPages.add(fn);
@@ -467,7 +472,8 @@ class SyncService {
       pageUploads[e.key] = _uploadPage(
           notebookId, dir, e.key, e.value, preEncodedPages?[e.key],
           pageBaseVersions?[e.key], gate, dt,
-          createOnly: createOnly, onMoved: movedPages.add);
+          createOnly: createOnly || createOnlyPages.contains(e.key),
+          onMoved: movedPages.add);
     }
 
     // Track expected sizes of asset uploads for the batched post-PUT
@@ -506,6 +512,26 @@ class SyncService {
       ...deleteFutures,
     ]);
 
+    final docBytes = Uint8List.fromList(utf8.encode(jsonEncode({
+      ...document.toJson(),
+      if (readersSince != null) StrokeOps.readersKey: readersSince,
+    })));
+    // Asked only now, with the uploads in, so that nothing slow comes between
+    // this answer and the commit below; one round trip for all the questions.
+    final docAsked = movedPages.isNotEmpty || expectedAssetSizes.isNotEmpty
+        ? Future.value(false)
+        : _docAlreadyThere(
+            notebookId, '${dir}document.json', docBase, docBytes);
+    await Future.wait([
+      for (final e in chunkChecks.entries)
+        gate.run(e.value).then((there) {
+          if (there) return;
+          movedPages.add(e.key);
+          pageUploads[e.key] = Future.value(null);
+        }),
+    ]);
+    final docThere = await docAsked;
+
     // Another device rewrote some of these pages: nothing may be committed
     // over them until they are merged.
     if (movedPages.isNotEmpty) {
@@ -521,15 +547,13 @@ class SyncService {
     }
 
     // ── Phase 1.5: document.json (only after every page/asset succeeded) ──
-    final docBytes = Uint8List.fromList(utf8.encode(jsonEncode({
-      ...document.toJson(),
-      if (readersSince != null) StrokeOps.readersKey: readersSince,
-    })));
     // The page list lands only over the version this device last merged:
     // a blind write dropped pages another device had just added.
     final String? docVersion;
-    if (await _docAlreadyThere(
-        notebookId, '${dir}document.json', docBase, docBytes)) {
+    if (docThere ||
+        (expectedAssetSizes.isNotEmpty &&
+            await _docAlreadyThere(
+                notebookId, '${dir}document.json', docBase, docBytes))) {
       docVersion = docBase;
     } else if (docBase == null && !(createOnly && _conditionalPagePuts)) {
       docVersion = await _remote.uploadFile('${dir}document.json', docBytes,
@@ -821,7 +845,7 @@ class SyncService {
     final data = await _remote.downloadFile(
       '${_deltaDir(notebookId)}pages/$pageFileName',
     );
-    return decodePageBytes(data);
+    return decodePageBytesInBackground(data);
   }
 
   /// Downloads metadata + document from the exploded folder.

@@ -84,13 +84,15 @@ Future<void> _tapRecognize(EditorHarness h) async {
   await h.tester.pumpAndSettle();
 }
 
-/// Lets the autosave after an edit finish (its file IO needs real time).
+/// Lets the autosave after an edit finish (its file IO needs real time). The
+/// upload holds the sync lock: a fixed wait was too short on a slow machine.
 Future<void> _save(EditorHarness h) async {
-  for (var i = 0; i < 40 && h.state.isDirty; i++) {
+  bool busy() => h.state.isDirty || h.notifier.debugSync.lock != null;
+  for (var i = 0; i < 150 && busy(); i++) {
     await h.tester.pump(const Duration(milliseconds: 250));
     await h.settle(const Duration(milliseconds: 200));
   }
-  await h.settle(const Duration(seconds: 1)); // the push to the (fake) server
+  expect(busy(), isFalse, reason: 'the save never finished');
   await h.tester.pump(const Duration(seconds: 30)); // retry and pull timers
 }
 
