@@ -24,6 +24,8 @@ class _Core implements CanvasCore {
   @override
   CanvasState? state;
   @override
+  String? get storeId => state?.metadata.id;
+  @override
   bool get isDisposed => false;
 
   @override

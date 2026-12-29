@@ -290,15 +290,8 @@ extension _LibraryMenus on _LibraryScreenV2State {
       }
       name = dropped.split(RegExp(r'[\\/]')).last;
     } else {
-      // Android/iOS pickers filter by MIME type and know none for .sdocx.
-      final mobile = !kIsWeb &&
-          (defaultTargetPlatform == TargetPlatform.android ||
-              defaultTargetPlatform == TargetPlatform.iOS);
-      final picked = (await pickFilesInMemory(
-        type: mobile ? FileType.any : FileType.custom,
-        allowedExtensions: mobile ? null : ['sdocx'],
-      ))
-          .firstOrNull;
+      final picked =
+          (await pickFilesInMemory(allowedExtensions: ['sdocx'])).firstOrNull;
       if (picked == null) return;
       bytes = picked.bytes;
       name = picked.name;
@@ -375,13 +368,8 @@ extension _LibraryMenus on _LibraryScreenV2State {
         }
       }
     } else {
-      // Android/iOS pickers filter by MIME type and know none for .squidnote.
-      final mobile = !kIsWeb &&
-          (defaultTargetPlatform == TargetPlatform.android ||
-              defaultTargetPlatform == TargetPlatform.iOS);
       final picked = await pickFilesInMemory(
-        type: mobile ? FileType.any : FileType.custom,
-        allowedExtensions: mobile ? null : ['squidnote', 'zip', 'manifest'],
+        allowedExtensions: ['squidnote', 'zip', 'manifest'],
         allowMultiple: true,
       );
       if (picked.isEmpty) return;

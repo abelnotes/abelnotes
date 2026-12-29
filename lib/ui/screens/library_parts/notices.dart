@@ -50,7 +50,6 @@ class _StorageFullNotice extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = HwThemeScope.of(context);
     final l10n = AppLocalizations.of(context);
     final onDrive =
         ref.watch(appSettingsProvider.select((s) => s.syncBackend)) ==
@@ -60,46 +59,16 @@ class _StorageFullNotice extends ConsumerWidget {
       valueListenable: notifier.storageFull,
       builder: (_, full, __) {
         if (!full) return const SizedBox.shrink();
-        return LayoutBuilder(builder: (ctx, c) {
-          final compact = c.maxWidth < 600;
-          return Container(
-            width: double.infinity,
-            color: HwTheme.syncConflict.withValues(alpha: 0.12),
-            padding: EdgeInsets.symmetric(
-                horizontal: compact ? 16 : 32, vertical: 12),
-            child: Row(
-              children: [
-                const HwIcon('cloud-off', size: 16,
-                    color: HwTheme.syncConflict),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        onDrive
-                            ? l10n.libStorageFullDrive
-                            : l10n.libStorageFullServer,
-                        style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: p.ink0),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        onDrive
-                            ? l10n.libStorageFullBody
-                            : l10n.libStorageFullBodyServer,
-                        style: TextStyle(
-                            fontSize: 12, color: p.ink2, height: 1.4),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        });
+        return HwNotice(
+          icon: const HwIcon('cloud-off', size: 16, color: HwTheme.syncConflict),
+          alarm: HwTheme.syncConflict,
+          texts: [
+            onDrive
+                ? HwNoticeText(l10n.libStorageFullDrive, l10n.libStorageFullBody)
+                : HwNoticeText(
+                    l10n.libStorageFullServer, l10n.libStorageFullBodyServer),
+          ],
+        );
       },
     );
   }
@@ -122,7 +91,7 @@ class _PendingUploadsNotice extends ConsumerWidget {
         .needsOpenToUpload
         .value;
     final blocked =
-        waiting.where((e) => needsOpen.contains(e.metadata.id)).length;
+        waiting.where((e) => needsOpen.contains(e.metadata.id)).toList();
     final unblocked =
         waiting.where((e) => !needsOpen.contains(e.metadata.id));
     final fresh = unblocked.where((e) => e.neverUploaded).toList();
@@ -133,51 +102,25 @@ class _PendingUploadsNotice extends ConsumerWidget {
     final remote = ref.watch(remoteStoreProvider);
     if (remote == null) return const SizedBox.shrink();
 
-    final p = HwThemeScope.of(context);
     final l10n = AppLocalizations.of(context);
-    return LayoutBuilder(builder: (ctx, c) {
-      final compact = c.maxWidth < 600;
-      return Container(
-        width: double.infinity,
-        color: p.paper2,
-        padding: EdgeInsets.symmetric(
-            horizontal: compact ? 16 : 32, vertical: 10),
-        child: Row(
-          children: [
-            const HwIcon('cloud-pending',
-                size: 14, color: HwTheme.syncPending),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (fresh.isNotEmpty)
-                    Text(
-                      backend == SyncBackend.drive
-                          ? l10n.libPendingNewDrive(fresh.length, _titles(fresh))
-                          : l10n.libPendingNewServer(
-                              fresh.length, _titles(fresh)),
-                      style: TextStyle(fontSize: 13, color: p.ink1),
-                    ),
-                  if (edited.isNotEmpty)
-                    Text(l10n.libPendingChanges(edited.length, _titles(edited)),
-                        style: TextStyle(fontSize: 13, color: p.ink1)),
-                  if (fresh.isNotEmpty || edited.isNotEmpty)
-                    Text(l10n.libPendingUploadsHint,
-                        style: TextStyle(fontSize: 11, color: p.ink3)),
-                  if (blocked > 0) ...[
-                    Text(l10n.qtNeedsOpenToUpload(blocked),
-                        style: TextStyle(fontSize: 13, color: p.ink1)),
-                    Text(l10n.qtNeedsOpenToUploadHint,
-                        style: TextStyle(fontSize: 11, color: p.ink3)),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    });
+    final going = [
+      if (fresh.isNotEmpty)
+        backend == SyncBackend.drive
+            ? l10n.libPendingNewDrive(fresh.length, _titles(fresh))
+            : l10n.libPendingNewServer(fresh.length, _titles(fresh)),
+      if (edited.isNotEmpty)
+        l10n.libPendingChanges(edited.length, _titles(edited)),
+    ];
+    return HwNotice(
+      icon: const HwIcon('cloud-pending', size: 16, color: HwTheme.syncPending),
+      texts: [
+        for (final t in going)
+          HwNoticeText(t, t == going.last ? l10n.libPendingUploadsHint : null),
+        if (blocked.isNotEmpty)
+          HwNoticeText(l10n.qtNeedsOpenToUpload(blocked.length, _titles(blocked)),
+              l10n.qtNeedsOpenToUploadHint),
+      ],
+    );
   }
 }
 
@@ -195,39 +138,19 @@ class _PendingRemoteDeletesNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = HwThemeScope.of(context);
     final l10n = AppLocalizations.of(context);
     return ValueListenableBuilder<int>(
       valueListenable: notifier.pendingRemoteDeletes,
       builder: (_, count, __) {
         if (count == 0) return const SizedBox.shrink();
-        return LayoutBuilder(builder: (ctx, c) {
-          final compact = c.maxWidth < 600;
-          return Container(
-            width: double.infinity,
-            color: p.paper2,
-            padding: EdgeInsets.symmetric(
-                horizontal: compact ? 16 : 32, vertical: 10),
-            child: Row(
-              children: [
-                const HwIcon('cloud-pending',
-                    size: 14, color: HwTheme.syncPending),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l10n.libPendingRemoteDeletes(count),
-                          style: TextStyle(fontSize: 13, color: p.ink1)),
-                      Text(l10n.libPendingRemoteDeletesHint,
-                          style: TextStyle(fontSize: 11, color: p.ink3)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        });
+        return HwNotice(
+          icon: const HwIcon('cloud-pending',
+              size: 16, color: HwTheme.syncPending),
+          texts: [
+            HwNoticeText(l10n.libPendingRemoteDeletes(count),
+                l10n.libPendingRemoteDeletesHint),
+          ],
+        );
       },
     );
   }
@@ -245,32 +168,12 @@ class _ServerUnreachableNotice extends StatelessWidget {
       valueListenable: notifier.serverUnreachable,
       builder: (_, down, __) {
         if (!down) return const SizedBox.shrink();
-        return LayoutBuilder(builder: (ctx, c) {
-          final compact = c.maxWidth < 600;
-          return Container(
-            width: double.infinity,
-            color: p.paper2,
-            padding: EdgeInsets.symmetric(
-                horizontal: compact ? 16 : 32, vertical: 10),
-            child: Row(
-              children: [
-                HwIcon('cloud-off', size: 14, color: p.ink3),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(l10n.libServerUnreachable,
-                          style: TextStyle(fontSize: 13, color: p.ink1)),
-                      Text(l10n.libServerUnreachableHint,
-                          style: TextStyle(fontSize: 11, color: p.ink3)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        });
+        return HwNotice(
+          icon: HwIcon('cloud-off', size: 16, color: p.ink2),
+          texts: [
+            HwNoticeText(l10n.libServerUnreachable, l10n.libServerUnreachableHint),
+          ],
+        );
       },
     );
   }
@@ -301,43 +204,29 @@ class _SyncBanner extends StatelessWidget {
       valueListenable: notifier.isSyncing,
       builder: (_, syncing, __) {
         if (!syncing) return const SizedBox.shrink();
-        return Material(
-          color: p.paper2,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 10),
-            child: ValueListenableBuilder<({int done, int total})>(
-              valueListenable: notifier.syncProgress,
-              builder: (_, progress, __) {
-                final l10n = AppLocalizations.of(context);
-                final label = progress.total == 0
+        return ValueListenableBuilder<({int done, int total})>(
+          valueListenable: notifier.syncProgress,
+          builder: (context, progress, __) {
+            final l10n = AppLocalizations.of(context);
+            return HwNotice(
+              icon: SizedBox.square(
+                dimension: 14,
+                child: HwSpinner(
+                  strokeWidth: 2,
+                  value: progress.total == 0
+                      ? null
+                      : progress.done / progress.total,
+                  color: p.ink0,
+                ),
+              ),
+              texts: [
+                HwNoticeText(progress.total == 0
                     ? l10n.libSyncingWithServer
                     : l10n.libDownloadingProgress(
-                        progress.done, progress.total);
-                return Row(
-                  children: [
-                    SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: HwSpinner(
-                        strokeWidth: 2,
-                        value: progress.total == 0
-                            ? null
-                            : progress.done / progress.total,
-                        color: p.ink0,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: TextStyle(fontSize: 13, color: p.ink1),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
+                        progress.done, progress.total)),
+              ],
+            );
+          },
         );
       },
     );

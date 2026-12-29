@@ -5,7 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:abelnotes/features/search/search_providers.dart';
 import 'package:abelnotes/ui/services/pick_files.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, compute, debugPrint, defaultTargetPlatform, kIsWeb;
+    show compute, debugPrint, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -72,6 +72,7 @@ import 'package:abelnotes/features/search/search_indexer.dart';
 import 'package:abelnotes/features/search/notebook_find_bar.dart' show pendingFindProvider;
 import 'package:abelnotes/ui/primitives/file_drop_zone.dart';
 import 'package:abelnotes/ui/primitives/hw_button.dart';
+import 'package:abelnotes/ui/primitives/hw_notice.dart';
 import 'package:abelnotes/ui/primitives/hw_glass.dart';
 import 'package:abelnotes/ui/primitives/hw_motion_widgets.dart';
 import 'package:abelnotes/ui/primitives/scrollable_sheet.dart';

@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/dark_page.dart';
+import 'package:abelnotes/features/canvas/presentation/preview_rasters.dart';
 
 import 'package:abelnotes/core/platform/touch_platform.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
@@ -300,12 +301,16 @@ class _PageThumbState extends ConsumerState<PageThumb> {
   @override
   void didUpdateWidget(covariant PageThumb old) {
     super.didUpdateWidget(old);
-    if (old.fileName != widget.fileName) _take(ref.read(canvasProvider));
+    if (old.fileName != widget.fileName) {
+      _show(null);
+      _take(ref.read(canvasProvider));
+    }
   }
 
   @override
   void dispose() {
     _wait?.cancel();
+    _show(null);
     super.dispose();
   }
 
@@ -333,87 +338,141 @@ class _PageThumbState extends ConsumerState<PageThumb> {
         () => setState(() => _take(ref.read(canvasProvider))));
   }
 
+  /// The last picture shown, kept while the next one is made.
+  /// Its own handle on the image: the caches dispose theirs.
+  ({ui.Image image, BackgroundLayer paper, double pageWidth, Key? key})? _shown;
+  ui.Image? _source;
+
+  void _show(ui.Image? image, {BackgroundLayer? paper, double pageWidth = 0, Key? key}) {
+    if (identical(image, _source)) return;
+    _shown?.image.dispose();
+    _source = image;
+    _shown = image == null || paper == null
+        ? null
+        : (image: image.clone(), paper: paper, pageWidth: pageWidth, key: key);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<CanvasState?>(canvasProvider, _follow);
     final page = _page;
-    if (page == null || page.width <= 0 || page.height <= 0) {
-      return _diskPreview(context, ref, widget.fileName);
-    }
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    if (page == null || page.width <= 0 || page.height <= 0) return _fromDisk(dpr);
     return Center(
       child: AspectRatio(
         aspectRatio: page.width / page.height,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(color: Colors.white),
-          child: LayoutBuilder(builder: (_, c) {
-            final fit = c.maxWidth / page.width * dpr;
-            return Stack(fit: StackFit.expand, children: [
-              CustomPaint(
-                painter: CanvasRenderEngine(
-                  pageData: simplifyForPreview(page, fit),
-                  zoom: 1.0,
-                  panOffset: Offset.zero,
-                  imageCache: _images ?? const {},
-                  previewStrokes: true,
-                ),
-                size: Size.infinite,
-              ),
-              // The engine drops patterns this small: redraw them coarser.
-              CustomPaint(
-                painter: _PaperPatternPainter(
-                  type: page.layers.background.type,
-                  color: Color(page.layers.background.lineColor),
-                  spacing: page.layers.background.lineSpacing > 0
-                      ? page.layers.background.lineSpacing
-                      : 30.0,
-                  pageWidth: page.width,
-                ),
-              ),
-            ]);
-          }),
-        ),
+        child: LayoutBuilder(builder: (_, c) => _fromMemory(page, c.biggest, dpr)),
       ),
     );
   }
 
-  /// A page not in memory (page residency): the raster tile
-  /// [DiskPageThumbs] painted once from the store copy, or nothing — the
-  /// ruled mini sketch [HwPageTile] draws for a missing page —
-  /// with a request for its raster queued after the frame. Flag off:
-  /// unchanged, nothing only.
-  static Widget _diskPreview(BuildContext context, WidgetRef ref, String fileName) {
-    if (!CanvasNotifier.pageResidency) return const SizedBox.shrink();
-    final notifier = ref.read(canvasProvider.notifier);
-    if (!notifier.hasPage(fileName)) return const SizedBox.shrink();
+  Widget _fromMemory(PageData page, Size size, double dpr) {
+    final w = (size.width * dpr).round(), h = (size.height * dpr).round();
+    if (w <= 0 || h <= 0) return const SizedBox.shrink();
+    final images = _images ?? const <String, ui.Image>{};
+    final key = PreviewKey(
+        page, w, h,
+        imagesSignature([
+          for (final e in page.layers.content)
+            if (e is ImageElement) e.data.assetPath,
+        ], images));
+    final rasters = PreviewRasters.instance;
     return ValueListenableBuilder<int>(
-      valueListenable: notifier.diskThumbs.version,
+      valueListenable: rasters.version,
       builder: (_, __, ___) {
-        final img = notifier.diskThumbs.imageFor(fileName);
-        if (img == null) {
-          // The widest tile's logical width at the device pixel ratio,
-          // capped at 240 (the same cap the grid tiles use).
-          final dpr = MediaQuery.devicePixelRatioOf(context);
-          final widthPx = (72 * dpr).round().clamp(1, 240);
-          // The cache is captured before the frame: the post-frame callback
-          // must never touch `ref` — the strip can be rebuilt away (editor
-          // closed) before it runs, and `ref.read` would then throw.
-          final thumbs = notifier.diskThumbs;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            thumbs.request(fileName, widthPx);
+        final img = rasters.lookup(key);
+        if (img != null) {
+          _show(img,
+              paper: page.layers.background, pageWidth: page.width, key: ValueKey(key));
+        } else if (!rasters.failed(key)) {
+          rasters.request(key, () {
+            final rec = ui.PictureRecorder();
+            CanvasRenderEngine(
+              pageData: simplifyForPreview(page, w / page.width),
+              zoom: 1.0,
+              panOffset: Offset.zero,
+              imageCache: images,
+              previewStrokes: true,
+            ).paint(Canvas(rec), Size(w.toDouble(), h.toDouble()));
+            final pic = rec.endRecording();
+            try {
+              return pic.toImageSync(w, h);
+            } finally {
+              pic.dispose();
+            }
           });
-          return const SizedBox.shrink();
         }
-        return Center(
-          child: AspectRatio(
-            aspectRatio: img.width / img.height,
-            child: DecoratedBox(
-              decoration: const BoxDecoration(color: Colors.white),
-              child: RawImage(
-                  image: img,
+        return _sheet(page.layers.background, page.width);
+      },
+    );
+  }
+
+  /// White paper, with the picture once there is one: never a hole.
+  Widget _sheet([BackgroundLayer? known, double knownWidth = 1]) {
+    final s = _shown;
+    final paper = s?.paper ?? known;
+    return DecoratedBox(
+      decoration: const BoxDecoration(color: Colors.white),
+      child: paper == null
+          ? const SizedBox.expand()
+          : Stack(fit: StackFit.expand, children: [
+              if (s != null) RawImage(
+                  key: s.key,
+                  image: s.image,
                   fit: BoxFit.fill,
                   filterQuality: FilterQuality.low),
-            ),
+              // The engine drops patterns this small: redraw them coarser.
+              CustomPaint(
+                painter: _PaperPatternPainter(
+                  type: paper.type,
+                  color: Color(paper.lineColor),
+                  spacing: paper.lineSpacing > 0 ? paper.lineSpacing : 30.0,
+                  pageWidth: s?.pageWidth ?? knownWidth,
+                ),
+              ),
+            ]),
+    );
+  }
+
+  /// A page not in memory (page residency): what [DiskPageThumbs] draws from
+  /// the stored copy, asked for after the frame.
+  Widget _fromDisk(double dpr) {
+    final notifier = ref.read(canvasProvider.notifier);
+    if (!CanvasNotifier.pageResidency || !notifier.hasPage(widget.fileName)) {
+      return const SizedBox.shrink();
+    }
+    final thumbs = notifier.diskThumbs;
+    return ValueListenableBuilder<int>(
+      valueListenable: thumbs.version,
+      builder: (_, __, ___) {
+        final img = thumbs.imageFor(widget.fileName);
+        final paper = thumbs.paperFor(widget.fileName);
+        if (img == null || paper == null) {
+          // The widest tile's logical width at the device pixel ratio,
+          // capped at 240 (the same cap the grid tiles use).
+          final widthPx = (72 * dpr).round().clamp(1, 240);
+          final fileName = widget.fileName;
+          // A frame later: the panel is first built at its start, then jumps to
+          // the open page, and those first pages would be drawn for nobody.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            WidgetsBinding.instance
+              ..addPostFrameCallback((_) {
+                if (mounted && widget.fileName == fileName) {
+                  thumbs.request(fileName, widthPx);
+                }
+              })
+              ..scheduleFrame();
+          });
+        } else {
+          _show(img, paper: paper.paper, pageWidth: paper.pageWidth);
+        }
+        final shown = _shown;
+        if (shown == null) return _sheet();
+        return Center(
+          child: AspectRatio(
+            aspectRatio: shown.image.width / shown.image.height,
+            child: _sheet(),
           ),
         );
       },

@@ -116,6 +116,7 @@ class DiskPages {
     _residency = PageResidency();
     _residencyOrderDoc = null;
     _unreadableLogged.clear();
+    _mirrorStamps = const {};
   }
 
   void dispose() => _diskThumbs?.dispose();
@@ -149,9 +150,9 @@ class DiskPages {
   /// page strip (see [DiskPageThumbs]). Tiles rebuild on its [version].
   DiskPageThumbs get thumbs => _diskThumbs ??= DiskPageThumbs(
         load: (names) async {
-          final s = _core.state;
-          if (s == null) return const {};
-          return loadFromStore(s.metadata.id, names);
+          final store = _core.storeId;
+          if (store == null) return const {};
+          return loadFromStore(store, names);
         },
         render: _renderDiskThumb,
       );
@@ -292,12 +293,13 @@ class DiskPages {
   Future<PageData?> _loadPageFromStore(String fileName) async {
     final gen = _core.openGeneration;
     final start = _core.state;
-    if (_core.isDisposed || start == null) return null;
+    final store = _core.storeId;
+    if (_core.isDisposed || start == null || store == null) return null;
     final id = start.metadata.id;
     // Again when a pull rewrote the page while it was being read.
     for (var attempt = 0; attempt < 4; attempt++) {
       final revisions = Map.of(_storeRevision);
-      final loaded = await loadFromStore(id, [fileName]);
+      final loaded = await loadFromStore(store, [fileName]);
       if (_core.isDisposed || _core.state == null) return null;
       if (_core.state!.metadata.id != id || _core.openGeneration != gen) return null;
       final there = _core.state!.pages[fileName];
@@ -364,7 +366,9 @@ class DiskPages {
       String id,
       int gen,
       bool ink) async {
-    final loaded = await loadFromStore(id, names, ink: ink);
+    final store = _core.storeId;
+    if (store == null) return true; // no folder: every page is in memory
+    final loaded = await loadFromStore(store, names, ink: ink);
     if (_core.isDisposed || _core.state == null) return false;
     if (_core.state!.metadata.id != id || _core.openGeneration != gen) return false;
     for (final fn in names) {
@@ -441,6 +445,15 @@ class DiskPages {
     return onDisk.every((fn) => _diskAssetRefs.containsKey(fn));
   }
 
+  /// Asset keys drawn on [pages], PDF backgrounds included.
+  static Set<String> _assetsShownBy(Iterable<PageData> pages) => {
+        for (final page in pages) ...[
+          ...assetRefsOf(page),
+          if (page.layers.background.pdfAsset != null)
+            page.layers.background.pdfAsset!,
+        ],
+      };
+
   /// The one place residency pages enter memory (tick step 2, [ensurePage]):
   /// [loaded] pages the document knows and memory lacks are merged with their
   /// missing assets in ONE state write, then the sync/save
@@ -453,6 +466,8 @@ class DiskPages {
       CanvasState st, Map<String, PageData> loaded, int gen,
       Map<String, int> revisions) async {
     final id = st.metadata.id;
+    final store = _core.storeId;
+    if (store == null) return const {};
     final docFns = st.document.pages.map((e) => e.fileName).toSet();
     final merged = <String, PageData>{};
     for (final e in loaded.entries) {
@@ -461,21 +476,10 @@ class DiskPages {
     }
     if (merged.isEmpty) return const {};
     final fileService = _core.ref.read(fileServiceProvider);
-    final assetKeys = <String>{};
-    for (final page in merged.values) {
-      assetKeys.addAll(page.assetReferences);
-      final bg = page.layers.background.pdfAsset;
-      if (bg != null) assetKeys.add(bg);
-      for (final el in page.layers.content) {
-        if (el is ImageElement && el.data.assetPath.isNotEmpty) {
-          assetKeys.add(el.data.assetPath);
-        }
-      }
-    }
     final newAssets = <String, Uint8List>{};
-    for (final key in assetKeys) {
+    for (final key in _assetsShownBy(merged.values)) {
       if (st.assetBytes.containsKey(key)) continue;
-      final bytes = await fileService.readStoreAsset(id, key);
+      final bytes = await fileService.readStoreAsset(store, key);
       if (bytes != null) newAssets[key] = bytes;
     }
     if (_core.isDisposed || _core.state == null) return const {};
@@ -593,6 +597,126 @@ class DiskPages {
     _diskThumbs?.forget(fileName);
   }
 
+  /// What every page file of the mirrored notebook looked like when last read
+  /// ([refreshMirror] reads only the ones that changed since).
+  Map<String, String> _mirrorStamps = const {};
+
+  /// [stamps] were taken before the pages of the mirror were read.
+  void mirrorOpened(Map<String, String> stamps) => _mirrorStamps = stamps;
+
+  /// A read-only mirror catches up with its folder, which another window
+  /// writes: page list, names, and the pages whose file changed. The view and
+  /// every other page stay as they are. False when this mirror was not opened
+  /// from a folder.
+  Future<bool> refreshMirror() => _mirrorQueue =
+      _mirrorQueue.catchError((Object _) => false).then((_) => _refreshMirror());
+
+  /// One at a time: a slow one must not land an older list over a newer one.
+  Future<bool> _mirrorQueue = Future.value(true);
+
+  Future<bool> _refreshMirror() async {
+    final start = _core.state;
+    final store = _core.storeId;
+    final sync = _core.ref.read(syncServiceProvider);
+    if (_core.isDisposed || start == null || store == null || sync == null) {
+      return false;
+    }
+    final gen = _core.openGeneration;
+    final files = _core.ref.read(fileServiceProvider);
+    final dir = files.notebookStoreDir(store);
+    // Before reading anything: a write that lands meanwhile counts as changed
+    // the next time.
+    final stamps = await sync.storePageStamps(dir);
+    final idx = await sync.loadLooseStoreIndex(dir);
+    // Unreadable just now: what is shown stays until the next save.
+    if (idx == null) return true;
+    bool stale() =>
+        _core.isDisposed || _core.state == null || _core.openGeneration != gen;
+    if (stale()) return true;
+    final changed = {
+      for (final fn in {...stamps.keys, ..._mirrorStamps.keys})
+        if (stamps[fn] != _mirrorStamps[fn]) fn,
+    };
+    _mirrorStamps = stamps;
+    for (final fn in changed) {
+      // A load that started before this holds the old copy.
+      _storeRevision[fn] = (_storeRevision[fn] ?? 0) + 1;
+      _dropFindStub(fn);
+      _diskThumbs?.forget(fn);
+    }
+    final order = [for (final e in idx.document.pages) e.fileName];
+    final listed = order.toSet();
+    final fresh = await loadFromStore(store, [
+      for (final fn in changed)
+        if (listed.contains(fn) && _core.state!.pages.containsKey(fn)) fn,
+    ]);
+    final freshAssets = <String, Uint8List>{};
+    for (final key in _assetsShownBy(fresh.values)) {
+      final bytes = await files.readStoreAsset(store, key);
+      if (bytes != null) freshAssets[key] = bytes;
+    }
+    if (stale()) return true;
+    final s = _core.state!;
+    // A cropped picture keeps its key.
+    freshAssets.removeWhere((key, bytes) {
+      final had = s.assetBytes[key];
+      return had != null && AssetCache.bytesEqual(had, bytes);
+    });
+    final pages = {
+      for (final e in s.pages.entries)
+        if (listed.contains(e.key)) e.key: fresh[e.key] ?? e.value,
+    };
+    for (final fn in changed) {
+      // Unreadable just now: again at the next save.
+      if (pages.containsKey(fn) && !fresh.containsKey(fn)) {
+        _mirrorStamps = Map.of(_mirrorStamps)..remove(fn);
+      }
+    }
+    for (final fn in s.pages.keys) {
+      if (pages.containsKey(fn)) continue;
+      _sync.lastSyncedPages.remove(fn);
+      _save.storedPages.remove(fn);
+      _residency.dropped(fn);
+    }
+    for (final e in fresh.entries) {
+      if (!pages.containsKey(e.key)) continue;
+      _sync.lastSyncedPages[e.key] = e.value;
+      _save.storedPages[e.key] = e.value;
+      _residency.loaded(e.key, pagePointCount(e.value));
+    }
+    onDisk
+      ..clear()
+      ..addAll(idx.pageFiles.difference(pages.keys.toSet()));
+    // The same page as before, wherever it is now.
+    final was = s.document.pages.isEmpty
+        ? -1
+        : order.indexOf(s.currentPageFileName);
+    final at = was >= 0
+        ? was
+        : max(0, min(s.currentPageIndex, order.length - 1));
+    final inChapter = s.activeChapterId != null && order.isNotEmpty;
+    final chapter =
+        inChapter ? idx.document.pages[at].chapterId : null;
+    _core.state = s.copyWith(
+      metadata: idx.metadata.copyWith(id: s.metadata.id),
+      document: idx.document.copyWith(notebookId: s.metadata.id),
+      pages: pages,
+      currentPageIndex: at,
+      activeChapterId: chapter,
+      clearActiveChapter: inChapter && chapter == null,
+      assetBytes: freshAssets.isEmpty
+          ? s.assetBytes
+          : {...s.assetBytes, ...freshAssets},
+    );
+    for (final e in freshAssets.entries) {
+      if (s.imageCache.containsKey(e.key)) {
+        unawaited(_assets.decodeAndCache(e.key, e.value));
+      }
+    }
+    _assets.ensureForCurrentWindow();
+    return true;
+  }
+
   /// Schedules one residency tick, coalescing many state writes in one frame.
   void scheduleTick() {
     if (_tickScheduled || !enabled) return;
@@ -611,7 +735,9 @@ class DiskPages {
     if (!enabled) return;
     final gen = _core.openGeneration;
     final start = _core.state;
-    if (_core.isDisposed || start == null) return;
+    final store = _core.storeId;
+    // No folder to read a page back from: nothing may leave memory.
+    if (_core.isDisposed || start == null || store == null) return;
     final id = start.metadata.id;
     // 1. Order and view.
     if (!identical(start.document, _residencyOrderDoc)) {
@@ -625,7 +751,7 @@ class DiskPages {
     final want = _residency.toLoad().where(onDisk.contains).toList();
     if (want.isNotEmpty) {
       final revisions = Map.of(_storeRevision);
-      final loaded = await loadFromStore(id, want);
+      final loaded = await loadFromStore(store, want);
       if (_core.isDisposed || _core.state == null) return;
       if (_core.state!.metadata.id != id || _core.openGeneration != gen) return;
       await _mergeLoadedPages(_core.state!, loaded, gen, revisions);

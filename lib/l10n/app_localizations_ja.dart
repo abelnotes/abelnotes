@@ -2655,6 +2655,16 @@ class AppLocalizationsJa extends AppLocalizations {
       'サーバーが応答しないため、このノートブックを今はダウンロードできません。サーバーが復旧したらもう一度お試しください。';
 
   @override
+  String nbHalfUploaded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'このノートブックの$countページがまだアップロードされていません',
+    );
+    return '$_temp0。書いた端末で開き、アップロードが終わるまでお待ちください。';
+  }
+
+  @override
   String nbOpenFailed(String error) {
     return '開けませんでした：$error';
   }
@@ -3183,11 +3193,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get quDefaultChapter => '第1章';
 
   @override
-  String qtNeedsOpenToUpload(int count) {
+  String qtNeedsOpenToUpload(int count, String names) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count冊のノートブックが、ほかの端末でも変更されています',
+      other: '$count冊のノートブックがほかの場所でも変更されています：$names',
+      one: '「$names」はほかの場所でも変更されています',
     );
     return '$_temp0';
   }

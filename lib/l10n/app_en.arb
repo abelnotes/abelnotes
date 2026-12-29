@@ -790,6 +790,14 @@
   "nbNotOnDeviceYet": "It is not on this device yet.",
   "nbNoLocalCopyOffline": "No local copy of this notebook, and you are not connected to a server to download it.",
   "nbServerDown": "The server isn't answering, so this notebook can't be downloaded now. Try again when it is back.",
+  "nbHalfUploaded": "{count, plural, one{One page of this notebook is not uploaded yet} other{{count} pages of this notebook are not uploaded yet}}. Open it on the device where you wrote it and let it finish.",
+  "@nbHalfUploaded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "nbOpenFailed": "Could not open: {error}",
   "nbSortModifiedDesc": "Modified (newest first)",
   "nbSortModifiedAsc": "Modified (oldest first)",
@@ -931,15 +939,18 @@
   "quDiffShapes": "Shapes",
   "quDiffTexts": "Texts",
   "quDefaultChapter": "Chapter 1",
-  "qtNeedsOpenToUpload": "{count, plural, one{{count} notebook also changed on another device} other{{count} notebooks also changed on another device}}",
+  "qtNeedsOpenToUpload": "{count, plural, one{“{names}” also changed elsewhere} other{{count} notebooks also changed elsewhere: {names}}}",
   "@qtNeedsOpenToUpload": {
     "placeholders": {
       "count": {
         "type": "int"
+      },
+      "names": {
+        "type": "String"
       }
     }
   },
-  "qtNeedsOpenToUploadHint": "Open it to merge and upload your changes.",
+  "qtNeedsOpenToUploadHint": "Open to merge and upload your changes.",
   "@qtNeedsOpenToUploadHint": {},
   "qtResumeSyncNeedsOpen": "This notebook syncs again. Open it to merge changes made on another device.",
   "@qtResumeSyncNeedsOpen": {},

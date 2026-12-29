@@ -787,6 +787,14 @@
   "nbNotOnDeviceYet": "Es ist noch nicht auf diesem Gerät.",
   "nbNoLocalCopyOffline": "Es gibt keine lokale Kopie dieses Notizbuchs, und du bist mit keinem Server verbunden, um es herunterzuladen.",
   "nbServerDown": "Der Server antwortet nicht, daher kann dieses Notizbuch gerade nicht heruntergeladen werden. Versuche es erneut, sobald er wieder erreichbar ist.",
+  "nbHalfUploaded": "{count, plural, one{Eine Seite dieses Notizbuchs ist noch nicht hochgeladen} other{{count} Seiten dieses Notizbuchs sind noch nicht hochgeladen}}. Öffne es auf dem Gerät, auf dem du es geschrieben hast, und warte, bis alles oben ist.",
+  "@nbHalfUploaded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "nbOpenFailed": "Öffnen nicht möglich: {error}",
   "nbSortModifiedDesc": "Geändert (neueste zuerst)",
   "nbSortModifiedAsc": "Geändert (älteste zuerst)",
@@ -928,15 +936,18 @@
   "quDiffShapes": "Formen",
   "quDiffTexts": "Texte",
   "quDefaultChapter": "Kapitel 1",
-  "qtNeedsOpenToUpload": "{count, plural, one{{count} Notizbuch wurde auch auf einem anderen Gerät geändert} other{{count} Notizbücher wurden auch auf einem anderen Gerät geändert}}",
+  "qtNeedsOpenToUpload": "{count, plural, one{„{names}“ wurde auch anderswo geändert} other{{count} Notizbücher wurden auch anderswo geändert: {names}}}",
   "@qtNeedsOpenToUpload": {
     "placeholders": {
       "count": {
         "type": "int"
+      },
+      "names": {
+        "type": "String"
       }
     }
   },
-  "qtNeedsOpenToUploadHint": "Öffne es, um deine Änderungen zusammenzuführen und hochzuladen.",
+  "qtNeedsOpenToUploadHint": "Öffnen, um deine Änderungen zusammenzuführen und hochzuladen.",
   "@qtNeedsOpenToUploadHint": {},
   "qtResumeSyncNeedsOpen": "Dieses Notizbuch wird wieder synchronisiert. Öffne es, um Änderungen von einem anderen Gerät zusammenzuführen.",
   "@qtResumeSyncNeedsOpen": {},

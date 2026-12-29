@@ -787,6 +787,14 @@
   "nbNotOnDeviceYet": "この端末にはまだありません。",
   "nbNoLocalCopyOffline": "このノートブックのローカルコピーはなく、ダウンロードするためのサーバーに接続されていません。",
   "nbServerDown": "サーバーが応答しないため、このノートブックを今はダウンロードできません。サーバーが復旧したらもう一度お試しください。",
+  "nbHalfUploaded": "{count, plural, other{このノートブックの{count}ページがまだアップロードされていません}}。書いた端末で開き、アップロードが終わるまでお待ちください。",
+  "@nbHalfUploaded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "nbOpenFailed": "開けませんでした：{error}",
   "nbSortModifiedDesc": "更新日時（新しい順）",
   "nbSortModifiedAsc": "更新日時（古い順）",
@@ -928,11 +936,14 @@
   "quDiffShapes": "図形",
   "quDiffTexts": "テキスト",
   "quDefaultChapter": "第1章",
-  "qtNeedsOpenToUpload": "{count, plural, other{{count}冊のノートブックが、ほかの端末でも変更されています}}",
+  "qtNeedsOpenToUpload": "{count, plural, one{「{names}」はほかの場所でも変更されています} other{{count}冊のノートブックがほかの場所でも変更されています：{names}}}",
   "@qtNeedsOpenToUpload": {
     "placeholders": {
       "count": {
         "type": "int"
+      },
+      "names": {
+        "type": "String"
       }
     }
   },

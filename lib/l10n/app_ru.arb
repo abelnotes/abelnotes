@@ -787,6 +787,14 @@
   "nbNotOnDeviceYet": "Его ещё нет на этом устройстве.",
   "nbNoLocalCopyOffline": "Локальная копия блокнота отсутствует, а сервер не подключён.",
   "nbServerDown": "Сервер не отвечает, поэтому блокнот сейчас нельзя скачать. Повторите попытку, когда он снова будет доступен.",
+  "nbHalfUploaded": "{count, plural, one{{count} страница этого блокнота ещё не загружена} few{{count} страницы этого блокнота ещё не загружены} many{{count} страниц этого блокнота ещё не загружены} other{Ещё не загружено страниц этого блокнота: {count}}}. Откройте его на устройстве, где вы его писали, и дождитесь окончания загрузки.",
+  "@nbHalfUploaded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "nbOpenFailed": "Не удалось открыть: {error}",
   "nbSortModifiedDesc": "По дате изменения (сначала новые)",
   "nbSortModifiedAsc": "По дате изменения (сначала старые)",
@@ -928,15 +936,18 @@
   "quDiffShapes": "Фигуры",
   "quDiffTexts": "Текст",
   "quDefaultChapter": "Глава 1",
-  "qtNeedsOpenToUpload": "{count, plural, one{{count} блокнот также изменён на другом устройстве} few{{count} блокнота также изменены на другом устройстве} many{{count} блокнотов также изменены на другом устройстве} other{Блокнотов, изменённых также на другом устройстве: {count}}}",
+  "qtNeedsOpenToUpload": "{count, plural, one{{count} блокнот также изменён в другом месте: {names}} few{{count} блокнота также изменены в другом месте: {names}} many{{count} блокнотов также изменены в другом месте: {names}} other{Блокнотов, изменённых также в другом месте: {count} ({names})}}",
   "@qtNeedsOpenToUpload": {
     "placeholders": {
       "count": {
         "type": "int"
+      },
+      "names": {
+        "type": "String"
       }
     }
   },
-  "qtNeedsOpenToUploadHint": "Откройте блокнот, чтобы объединить и загрузить изменения.",
+  "qtNeedsOpenToUploadHint": "Откройте, чтобы объединить и загрузить изменения.",
   "@qtNeedsOpenToUploadHint": {},
   "qtResumeSyncNeedsOpen": "Синхронизация блокнота возобновлена. Откройте его, чтобы объединить изменения с другого устройства.",
   "@qtResumeSyncNeedsOpen": {},

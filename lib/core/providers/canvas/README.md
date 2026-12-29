@@ -36,6 +36,14 @@ Find, thumbnails, export, asset cleanup and sync read pages from
 the store one batch at a time (`DiskPages`: `forEachPage`, `findStubs`,
 `thumbs`, `assetRefs`) and never make them resident.
 
+## Read-only copies
+A preview has an id of its own, so pages and assets are read from
+`CanvasCore.storeId`, never from the open notebook's id:
+- a notebook another window has open (`showMirror`): that notebook's folder.
+  When the other window saves, `DiskPages.refreshMirror` reads the page list
+  and only the pages whose file changed; zoom and position stay.
+- a file opened from outside: no folder (null), so every page stays in memory.
+
 ## Pull and first download
 - A pull that changes a page kept on disk writes it straight to the store; its
   ETag is recorded only after the write lands (compaction uploads store
@@ -50,7 +58,7 @@ assets and packages are read from IndexedDB (48 MB LRU). Reads of those on
 the web must use the async file API.
 
 ## Checking it
-`test/page_residency_*_test.dart`, and the dev scenarios (`lib/dev/scenario`,
+`test/page_residency_*_test.dart`, `test/read_only_copy_test.dart`, and the dev scenarios (`lib/dev/scenario`,
 `ABEL_SCENARIO=big_open`, `reload`) on a real web or Android build. Measured
 2026-12-19 with 1490 pages: web (400 MB heap) open 0.6 s, page turn p95 17 ms,
 jump p95 35 ms; Android emulator open 39 ms, ~260 MB.

@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import '../theme/hw_theme.dart';
 import 'hw_glass.dart';
 
-enum HwButtonStyle { ghost, solid, primary }
+enum HwButtonStyle { ghost, solid, outline, primary }
 
 /// Compact button matching the design spec.
 /// - ghost: transparent, hovers paper2
 /// - solid: paper2 background
+/// - outline: paper1 with a border, for a paper2 ground where solid can't be seen
 /// - primary: accent background, onAccent text
 class HwButton extends StatefulWidget {
   final Widget? leading;
@@ -82,6 +83,10 @@ class _HwButtonState extends State<HwButton> {
         fg = widget.color ?? p.ink0;
         bg = _hover ? p.paper3 : p.paper2;
         break;
+      case HwButtonStyle.outline:
+        fg = widget.color ?? p.ink0;
+        bg = _press || _hover ? p.paper3 : p.paper1;
+        break;
       case HwButtonStyle.primary:
         fg = widget.color ?? p.onAccent;
         bg = _hover ? Color.lerp(p.accent, p.ink0, 0.12)! : p.accent;
@@ -125,6 +130,9 @@ class _HwButtonState extends State<HwButton> {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(HwTheme.rSm + 1),
+        border: widget.style == HwButtonStyle.outline
+            ? Border.all(color: p.ink3.withValues(alpha: 0.5))
+            : null,
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: children),
     );

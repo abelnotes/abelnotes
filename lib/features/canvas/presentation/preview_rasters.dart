@@ -5,13 +5,14 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
-/// Web: page previews as bitmaps, each made once.
+/// Page previews as bitmaps, each made once: the pages panel everywhere, the
+/// pages grid on the web.
 ///
 /// CanvasKit replays a vector picture by re-stroking every path, so a grid
 /// of page previews redrew all their ink on every frame of a scroll or of the
 /// sheet sliding in. A bitmap is one blit. Bitmaps are made a few at a time
-/// as idle-priority tasks: never during the sheet's slide-in or a fling, so
-/// those keep their frames and the previews fill in right after.
+/// between frames: not during the sheet's slide-in, so
+/// that keeps its frames and the previews fill in right after.
 class PreviewRasters {
   PreviewRasters._();
   static final PreviewRasters instance = PreviewRasters._();
@@ -25,9 +26,10 @@ class PreviewRasters {
   final Set<PreviewKey> _failed = {};
   bool _running = false;
 
-  // About two screens of previews. Dropped bitmaps are not disposed: a
+  // At least two screens of previews, more when they are small. Dropped bitmaps are not disposed: a
   // preview still on screen may hold one; CanvasKit frees it once unused.
-  static const int _max = 48;
+  static const int _min = 48, _maxPixels = 12000000;
+  int _pixels = 0;
 
   ui.Image? lookup(PreviewKey key) {
     final img = _images.remove(key);
@@ -54,13 +56,17 @@ class PreviewRasters {
       final key = _queue.keys.first;
       final render = _queue.remove(key)!;
       try {
-        _images[key] = render();
+        final old = _images.remove(key);
+        if (old != null) _pixels -= old.width * old.height;
+        final img = _images[key] = render();
+        _pixels += img.width * img.height;
         made = true;
       } catch (_) {
         _failed.add(key);
       }
-      while (_images.length > _max) {
-        _images.remove(_images.keys.first);
+      while (_images.length > _min && _pixels > _maxPixels) {
+        final gone = _images.remove(_images.keys.first)!;
+        _pixels -= gone.width * gone.height;
       }
       // Leave the rest to the next turn so a frame can be drawn in between.
       if (sw.elapsedMilliseconds >= 8) break;
@@ -69,17 +75,29 @@ class PreviewRasters {
     if (_queue.isEmpty) {
       _running = false;
     } else {
-      _schedule();
+      _schedule(_patience); // waited once already
     }
   }
 
-  void _schedule() {
-    try {
-      SchedulerBinding.instance.scheduleTask(_work, Priority.idle);
-    } catch (_) {
-      Timer.run(_work); // no binding (tests without one)
-    }
+  /// Not while something slides in, but no longer than [_patience]: an
+  /// animation that never ends (a spinner) must not leave the pages blank.
+  void _schedule([int waited = 0]) {
+    Timer(const Duration(milliseconds: _turn), () {
+      var moving = false;
+      try {
+        moving = SchedulerBinding.instance.transientCallbackCount > 0;
+      } catch (_) {
+        // No binding (tests without one).
+      }
+      if (moving && waited < _patience) {
+        _schedule(waited + _turn);
+      } else {
+        _work();
+      }
+    });
   }
+
+  static const int _turn = 4, _patience = 250;
 }
 
 /// A preview bitmap of one page state at one size. Pages are compared by

@@ -35,7 +35,10 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
   final firstWithPages = metadata.chapters
       .map((c) => c.id)
       .firstWhere(hasPagesIn, orElse: () => '');
-  if (firstWithPages.isEmpty) return (chapterId: null, pageIndex: 0);
+  if (firstWithPages.isEmpty) {
+    final there = savedPage >= 0 && savedPage < document.pages.length;
+    return (chapterId: null, pageIndex: there ? savedPage : 0);
+  }
   final idx = document.pages.indexWhere((p) => p.chapterId == firstWithPages);
   return (chapterId: firstWithPages, pageIndex: idx >= 0 ? idx : 0);
 }

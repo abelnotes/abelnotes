@@ -289,7 +289,9 @@ extension _LibrarySync on _LibraryScreenV2State {
               ? l10n.nbNoLocalCopyOffline
               : isServerUnreachable(e)
                   ? l10n.nbServerDown
-                  : l10n.nbOpenFailed('$e'))));
+                  : e is NotebookHalfUploadedException
+                      ? l10n.nbHalfUploaded(e.missing)
+                      : l10n.nbOpenFailed('$e'))));
       return false;
     }
   }

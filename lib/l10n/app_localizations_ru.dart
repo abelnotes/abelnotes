@@ -2815,6 +2815,19 @@ class AppLocalizationsRu extends AppLocalizations {
       'Сервер не отвечает, поэтому блокнот сейчас нельзя скачать. Повторите попытку, когда он снова будет доступен.';
 
   @override
+  String nbHalfUploaded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ещё не загружено страниц этого блокнота: $count',
+      many: '$count страниц этого блокнота ещё не загружены',
+      few: '$count страницы этого блокнота ещё не загружены',
+      one: '$count страница этого блокнота ещё не загружена',
+    );
+    return '$_temp0. Откройте его на устройстве, где вы его писали, и дождитесь окончания загрузки.';
+  }
+
+  @override
   String nbOpenFailed(String error) {
     return 'Не удалось открыть: $error';
   }
@@ -3385,21 +3398,21 @@ class AppLocalizationsRu extends AppLocalizations {
   String get quDefaultChapter => 'Глава 1';
 
   @override
-  String qtNeedsOpenToUpload(int count) {
+  String qtNeedsOpenToUpload(int count, String names) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Блокнотов, изменённых также на другом устройстве: $count',
-      many: '$count блокнотов также изменены на другом устройстве',
-      few: '$count блокнота также изменены на другом устройстве',
-      one: '$count блокнот также изменён на другом устройстве',
+      other: 'Блокнотов, изменённых также в другом месте: $count ($names)',
+      many: '$count блокнотов также изменены в другом месте: $names',
+      few: '$count блокнота также изменены в другом месте: $names',
+      one: '$count блокнот также изменён в другом месте: $names',
     );
     return '$_temp0';
   }
 
   @override
   String get qtNeedsOpenToUploadHint =>
-      'Откройте блокнот, чтобы объединить и загрузить изменения.';
+      'Откройте, чтобы объединить и загрузить изменения.';
 
   @override
   String get qtResumeSyncNeedsOpen =>

@@ -10,12 +10,14 @@ import 'package:abelnotes/shared/models/notebook_format.dart';
 
 /// Page residency: opens a notebook from its loose store with only the pages
 /// around the start position in memory; the rest stays on disk and loads on
-/// navigation. False when the store cannot be read.
+/// navigation. False when the store cannot be read. With [mirrorAs] it is
+/// shown read-only under that id, while another window writes it.
 Future<bool> openStoreWindowed(CanvasNotifier notifier, SyncService sync,
     FileService files, String notebookId,
     {required String remotePath,
     String? savedChapter,
     int savedPage = 0,
+    String? mirrorAs,
     void Function(String phase, int ms)? timing}) async {
   final sw = Stopwatch()..start();
   void mark(String phase) {
@@ -24,6 +26,9 @@ Future<bool> openStoreWindowed(CanvasNotifier notifier, SyncService sync,
   }
 
   final dir = files.notebookStoreDir(notebookId);
+  // Before the pages: a write that lands while they are read is seen later.
+  final stamps =
+      mirrorAs == null ? null : await sync.storePageStamps(dir);
   final idx = await sync.loadLooseStoreIndex(dir);
   if (idx == null) return false;
   mark('index');
@@ -55,16 +60,23 @@ Future<bool> openStoreWindowed(CanvasNotifier notifier, SyncService sync,
   }
   mark('assets');
   await notifier.openNotebook(
-    metadata: idx.metadata,
-    document: idx.document,
+    metadata: mirrorAs == null
+        ? idx.metadata
+        : idx.metadata.copyWith(id: mirrorAs),
+    document: mirrorAs == null
+        ? idx.document
+        : idx.document.copyWith(notebookId: mirrorAs),
     pages: loaded.pages,
     remotePath: remotePath,
+    preview: mirrorAs != null,
+    mirrorOf: mirrorAs == null ? null : notebookId,
     assets: assets,
     symbolLibraries: idx.symbolLibraries.isNotEmpty
         ? idx.symbolLibraries.map((j) => SymbolLibrary.fromJson(j)).toList()
         : null,
     pagesOnDisk: idx.pageFiles,
   );
+  if (stamps != null) notifier.mirrorOpened(stamps);
   mark('open');
   return true;
 }

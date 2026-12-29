@@ -787,6 +787,14 @@
   "nbNotOnDeviceYet": "Aún no está en este dispositivo.",
   "nbNoLocalCopyOffline": "No hay una copia local de este cuaderno y no estás conectado a un servidor para descargarlo.",
   "nbServerDown": "El servidor no responde, así que este cuaderno no se puede descargar ahora. Inténtalo de nuevo cuando vuelva.",
+  "nbHalfUploaded": "{count, plural, one{Una página de este cuaderno aún no se ha subido} other{{count} páginas de este cuaderno aún no se han subido}}. Ábrelo en el dispositivo donde lo escribiste y deja que termine.",
+  "@nbHalfUploaded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "nbOpenFailed": "No se pudo abrir: {error}",
   "nbSortModifiedDesc": "Modificados (más recientes)",
   "nbSortModifiedAsc": "Modificados (menos recientes)",
@@ -928,15 +936,18 @@
   "quDiffShapes": "Formas",
   "quDiffTexts": "Textos",
   "quDefaultChapter": "Capítulo 1",
-  "qtNeedsOpenToUpload": "{count, plural, one{{count} cuaderno también cambió en otro dispositivo} other{{count} cuadernos también cambiaron en otro dispositivo}}",
+  "qtNeedsOpenToUpload": "{count, plural, one{«{names}» también cambió en otro lugar} other{{count} cuadernos también cambiaron en otro lugar: {names}}}",
   "@qtNeedsOpenToUpload": {
     "placeholders": {
       "count": {
         "type": "int"
+      },
+      "names": {
+        "type": "String"
       }
     }
   },
-  "qtNeedsOpenToUploadHint": "Ábrelo para combinar y subir tus cambios.",
+  "qtNeedsOpenToUploadHint": "Abre para combinar y subir tus cambios.",
   "@qtNeedsOpenToUploadHint": {},
   "qtResumeSyncNeedsOpen": "Este cuaderno vuelve a sincronizarse. Ábrelo para combinar los cambios hechos en otro dispositivo.",
   "@qtResumeSyncNeedsOpen": {},

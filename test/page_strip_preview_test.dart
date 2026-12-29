@@ -5,21 +5,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:abelnotes/core/providers/canvas_provider.dart';
-import 'package:abelnotes/core/render/render_engine.dart';
 import 'package:abelnotes/features/canvas/presentation/editor/editor_page_strip.dart';
+import 'package:abelnotes/features/canvas/presentation/preview_rasters.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 import 'package:abelnotes/ui/editor/hw_editor_chrome.dart';
 
 import 'support/editor_harness.dart';
 
 int inkInStrip(EditorHarness h) {
-  final paints = find.descendant(
-      of: find.byType(HwPagePanel), matching: find.byType(CustomPaint));
+  final images = find.descendant(
+      of: find.byType(HwPagePanel), matching: find.byType(RawImage));
   var n = 0;
-  for (final w in h.tester.widgetList<CustomPaint>(paints)) {
-    final painter = w.painter;
-    if (painter is CanvasRenderEngine) {
-      n += painter.pageData.layers.content.whereType<StrokeElement>().length;
+  for (final w in h.tester.widgetList<RawImage>(images)) {
+    if (w.key case ValueKey<PreviewKey>(value: PreviewKey(:final PageData page))) {
+      n += page.layers.content.whereType<StrokeElement>().length;
     }
   }
   return n;
@@ -35,6 +34,10 @@ Future<void> togglePanel(EditorHarness h) async {
   await h.tester.tapAt(
       h.tester.getCenter(find.byType(HwPageChip)), kind: PointerDeviceKind.mouse);
   await h.tester.pump(const Duration(milliseconds: 300));
+  // The pictures are made between frames.
+  for (var i = 0; i < 30; i++) {
+    await h.tester.pump(const Duration(milliseconds: 16));
+  }
 }
 
 void main() {
@@ -76,7 +79,9 @@ void main() {
     expect(h.tester.widget(find.byType(HwPagePanel)), same(builds),
         reason: 'the panel itself has nothing new to show');
     await h.tester.pump(PageThumb.rest);
-    await h.tester.pump();
+    for (var i = 0; i < 30; i++) {
+      await h.tester.pump(const Duration(milliseconds: 16));
+    }
     expect(inkInStrip(h), 1);
   });
 }

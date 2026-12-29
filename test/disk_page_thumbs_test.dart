@@ -210,6 +210,57 @@ void main() {
     expect(thumbs.version.value, 0, reason: 'nothing arrived: no bump');
   });
 
+  /// A tile on screen: asks again whenever the cache says something changed.
+  void watch(DiskPageThumbs of, String name) {
+    void ask() {
+      if (of.imageFor(name) == null) of.request(name, 40);
+    }
+
+    of.version.addListener(ask);
+    addTearDown(() => of.version.removeListener(ask));
+    ask();
+  }
+
+  test('a queue emptied before it started still serves later requests', () async {
+    thumbs.request(nameOf(0), 40);
+    thumbs.clear();
+    await flush();
+    thumbs.request(nameOf(1), 40);
+    await flush();
+    expect(thumbs.imageFor(nameOf(1)), isNotNull);
+  });
+
+  test('a page rewritten while its tile waits is asked for again', () async {
+    watch(thumbs, nameOf(0));
+    thumbs.forget(nameOf(0));
+    await flush();
+    expect(thumbs.imageFor(nameOf(0)), isNotNull);
+  });
+
+  test('what was asked for last, on screen now, comes before the rest', () async {
+    for (var i = 0; i < 20; i++) {
+      thumbs.request(nameOf(i), 40);
+    }
+    await flush();
+    expect(loads.first, [for (var i = 12; i < 20; i++) nameOf(i)]);
+    expect(loads.expand((b) => b).toSet(), hasLength(20));
+  });
+
+  test('a page that could not be read comes by itself later, no endless tries', () async {
+    final page = store.remove(nameOf(3))!;
+    watch(thumbs, nameOf(3));
+    await flush();
+    expect(thumbs.imageFor(nameOf(3)), isNull);
+    store[nameOf(3)] = page;
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    expect(thumbs.imageFor(nameOf(3)), isNotNull);
+
+    store.remove(nameOf(4));
+    watch(thumbs, nameOf(4));
+    await Future<void>.delayed(const Duration(seconds: 5));
+    expect(loads.where((b) => b.contains(nameOf(4))).length, 4);
+  });
+
   test('a load completing after dispose stores nothing and does not throw',
       () async {
     // The load is gated: dispose lands while the first batch is in flight.

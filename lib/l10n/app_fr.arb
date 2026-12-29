@@ -787,6 +787,14 @@
   "nbNotOnDeviceYet": "Il n'est pas encore sur cet appareil.",
   "nbNoLocalCopyOffline": "Aucune copie locale de ce carnet, et vous n'êtes connecté à aucun serveur pour le télécharger.",
   "nbServerDown": "Le serveur ne répond pas : ce carnet ne peut pas être téléchargé pour l'instant. Réessayez quand il sera de retour.",
+  "nbHalfUploaded": "{count, plural, one{Une page de ce carnet n’est pas encore envoyée} other{{count} pages de ce carnet ne sont pas encore envoyées}}. Ouvrez-le sur l’appareil où vous l’avez écrit et laissez-le finir.",
+  "@nbHalfUploaded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "nbOpenFailed": "Impossible d'ouvrir : {error}",
   "nbSortModifiedDesc": "Modifiés (plus récents d'abord)",
   "nbSortModifiedAsc": "Modifiés (plus anciens d'abord)",
@@ -928,15 +936,18 @@
   "quDiffShapes": "Formes",
   "quDiffTexts": "Textes",
   "quDefaultChapter": "Chapitre 1",
-  "qtNeedsOpenToUpload": "{count, plural, one{{count} carnet a aussi changé sur un autre appareil} other{{count} carnets ont aussi changé sur un autre appareil}}",
+  "qtNeedsOpenToUpload": "{count, plural, one{« {names} » a aussi changé ailleurs} other{{count} carnets ont aussi changé ailleurs : {names}}}",
   "@qtNeedsOpenToUpload": {
     "placeholders": {
       "count": {
         "type": "int"
+      },
+      "names": {
+        "type": "String"
       }
     }
   },
-  "qtNeedsOpenToUploadHint": "Ouvrez-le pour fusionner et envoyer vos modifications.",
+  "qtNeedsOpenToUploadHint": "Ouvrez pour fusionner et envoyer vos modifications.",
   "@qtNeedsOpenToUploadHint": {},
   "qtResumeSyncNeedsOpen": "Ce carnet se synchronise à nouveau. Ouvrez-le pour fusionner les modifications faites sur un autre appareil.",
   "@qtResumeSyncNeedsOpen": {},

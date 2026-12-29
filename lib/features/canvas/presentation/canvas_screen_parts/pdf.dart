@@ -24,9 +24,11 @@ extension _CanvasScreenPdf on _CanvasScreenState {
     _pdfSharpener?.dispose();
     _pdfSharpener = null;
     if (id == null) return;
+    // A mirror sharpens from the PDFs of the notebook it shows.
+    final store = ref.read(canvasProvider.notifier).storeId ?? id;
     final sharpener = PdfSharpener(
       id,
-      ref.read(fileServiceProvider).notebookStoreDir(id),
+      ref.read(fileServiceProvider).notebookStoreDir(store),
       cacheBytes: pdfTileCacheBytes(defaultTargetPlatform),
     );
     _pdfSharpener = sharpener;

@@ -230,6 +230,13 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   @override
   Future<PageData?> ensurePage(String fileName) => _disk.ensurePage(fileName);
 
+  /// See [DiskPages.mirrorOpened].
+  void mirrorOpened(Map<String, String> stamps) => _disk.mirrorOpened(stamps);
+
+  /// The window writing the mirrored notebook saved: shows what it wrote,
+  /// without moving the view. False when it has to be opened again.
+  Future<bool> refreshMirror() => _disk.refreshMirror();
+
   @visibleForTesting
   Set<String> get debugStoreWriteFailures => _disk.debugStoreWriteFailures;
 
@@ -848,7 +855,8 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
     const unknown =
         (reachable: false, noServer: false, goneFromServer: <String>{});
     final s = state;
-    if (s == null) return unknown;
+    // The server knows no read-only copy by its id.
+    if (s == null || _preview) return unknown;
     // On-disk pages are not missing: they are just not loaded.
     final missing = {
       for (final e in s.document.pages)
@@ -954,6 +962,12 @@ class CanvasNotifier extends StateNotifier<CanvasState?> implements CanvasCore {
   /// A notebook file opened from outside, shown read-only: nothing of it is
   /// written anywhere, synced, or merged into the library.
   bool get isPreview => _preview;
+
+  /// The notebook another window writes, when this preview mirrors it.
+  String? _mirrorOf;
+
+  @override
+  String? get storeId => _preview ? _mirrorOf : state?.metadata.id;
 
   /// Local edits are off (a notebook preview).
   bool get editBlocked => _preview;

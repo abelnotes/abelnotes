@@ -2729,6 +2729,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'The server isn\'t answering, so this notebook can\'t be downloaded now. Try again when it is back.';
 
   @override
+  String nbHalfUploaded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages of this notebook are not uploaded yet',
+      one: 'One page of this notebook is not uploaded yet',
+    );
+    return '$_temp0. Open it on the device where you wrote it and let it finish.';
+  }
+
+  @override
   String nbOpenFailed(String error) {
     return 'Could not open: $error';
   }
@@ -3279,19 +3290,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quDefaultChapter => 'Chapter 1';
 
   @override
-  String qtNeedsOpenToUpload(int count) {
+  String qtNeedsOpenToUpload(int count, String names) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count notebooks also changed on another device',
-      one: '$count notebook also changed on another device',
+      other: '$count notebooks also changed elsewhere: $names',
+      one: '“$names” also changed elsewhere',
     );
     return '$_temp0';
   }
 
   @override
   String get qtNeedsOpenToUploadHint =>
-      'Open it to merge and upload your changes.';
+      'Open to merge and upload your changes.';
 
   @override
   String get qtResumeSyncNeedsOpen =>

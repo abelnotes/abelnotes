@@ -301,6 +301,8 @@ class _HwPagePanelState extends State<HwPagePanel> {
                     child: empty ??
                         ListView.separated(
                           controller: _ctrl,
+                          // Fewer unseen pages to build as the panel opens.
+                          cacheExtent: _stripTile,
                           shrinkWrap: true,
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.all(3),
@@ -338,6 +340,7 @@ class _HwPagePanelState extends State<HwPagePanel> {
                           MediaQuery.textScalerOf(context).scale(11) * 1.5;
                       return GridView.builder(
                         controller: _ctrl,
+                        cacheExtent: _stripTile,
                         shrinkWrap: true,
                         padding: const EdgeInsets.all(3),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

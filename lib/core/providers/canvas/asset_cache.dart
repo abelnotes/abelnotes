@@ -464,12 +464,13 @@ class AssetCache {
       String assetId, String ownerNotebookId) async {
     try {
       final syncService = _core.ref.read(syncServiceProvider);
-      if (syncService == null) {
+      // A mirror asks for the notebook it shows; a file preview has none.
+      final from = _core.storeId;
+      if (syncService == null || from == null) {
         _markMissingAsCorrupt(assetId);
         return;
       }
-      final fresh =
-          await syncService.downloadDeltaAsset(ownerNotebookId, assetId);
+      final fresh = await syncService.downloadDeltaAsset(from, assetId);
       if (_core.isDisposed ||
           state == null ||
           state!.metadata.id != ownerNotebookId) {
@@ -514,7 +515,7 @@ class AssetCache {
   Future<void> _healCorruptAsset(String assetId, String ownerNotebookId) async {
     try {
       final syncService = _core.ref.read(syncServiceProvider);
-      if (syncService == null) return;
+      if (syncService == null || _core.storeId != ownerNotebookId) return;
       final fresh =
           await syncService.downloadDeltaAsset(ownerNotebookId, assetId);
       if (_core.isDisposed ||
@@ -571,6 +572,7 @@ class AssetCache {
     if (s == null) return;
     if (_core.ref.read(syncServiceProvider) == null) return; // offline → skip
     final nb = s.metadata.id;
+    if (_core.storeId != nb) return; // read-only: healed where it is written
     const cap = 80;
     var fired = 0;
     for (final entry in s.assetBytes.entries) {
@@ -643,6 +645,13 @@ class AssetCache {
   /// Images decoded smaller than their file.
   static final Expando<bool> _reduced = Expando();
 
+  Future<Uint8List?> _storedAsset(String path) async {
+    final store = _core.storeId;
+    return store == null
+        ? null
+        : _core.ref.read(fileServiceProvider).readStoreAsset(store, path);
+  }
+
   /// [path] at full resolution, for edits that keep pixels (crop, copy).
   /// The caller owns and disposes it: a clone of the cached image when that
   /// one is whole, else a fresh decode.
@@ -653,8 +662,7 @@ class AssetCache {
     if (cached != null && _reduced[cached] != true) {
       return cached.clone();
     }
-    final bytes = s.assetBytes[path] ??
-        await _core.ref.read(fileServiceProvider).readStoreAsset(s.metadata.id, path);
+    final bytes = s.assetBytes[path] ?? await _storedAsset(path);
     if (bytes == null) return null;
     try {
       return await decodeImageBytes(bytes);
@@ -783,10 +791,7 @@ class AssetCache {
       }
       // Page residency: a page outside the window may only have its
       // asset bytes in the local store.
-      final bytes = s.assetBytes[path] ??
-          await _core.ref
-              .read(fileServiceProvider)
-              .readStoreAsset(s.metadata.id, path);
+      final bytes = s.assetBytes[path] ?? await _storedAsset(path);
       if (bytes == null) continue;
       ui.Image? img;
       try {

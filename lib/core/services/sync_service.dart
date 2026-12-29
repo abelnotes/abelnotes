@@ -54,6 +54,16 @@ class NoLocalCopyOfflineException implements Exception {
       'NoLocalCopyOfflineException: no local copy and not connected to a server';
 }
 
+/// The server lists pages it does not hold: the device that wrote them has not
+/// sent them all yet.
+class NotebookHalfUploadedException implements Exception {
+  NotebookHalfUploadedException(this.missing);
+  final int missing;
+  @override
+  String toString() =>
+      'NotebookHalfUploadedException: $missing pages are not on the server';
+}
+
 /// Engine di sincronizzazione offline-first.
 ///
 /// Strategia:
@@ -1001,6 +1011,11 @@ class SyncService {
   Future<LooseStoreIndex?> loadLooseStoreIndex(String dir) =>
       compute(_loadLooseStoreIndexImpl, dir);
 
+  /// What each page file at [dir] looks like from outside: another value means
+  /// it was written since. No page is read.
+  Future<Map<String, String>> storePageStamps(String dir) =>
+      compute(_storePageStampsImpl, dir);
+
   /// Decodes only [fileNames] from the loose store at [dir]. A file that is
   /// missing is left out of `pages`; one that cannot be decoded is listed in
   /// `unreadable` (the caller decides). A locked vault throws. [ink]: see
@@ -1351,6 +1366,19 @@ LooseStoreIndex? _loadLooseStoreIndexImpl(String dir) {
     assetKeys: assetKeys,
     symbolLibraries: header.symbolLibraries,
   );
+}
+
+Map<String, String> _storePageStampsImpl(String dir) {
+  final pages = Directory(p.join(dir, AppConfig.pagesDir));
+  if (!pages.existsSync()) return const {};
+  final stamps = <String, String>{};
+  for (final e in pages.listSync(recursive: true)) {
+    if (e is! File || !e.path.endsWith('.json')) continue;
+    final st = e.statSync();
+    stamps[p.basename(e.path)] =
+        '${st.modified.microsecondsSinceEpoch}:${st.changed.microsecondsSinceEpoch}:${st.size}';
+  }
+  return stamps;
 }
 
 /// Isolate entry point for [SyncService.loadStorePages] (native side).

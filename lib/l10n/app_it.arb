@@ -2185,6 +2185,14 @@
   "nbNoLocalCopyOffline": "Nessuna copia locale di questo taccuino, e non sei connesso a un server per scaricarlo.",
   "nbServerDown": "Il server non risponde: questo taccuino non si può scaricare adesso. Riprova quando torna raggiungibile.",
   "@nbNoLocalCopyOffline": {},
+  "nbHalfUploaded": "{count, plural, one{Una pagina di questo taccuino non è ancora caricata} other{{count} pagine di questo taccuino non sono ancora caricate}}. Aprilo sul dispositivo dove lo hai scritto e lascialo finire.",
+  "@nbHalfUploaded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "nbOpenFailed": "Impossibile aprire: {error}",
   "@nbOpenFailed": {
     "placeholders": {
@@ -2651,15 +2659,18 @@
   "@quDiffTexts": {},
   "quDefaultChapter": "Capitolo 1",
   "@quDefaultChapter": {},
-  "qtNeedsOpenToUpload": "{count, plural, one{{count} taccuino è cambiato anche su un altro dispositivo} other{{count} taccuini sono cambiati anche su un altro dispositivo}}",
+  "qtNeedsOpenToUpload": "{count, plural, one{«{names}» è cambiato anche altrove} other{{count} taccuini sono cambiati anche altrove: {names}}}",
   "@qtNeedsOpenToUpload": {
     "placeholders": {
       "count": {
         "type": "int"
+      },
+      "names": {
+        "type": "String"
       }
     }
   },
-  "qtNeedsOpenToUploadHint": "Aprilo per unire e caricare le tue modifiche.",
+  "qtNeedsOpenToUploadHint": "Apri per unire e caricare le tue modifiche.",
   "@qtNeedsOpenToUploadHint": {},
   "qtResumeSyncNeedsOpen": "Il taccuino si sincronizza di nuovo. Aprilo per unire le modifiche fatte su un altro dispositivo.",
   "@qtResumeSyncNeedsOpen": {},

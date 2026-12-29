@@ -115,6 +115,7 @@ extension CanvasSyncApi on CanvasNotifier {
     _sync.neverSentPages.clear();
     _save.closed();
     _preview = false;
+    _mirrorOf = null;
     _endLoadingSnapshot();
     _sync.lastSyncedDocument = null;
     _sync.lastSyncedMetadata = null;

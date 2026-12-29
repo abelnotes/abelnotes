@@ -4540,6 +4540,12 @@ abstract class AppLocalizations {
   /// **'Il server non risponde: questo taccuino non si può scaricare adesso. Riprova quando torna raggiungibile.'**
   String get nbServerDown;
 
+  /// No description provided for @nbHalfUploaded.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, one{Una pagina di questo taccuino non è ancora caricata} other{{count} pagine di questo taccuino non sono ancora caricate}}. Aprilo sul dispositivo dove lo hai scritto e lascialo finire.'**
+  String nbHalfUploaded(int count);
+
   /// No description provided for @nbOpenFailed.
   ///
   /// In it, this message translates to:
@@ -5347,13 +5353,13 @@ abstract class AppLocalizations {
   /// No description provided for @qtNeedsOpenToUpload.
   ///
   /// In it, this message translates to:
-  /// **'{count, plural, one{{count} taccuino è cambiato anche su un altro dispositivo} other{{count} taccuini sono cambiati anche su un altro dispositivo}}'**
-  String qtNeedsOpenToUpload(int count);
+  /// **'{count, plural, one{«{names}» è cambiato anche altrove} other{{count} taccuini sono cambiati anche altrove: {names}}}'**
+  String qtNeedsOpenToUpload(int count, String names);
 
   /// No description provided for @qtNeedsOpenToUploadHint.
   ///
   /// In it, this message translates to:
-  /// **'Aprilo per unire e caricare le tue modifiche.'**
+  /// **'Apri per unire e caricare le tue modifiche.'**
   String get qtNeedsOpenToUploadHint;
 
   /// No description provided for @qtResumeSyncNeedsOpen.

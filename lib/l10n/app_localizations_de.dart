@@ -2748,6 +2748,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Server antwortet nicht, daher kann dieses Notizbuch gerade nicht heruntergeladen werden. Versuche es erneut, sobald er wieder erreichbar ist.';
 
   @override
+  String nbHalfUploaded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Seiten dieses Notizbuchs sind noch nicht hochgeladen',
+      one: 'Eine Seite dieses Notizbuchs ist noch nicht hochgeladen',
+    );
+    return '$_temp0. Öffne es auf dem Gerät, auf dem du es geschrieben hast, und warte, bis alles oben ist.';
+  }
+
+  @override
   String nbOpenFailed(String error) {
     return 'Öffnen nicht möglich: $error';
   }
@@ -3306,19 +3317,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get quDefaultChapter => 'Kapitel 1';
 
   @override
-  String qtNeedsOpenToUpload(int count) {
+  String qtNeedsOpenToUpload(int count, String names) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count Notizbücher wurden auch auf einem anderen Gerät geändert',
-      one: '$count Notizbuch wurde auch auf einem anderen Gerät geändert',
+      other: '$count Notizbücher wurden auch anderswo geändert: $names',
+      one: '„$names“ wurde auch anderswo geändert',
     );
     return '$_temp0';
   }
 
   @override
   String get qtNeedsOpenToUploadHint =>
-      'Öffne es, um deine Änderungen zusammenzuführen und hochzuladen.';
+      'Öffnen, um deine Änderungen zusammenzuführen und hochzuladen.';
 
   @override
   String get qtResumeSyncNeedsOpen =>

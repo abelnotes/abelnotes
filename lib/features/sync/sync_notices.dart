@@ -14,6 +14,7 @@ import 'package:abelnotes/features/auth/login_screen.dart';
 import 'package:abelnotes/features/sync/drive_connect.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/primitives/hw_button.dart';
+import 'package:abelnotes/ui/primitives/hw_notice.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 
@@ -69,32 +70,17 @@ class DeletedElsewhereNotice extends ConsumerWidget {
       valueListenable: notifier.deletedElsewhere,
       builder: (_, ids, __) {
         if (ids.isEmpty) return const SizedBox.shrink();
-        return Container(
-          width: double.infinity,
-          color: p.paper2,
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 10),
-          child: Row(
-            children: [
-              HwIcon('cloud-off', size: 14, color: p.ink3),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l10n.qsDeletedElsewhere(ids.length),
-                        style: TextStyle(fontSize: 13, color: p.ink1)),
-                    Text(l10n.qsDeletedElsewhereHint,
-                        style: TextStyle(fontSize: 11, color: p.ink3)),
-                  ],
-                ),
-              ),
-              TextButton(
-                onPressed: () => notifier.dismissDeletedElsewhere(),
-                child: Text(l10n.rcbDismiss,
-                    style: TextStyle(fontSize: 12, color: p.ink2)),
-              ),
-            ],
-          ),
+        return HwNotice(
+          icon: HwIcon('cloud-off', size: 16, color: p.ink2),
+          texts: [
+            HwNoticeText(
+                l10n.qsDeletedElsewhere(ids.length), l10n.qsDeletedElsewhereHint),
+          ],
+          action: HwButton(
+              label: l10n.rcbDismiss,
+              style: HwButtonStyle.outline,
+              dense: true,
+              onPressed: notifier.dismissDeletedElsewhere),
         );
       },
     );

@@ -137,19 +137,16 @@ Future<void> _openMirror(
     BuildContext context, WidgetRef ref, NotebookEntry entry) async {
   final l10n = AppLocalizations.of(context);
   try {
-    final c = await readNotebookReadOnly(ref.read(fileServiceProvider),
-        ref.read(syncServiceProvider), entry.metadata.id);
-    final mirrorId = 'mirror-${const Uuid().v4()}';
-    await ref.read(canvasProvider.notifier).openNotebook(
-          metadata: c.metadata.copyWith(id: mirrorId),
-          document: c.document.copyWith(notebookId: mirrorId),
-          pages: c.pages,
-          remotePath: '',
-          assets: c.assets,
-          symbolLibraries:
-              c.symbolLibraries.map((j) => SymbolLibrary.fromJson(j)).toList(),
-          preview: true,
-        );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload(); // the page the other window is on
+    await showMirror(
+        ref.read(canvasProvider.notifier),
+        ref.read(fileServiceProvider),
+        ref.read(syncServiceProvider),
+        entry.metadata.id,
+        as: 'mirror-${const Uuid().v4()}',
+        page: prefs.getInt('last_page_${entry.metadata.id}') ?? 0,
+        chapter: prefs.getString('last_chapter_${entry.metadata.id}'));
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context)
@@ -497,6 +494,8 @@ Future<void> _openNotebookAndNavigate(
       message = l10n.nbNoLocalCopyOffline;
     } else if (isServerUnreachable(e)) {
       message = l10n.nbServerDown;
+    } else if (e is NotebookHalfUploadedException) {
+      message = l10n.nbHalfUploaded(e.missing);
     } else if (e is FormatTooNewException) {
       message = l10n.cvFormatTooNew(e.fileVersion, e.supportedVersion);
     } else if (e is FormatException ||

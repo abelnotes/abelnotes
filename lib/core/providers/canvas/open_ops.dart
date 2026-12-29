@@ -195,6 +195,10 @@ extension CanvasOpenOps on CanvasNotifier {
   /// names the pages the local store holds that are NOT in [pages]: only the
   /// window around the viewed page is loaded (README: page residency). When
   /// the flag is off the set is ignored completely.
+  ///
+  /// A [preview] is read-only and has an id of its own, so nothing keyed by
+  /// the notebook's id is touched; [mirrorOf] names the notebook on this
+  /// device it shows, null when it came from a file.
   Future<void> openNotebook({
     required NotebookMetadata metadata,
     required DocumentStructure document,
@@ -203,9 +207,11 @@ extension CanvasOpenOps on CanvasNotifier {
     Map<String, Uint8List>? assets,
     List<SymbolLibrary>? symbolLibraries,
     bool preview = false,
+    String? mirrorOf,
     Set<String> pagesOnDisk = const {},
   }) async {
     _preview = preview;
+    _mirrorOf = preview ? mirrorOf : null;
     _disk.reset();
     // Refuse notebooks written by a NEWER format than this build supports.
     // Freezed fromJson silently defaults unknown fields, so opening (and
@@ -235,7 +241,7 @@ extension CanvasOpenOps on CanvasNotifier {
       final st = _core.state;
       if (st != null) {
         _disk.opened(st, pagesOnDisk);
-        await _repair.unlistedOnDisk();
+        if (!_preview) await _repair.unlistedOnDisk();
         await _disk.tick();
       }
     }
@@ -252,10 +258,12 @@ extension CanvasOpenOps on CanvasNotifier {
   }) async {
     String? savedChapter;
     var savedPage = 0;
+    // A mirror opens where the other window is.
+    final positionOf = _mirrorOf ?? metadata.id;
     try {
       final prefs = await SharedPreferences.getInstance();
-      savedChapter = prefs.getString('last_chapter_${metadata.id}');
-      savedPage = prefs.getInt('last_page_${metadata.id}') ?? 0;
+      savedChapter = prefs.getString('last_chapter_$positionOf');
+      savedPage = prefs.getInt('last_page_$positionOf') ?? 0;
     } catch (_) {
       // SharedPreferences failed — fall back to first chapter with pages
     }

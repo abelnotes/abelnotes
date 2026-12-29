@@ -2744,6 +2744,17 @@ class AppLocalizationsPt extends AppLocalizations {
       'O servidor não está respondendo, então este caderno não pode ser baixado agora. Tente de novo quando ele voltar.';
 
   @override
+  String nbHalfUploaded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count páginas deste caderno ainda não foram enviadas',
+      one: 'Uma página deste caderno ainda não foi enviada',
+    );
+    return '$_temp0. Abra-o no dispositivo em que você escreveu e deixe terminar.';
+  }
+
+  @override
   String nbOpenFailed(String error) {
     return 'Não foi possível abrir: $error';
   }
@@ -3298,19 +3309,19 @@ class AppLocalizationsPt extends AppLocalizations {
   String get quDefaultChapter => 'Capítulo 1';
 
   @override
-  String qtNeedsOpenToUpload(int count) {
+  String qtNeedsOpenToUpload(int count, String names) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count cadernos também mudaram em outro dispositivo',
-      one: '$count caderno também mudou em outro dispositivo',
+      other: '$count cadernos também mudaram em outro lugar: $names',
+      one: '«$names» também mudou em outro lugar',
     );
     return '$_temp0';
   }
 
   @override
   String get qtNeedsOpenToUploadHint =>
-      'Abra-o para mesclar e enviar as suas alterações.';
+      'Abra para mesclar e enviar as suas alterações.';
 
   @override
   String get qtResumeSyncNeedsOpen =>

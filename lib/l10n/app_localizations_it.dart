@@ -2743,6 +2743,17 @@ class AppLocalizationsIt extends AppLocalizations {
       'Il server non risponde: questo taccuino non si può scaricare adesso. Riprova quando torna raggiungibile.';
 
   @override
+  String nbHalfUploaded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pagine di questo taccuino non sono ancora caricate',
+      one: 'Una pagina di questo taccuino non è ancora caricata',
+    );
+    return '$_temp0. Aprilo sul dispositivo dove lo hai scritto e lascialo finire.';
+  }
+
+  @override
   String nbOpenFailed(String error) {
     return 'Impossibile aprire: $error';
   }
@@ -3297,19 +3308,19 @@ class AppLocalizationsIt extends AppLocalizations {
   String get quDefaultChapter => 'Capitolo 1';
 
   @override
-  String qtNeedsOpenToUpload(int count) {
+  String qtNeedsOpenToUpload(int count, String names) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count taccuini sono cambiati anche su un altro dispositivo',
-      one: '$count taccuino è cambiato anche su un altro dispositivo',
+      other: '$count taccuini sono cambiati anche altrove: $names',
+      one: '«$names» è cambiato anche altrove',
     );
     return '$_temp0';
   }
 
   @override
   String get qtNeedsOpenToUploadHint =>
-      'Aprilo per unire e caricare le tue modifiche.';
+      'Apri per unire e caricare le tue modifiche.';
 
   @override
   String get qtResumeSyncNeedsOpen =>

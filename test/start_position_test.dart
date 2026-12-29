@@ -36,8 +36,11 @@ void main() {
     expect(start(meta, doc, 'empty', 0), (chapterId: 'a', pageIndex: 0));
     expect(start(meta, doc, null, 4), (chapterId: 'a', pageIndex: 0));
   });
-  test('no chapter with pages: all pages, first page', () {
-    expect(start(meta.copyWith(chapters: const []), doc, null, 3),
-        (chapterId: null, pageIndex: 0));
+  test('no chapter with pages: all pages, on the saved one', () {
+    final none = meta.copyWith(chapters: const []);
+    expect(start(none, doc, null, 3), (chapterId: null, pageIndex: 3));
+    expect(start(none, doc, 'gone', 3), (chapterId: null, pageIndex: 3));
+    expect(start(none, doc, null, 5), (chapterId: null, pageIndex: 0));
+    expect(start(none, doc, null, -1), (chapterId: null, pageIndex: 0));
   });
 }

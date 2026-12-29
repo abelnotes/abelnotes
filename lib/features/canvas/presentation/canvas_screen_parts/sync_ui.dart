@@ -125,28 +125,18 @@ extension _CanvasScreenSyncUi on _CanvasScreenState {
   }
 
   Future<void> _reloadMirror(String id) async {
+    if (!mounted) return;
     final st = ref.read(canvasProvider);
-    if (st == null || !mounted) return;
-    final page = st.currentPageIndex;
-    final mirrorId = st.metadata.id;
+    if (st == null) return;
+    final notifier = ref.read(canvasProvider.notifier);
     try {
-      final c = await readNotebookReadOnly(
-          ref.read(fileServiceProvider), ref.read(syncServiceProvider), id);
+      if (await notifier.refreshMirror()) return;
       if (!mounted || ref.read(windowMirrorProvider) != id) return;
-      final notifier = ref.read(canvasProvider.notifier);
-      await notifier.openNotebook(
-        metadata: c.metadata.copyWith(id: mirrorId),
-        document: c.document.copyWith(notebookId: mirrorId),
-        pages: c.pages,
-        remotePath: '',
-        assets: c.assets,
-        symbolLibraries:
-            c.symbolLibraries.map((j) => SymbolLibrary.fromJson(j)).toList(),
-        preview: true,
-      );
-      if (c.document.pages.isNotEmpty) {
-        notifier.goToPage(page.clamp(0, c.document.pages.length - 1));
-      }
+      await showMirror(notifier, ref.read(fileServiceProvider),
+          ref.read(syncServiceProvider), id,
+          as: st.metadata.id,
+          page: st.currentPageIndex,
+          chapter: st.activeChapterId);
     } catch (e) {
       debugPrint('[Canvas] mirror reload failed: $e');
     }

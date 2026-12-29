@@ -10,6 +10,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:abelnotes/core/providers/canvas/canvas_core.dart';
+import 'package:abelnotes/core/providers/canvas/store_open.dart';
+import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
 import 'package:abelnotes/core/services/file_service.dart';
@@ -170,6 +173,38 @@ Future<LooseStoreContents> readNotebookReadOnly(
     assets: r.assets,
     symbolLibraries: r.symbolLibraries,
   );
+}
+
+/// Shows [id], which another window writes, read-only under the id [as] with
+/// [page] in view. Its pages are read from its folder as they are needed; one
+/// without a folder yet is read whole.
+Future<void> showMirror(CanvasNotifier canvas, FileService files,
+    SyncService? sync, String id,
+    {required String as, required int page, String? chapter}) async {
+  if (sync == null ||
+      !CanvasNotifier.pageResidency ||
+      !await files.hasLooseStore(id) ||
+      !await openStoreWindowed(canvas, sync, files, id,
+          remotePath: '',
+          savedChapter: chapter,
+          savedPage: page,
+          mirrorAs: as)) {
+    final c = await readNotebookReadOnly(files, sync, id);
+    await canvas.openNotebook(
+      metadata: c.metadata.copyWith(id: as),
+      document: c.document.copyWith(notebookId: as),
+      pages: c.pages,
+      remotePath: '',
+      assets: c.assets,
+      symbolLibraries:
+          c.symbolLibraries.map((j) => SymbolLibrary.fromJson(j)).toList(),
+      preview: true,
+    );
+  }
+  final CanvasCore core = canvas;
+  final pages = core.state?.document.pages ?? const <PageEntry>[];
+  if (pages.isEmpty) return;
+  await canvas.goToPage(page.clamp(0, pages.length - 1));
 }
 
 /// The editor, plus the side notebook when one is open: beside it on wide

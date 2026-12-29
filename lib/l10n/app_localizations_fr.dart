@@ -2753,6 +2753,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le serveur ne répond pas : ce carnet ne peut pas être téléchargé pour l\'instant. Réessayez quand il sera de retour.';
 
   @override
+  String nbHalfUploaded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages de ce carnet ne sont pas encore envoyées',
+      one: 'Une page de ce carnet n’est pas encore envoyée',
+    );
+    return '$_temp0. Ouvrez-le sur l’appareil où vous l’avez écrit et laissez-le finir.';
+  }
+
+  @override
   String nbOpenFailed(String error) {
     return 'Impossible d\'ouvrir : $error';
   }
@@ -3307,19 +3318,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get quDefaultChapter => 'Chapitre 1';
 
   @override
-  String qtNeedsOpenToUpload(int count) {
+  String qtNeedsOpenToUpload(int count, String names) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count carnets ont aussi changé sur un autre appareil',
-      one: '$count carnet a aussi changé sur un autre appareil',
+      other: '$count carnets ont aussi changé ailleurs : $names',
+      one: '« $names » a aussi changé ailleurs',
     );
     return '$_temp0';
   }
 
   @override
   String get qtNeedsOpenToUploadHint =>
-      'Ouvrez-le pour fusionner et envoyer vos modifications.';
+      'Ouvrez pour fusionner et envoyer vos modifications.';
 
   @override
   String get qtResumeSyncNeedsOpen =>

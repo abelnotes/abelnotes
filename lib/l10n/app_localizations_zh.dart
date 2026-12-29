@@ -2652,6 +2652,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nbServerDown => '服务器没有响应，现在无法下载这个笔记本。请在服务器恢复后重试。';
 
   @override
+  String nbHalfUploaded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '此笔记本还有 $count 页尚未上传',
+    );
+    return '$_temp0。请在书写它的设备上打开，等待上传完成。';
+  }
+
+  @override
   String nbOpenFailed(String error) {
     return '无法打开：$error';
   }
@@ -3171,18 +3181,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quDefaultChapter => '第 1 章';
 
   @override
-  String qtNeedsOpenToUpload(int count) {
+  String qtNeedsOpenToUpload(int count, String names) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '有 $count 个笔记本在其他设备上也有更改',
-      one: '有 $count 个笔记本在其他设备上也有更改',
+      other: '有 $count 个笔记本在其他地方也有更改：$names',
+      one: '“$names”在其他地方也有更改',
     );
     return '$_temp0';
   }
 
   @override
-  String get qtNeedsOpenToUploadHint => '打开它即可合并并上传你的更改。';
+  String get qtNeedsOpenToUploadHint => '打开即可合并并上传你的更改。';
 
   @override
   String get qtResumeSyncNeedsOpen => '此笔记本已恢复同步。打开它以合并在其他设备上所做的更改。';

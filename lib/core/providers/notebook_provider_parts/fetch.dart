@@ -154,7 +154,7 @@ extension NotebookListFetch on NotebookListNotifier {
           .where((f) => f.isNotEmpty && !written.contains(f))
           .toList();
       if (missing.isNotEmpty) {
-        throw StateError('${missing.length} page(s) of $id did not arrive');
+        throw NotebookHalfUploadedException(missing.length);
       }
       await build.finish(
         metadataJson: utf8.encode(jsonEncode(r.metadata.toJson())),

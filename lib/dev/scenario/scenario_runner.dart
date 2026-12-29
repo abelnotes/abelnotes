@@ -12,6 +12,7 @@ import 'scenarios/lasso_tool.dart';
 import 'scenarios/lib_perf.dart';
 import 'scenarios/pdf_perf.dart';
 import 'scenarios/page_chip.dart';
+import 'scenarios/page_panel.dart';
 import 'scenarios/page_codec.dart';
 import 'scenarios/pen_perf.dart';
 import 'scenarios/phone_library.dart';
@@ -42,6 +43,7 @@ const Map<String, Scenario> scenarios = {
   'lib_perf': libPerf,
   'pdf_perf': pdfPerf,
   'page_chip': pageChip,
+  'page_panel': pagePanel,
   'page_codec': pageCodec,
   'pen_perf': penPerf,
   'still_perf': stillPerf,

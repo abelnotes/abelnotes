@@ -32,6 +32,11 @@ abstract interface class CanvasCore {
   /// memory (page residency). Null when no such page exists.
   Future<PageData?> ensurePage(String fileName);
 
+  /// The notebook whose folder pages and assets are read from: the open one,
+  /// or the original of a read-only mirror. Null for a file preview, which has
+  /// no folder: all of it stays in memory.
+  String? get storeId;
+
   /// Page files on disk waiting for the document to list them: not deleted.
   Set<String> get unlistedOnDisk;
 

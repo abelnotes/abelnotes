@@ -15,9 +15,11 @@ import 'package:flutter/foundation.dart';
 import 'package:abelnotes/shared/models/notebook_format.dart';
 
 class _ThumbEntry {
-  _ThumbEntry(this.image, this.widthPx);
+  _ThumbEntry(this.image, this.widthPx, this.paper, this.pageWidth);
   final ui.Image image;
   final int widthPx;
+  final BackgroundLayer paper;
+  final double pageWidth;
 }
 
 /// Small rendered images of pages kept on disk (page residency), for the
@@ -61,6 +63,12 @@ class DiskPageThumbs {
   final Set<String> _queued = <String>{};
   final Map<String, int> _widths = <String, int>{};
 
+  // Pages that could not be read or drawn, and how often: asked again a few
+  // times, as no tile would.
+  final Map<String, int> _failures = <String, int>{};
+  Timer? _retry;
+  static const int _maxFailures = 4;
+
   // True while a batch is loading/rendering: requests queue behind it.
   bool _processing = false;
 
@@ -77,6 +85,13 @@ class DiskPageThumbs {
     return entry.image;
   }
 
+  /// The paper of a page with an image: a thumbnail shows its ruling coarser.
+  ({BackgroundLayer paper, double pageWidth})? paperFor(String fileName) =>
+      switch (_cache[fileName]) {
+        final e? => (paper: e.paper, pageWidth: e.pageWidth),
+        null => null,
+      };
+
   /// Asks for [fileName] rendered [widthPx] device pixels wide. Queued and
   /// batched; a request already queued or already cached at that width (or
   /// wider) does nothing.
@@ -87,6 +102,9 @@ class DiskPageThumbs {
       _touch(fileName);
       if (cached.widthPx >= widthPx) return;
     }
+    if ((_failures[fileName] ?? 0) >= _maxFailures) return;
+    // Asked again: on screen again.
+    if (_queued.remove(fileName)) _queued.add(fileName);
     final pending = _widths[fileName];
     if (pending != null && pending >= widthPx) return;
     _widths[fileName] = widthPx;
@@ -98,18 +116,18 @@ class DiskPageThumbs {
   void forget(String fileName) {
     if (_disposed) return;
     _queued.remove(fileName);
-    _widths.remove(fileName);
+    _failures.remove(fileName);
+    final asked = _widths.remove(fileName) != null;
     final entry = _cache.remove(fileName);
-    if (entry == null) return;
-    entry.image.dispose();
-    version.value++;
+    entry?.image.dispose();
+    // A tile still waiting asks again: nobody else would.
+    if (entry != null || asked) version.value++;
   }
 
   /// Disposes every image and empties the queue (notebook close/open).
   void clear() {
     if (_disposed) return;
-    _queued.clear();
-    _widths.clear();
+    _forgetRequests();
     for (final entry in _cache.values) {
       entry.image.dispose();
     }
@@ -123,13 +141,20 @@ class DiskPageThumbs {
   /// storing it), and [version] is never bumped again.
   void dispose() {
     _disposed = true;
-    _queued.clear();
-    _widths.clear();
+    _forgetRequests();
     for (final entry in _cache.values) {
       entry.image.dispose();
     }
     _cache.clear();
     version.dispose();
+  }
+
+  void _forgetRequests() {
+    _queued.clear();
+    _widths.clear();
+    _failures.clear();
+    _retry?.cancel();
+    _retry = null;
   }
 
   void _touch(String fileName) {
@@ -143,7 +168,11 @@ class DiskPageThumbs {
     // Deferred so every request made in the same frame lands in the queue
     // before the first batch is taken.
     scheduleMicrotask(() {
-      if (_queued.isNotEmpty) unawaited(_drain());
+      if (_queued.isEmpty) {
+        _processing = false;
+      } else {
+        unawaited(_drain());
+      }
     });
   }
 
@@ -151,8 +180,9 @@ class DiskPageThumbs {
   Future<void> _drain() async {
     try {
       while (_queued.isNotEmpty) {
+        // The last asked for are the ones on screen now.
         final batch =
-            _queued.take(math.min(batchSize, _queued.length)).toList();
+            _queued.skip(math.max(0, _queued.length - batchSize)).toList();
         _queued.removeAll(batch);
         Map<String, PageData> loaded;
         try {
@@ -162,33 +192,67 @@ class DiskPageThumbs {
         }
         // Dispose during the load: stop, render nothing, bump nothing.
         if (_disposed) return;
+        final spent = Stopwatch()..start();
         var arrived = false;
         for (final fileName in batch) {
           // A forget while loading (the page entered memory) cancelled it.
-          final widthPx = _widths.remove(fileName);
+          final widthPx = _widths[fileName];
           if (widthPx == null) continue;
           final page = loaded[fileName];
-          if (page == null) continue;
-          final image = await render(page, widthPx);
-          if (image == null) continue;
+          ui.Image? image;
+          try {
+            if (page != null) image = await render(page, widthPx);
+          } catch (_) {
+            // Counted as a failure below.
+          }
+          if (page == null || image == null) {
+            if (!_disposed && _widths.remove(fileName) != null) _failed(fileName, widthPx);
+            continue;
+          }
           // Dispose during the render: drop the image, store nothing.
           if (_disposed) {
             image.dispose();
             return;
           }
-          _store(fileName, image, widthPx);
+          // Forgotten while it was drawn: this is the page as it was.
+          if (_widths[fileName] == null) {
+            image.dispose();
+            continue;
+          }
+          if (_widths[fileName] == widthPx) _widths.remove(fileName);
+          _failures.remove(fileName);
+          _store(fileName, image, widthPx, page);
           arrived = true;
+          // One frame has no room for a whole batch.
+          if (spent.elapsedMilliseconds >= 6) {
+            arrived = false;
+            version.value++;
+            await Future<void>.delayed(const Duration(milliseconds: 8));
+            if (_disposed) return;
+            spent.reset();
+          }
         }
-        if (arrived && !_disposed) version.value++;
+        if (arrived) version.value++;
       }
     } finally {
       _processing = false;
     }
   }
 
-  void _store(String fileName, ui.Image image, int widthPx) {
+  void _failed(String fileName, int widthPx) {
+    final n = _failures[fileName] = (_failures[fileName] ?? 0) + 1;
+    if (n >= _maxFailures) return;
+    _retry ??= Timer(Duration(milliseconds: 250 << n), () {
+      _retry = null;
+      // The tiles still on screen ask again.
+      version.value++;
+    });
+  }
+
+  void _store(String fileName, ui.Image image, int widthPx, PageData page) {
     _cache.remove(fileName)?.image.dispose();
-    _cache[fileName] = _ThumbEntry(image, widthPx);
+    _cache[fileName] = _ThumbEntry(
+        image, widthPx, page.layers.background, page.width);
     while (_cache.length > capacity) {
       final oldest = _cache.entries.first;
       _cache.remove(oldest.key);

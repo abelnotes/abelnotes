@@ -2743,6 +2743,17 @@ class AppLocalizationsEs extends AppLocalizations {
       'El servidor no responde, así que este cuaderno no se puede descargar ahora. Inténtalo de nuevo cuando vuelva.';
 
   @override
+  String nbHalfUploaded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count páginas de este cuaderno aún no se han subido',
+      one: 'Una página de este cuaderno aún no se ha subido',
+    );
+    return '$_temp0. Ábrelo en el dispositivo donde lo escribiste y deja que termine.';
+  }
+
+  @override
   String nbOpenFailed(String error) {
     return 'No se pudo abrir: $error';
   }
@@ -3298,19 +3309,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get quDefaultChapter => 'Capítulo 1';
 
   @override
-  String qtNeedsOpenToUpload(int count) {
+  String qtNeedsOpenToUpload(int count, String names) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count cuadernos también cambiaron en otro dispositivo',
-      one: '$count cuaderno también cambió en otro dispositivo',
+      other: '$count cuadernos también cambiaron en otro lugar: $names',
+      one: '«$names» también cambió en otro lugar',
     );
     return '$_temp0';
   }
 
   @override
   String get qtNeedsOpenToUploadHint =>
-      'Ábrelo para combinar y subir tus cambios.';
+      'Abre para combinar y subir tus cambios.';
 
   @override
   String get qtResumeSyncNeedsOpen =>

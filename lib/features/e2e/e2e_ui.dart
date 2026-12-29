@@ -11,6 +11,7 @@ import 'package:abelnotes/core/providers/remote_store_provider.dart';
 import 'package:abelnotes/core/vault/vault_keeper.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
 import 'package:abelnotes/ui/primitives/hw_button.dart';
+import 'package:abelnotes/ui/primitives/hw_notice.dart';
 import 'package:abelnotes/ui/theme/hw_icons.dart';
 import 'package:abelnotes/ui/theme/hw_theme.dart';
 
@@ -274,78 +275,50 @@ class E2eLockedNotice extends ConsumerWidget {
     // Unlocked: the pass runs here.
     return ValueListenableBuilder<(int, int, double)?>(
       valueListenable: c.progress,
-      builder: (context, prog, _) => Container(
-        width: double.infinity,
-        color: p.paper2,
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            HwIcon('lock', size: 14, color: p.ink2),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                  switch (prog) {
-                    null => l10n.e2ePassWaiting,
-                    (_, 0, _) => state == E2eState.disabling
-                        ? l10n.e2eDisablingPendingDesc
-                        : l10n.e2ePendingDesc,
-                    (final done, final total, _) => state == E2eState.disabling
-                        ? l10n.e2eDisablingDesc(done, total)
-                        : l10n.e2eMigratingDesc(done, total),
-                  },
-                  style: TextStyle(fontSize: 13, color: p.ink1)),
-            ),
-          ]),
-          if (prog != null) ...[
-            const SizedBox(height: 8),
-            _PassBar(prog),
-            const SizedBox(height: 6),
-            Text(l10n.e2ePassHint,
-                style: TextStyle(fontSize: 12, color: p.ink2, height: 1.4)),
-          ],
-        ]),
+      builder: (context, prog, _) => HwNotice(
+        icon: HwIcon('lock', size: 16, color: p.ink2),
+        texts: [
+          HwNoticeText(switch (prog) {
+            null => l10n.e2ePassWaiting,
+            (_, 0, _) => state == E2eState.disabling
+                ? l10n.e2eDisablingPendingDesc
+                : l10n.e2ePendingDesc,
+            (final done, final total, _) => state == E2eState.disabling
+                ? l10n.e2eDisablingDesc(done, total)
+                : l10n.e2eMigratingDesc(done, total),
+          }),
+        ],
+        below: prog == null
+            ? null
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _PassBar(prog),
+                const SizedBox(height: 6),
+                Text(l10n.e2ePassHint,
+                    style: TextStyle(fontSize: 12, color: p.ink2, height: 1.45)),
+              ]),
       ),
     );
   }
 
   Widget _banner(BuildContext context, WidgetRef ref, HwPalette p,
-      AppLocalizations l10n, String? paused, bool missing) {
-    return Container(
-      width: double.infinity,
-      color: p.paper2,
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 10),
-      child: Row(children: [
-        HwIcon('lock', size: 14, color: p.ink2),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(paused ?? l10n.e2eLockedBanner,
-                  style: TextStyle(fontSize: 13, color: p.ink1)),
-              // Long text and a long label: side by side they don't fit a phone.
-              if (missing) ...[
-                const SizedBox(height: 8),
-                HwButton(
-                    label: l10n.e2eMissingGo,
-                    style: HwButtonStyle.solid,
+          AppLocalizations l10n, String? paused, bool missing) =>
+      HwNotice(
+        icon: HwIcon('lock', size: 16, color: p.ink2),
+        texts: [HwNoticeText(paused ?? l10n.e2eLockedBanner)],
+        action: missing
+            ? HwButton(
+                label: l10n.e2eMissingGo,
+                style: HwButtonStyle.outline,
+                dense: true,
+                onPressed: () => _acceptMissing(context, ref))
+            : paused == null
+                ? HwButton(
+                    label: l10n.e2eUnlock,
+                    style: HwButtonStyle.primary,
                     dense: true,
-                    onPressed: () => _acceptMissing(context, ref)),
-              ],
-            ],
-          ),
-        ),
-        if (paused == null) ...[
-          const SizedBox(width: 8),
-          HwButton(
-              label: l10n.e2eUnlock,
-              style: HwButtonStyle.primary,
-              dense: true,
-              onPressed: () => showE2eUnlockDialog(context, ref)),
-        ],
-      ]),
-    );
-  }
+                    onPressed: () => showE2eUnlockDialog(context, ref))
+                : null,
+      );
 }
 
 /// The last step is the user's: the server's trash still holds the readable
@@ -362,33 +335,14 @@ class _TrashNote extends ConsumerWidget {
       valueListenable: c.trashNote,
       builder: (context, on, _) => !on
           ? const SizedBox.shrink()
-          : Container(
-              width: double.infinity,
-              color: p.paper2,
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    HwIcon('lock', size: 14, color: p.ink2),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(l10n.e2eTrashTitle,
-                          style: TextStyle(fontSize: 13, color: p.ink1)),
-                    ),
-                  ]),
-                  const SizedBox(height: 6),
-                  Text(l10n.e2eTrashBody,
-                      style:
-                          TextStyle(fontSize: 12, color: p.ink2, height: 1.4)),
-                  const SizedBox(height: 8),
-                  HwButton(
-                      label: l10n.e2eTrashDone,
-                      style: HwButtonStyle.solid,
-                      dense: true,
-                      onPressed: c.dismissTrashNote),
-                ],
-              ),
+          : HwNotice(
+              icon: HwIcon('lock', size: 16, color: p.ink2),
+              texts: [HwNoticeText(l10n.e2eTrashTitle, l10n.e2eTrashBody)],
+              action: HwButton(
+                  label: l10n.e2eTrashDone,
+                  style: HwButtonStyle.outline,
+                  dense: true,
+                  onPressed: c.dismissTrashNote),
             ),
     );
   }
