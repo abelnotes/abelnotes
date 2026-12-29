@@ -61,6 +61,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get csShortcutDeselect => 'Desmarcar / cancelar';
 
   @override
+  String get csShortcutFullScreen => 'Tela cheia';
+
+  @override
   String get csShortcutThisGuide => 'Este guia';
 
   @override
@@ -4014,6 +4017,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get winOpenNewWindow => 'Abrir em uma nova janela';
+
+  @override
+  String get winOpenNewWindowSub =>
+      'Leia uma página em outra tela enquanto escreve aqui';
 
   @override
   String get libDropHint => 'Solte para importar';

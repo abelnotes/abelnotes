@@ -94,6 +94,9 @@ Categories=Office;Graphics;
 MimeType=application/x-abelnote;
 StartupNotify=true
 Terminal=false
+Actions=new-window;
+
+$(sed -n '/^\[Desktop Action/,$p' "${PROJECT_ROOT}/flatpak/app.abelnotes.notes.desktop")
 EOF
 
 echo "→ notebook file type"

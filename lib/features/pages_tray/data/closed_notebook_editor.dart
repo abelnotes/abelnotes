@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:abelnotes/core/platform/io.dart';
 import 'package:flutter/foundation.dart';
@@ -51,7 +52,8 @@ class ClosedRemoval {
 class ClosedNotebookEditor {
   final FileService files;
   final ThumbnailService? thumbnails;
-  final bool Function(String notebookId) isOpenInEditor;
+  /// In this window or another one.
+  final FutureOr<bool> Function(String notebookId) isOpenInEditor;
 
   ClosedNotebookEditor(this.files,
       {this.thumbnails, required this.isOpenInEditor});
@@ -61,7 +63,7 @@ class ClosedNotebookEditor {
   static String _pageDeletesKey(String id) => 'pending_page_deletes_$id';
 
   Future<({NotebookMetadata meta, DocumentStructure doc})> _read(String id) async {
-    if (isOpenInEditor(id)) throw NotebookBusyException(id);
+    if (await isOpenInEditor(id)) throw NotebookBusyException(id);
     if (!await files.ensureLooseStore(id)) throw NotebookUnavailableException(id);
     final dir = files.notebookStoreDir(id);
     try {

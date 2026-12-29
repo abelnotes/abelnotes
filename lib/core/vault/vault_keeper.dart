@@ -10,8 +10,10 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart' show Database;
 
+import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/e2e/e2e_keys.dart';
 import 'package:abelnotes/core/platform/io.dart';
+import 'package:abelnotes/core/services/app_windows.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/core/vault/local_vault.dart';
 import 'package:abelnotes/core/vault/vault_cells.dart';
@@ -170,9 +172,28 @@ class VaultKeeper extends ValueNotifier<VaultStatus> {
     if (!_disposed) await convert();
   }
 
+  static const _cardClaim = 'app:vault-card', _filesClaim = 'app:vault-files';
+
+  /// Runs [work] while no other window is at the same.
+  static Future<void> _alone(String claim, Future<void> Function() work) async {
+    while (!await AppWindows.claim(claim)) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    try {
+      await work();
+    } finally {
+      await AppWindows.release(claim);
+    }
+  }
+
   Future<void> _chain = Future.value();
   Future<void> _queued(Future<void> Function() work) =>
-      _chain = _chain.then((_) => work()).catchError((Object e) {
+      _chain = _chain.then((_) => _alone(_cardClaim, () async {
+            // Another window may have made the key meanwhile: a second one
+            // would leave the files it sealed without theirs.
+            if (_base != null && !kIsWeb) _card = await _readCard() ?? _card;
+            await work();
+          })).catchError((Object e) {
         debugPrint('[Vault] $e');
         unawaited(CrashLogger.append('[Vault] failed: ${e.runtimeType}'));
       });
@@ -233,10 +254,13 @@ class VaultKeeper extends ValueNotifier<VaultStatus> {
   /// meanwhile, stopping halfway is fine, and what fails (disk full, a file in
   /// use) is tried again: later in this run, then at every start.
   Future<void> convert() => _converting ??= () async {
-        bool seal;
+        var seal = _wanted;
         do {
-          seal = _wanted;
-          await _convert(seal);
+          await _alone(_filesClaim, () async {
+            // What another window turned on or off since counts.
+            _card = await _readCard() ?? _card;
+            await _convert(seal = _wanted);
+          });
         } while (!_disposed && _wanted != seal); // switched meanwhile
       }()
           .whenComplete(() => _converting = null);
@@ -258,6 +282,10 @@ class VaultKeeper extends ValueNotifier<VaultStatus> {
         _tell(seal, done, todo.length);
         for (final group in _groups(todo)) {
           if (_disposed || _wanted != seal) return;
+          if (await _inAnotherWindow(group.first.$1)) {
+            failed += group.length; // tried again later
+            continue;
+          }
           final r = await guard(
               group.first.$1, () => compute(vaultConvert, (group, seal)));
           failed += r.failed;
@@ -288,6 +316,14 @@ class VaultKeeper extends ValueNotifier<VaultStatus> {
       if (_card!['done'] != true) await _writeCard({..._card!, 'done': true});
       value = VaultStatus(seal ? VaultMode.sealed : VaultMode.off);
     });
+  }
+
+  /// [guard] keeps out this window's saves only.
+  Future<bool> _inAnotherWindow(String path) async {
+    final notebooks = p.join(_base!, 'notebooks');
+    if (!p.isWithin(notebooks, path)) return false;
+    final first = p.split(p.relative(path, from: notebooks)).first;
+    return AppWindows.heldElsewhere(AppConfig.notebookStem(first));
   }
 
   void _tell(bool seal, int done, int total) {

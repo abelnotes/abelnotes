@@ -61,6 +61,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get csShortcutDeselect => 'Deseleziona / annulla';
 
   @override
+  String get csShortcutFullScreen => 'Schermo intero';
+
+  @override
   String get csShortcutThisGuide => 'Questa guida';
 
   @override
@@ -4017,6 +4020,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get winOpenNewWindow => 'Apri in una nuova finestra';
+
+  @override
+  String get winOpenNewWindowSub =>
+      'Leggi una pagina su un altro schermo mentre scrivi qui';
 
   @override
   String get libDropHint => 'Rilascia per importare';

@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import 'package:abelnotes/core/providers/canvas_provider.dart';
 import 'package:abelnotes/core/providers/notebook_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
+import 'package:abelnotes/core/services/app_windows.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/core/services/thumbnail_service.dart';
 import 'package:abelnotes/features/pages_tray/data/closed_notebook_editor.dart';
@@ -176,10 +177,13 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
         .read(notebookDeletionsProvider)
         .stream
         .listen((id) => unawaited(onNotebookDeleted(id)));
+    _others = AppWindows.saved
+        .where((what) => what == AppWindows.tray)
+        .listen((_) => unawaited(_follow()));
   }
 
   final Ref _ref;
-  late final StreamSubscription<String> _deletions;
+  late final StreamSubscription<String> _deletions, _others;
   TrayStore? _store;
   final Future<List<List<int>>> Function(
       List<TrayPage> pages, Map<String, Uint8List> assets) _renderThumbs;
@@ -235,7 +239,9 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
   ClosedNotebookEditor get _editor => ClosedNotebookEditor(
         _ref.read(fileServiceProvider),
         thumbnails: _safeThumbs(),
-        isOpenInEditor: (id) => _ref.read(canvasProvider)?.metadata.id == id,
+        isOpenInEditor: (id) async =>
+            _ref.read(canvasProvider)?.metadata.id == id ||
+            await AppWindows.heldElsewhere(id),
       );
 
   ThumbnailService? _safeThumbs() {
@@ -251,6 +257,7 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
   @override
   void dispose() {
     unawaited(_deletions.cancel());
+    unawaited(_others.cancel());
     _toastTimer?.cancel();
     _landingTimer?.cancel();
     super.dispose();
@@ -260,6 +267,9 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
 
   /// Loads the saved tray and finishes or drops what a crash left half done.
   Future<void> start() async {
+    // A window opened later only looks: what seems left half done may be the
+    // first one at work.
+    if (!await AppWindows.isLeader()) return _follow();
     final store = await _storeReady();
     await store.purgeDiscarded();
     final t = await store.read();
@@ -267,6 +277,15 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
     state = state.copyWith(tray: t);
     await _reconcile(t);
   }
+
+  /// Another window filled, changed or emptied the tray.
+  Future<void> _follow() async {
+    if (state.busy) return;
+    final t = await (await _storeReady()).read();
+    if (mounted) state = state.copyWith(tray: t, clearTray: t == null);
+  }
+
+  void _tellOthers() => unawaited(AppWindows.notifySaved(AppWindows.tray));
 
   Future<void> _reconcile(PagesTray t) async {
     var tray = t;
@@ -306,7 +325,10 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
   Future<void> _putTray(PagesTray t, {bool manifestOnly = false}) async {
     if (mounted) state = state.copyWith(tray: t);
     try {
-      if (manifestOnly) await (await _storeReady()).updateManifest(t);
+      if (manifestOnly) {
+        await (await _storeReady()).updateManifest(t);
+        _tellOthers();
+      }
     } catch (e) {
       debugPrint('[PagesTray] manifest update failed: $e');
     }
@@ -451,6 +473,7 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
     }
     try {
       await (await _storeReady()).write(tray, assets);
+      _tellOthers();
       if (mounted && state.tray?.id == tray.id) {
         state = state.copyWith(tray: tray.copyWith(saved: true));
       }
@@ -475,6 +498,7 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
     if (mounted) state = state.copyWith(clearTray: true);
     try {
       await (await _storeReady()).discard();
+      _tellOthers();
     } catch (e) {
       debugPrint('[PagesTray] discard failed: $e');
     }
@@ -740,6 +764,7 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
     try {
       final assets = await store.readAssets(next.assetIds);
       await store.write(next, assets);
+      _tellOthers();
       if (mounted && state.tray?.id == next.id) {
         state = state.copyWith(tray: next.copyWith(saved: true));
       }
@@ -806,6 +831,7 @@ class PagesTrayController extends StateNotifier<PagesTrayState> {
   Future<bool> _restoreTray() async {
     final store = await _storeReady();
     if (!await store.restoreDiscarded()) return false;
+    _tellOthers();
     final t = await store.read();
     if (t == null) return false;
     await _putTray(t.copyWith(clearJournal: true), manifestOnly: true);

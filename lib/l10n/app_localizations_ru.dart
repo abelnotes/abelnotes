@@ -61,6 +61,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get csShortcutDeselect => 'Снять выделение / отменить';
 
   @override
+  String get csShortcutFullScreen => 'Полный экран';
+
+  @override
   String get csShortcutThisGuide => 'Эта справка';
 
   @override
@@ -4147,6 +4150,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get winOpenNewWindow => 'Открыть в новом окне';
+
+  @override
+  String get winOpenNewWindowSub =>
+      'Читайте страницу на другом экране, пока пишете здесь';
 
   @override
   String get libDropHint => 'Перетащите для импорта';

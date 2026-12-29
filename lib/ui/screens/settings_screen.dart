@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:async';
 
+import 'package:abelnotes/core/services/desktop_window.dart';
 import 'package:abelnotes/features/app_update/whats_new.dart';
 import 'package:abelnotes/features/e2e/e2e_ui.dart';
 import 'package:abelnotes/core/services/pen_key_channel.dart';
@@ -1363,6 +1364,7 @@ class _ShortcutsSection extends StatelessWidget {
       (l10n.setShortcutSave, '$mod S'),
       (l10n.setShortcutFit, '$mod 0'),
       (l10n.setShortcutCheatSheet, '?'),
+      if (DesktopWindow.canFullScreen) (l10n.csShortcutFullScreen, 'F11'),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

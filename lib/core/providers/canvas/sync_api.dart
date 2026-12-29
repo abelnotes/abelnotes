@@ -133,6 +133,9 @@ extension CanvasSyncApi on CanvasNotifier {
     _core.state = null;
   }
 
+  /// For a second window that opens where this one is.
+  Future<void> rememberPosition() => _saveLastPosition();
+
   Future<void> _saveLastPosition() async {
     if (_core.state == null || _preview) return;
     try {

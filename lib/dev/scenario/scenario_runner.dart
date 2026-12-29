@@ -30,6 +30,7 @@ import 'scenarios/read_page.dart';
 import 'scenarios/reload.dart';
 import 'scenarios/smoke.dart';
 import 'scenarios/two_tabs.dart';
+import 'scenarios/windows.dart';
 
 typedef Scenario = Future<void> Function(ProviderContainer container);
 
@@ -61,6 +62,7 @@ const Map<String, Scenario> scenarios = {
   'read_page': readPageScenario,
   'reload': reload,
   'two_tabs': twoTabs,
+  'windows': windows,
 };
 
 Future<void> runScenario(String name, ProviderContainer container) async {

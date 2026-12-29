@@ -11,6 +11,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:abelnotes/core/platform/app_dirs.dart';
+import 'package:abelnotes/core/services/app_windows.dart';
 import 'package:abelnotes/core/platform/store_snapshot.dart';
 import 'package:abelnotes/core/platform/zip_entry.dart';
 import 'package:sqflite/sqflite.dart';
@@ -112,15 +113,26 @@ class FileService {
       version: AppConfig.dbVersion,
       onCreate: _createTables,
       onUpgrade: _upgradeTables,
+      onConfigure: _shareWithOtherWindows,
     );
-    await _migrateRemotePathPrefix();
-    await _migrateStorageExtension();
-    await _zoneSavedDates();
-    await _recoverInterruptedSwaps();
-    unawaited(sweepStaleTemps());
+    // To a second window, what the first is just writing looks interrupted.
+    if (await AppWindows.isLeader()) {
+      await _migrateRemotePathPrefix();
+      await _migrateStorageExtension();
+      await _zoneSavedDates();
+      await _recoverInterruptedSwaps();
+      unawaited(sweepStaleTemps());
+    }
 
     _initialized = true;
     debugPrint('[FileService] Initialized at $_basePath');
+  }
+
+  /// On desktop each window has a connection of its own: one waits for the
+  /// other's write instead of failing. Android's plugin shares a single one.
+  static Future<void> _shareWithOtherWindows(Database db) async {
+    if (kIsWeb || !Platform.isLinux) return;
+    await db.rawQuery('PRAGMA busy_timeout = 5000');
   }
 
   /// Moves what an older build stored as `.ncnote` to [AppConfig.storageExtension]:

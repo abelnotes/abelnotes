@@ -208,6 +208,12 @@ abstract class AppLocalizations {
   /// **'Deseleziona / annulla'**
   String get csShortcutDeselect;
 
+  /// No description provided for @csShortcutFullScreen.
+  ///
+  /// In it, this message translates to:
+  /// **'Schermo intero'**
+  String get csShortcutFullScreen;
+
   /// No description provided for @csShortcutThisGuide.
   ///
   /// In it, this message translates to:
@@ -6273,6 +6279,12 @@ abstract class AppLocalizations {
   /// In it, this message translates to:
   /// **'Apri in una nuova finestra'**
   String get winOpenNewWindow;
+
+  /// No description provided for @winOpenNewWindowSub.
+  ///
+  /// In it, this message translates to:
+  /// **'Leggi una pagina su un altro schermo mentre scrivi qui'**
+  String get winOpenNewWindowSub;
 
   /// No description provided for @libDropHint.
   ///

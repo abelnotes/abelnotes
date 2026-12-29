@@ -59,6 +59,12 @@ extension _CanvasScreenMenus on _CanvasScreenState {
                   null,
                   () => ref.read(referenceNotebookProvider.notifier).state =
                       null),
+        if (AppWindows.supported && !phone && !state.isScratch)
+          tile(const Icon(Icons.open_in_new_rounded), l10n.winOpenNewWindow,
+              l10n.winOpenNewWindowSub, () async {
+            await notifier.rememberPosition();
+            await AppWindows.openInNewWindow(state.metadata.id);
+          }),
       ],
       [
         if (compact && !phone)

@@ -61,6 +61,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get csShortcutDeselect => '取消选择 / 取消';
 
   @override
+  String get csShortcutFullScreen => '全屏';
+
+  @override
   String get csShortcutThisGuide => '本指南';
 
   @override
@@ -3840,6 +3843,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get winOpenNewWindow => '在新窗口中打开';
+
+  @override
+  String get winOpenNewWindowSub => '在这里书写时，可在另一块屏幕上阅读页面';
 
   @override
   String get libDropHint => '松开以导入';

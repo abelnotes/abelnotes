@@ -9,3 +9,16 @@ Categories=Office;Graphics;
 Keywords=handwriting;notes;stylus;pen;PDF;annotation;LaTeX;Nextcloud;WebDAV;
 MimeType=application/x-abelnote;
 StartupWMClass=app.abelnotes.notes
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New Window
+Name[de]=Neues Fenster
+Name[es]=Ventana nueva
+Name[fr]=Nouvelle fenêtre
+Name[it]=Nuova finestra
+Name[ja]=新しいウィンドウ
+Name[pt]=Nova janela
+Name[ru]=Новое окно
+Name[zh]=新建窗口
+Exec=abelnotes --new-window

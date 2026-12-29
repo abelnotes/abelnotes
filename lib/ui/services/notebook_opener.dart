@@ -110,7 +110,7 @@ Future<void> openNotebookAndNavigate(
   if (token == null) return;
   final id = entry.metadata.id;
   try {
-    // Android multi-window: two editors on one notebook would overwrite each
+    // Several windows: two editors on one notebook would overwrite each
     // other's saves, since their locks don't reach across windows.
     if (!await AppWindows.claim(id)) {
       // Shown read-only instead, kept up to date by the window writing it.

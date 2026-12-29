@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:abelnotes/core/services/app_windows.dart';
 import 'package:abelnotes/core/platform/io.dart';
 
 import 'package:flutter/foundation.dart';
@@ -21,14 +24,38 @@ import 'package:flutter/services.dart';
 class DesktopWindow {
   static const MethodChannel _channel = MethodChannel('handwriter/window');
 
-  static bool get _isLinuxDesktop => !kIsWeb && Platform.isLinux;
+  /// Whether the window can go fullscreen (Linux only, see above).
+  static bool get canFullScreen => !kIsWeb && Platform.isLinux;
 
-  static Future<void> setFullScreen(bool enabled) async {
-    if (!_isLinuxDesktop) return;
+  /// Returns whether the window was fullscreen before.
+  static Future<bool> setFullScreen(bool enabled) => _call('setFullScreen', enabled);
+
+  /// F11 and Ctrl+Shift+N (new window) anywhere in the app, also inside
+  /// dialogs and text fields.
+  static void listenForKeys() {
+    if (canFullScreen) HardwareKeyboard.instance.addHandler(handleKey);
+  }
+
+  @visibleForTesting
+  static bool handleKey(KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    if (event.logicalKey == LogicalKeyboardKey.keyN &&
+        keys.isControlPressed &&
+        keys.isShiftPressed) {
+      if (event is KeyDownEvent) unawaited(AppWindows.openInNewWindow());
+      return true;
+    }
+    if (event.logicalKey != LogicalKeyboardKey.f11) return false;
+    if (event is KeyDownEvent) unawaited(_call('toggleFullScreen'));
+    return true;
+  }
+
+  static Future<bool> _call(String method, [Object? args]) async {
+    if (!canFullScreen) return false;
     try {
-      await _channel.invokeMethod('setFullScreen', enabled);
+      return await _channel.invokeMethod<bool>(method, args) ?? false;
     } on MissingPluginException {
-      // Older runner build without the channel — degrade to chrome-only.
+      return false; // Older runner build without the channel — chrome-only.
     }
   }
 }

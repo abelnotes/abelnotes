@@ -158,7 +158,24 @@ class NotebookListNotifier
 
   final Ref _ref;
 
-  NotebookListNotifier(this._ref) : super(const AsyncValue.loading());
+  NotebookListNotifier(this._ref) : super(const AsyncValue.loading()) {
+    if (!AppWindows.supported) return;
+    final files = _ref.read(fileServiceProvider);
+    _otherWindows = [
+      AppWindows.saved.where((what) => what == AppWindows.library).listen((_) {
+        if (mounted) unawaited(_loadFromLocalDb(files));
+      }),
+      files.writes.listen((_) => _tellOthers ??= Timer(
+              const Duration(seconds: 2), () {
+            _tellOthers = null;
+            unawaited(AppWindows.notifySaved(AppWindows.library));
+          })),
+    ];
+  }
+
+  /// The list of every window follows what any of them stores.
+  List<StreamSubscription<Object?>> _otherWindows = const [];
+  Timer? _tellOthers;
 
   /// True while a background sync with the server is running. The library UI
   /// watches this to distinguish "cold install, still fetching" from "really
@@ -220,6 +237,10 @@ class NotebookListNotifier
 
   @override
   void dispose() {
+    for (final s in _otherWindows) {
+      unawaited(s.cancel());
+    }
+    _tellOthers?.cancel();
     isSyncing.dispose();
     storageFull.dispose();
     serverUnreachable.dispose();

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:abelnotes/core/services/desktop_window.dart';
 import 'package:abelnotes/core/config/japanese_font.dart';
 import 'package:abelnotes/config/app_config.dart';
 import 'package:abelnotes/core/platform/app_dirs.dart';
@@ -27,11 +28,13 @@ import 'package:abelnotes/core/providers/remote_store_provider.dart';
 import 'package:abelnotes/core/providers/app_settings_provider.dart';
 import 'package:abelnotes/core/providers/auth_provider.dart';
 import 'package:abelnotes/core/providers/offline_providers.dart';
+import 'package:abelnotes/core/services/app_windows.dart';
 import 'package:abelnotes/core/services/crash_logger.dart';
 import 'package:abelnotes/core/services/session_health.dart';
 import 'package:abelnotes/features/review/review_prompt.dart';
 import 'package:abelnotes/core/services/file_open_receiver.dart';
 import 'package:abelnotes/core/services/file_service.dart';
+import 'package:abelnotes/core/services/shared_file_prefs.dart';
 import 'package:abelnotes/core/services/temp_copies.dart';
 import 'package:abelnotes/core/services/thumbnail_service.dart';
 import 'package:abelnotes/core/vault/vault_keeper.dart';
@@ -64,6 +67,8 @@ void main(List<String> args) async {
   await runZonedGuarded<Future<void>>(() async {
     AbelBinding.install();
     WidgetsFlutterBinding.ensureInitialized();
+    AppWindows.start();
+    await SharedFilePrefs.install();
     if (kIsWeb) await holdWebLibrary(_showElsewhere);
     // Before the crash log: on the web its file lives in the IndexedDB-backed
     // store, which has to be loaded first or the log is overwritten.
@@ -192,6 +197,7 @@ void main(List<String> args) async {
         },
       );
     }
+    DesktopWindow.listenForKeys();
     runApp(UncontrolledProviderScope(
       container: container,
       child: const AbelNotesApp(),

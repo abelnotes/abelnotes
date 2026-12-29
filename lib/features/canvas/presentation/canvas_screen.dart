@@ -253,6 +253,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   // tool never leaves a mark, so we switch to it on entry (if the user
   // hasn't already picked it) and restore whatever tool was active before.
   bool _presentationMode = false;
+  Future<bool> _fullScreenBefore = Future.value(false);
   CanvasTool? _toolBeforePresentation;
 
   // ── Movable tool dock ──────────────────────────────────────────
@@ -367,6 +368,7 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   void initState() {
     super.initState();
     _mirrorSub = AppWindows.saved.listen(_onOtherWindowSaved);
+    AppWindows.beforeClose = _saveForWindowClose;
     webTouchDevice.addListener(_onWebTouchDeviceChanged);
     PaintingBinding.instance.systemFonts.addListener(_onSystemFonts);
     WidgetsBinding.instance.addObserver(this);
@@ -496,6 +498,9 @@ class _CanvasScreenState extends ConsumerState<CanvasScreen>
   @override
   void dispose() {
     _mirrorSub?.cancel();
+    if (AppWindows.beforeClose == _saveForWindowClose) {
+      AppWindows.beforeClose = null;
+    }
     _mirrorReload?.cancel();
     _zoomSnapshot.dispose();
     _tapFlashTimer?.cancel();

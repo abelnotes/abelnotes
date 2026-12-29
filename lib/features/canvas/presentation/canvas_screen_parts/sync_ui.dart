@@ -312,6 +312,33 @@ extension _CanvasScreenSyncUi on _CanvasScreenState {
     ref.read(canvasProvider.notifier).applySelectionTransform();
   }
 
+  /// The window's close button. False when the disk refused the changes: the
+  /// window stays and asks, as on the way back to the library.
+  Future<bool> _saveForWindowClose() async {
+    final editor = ref.read(canvasProvider.notifier);
+    if (!mounted || ref.read(canvasProvider) == null || editor.isPreview) {
+      return true;
+    }
+    if (_closing) {
+      // Left already: its last save may still be running.
+      await editor.persistLocalNow();
+      return true;
+    }
+    _ptr.flushDeferredCommit();
+    _bakeSelection();
+    if (!await editor.persistLocalNow()) {
+      unawaited(_onWillPop());
+      return false;
+    }
+    // Nobody sees the window any more, so the upload gets a moment. What does
+    // not make it goes up from the other window or at the next start.
+    await editor
+        .flushPendingWork(abandonPull: true)
+        .timeout(const Duration(seconds: 5), onTimeout: () {})
+        .catchError((Object e) => debugPrint('[Canvas] closing: $e'));
+    return true;
+  }
+
   Future<bool> _leave() async {
     // Mark closing so didChangeAppLifecycleState doesn't fire a parallel
     // save if the OS backgrounds the app during the pop dialog.

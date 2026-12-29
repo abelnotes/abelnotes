@@ -14,7 +14,7 @@ extension _CanvasScreenPresentation on _CanvasScreenState {
     // "Viewing full screen" on a first stroke. Desktop goes through our own
     // runner channel (see DesktopWindow for why not a plugin).
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    DesktopWindow.setFullScreen(true);
+    _fullScreenBefore = DesktopWindow.setFullScreen(true);
   }
 
   void _exitPresentationMode() {
@@ -28,6 +28,9 @@ extension _CanvasScreenPresentation on _CanvasScreenState {
     }
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
         overlays: SystemUiOverlay.values);
-    DesktopWindow.setFullScreen(false);
+    // Back to how it was: the user may have been in fullscreen already (F11).
+    _fullScreenBefore.then((was) {
+      if (!was) DesktopWindow.setFullScreen(false);
+    });
   }
 }

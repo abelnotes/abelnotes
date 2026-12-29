@@ -1,16 +1,22 @@
 #include "my_application.h"
 
+#include <epoxy/egl.h>
+#include <epoxy/gl.h>
 #include <flutter_linux/flutter_linux.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
 
+#include "dart_code.h"
 #include "flatpak_update.h"
 #include "flutter/generated_plugin_registrant.h"
 
-struct _MyApplication {
-  GtkApplication parent_instance;
-  char** dart_entrypoint_arguments;
+// One window of the app. Each runs a Flutter engine of its own in this one
+// process, as on Android (AppWindows.kt): Dart state is never shared, what
+// is on disk is, so the windows agree through the "abelnotes/windows" channel.
+struct AppWindow {
+  MyApplication* app;  // not owned
+  GtkWindow* window;   // owned by the application
   // Pen-pressure bridge. Flutter's Linux GTK embedder never reads the
   // stylus axes, so PointerEvent.pressure is always 0 on Linux (see
   // flutter/flutter#63209). We observe GDK motion events ourselves, pull
@@ -18,6 +24,7 @@ struct _MyApplication {
   // channel. The Dart side (LinuxPenPressure) caches the latest sample and
   // the canvas pointer handlers use it to override the missing pressure.
   FlMethodChannel* pen_channel;  // owned
+  GtkGesture* pen_drag;          // owned
   // Window-control bridge (fullscreen for presentation mode). Kept in the
   // runner instead of the window_manager plugin: that plugin hooks GTK
   // window signals and raced the embedder during teardown, crashing on
@@ -27,15 +34,29 @@ struct _MyApplication {
   // channel the Windows runner uses for the same purpose).
   FlMethodChannel* file_open_channel;  // owned
   // Update notice of Flatpak installs (see flatpak_update.h).
-  FlMethodChannel* update_channel;  // owned
-  FlatpakUpdate* flatpak_update;    // owned, null outside Flatpak
-  GtkWindow* window;                   // owned by the application
+  FlMethodChannel* update_channel;   // owned
+  FlMethodChannel* windows_channel;  // owned
+  gchar* launch_notebook;  // owned, what "takeLaunchNotebook" answers once
+  gboolean closing;        // Dart is saving, or has saved
+  gboolean saved;          // nothing left to wait for
+  guint close_timer;
+};
+
+struct _MyApplication {
+  GtkApplication parent_instance;
+  char** dart_entrypoint_arguments;
+  GList* windows;          // AppWindow*, oldest first
+  GHashTable* notebooks;   // notebook id -> AppWindow* that may write it
+  FlatpakUpdate* flatpak_update;  // owned, null outside Flatpak
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+static AppWindow* app_window_new(MyApplication* app, const gchar* notebook,
+                                 char** dart_arguments);
+
 // Forward one stylus sample (pressure + tilt) to Dart over the pen channel.
-static void send_pen_sample(MyApplication* self, gdouble x, gdouble y,
+static void send_pen_sample(AppWindow* self, gdouble x, gdouble y,
                             gdouble pressure, gdouble tilt_x, gdouble tilt_y) {
   if (self->pen_channel == nullptr) return;
 
@@ -82,7 +103,7 @@ static void forward_drag_pressure(GtkGesture* gesture, gpointer user_data) {
   gtk_gesture_get_point(gesture, seq, &x, &y);
   gdk_event_get_axis(ev, GDK_AXIS_XTILT, &tilt_x);
   gdk_event_get_axis(ev, GDK_AXIS_YTILT, &tilt_y);
-  send_pen_sample(MY_APPLICATION(user_data), x, y, pressure, tilt_x, tilt_y);
+  send_pen_sample(static_cast<AppWindow*>(user_data), x, y, pressure, tilt_x, tilt_y);
 }
 
 // "drag-begin" (start_x, start_y) and "drag-update" (offset_x, offset_y) both
@@ -111,7 +132,7 @@ static void on_pen_drag_end(GtkGestureDrag* drag, gdouble offset_x,
   if (ev == nullptr || !gdk_event_get_axis(ev, GDK_AXIS_PRESSURE, &pressure)) {
     return;  // not a pressure device (e.g. a mouse) — leave _pressure as-is
   }
-  send_pen_sample(MY_APPLICATION(user_data), 0.0, 0.0, 0.0, 0.0, 0.0);
+  send_pen_sample(static_cast<AppWindow*>(user_data), 0.0, 0.0, 0.0, 0.0, 0.0);
 }
 
 // GDK merges queued motion events into the newest one while the app is
@@ -127,7 +148,7 @@ static void keep_every_motion_event(GdkWindow* window) {
 }
 
 // Called when first Flutter frame received.
-static void first_frame_cb(MyApplication* self, FlView* view) {
+static void first_frame_cb(AppWindow* self, FlView* view) {
   GtkWidget* toplevel = gtk_widget_get_toplevel(GTK_WIDGET(view));
   gtk_widget_show(toplevel);
   // The view's event windows exist only once the window is shown.
@@ -138,7 +159,7 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 // ignores (no pointer-removed): tell Dart so the eraser hover preview hides.
 static gboolean on_pen_proximity_out(GtkWidget* widget, GdkEvent* event,
                                      gpointer user_data) {
-  MyApplication* self = MY_APPLICATION(user_data);
+  AppWindow* self = static_cast<AppWindow*>(user_data);
   if (self->pen_channel != nullptr) {
     fl_method_channel_invoke_method(self->pen_channel, "penProximityOut",
                                     nullptr, nullptr, nullptr, nullptr);
@@ -146,29 +167,35 @@ static gboolean on_pen_proximity_out(GtkWidget* widget, GdkEvent* event,
   return FALSE;
 }
 
-// Handles calls on the "handwriter/window" channel. Only setFullScreen —
-// plain gtk_window_fullscreen/unfullscreen on the active window, nothing
+// Handles calls on the "handwriter/window" channel. setFullScreen (answers
+// whether the window was fullscreen before) and toggleFullScreen —
+// plain gtk_window_fullscreen/unfullscreen on the asking window, nothing
 // attached to the window's lifecycle (see window_channel comment above).
 static void window_method_cb(FlMethodChannel* channel,
                              FlMethodCall* method_call, gpointer user_data) {
-  MyApplication* self = MY_APPLICATION(user_data);
-  if (g_strcmp0(fl_method_call_get_name(method_call), "setFullScreen") != 0) {
+  AppWindow* self = static_cast<AppWindow*>(user_data);
+  const gchar* name = fl_method_call_get_name(method_call);
+  const gboolean toggle = g_strcmp0(name, "toggleFullScreen") == 0;
+  if (!toggle && g_strcmp0(name, "setFullScreen") != 0) {
     fl_method_call_respond_not_implemented(method_call, nullptr);
     return;
   }
   FlValue* args = fl_method_call_get_args(method_call);
   gboolean enable = fl_value_get_type(args) == FL_VALUE_TYPE_BOOL &&
                     fl_value_get_bool(args);
-  GtkWindow* window =
-      gtk_application_get_active_window(GTK_APPLICATION(self));
-  if (window != nullptr) {
-    if (enable) {
-      gtk_window_fullscreen(window);
-    } else {
-      gtk_window_unfullscreen(window);
-    }
+  // Asked each time: the window manager can change it behind our back.
+  GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(self->window));
+  const gboolean was =
+      gdk_window != nullptr &&
+      (gdk_window_get_state(gdk_window) & GDK_WINDOW_STATE_FULLSCREEN) != 0;
+  if (toggle) enable = !was;
+  if (enable) {
+    gtk_window_fullscreen(self->window);
+  } else {
+    gtk_window_unfullscreen(self->window);
   }
-  fl_method_call_respond_success(method_call, nullptr, nullptr);
+  g_autoptr(FlValue) result = fl_value_new_bool(was);
+  fl_method_call_respond_success(method_call, result, nullptr);
 }
 
 static void on_flatpak_update(FlatpakUpdateState state, gpointer user_data) {
@@ -176,8 +203,11 @@ static void on_flatpak_update(FlatpakUpdateState state, gpointer user_data) {
   static const char* const kNames[] = {"available", "running", "installed",
                                        "failed"};
   g_autoptr(FlValue) arg = fl_value_new_string(kNames[state]);
-  fl_method_channel_invoke_method(self->update_channel, "state", arg, nullptr,
-                                  nullptr, nullptr);
+  for (GList* l = self->windows; l != nullptr; l = l->next) {
+    fl_method_channel_invoke_method(
+        static_cast<AppWindow*>(l->data)->update_channel, "state", arg, nullptr,
+        nullptr, nullptr);
+  }
 }
 
 // "watch" starts looking for updates, "install" installs the one found.
@@ -200,6 +230,192 @@ static void update_method_cb(FlMethodChannel* channel,
   fl_method_call_respond_success(method_call, nullptr, nullptr);
 }
 
+static gboolean held_elsewhere(AppWindow* self, const gchar* id) {
+  gpointer holder = g_hash_table_lookup(self->app->notebooks, id);
+  return holder != nullptr && holder != self;
+}
+
+// The "abelnotes/windows" channel: the same calls as AppWindows.kt.
+static void windows_method_cb(FlMethodChannel* channel,
+                              FlMethodCall* method_call, gpointer user_data) {
+  AppWindow* self = static_cast<AppWindow*>(user_data);
+  MyApplication* app = self->app;
+  const gchar* name = fl_method_call_get_name(method_call);
+  FlValue* args = fl_method_call_get_args(method_call);
+  const gchar* id = args != nullptr &&
+                            fl_value_get_type(args) == FL_VALUE_TYPE_STRING
+                        ? fl_value_get_string(args)
+                        : nullptr;
+  g_autoptr(FlValue) result = nullptr;
+  if (g_strcmp0(name, "claim") == 0) {
+    const gboolean free = id == nullptr || !held_elsewhere(self, id);
+    if (free && id != nullptr) {
+      g_hash_table_insert(app->notebooks, g_strdup(id), self);
+    }
+    result = fl_value_new_bool(free);
+  } else if (g_strcmp0(name, "release") == 0) {
+    if (id != nullptr && g_hash_table_lookup(app->notebooks, id) == self) {
+      g_hash_table_remove(app->notebooks, id);
+    }
+  } else if (g_strcmp0(name, "heldElsewhere") == 0) {
+    result = fl_value_new_bool(id != nullptr && held_elsewhere(self, id));
+  } else if (g_strcmp0(name, "isLeader") == 0) {
+    result = fl_value_new_bool(app->windows != nullptr &&
+                               app->windows->data == self);
+  } else if (g_strcmp0(name, "count") == 0) {
+    result = fl_value_new_int(g_list_length(app->windows));
+  } else if (g_strcmp0(name, "notifySaved") == 0) {
+    for (GList* l = app->windows; id != nullptr && l != nullptr; l = l->next) {
+      AppWindow* other = static_cast<AppWindow*>(l->data);
+      if (other == self) continue;
+      fl_method_channel_invoke_method(other->windows_channel, "saved", args,
+                                      nullptr, nullptr, nullptr);
+    }
+  } else if (g_strcmp0(name, "openInNewWindow") == 0) {
+    app_window_new(app, id, nullptr);
+    result = fl_value_new_bool(TRUE);
+  } else if (g_strcmp0(name, "closeWindow") == 0) {
+    gtk_window_close(self->window);  // as its close button
+  } else if (g_strcmp0(name, "takeLaunchNotebook") == 0) {
+    if (self->launch_notebook != nullptr) {
+      result = fl_value_new_string(self->launch_notebook);
+      g_clear_pointer(&self->launch_notebook, g_free);
+    }
+  } else {
+    fl_method_call_respond_not_implemented(method_call, nullptr);
+    return;
+  }
+  fl_method_call_respond_success(method_call, result, nullptr);
+}
+
+// An engine that goes calls eglTerminate, and the display is the same for the
+// whole process: the other windows lost their contexts with it and crashed.
+// The display goes with the process instead.
+static EGLBoolean keep_egl_display(EGLDisplay display) { return EGL_TRUE; }
+
+// A view that goes also makes its EGL context current on this thread, to
+// delete two objects that die with the context anyway, and leaves it there.
+// On X11, where GTK draws with GLX, the next frame of another window is then
+// an X error, which ends the app. Refused there from the first closed window
+// on, but for a view being made. On Wayland GTK itself draws with EGL.
+static gboolean on_x11(GtkWindow* window) {
+#ifdef GDK_WINDOWING_X11
+  return GDK_IS_X11_SCREEN(gtk_window_get_screen(window));
+#else
+  return FALSE;
+#endif
+}
+
+static PFNEGLMAKECURRENTPROC real_make_current = nullptr;
+static gboolean making_view = FALSE;
+static EGLBoolean make_current_unless_leaving(EGLDisplay display,
+                                              EGLSurface draw, EGLSurface read,
+                                              EGLContext context) {
+  if (context != EGL_NO_CONTEXT && !making_view &&
+      g_main_context_is_owner(g_main_context_default())) {
+    return EGL_FALSE;
+  }
+  return real_make_current(display, draw, read, context);
+}
+
+// Refused, the view still deletes its framebuffer. Without a context that does
+// nothing, but epoxy ends the app when it has to look a function up then, and
+// a window that was never resized has not called these before.
+static void resolve_deletes() {
+  const auto set = [](auto* function, const char* name) {
+    const auto found =
+        reinterpret_cast<std::remove_reference_t<decltype(*function)>>(
+            eglGetProcAddress(name));
+    if (found != nullptr) *function = found;
+  };
+  set(&epoxy_glDeleteFramebuffers, "glDeleteFramebuffers");
+  set(&epoxy_glDeleteTextures, "glDeleteTextures");
+  set(&epoxy_glDeleteRenderbuffers, "glDeleteRenderbuffers");
+}
+
+// The saving is over: let the window go. From the main loop, not from inside
+// a message of the engine that goes with it.
+static gboolean finish_close(gpointer user_data) {
+  AppWindow* self = static_cast<AppWindow*>(user_data);
+  self->close_timer = 0;
+  self->saved = TRUE;
+  if (self->app->windows->next == nullptr) {
+    gtk_window_close(self->window);  // the last one: the embedder's own way out
+  } else {
+    if (on_x11(self->window)) {
+      if (real_make_current == nullptr) {
+        real_make_current = epoxy_eglMakeCurrent;
+        epoxy_eglMakeCurrent = make_current_unless_leaving;
+        resolve_deletes();
+      }
+      // Nor may it delete by number in the context of another window.
+      gdk_gl_context_clear_current();
+    }
+    gtk_widget_destroy(GTK_WIDGET(self->window));
+  }
+  return G_SOURCE_REMOVE;
+}
+
+static void on_close_answer(GObject* object, GAsyncResult* result,
+                            gpointer user_data) {
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(FlMethodResponse) response = fl_method_channel_invoke_method_finish(
+      FL_METHOD_CHANNEL(object), result, &error);
+  MyApplication* app = MY_APPLICATION(g_application_get_default());
+  // The window can be gone by now.
+  if (app == nullptr || g_list_find(app->windows, user_data) == nullptr) return;
+  AppWindow* self = static_cast<AppWindow*>(user_data);
+  if (self->close_timer == 0) return;
+  g_source_remove(self->close_timer);
+  FlValue* value = response != nullptr && FL_IS_METHOD_SUCCESS_RESPONSE(response)
+                       ? fl_method_response_get_result(response, nullptr)
+                       : nullptr;
+  if (value != nullptr && fl_value_get_type(value) == FL_VALUE_TYPE_BOOL &&
+      !fl_value_get_bool(value)) {
+    // The disk refused the last changes: Dart asks the user what to do.
+    self->close_timer = 0;
+    self->closing = FALSE;
+    gtk_window_present(self->window);
+    return;
+  }
+  self->close_timer = g_idle_add(finish_close, self);
+}
+
+// Before the embedder's handler, which quits the whole app at any window's
+// close button. Dart writes what is pending first, for the last window too.
+static gboolean on_delete_event(GtkWidget* widget, GdkEvent* event,
+                                gpointer user_data) {
+  AppWindow* self = static_cast<AppWindow*>(user_data);
+  if (self->saved) return FALSE;
+  if (self->closing) return TRUE;
+  self->closing = TRUE;
+  gtk_widget_hide(widget);
+  self->close_timer = g_timeout_add_seconds(8, finish_close, self);
+  fl_method_channel_invoke_method(self->windows_channel, "close", nullptr,
+                                  nullptr, on_close_answer, self);
+  return TRUE;
+}
+
+static gboolean holds_notebook(gpointer id, gpointer window, gpointer self) {
+  return window == self;
+}
+
+static void on_window_destroy(GtkWidget* widget, gpointer user_data) {
+  AppWindow* self = static_cast<AppWindow*>(user_data);
+  self->app->windows = g_list_remove(self->app->windows, self);
+  g_hash_table_foreach_remove(self->app->notebooks, holds_notebook, self);
+  if (self->close_timer != 0) g_source_remove(self->close_timer);
+  g_signal_handlers_disconnect_by_data(self->pen_drag, self);
+  g_clear_object(&self->pen_drag);
+  g_clear_object(&self->pen_channel);
+  g_clear_object(&self->window_channel);
+  g_clear_object(&self->file_open_channel);
+  g_clear_object(&self->update_channel);
+  g_clear_object(&self->windows_channel);
+  g_free(self->launch_notebook);
+  g_free(self);
+}
+
 // Set the window (and taskbar) icon from the bundled Flutter asset.
 // Resolves data/flutter_assets/assets/icon/app_icon.png relative to the
 // running executable so it works from both the build tree and an installed
@@ -215,18 +431,16 @@ static void set_window_icon(GtkWindow* window) {
   gtk_window_set_icon_from_file(window, icon_path, nullptr);
 }
 
-// Implements GApplication::activate.
-static void my_application_activate(GApplication* application) {
-  MyApplication* self = MY_APPLICATION(application);
-  // A later launch activates the running instance: show its window instead
-  // of starting a second engine on the same local store.
-  if (self->window != nullptr) {
-    gtk_window_present(self->window);
-    return;
-  }
+// Opens a window, on [notebook] when given.
+static AppWindow* app_window_new(MyApplication* app, const gchar* notebook,
+                                 char** dart_arguments) {
   GtkWindow* window =
-      GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+      GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(app)));
+  AppWindow* self = g_new0(AppWindow, 1);
+  self->app = app;
   self->window = window;
+  self->launch_notebook = g_strdup(notebook);
+  app->windows = g_list_append(app->windows, self);
 
   // Use a header bar when running in GNOME as this is the common style used
   // by applications and is the setup most users will be using (e.g. Ubuntu
@@ -267,7 +481,7 @@ static void my_application_activate(GApplication* application) {
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
-      project, self->dart_entrypoint_arguments);
+      project, dart_arguments);
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;
@@ -282,7 +496,15 @@ static void my_application_activate(GApplication* application) {
   // Requires the view to be realized so we can start rendering.
   g_signal_connect_swapped(view, "first-frame", G_CALLBACK(first_frame_cb),
                            self);
+  // Before realizing: the view connects its own handler there.
+  g_signal_connect(window, "delete-event", G_CALLBACK(on_delete_event), self);
+  g_signal_connect(window, "destroy", G_CALLBACK(on_window_destroy), self);
+  // The view's own context can't be made current over another window's.
+  gdk_gl_context_clear_current();
+  making_view = TRUE;
   gtk_widget_realize(GTK_WIDGET(view));
+  making_view = FALSE;
+  dart_code_keep();
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
@@ -310,13 +532,18 @@ static void my_application_activate(GApplication* application) {
       fl_engine_get_binary_messenger(engine), "abelnotes/flatpak_update",
       FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->update_channel,
-                                            update_method_cb, self, nullptr);
+                                            update_method_cb, app, nullptr);
+  self->windows_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(engine), "abelnotes/windows",
+      FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->windows_channel,
+                                            windows_method_cb, self, nullptr);
   // Permission-free pressure path: a source-agnostic GtkGestureDrag that
   // reads the GDK pressure axis off its events (see forward_drag_pressure).
   // CAPTURE phase + never claiming = observe without stealing the event from
   // Flutter. Button 0 = react to any contact button.
-  // The gesture is owned by the widget (lives for the app's lifetime).
   GtkGesture* pen_drag = gtk_gesture_drag_new(GTK_WIDGET(view));
+  self->pen_drag = pen_drag;
   gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(pen_drag),
                                              GTK_PHASE_CAPTURE);
   gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(pen_drag), 0);
@@ -329,21 +556,54 @@ static void my_application_activate(GApplication* application) {
                    G_CALLBACK(on_pen_proximity_out), self);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
+  return self;
+}
+
+// The window used last, for what a later launch asks. Not one that is hidden
+// and saving: it is about to go.
+static AppWindow* current_window(MyApplication* self) {
+  GtkWindow* active = gtk_application_get_active_window(GTK_APPLICATION(self));
+  AppWindow* oldest = nullptr;
+  for (GList* l = self->windows; l != nullptr; l = l->next) {
+    AppWindow* w = static_cast<AppWindow*>(l->data);
+    if (w->closing) continue;
+    if (w->window == active) return w;
+    if (oldest == nullptr) oldest = w;
+  }
+  return oldest;
+}
+
+// Implements GApplication::activate.
+static void my_application_activate(GApplication* application) {
+  MyApplication* self = MY_APPLICATION(application);
+  // A later launch shows the window that is there; "--new-window" opens one.
+  AppWindow* current = current_window(self);
+  if (current != nullptr) {
+    gtk_window_present(current->window);
+  } else {
+    app_window_new(self, nullptr, self->dart_entrypoint_arguments);
+  }
+}
+
+static void on_new_window(GSimpleAction* action, GVariant* parameter,
+                          gpointer user_data) {
+  app_window_new(MY_APPLICATION(user_data), nullptr, nullptr);
 }
 
 // Implements GApplication::open: notebook files from a later launch.
 static void my_application_open(GApplication* application, GFile** files,
                                 gint n_files, const gchar* hint) {
   MyApplication* self = MY_APPLICATION(application);
-  if (self->window == nullptr) my_application_activate(application);
+  if (current_window(self) == nullptr) my_application_activate(application);
+  AppWindow* current = current_window(self);
   for (gint i = 0; i < n_files; i++) {
     g_autofree gchar* path = g_file_get_path(files[i]);
-    if (path == nullptr || self->file_open_channel == nullptr) continue;
+    if (path == nullptr) continue;
     g_autoptr(FlValue) arg = fl_value_new_string(path);
-    fl_method_channel_invoke_method(self->file_open_channel, "open", arg,
+    fl_method_channel_invoke_method(current->file_open_channel, "open", arg,
                                     nullptr, nullptr, nullptr);
   }
-  gtk_window_present(self->window);
+  gtk_window_present(current->window);
 }
 
 // Implements GApplication::local_command_line.
@@ -359,6 +619,10 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
   *exit_status = 0;
+  gboolean new_window = FALSE;
+  for (gchar** arg = *arguments + 1; *arg != nullptr; arg++) {
+    if (g_strcmp0(*arg, "--new-window") == 0) new_window = TRUE;
+  }
 
   // Another instance is running: two processes writing one local store
   // corrupt it, so hand over the files (or just raise it) and quit.
@@ -372,6 +636,9 @@ static gboolean my_application_local_command_line(GApplication* application,
       g_application_open(application,
                          reinterpret_cast<GFile**>(files->pdata), files->len,
                          "");
+    } else if (new_window) {
+      g_action_group_activate_action(G_ACTION_GROUP(application), "new-window",
+                                     nullptr);
     } else {
       g_application_activate(application);
     }
@@ -386,11 +653,11 @@ static gboolean my_application_local_command_line(GApplication* application,
 
 // Implements GApplication::startup.
 static void my_application_startup(GApplication* application) {
-  // MyApplication* self = MY_APPLICATION(object);
-
-  // Perform any actions required at application startup.
-
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
+  // What a second process sends for "--new-window".
+  g_autoptr(GSimpleAction) action = g_simple_action_new("new-window", nullptr);
+  g_signal_connect(action, "activate", G_CALLBACK(on_new_window), application);
+  g_action_map_add_action(G_ACTION_MAP(application), G_ACTION(action));
 }
 
 // Implements GApplication::shutdown.
@@ -406,11 +673,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
-  g_clear_object(&self->pen_channel);
-  g_clear_object(&self->window_channel);
-  g_clear_object(&self->file_open_channel);
   g_clear_pointer(&self->flatpak_update, flatpak_update_free);
-  g_clear_object(&self->update_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
@@ -424,7 +687,11 @@ static void my_application_class_init(MyApplicationClass* klass) {
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
 }
 
-static void my_application_init(MyApplication* self) {}
+static void my_application_init(MyApplication* self) {
+  epoxy_eglTerminate = keep_egl_display;
+  self->notebooks =
+      g_hash_table_new_full(g_str_hash, g_str_equal, g_free, nullptr);
+}
 
 MyApplication* my_application_new() {
   // Set the program name to the application ID, which helps various systems

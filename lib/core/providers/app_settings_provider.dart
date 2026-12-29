@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:abelnotes/core/services/app_windows.dart';
 import 'package:abelnotes/core/platform/touch_platform.dart';
 import 'package:abelnotes/core/providers/canvas_state.dart';
 import 'package:abelnotes/l10n/app_localizations.dart';
@@ -434,7 +436,28 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
 
   AppSettingsNotifier() : super(const AppSettings()) {
     ready = _load();
+    _others = AppWindows.saved
+        .where((what) => what == AppWindows.settings)
+        .listen((_) => unawaited(_follow()));
   }
+
+  late final StreamSubscription<String> _others;
+
+  @override
+  void dispose() {
+    unawaited(_others.cancel());
+    super.dispose();
+  }
+
+  /// Another window stored its settings. All of them are one value: storing
+  /// ours later without having read those would undo them.
+  Future<void> _follow() async {
+    await _storing;
+    await (await SharedPreferences.getInstance()).reload();
+    if (mounted) await _load();
+  }
+
+  Future<void> _storing = Future.value();
 
   /// Completes once the stored settings are in [state].
   late final Future<void> ready;
@@ -562,7 +585,9 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
     } catch (_) {}
   }
 
-  Future<void> _persist() async {
+  Future<void> _persist() => _storing = _store();
+
+  Future<void> _store() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_prefsKey, LocalVault.sealText(jsonEncode({
@@ -617,6 +642,7 @@ class AppSettingsNotifier extends StateNotifier<AppSettings> {
         'page_rail': state.pageRail,
         'locale': state.localeCode,
       })));
+      unawaited(AppWindows.notifySaved(AppWindows.settings));
     } catch (_) {}
   }
 

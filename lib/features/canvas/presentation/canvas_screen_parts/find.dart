@@ -213,6 +213,7 @@ extension _CanvasScreenFind on _CanvasScreenState {
                     ('Ctrl+Shift+Z / Ctrl+Y', l10n.csShortcutRedo),
                     ('Ctrl+A', l10n.csSelectAll),
                     ('Ctrl+0', l10n.csShortcutResetZoom),
+                    if (DesktopWindow.canFullScreen) ('F11', l10n.csShortcutFullScreen),
                     ('Esc', l10n.csShortcutDeselect),
                     ('?', l10n.csShortcutThisGuide),
                   ]),

@@ -37,6 +37,7 @@ dependencies:
   
   # Persistent storage
   shared_preferences: ^2.2.2
+  shared_preferences_platform_interface: ^2.4.1
 
   # OS keychain/keystore for secrets (Nextcloud password) — not plaintext
   # prefs. Backed by Keychain (iOS/macOS), Keystore (Android), DPAPI

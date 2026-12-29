@@ -61,6 +61,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get csShortcutDeselect => '選択解除／キャンセル';
 
   @override
+  String get csShortcutFullScreen => '全画面表示';
+
+  @override
   String get csShortcutThisGuide => 'ショートカット一覧';
 
   @override
@@ -3876,6 +3879,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get winOpenNewWindow => '新しいウィンドウで開く';
+
+  @override
+  String get winOpenNewWindowSub => 'ここで書きながら、別の画面でページを読めます';
 
   @override
   String get libDropHint => 'ドロップしてインポート';
